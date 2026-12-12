@@ -2,11 +2,12 @@
 
 // Bump VERSION on every release that changes any file in PRECACHE.
 // A changed sw.js is what tells installed copies an update exists.
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const CACHE = `pocket-shell-${VERSION}`;
+// "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
+// page is cached under "./" only.
 const PRECACHE = [
   "./",
-  "index.html",
   "styles.css",
   "app.js",
   "manifest.webmanifest",
@@ -17,10 +18,36 @@ const PRECACHE = [
   "icons/apple-touch-icon.png",
 ];
 
+// Version 0.1.0 cached a redirected index.html, which browsers refuse to use
+// for navigations, so its pages can't load to show the Update banner.
+const BROKEN_CACHES = ["pocket-shell-0.1.0"];
+
+// Browsers reject redirected responses for navigations, so store a clean copy.
+async function cleanCopy(response) {
+  if (!response.redirected) return response;
+  return new Response(await response.blob(), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 self.addEventListener("install", (event) => {
-  // No skipWaiting here: updates wait until the person taps Update.
+  // Updates wait until the person taps Update. The only exception is replacing
+  // a broken version that cannot show the Update banner.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((path) => new Request(path, { cache: "reload" }))))
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await Promise.all(
+        PRECACHE.map(async (path) => {
+          const response = await fetch(new Request(path, { cache: "reload" }));
+          if (!response.ok) throw new Error(`Precache failed for ${path}: ${response.status}`);
+          await cache.put(path, await cleanCopy(response));
+        })
+      );
+      const keys = await caches.keys();
+      if (keys.some((key) => BROKEN_CACHES.includes(key))) await self.skipWaiting();
+    })()
   );
 });
 
@@ -52,7 +79,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     // The app is a single page: serve the cached shell, fall back to network.
     event.respondWith(
-      caches.match("index.html", { cacheName: CACHE }).then((cached) => cached || fetch(request))
+      caches.match("./", { cacheName: CACHE }).then((cached) => cached || fetch(request))
     );
     return;
   }

@@ -40,6 +40,11 @@ const headersFor = (pathname) =>
 const server = createServer(async (req, res) => {
   try {
     const { pathname } = new URL(req.url, "http://localhost");
+    // Like Cloudflare (Pages and Workers assets), redirect /x/index.html to /x/.
+    if (pathname.endsWith("/index.html")) {
+      res.writeHead(307, { Location: pathname.slice(0, -"index.html".length) }).end();
+      return;
+    }
     let file = normalize(join(root, decodeURIComponent(pathname)));
     if (!(file + sep).startsWith(root)) {
       res.writeHead(403).end();

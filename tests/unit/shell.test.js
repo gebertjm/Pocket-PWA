@@ -27,7 +27,10 @@ async function precache() {
 
 test("every app file except sw.js and host config (_*) is precached, and every precached path exists", async () => {
   const files = (await listFiles()).filter((f) => f !== "sw.js" && !f.startsWith("_") && !f.endsWith(".DS_Store"));
-  const cached = (await precache()).filter((p) => p !== "./");
+  const list = await precache();
+  assert.ok(list.includes("./"), "the page is cached as ./");
+  assert.ok(!list.includes("index.html"), "cache the page as ./ only: hosts redirect /index.html");
+  const cached = list.map((p) => (p === "./" ? "index.html" : p));
   assert.deepEqual([...cached].sort(), [...files].sort());
 });
 
@@ -39,11 +42,14 @@ test("service worker version is semver and matches package.json", async () => {
   assert.equal(version, pkg.version, "bump package.json and sw.js VERSION together");
 });
 
-test("service worker never skips waiting on its own", async () => {
-  const sw = await read("sw.js");
+test("service worker skips waiting only to replace a known-broken version", async () => {
+  const sw = (await read("sw.js")).replace(/\/\/.*$/gm, "");
   const install = sw.match(/addEventListener\("install"[\s\S]*?\n\}\);/)?.[0] ?? "";
   assert.ok(install, "install handler found");
-  assert.doesNotMatch(install.replace(/\/\/.*$/gm, ""), /skipWaiting/);
+  const calls = install.match(/skipWaiting/g) ?? [];
+  assert.equal(calls.length, 1);
+  assert.match(install, /if \(keys\.some\(\(key\) => BROKEN_CACHES\.includes\(key\)\)\) await self\.skipWaiting\(\);/);
+  assert.match(sw, /const BROKEN_CACHES = \["pocket-shell-0\.1\.0"\];/);
 });
 
 test("manifest is installable and its icons exist", async () => {
