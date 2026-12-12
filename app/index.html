@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pocket</title>
+  <meta name="description" content="Pocket: a personal, offline-first mobile web app.">
+  <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1a22" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pocket">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before first paint to avoid a light flash in dark mode.
+    try {
+      var t = (JSON.parse(localStorage.getItem("pocket-preferences-v1")) || {}).theme;
+      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="top-bar">
+    <h1 class="top-bar__title" data-app-name>Pocket</h1>
+  </header>
+
+  <div class="banner" id="update-banner" role="status" hidden>
+    <span>A new version is ready.</span>
+    <button type="button" class="button button--small" id="update-accept">Update</button>
+    <button type="button" class="button button--small button--ghost" id="update-dismiss" aria-label="Later">Later</button>
+  </div>
+
+  <div class="banner banner--muted" id="offline-banner" role="status" hidden>
+    <span>You're offline. Everything saved on this device still works.</span>
+  </div>
+
+  <main id="main" tabindex="-1">
+    <section class="view" data-view="home" aria-labelledby="home-title">
+      <h2 class="view__title" id="home-title"><span data-greeting>Hello</span></h2>
+      <p class="view__lead">Your personal app, ready for whatever we build next.</p>
+
+      <div class="card card--accent" id="install-card" hidden>
+        <h3 class="card__title">Install on your phone</h3>
+        <p class="card__text" id="install-text">Add Pocket to your Home Screen to open it full screen and offline.</p>
+        <ol class="steps" id="install-steps-ios" hidden>
+          <li>Tap the <strong>Share</strong> button in Safari.</li>
+          <li>Choose <strong>Add to Home Screen</strong>.</li>
+          <li>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</li>
+        </ol>
+        <button type="button" class="button" id="install-button" hidden>Install app</button>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">What's here</h3>
+        <ul class="feature-list">
+          <li><span class="dot" aria-hidden="true"></span>Works offline once opened</li>
+          <li><span class="dot" aria-hidden="true"></span>Light, dark or system appearance</li>
+          <li><span class="dot" aria-hidden="true"></span>Data stays on this device</li>
+          <li><span class="dot" aria-hidden="true"></span>Export and import a backup</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">Status</h3>
+        <dl class="status-list">
+          <div><dt>Mode</dt><dd data-display-mode>Browser</dd></div>
+          <div><dt>Offline access</dt><dd data-offline-status>Checking…</dd></div>
+          <div><dt>Version</dt><dd data-version>—</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
+      <h2 class="view__title" id="settings-title">Settings</h2>
+
+      <form class="card" id="name-form">
+        <h3 class="card__title"><label for="app-name-input">App name</label></h3>
+        <p class="card__text">Shown in the header. The Home Screen label is set when you install.</p>
+        <div class="field-row">
+          <input class="input" id="app-name-input" name="appName" maxlength="24" autocomplete="off" enterkeyhint="done">
+          <button type="submit" class="button">Save</button>
+        </div>
+      </form>
+
+      <fieldset class="card">
+        <legend class="card__title">Appearance</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="theme" value="system"><span>System</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        </div>
+      </fieldset>
+
+      <div class="card">
+        <h3 class="card__title">Offline access</h3>
+        <p class="card__text"><span data-offline-status>Checking…</span></p>
+        <div class="button-row">
+          <button type="button" class="button button--ghost" id="check-update">Check for update</button>
+          <button type="button" class="button button--ghost" id="persist-storage">Keep my data</button>
+        </div>
+        <p class="card__text card__text--small" id="storage-note" aria-live="polite"></p>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">Your data</h3>
+        <p class="card__text">Browsers can clear website storage. Export a backup now and then.</p>
+        <div class="button-row">
+          <button type="button" class="button button--ghost" id="export-data">Export backup</button>
+          <label class="button button--ghost" for="import-file">Import backup</label>
+          <input type="file" id="import-file" accept="application/json,.json" class="visually-hidden">
+        </div>
+        <button type="button" class="button button--danger" id="reset-data">Reset app</button>
+      </div>
+
+      <p class="footnote">Pocket <span data-version>—</span></p>
+    </section>
+  </main>
+
+  <nav class="tab-bar" aria-label="Main">
+    <a class="tab-bar__item" href="#/home" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
+      <span>Home</span>
+    </a>
+    <a class="tab-bar__item" href="#/settings" data-tab="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9.2a3 3 0 0 1 5.6 0H21v2h-3.2a3 3 0 0 1-5.6 0H3zm12 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM3 16h3.2a3 3 0 0 1 5.6 0H21v2h-9.2a3 3 0 0 1-5.6 0H3zm6 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></svg>
+      <span>Settings</span>
+    </a>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

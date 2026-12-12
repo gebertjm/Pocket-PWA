@@ -1,0 +1,179 @@
+import { test, expect } from "@playwright/test";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const offlineReady = (page) =>
+  expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
+
+const problems = new WeakMap();
+
+test.beforeEach(async ({ page }) => {
+  const found = [];
+  problems.set(page, found);
+  page.on("pageerror", (error) => found.push(error.message));
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) found.push(message.text());
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(problems.get(page), "page errors or CSP violations").toEqual([]);
+});
+
+test("serves the production security headers", async ({ request }) => {
+  const response = await request.get("./");
+  expect(response.headers()["content-security-policy"]).toContain("default-src 'self'");
+  expect((await request.get("./sw.js")).headers()["cache-control"]).toBe("no-cache");
+  expect((await request.get("./_headers")).status()).toBe(404);
+});
+
+test("home renders, fits the phone screen and navigates with the tab bar", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("#home-title")).toHaveText(/^Good (morning|afternoon|evening|night)$/);
+  await expect(page.locator('[data-tab="home"]')).toHaveAttribute("aria-current", "page");
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.getByRole("heading", { name: "Settings", level: 2 })).toBeVisible();
+  await expect(page.locator("#home-title")).toBeHidden();
+  await expect(page.locator('[data-tab="settings"]')).toHaveAttribute("aria-current", "page");
+
+  await page.goto("./#/nowhere");
+  await expect(page.locator("#home-title")).toBeVisible();
+});
+
+test("tab bar targets are at least 44px tall", async ({ page }) => {
+  await page.goto("./");
+  for (const tab of await page.locator(".tab-bar__item").all()) {
+    const box = await tab.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("install card matches the platform", async ({ page }, testInfo) => {
+  await page.goto("./");
+  if (testInfo.project.name === "iphone") {
+    await expect(page.locator("#install-card")).toBeVisible();
+    await expect(page.getByText("Add to Home Screen")).toBeVisible();
+  } else {
+    await expect(page.locator("#install-card")).toBeHidden();
+  }
+});
+
+test("app name and theme persist across reloads", async ({ page }) => {
+  await page.goto("./#/settings");
+  await page.getByLabel("App name").fill("  My Pocket  ");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".top-bar__title")).toHaveText("My Pocket");
+
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  // The inline head script must apply the theme before app.js runs.
+  await page.route("**/app.js", (route) => route.abort());
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.unroute("**/app.js");
+
+  await page.reload();
+  await expect(page.locator(".top-bar__title")).toHaveText("My Pocket");
+  await expect(page).toHaveTitle("My Pocket");
+  await expect(page.getByLabel("Dark")).toBeChecked();
+});
+
+test("works offline after the first visit", async ({ page, context }) => {
+  await page.goto("./");
+  await offlineReady(page);
+  await expect(page.locator("#main [data-version]").first()).toHaveText(/^\d+\.\d+\.\d+$/);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#home-title")).toBeVisible();
+  await expect(page.locator("#offline-banner")).toBeVisible();
+  await expect(page.locator(".top-bar__title")).toHaveText("Pocket");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", /light|dark/);
+  await context.setOffline(false);
+});
+
+test("updates wait for the person to accept them", async ({ page }) => {
+  // Serve a private copy of app/ so this test can publish a "new release" on disk.
+  const root = await mkdtemp(join(tmpdir(), "pocket-update-"));
+  await cp(fileURLToPath(new URL("../../app/", import.meta.url)), root, { recursive: true });
+  const server = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/serve.mjs", import.meta.url))], {
+    env: { ...process.env, PORT: "0", POCKET_ROOT: root },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  try {
+    const base = await new Promise((resolve) =>
+      server.stdout.once("data", (chunk) => resolve(String(chunk).match(/http:\/\/\S+/)[0]))
+    );
+    await page.goto(base);
+    await offlineReady(page);
+    const before = await page.locator("#main [data-version]").first().textContent();
+
+    const swPath = join(root, "sw.js");
+    const sw = await readFile(swPath, "utf8");
+    await writeFile(swPath, sw.replace(/const VERSION = "[^"]+"/, 'const VERSION = "9.9.9"'));
+
+    await page.goto(`${base}#/settings`);
+    await page.getByRole("button", { name: "Check for update" }).click();
+    await expect(page.locator("#update-banner")).toBeVisible({ timeout: 15_000 });
+    // The new worker waits: the running version is unchanged until accepted.
+    await page.goto(`${base}#/home`);
+    await page.reload();
+    await expect(page.locator("#update-banner")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#main [data-version]").first()).toHaveText(before);
+
+    await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Update" }).click()]);
+    await expect(page.locator("#main [data-version]").first()).toHaveText("9.9.9", { timeout: 15_000 });
+    await expect(page.locator("#update-banner")).toBeHidden();
+  } finally {
+    server.kill();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("backup exports and imports settings", async ({ page }) => {
+  await page.goto("./#/settings");
+  await page.getByLabel("App name").fill("Backed Up");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("radio", { name: "Dark" }).check();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export backup" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^pocket-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = await download.path();
+  const backup = JSON.parse(await readFile(path, "utf8"));
+  expect(backup).toMatchObject({ format: "pocket-backup", version: 1, data: { preferences: { appName: "Backed Up", theme: "dark" } } });
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Reset app" }).click();
+  await expect(page.locator(".top-bar__title")).toHaveText("Pocket");
+
+  await page.locator("#import-file").setInputFiles(path);
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  await expect(page.locator(".top-bar__title")).toHaveText("Backed Up");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("rejects files that are not Pocket backups", async ({ page }) => {
+  await page.goto("./#/settings");
+  await page.locator("#import-file").setInputFiles({
+    name: "other.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ appName: "<img src=x onerror=alert(1)>" })),
+  });
+  await expect(page.locator("#toast")).toHaveText("That file isn't a Pocket backup.");
+  await expect(page.locator(".top-bar__title")).toHaveText("Pocket");
+
+  await page.locator("#import-file").setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from("{nope") });
+  await expect(page.locator("#toast")).toHaveText("That file isn't valid JSON.");
+});

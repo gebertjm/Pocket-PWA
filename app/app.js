@@ -1,0 +1,396 @@
+"use strict";
+
+(() => {
+  const PREFS_KEY = "pocket-preferences-v1";
+  const BACKUP_FORMAT = "pocket-backup";
+  const BACKUP_VERSION = 1;
+  const NAME_MAX = 24;
+  const THEMES = ["system", "light", "dark"];
+  const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
+  const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system" });
+  const ROUTES = ["home", "settings"];
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+  const standaloneQuery = matchMedia("(display-mode: standalone)");
+
+  // ---------- Preferences ----------
+
+  function sanitizePrefs(raw) {
+    const input = raw && typeof raw === "object" ? raw : {};
+    const name = typeof input.appName === "string" ? input.appName.trim().slice(0, NAME_MAX) : "";
+    return {
+      appName: name || DEFAULTS.appName,
+      theme: THEMES.includes(input.theme) ? input.theme : DEFAULTS.theme,
+    };
+  }
+
+  function loadPrefs() {
+    try {
+      return sanitizePrefs(JSON.parse(localStorage.getItem(PREFS_KEY)));
+    } catch {
+      return { ...DEFAULTS };
+    }
+  }
+
+  function savePrefs(next) {
+    prefs = sanitizePrefs(next);
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      toast("Couldn't save. Storage may be full or blocked.");
+    }
+    applyPrefs();
+  }
+
+  let prefs = loadPrefs();
+
+  function resolvedTheme() {
+    if (prefs.theme === "light" || prefs.theme === "dark") return prefs.theme;
+    return darkQuery.matches ? "dark" : "light";
+  }
+
+  function applyPrefs() {
+    const theme = resolvedTheme();
+    document.documentElement.dataset.theme = theme;
+    $$('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", THEME_COLORS[theme]));
+
+    $$("[data-app-name]").forEach((el) => { el.textContent = prefs.appName; });
+    document.title = prefs.appName;
+
+    const nameInput = $("#app-name-input");
+    if (document.activeElement !== nameInput) nameInput.value = prefs.appName;
+    $$('input[name="theme"]').forEach((radio) => { radio.checked = radio.value === prefs.theme; });
+  }
+
+  darkQuery.addEventListener("change", () => {
+    if (prefs.theme === "system") applyPrefs();
+  });
+
+  // ---------- Routing ----------
+
+  function currentRoute() {
+    const name = location.hash.replace(/^#\/?/, "");
+    return ROUTES.includes(name) ? name : "home";
+  }
+
+  function renderRoute({ focus = false } = {}) {
+    const route = currentRoute();
+    $$("[data-view]").forEach((view) => { view.hidden = view.dataset.view !== route; });
+    $$("[data-tab]").forEach((tab) => {
+      if (tab.dataset.tab === route) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    });
+    window.scrollTo(0, 0);
+    if (focus) $("#main").focus({ preventScroll: true });
+  }
+
+  window.addEventListener("hashchange", () => renderRoute({ focus: true }));
+
+  // ---------- Home ----------
+
+  function greeting(date = new Date()) {
+    const hour = date.getHours();
+    if (hour < 5) return "Good night";
+    if (hour < 12) return "Good morning";
+    if (hour < 18) return "Good afternoon";
+    return "Good evening";
+  }
+
+  function isStandalone() {
+    return standaloneQuery.matches || navigator.standalone === true;
+  }
+
+  function isIOS() {
+    const ua = navigator.userAgent;
+    return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+  }
+
+  let deferredInstall = null;
+
+  function renderInstall() {
+    const card = $("#install-card");
+    const standalone = isStandalone();
+    $$("[data-display-mode]").forEach((el) => { el.textContent = standalone ? "Installed app" : "Browser"; });
+    if (standalone) {
+      card.hidden = true;
+      return;
+    }
+    const ios = isIOS();
+    $("#install-steps-ios").hidden = !ios;
+    $("#install-button").hidden = !deferredInstall;
+    card.hidden = !ios && !deferredInstall;
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstall = event;
+    renderInstall();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstall = null;
+    renderInstall();
+    toast("Installed. Open it from your Home Screen.");
+  });
+
+  standaloneQuery.addEventListener("change", renderInstall);
+
+  $("#install-button").addEventListener("click", async () => {
+    if (!deferredInstall) return;
+    const prompt = deferredInstall;
+    deferredInstall = null;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => null);
+    renderInstall();
+  });
+
+  // ---------- Connectivity ----------
+
+  function renderOnline() {
+    $("#offline-banner").hidden = navigator.onLine;
+  }
+  window.addEventListener("online", renderOnline);
+  window.addEventListener("offline", renderOnline);
+
+  // ---------- Service worker: offline + explicit updates ----------
+
+  let registration = null;
+  let userAcceptedUpdate = false;
+
+  function setOfflineStatus(text) {
+    $$("[data-offline-status]").forEach((el) => { el.textContent = text; });
+  }
+
+  function setVersion(text) {
+    $$("[data-version]").forEach((el) => { el.textContent = text; });
+  }
+
+  function askWorker(worker, message) {
+    return new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => reject(new Error("timeout")), 3000);
+      channel.port1.onmessage = (event) => {
+        clearTimeout(timer);
+        resolve(event.data);
+      };
+      worker.postMessage(message, [channel.port2]);
+    });
+  }
+
+  async function refreshWorkerStatus() {
+    if (!registration || !registration.active) {
+      setOfflineStatus("Not ready yet. Open the app online once.");
+      return;
+    }
+    try {
+      const info = await askWorker(registration.active, { type: "GET_VERSION" });
+      setVersion(info.version);
+      setOfflineStatus(info.ready ? "Ready" : "Not ready yet. Open the app online once.");
+    } catch {
+      setOfflineStatus("Not ready yet. Open the app online once.");
+    }
+  }
+
+  function showUpdate() {
+    $("#update-banner").hidden = false;
+  }
+
+  function watchForUpdates(reg) {
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdate();
+    reg.addEventListener("updatefound", () => {
+      const incoming = reg.installing;
+      if (!incoming) return;
+      incoming.addEventListener("statechange", () => {
+        if (incoming.state === "installed") {
+          // With an existing controller this is an update; otherwise it's the first install.
+          if (navigator.serviceWorker.controller) showUpdate();
+        }
+        if (incoming.state === "activated") refreshWorkerStatus();
+      });
+    });
+  }
+
+  async function setUpServiceWorker() {
+    if (!("serviceWorker" in navigator)) {
+      setOfflineStatus("Not supported in this browser");
+      return;
+    }
+    try {
+      registration = await navigator.serviceWorker.register("sw.js");
+      watchForUpdates(registration);
+      await navigator.serviceWorker.ready;
+      refreshWorkerStatus();
+    } catch {
+      setOfflineStatus("Unavailable");
+    }
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (userAcceptedUpdate) location.reload();
+      else refreshWorkerStatus();
+    });
+  }
+
+  $("#update-accept").addEventListener("click", () => {
+    const waiting = registration && registration.waiting;
+    if (!waiting) {
+      $("#update-banner").hidden = true;
+      return;
+    }
+    userAcceptedUpdate = true;
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  });
+
+  $("#update-dismiss").addEventListener("click", () => {
+    $("#update-banner").hidden = true;
+  });
+
+  $("#check-update").addEventListener("click", async () => {
+    if (!registration) {
+      toast("Offline support isn't available here.");
+      return;
+    }
+    if (!navigator.onLine) {
+      toast("Connect to the internet to check for updates.");
+      return;
+    }
+    try {
+      await registration.update();
+      if (registration.waiting || registration.installing) toast("Update found.");
+      else toast("You're up to date.");
+    } catch {
+      toast("Couldn't check right now.");
+    }
+  });
+
+  $("#persist-storage").addEventListener("click", async () => {
+    const note = $("#storage-note");
+    if (!navigator.storage || !navigator.storage.persist) {
+      note.textContent = "This browser decides on its own when to keep data. Export a backup to be safe.";
+      return;
+    }
+    const persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    note.textContent = persisted
+      ? "This browser will keep Pocket's data unless you clear it."
+      : "The browser didn't grant this yet. Installing the app usually helps. Keep exporting backups.";
+  });
+
+  // ---------- Settings ----------
+
+  $("#name-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = $("#app-name-input");
+    savePrefs({ ...prefs, appName: input.value });
+    input.blur();
+    toast("Name saved.");
+  });
+
+  $$('input[name="theme"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (radio.checked) savePrefs({ ...prefs, theme: radio.value });
+    });
+  });
+
+  // ---------- Backup ----------
+
+  function buildBackup() {
+    return {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      data: { preferences: prefs },
+    };
+  }
+
+  function parseBackup(text) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error("That file isn't valid JSON.");
+    }
+    if (!parsed || parsed.format !== BACKUP_FORMAT || typeof parsed.version !== "number") {
+      throw new Error("That file isn't a Pocket backup.");
+    }
+    if (parsed.version > BACKUP_VERSION) {
+      throw new Error("That backup is from a newer version. Update the app first.");
+    }
+    return sanitizePrefs(parsed.data && parsed.data.preferences);
+  }
+
+  $("#export-data").addEventListener("click", async () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const filename = `pocket-backup-${stamp}.json`;
+    const blob = new Blob([JSON.stringify(buildBackup(), null, 2)], { type: "application/json" });
+    const file = typeof File === "function" ? new File([blob], filename, { type: "application/json" }) : null;
+
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Pocket backup" });
+        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+        // Fall through to a download if sharing fails for another reason.
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Backup exported.");
+  });
+
+  $("#import-file").addEventListener("change", async (event) => {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      toast("That file is too large to be a Pocket backup.");
+      return;
+    }
+    try {
+      savePrefs(parseBackup(await file.text()));
+      toast("Backup imported.");
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+
+  $("#reset-data").addEventListener("click", () => {
+    if (!confirm("Reset Pocket on this device? Your settings will return to defaults.")) return;
+    try {
+      localStorage.removeItem(PREFS_KEY);
+    } catch {
+      // Ignore: defaults are applied below either way.
+    }
+    prefs = { ...DEFAULTS };
+    applyPrefs();
+    toast("Pocket was reset.");
+  });
+
+  // ---------- Toast ----------
+
+  let toastTimer = 0;
+  function toast(message) {
+    const el = $("#toast");
+    el.textContent = message;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  }
+
+  // ---------- Start ----------
+
+  $("[data-greeting]").textContent = greeting();
+  applyPrefs();
+  renderRoute();
+  renderInstall();
+  renderOnline();
+  setUpServiceWorker();
+})();

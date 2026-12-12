@@ -1,0 +1,57 @@
+# Pocket
+
+A mobile-first, offline-first personal web app (PWA), built and maintained by
+Claude Code. Plain HTML, CSS and JavaScript with **no build step**: the `app/`
+folder is the whole site.
+
+This is the starter shell: Home and Settings tabs, light/dark/system
+appearance, offline support with explicit updates, install guidance for iPhone
+and Android, and backup export/import. Features get added from here.
+
+## Use it on your phone
+
+1. Open the deployed URL in **Safari** (iPhone) or **Chrome** (Android).
+2. iPhone: **Share → Add to Home Screen**, keep **Open as Web App** on, tap
+   **Add**. Android: tap **Install app** on the Home tab, or use the browser
+   menu.
+3. Open the installed app online once. When **Settings → Offline access** says
+   **Ready**, it works without a connection.
+4. When a new version is published, a banner offers **Update**. Nothing changes
+   until you tap it.
+
+Data lives only on your device. Browsers (especially iOS) can clear website
+storage, so use **Settings → Export backup** now and then; **Keep my data**
+asks the browser to protect it.
+
+## Develop
+
+Node 22+.
+
+```sh
+npm ci
+npx playwright install chromium   # once, for browser tests
+npm start                         # http://127.0.0.1:4173
+npm run check                     # unit tests + browser tests (iPhone and Android emulation)
+```
+
+`npm run icons` regenerates the PNG icons from `app/icons/icon.svg`.
+
+## Deploy (Cloudflare Pages, free)
+
+Workers & Pages → Create → Pages → **Connect to Git** → select this repository:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | None |
+| Build command | *(leave empty)* |
+| Build output directory | `app` |
+| Production branch | `main` |
+
+Every merge to `main` then deploys automatically. `app/_headers` sets the
+security headers and keeps `sw.js` uncached. Optionally protect the site with
+Cloudflare Access (free tier) using an email allowlist.
+
+Any static host works (GitHub Pages, Netlify): serve the `app/` folder over
+HTTPS.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.

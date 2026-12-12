@@ -1,0 +1,49 @@
+# Pocket — maintained by Claude Code
+
+The owner asked Claude Code to build and run this app **on its own**. No other
+coding assistant works in this repository. Read `README.md` and
+`docs/ARCHITECTURE.md` before starting.
+
+## What this is
+
+A mobile-first, offline-first PWA in plain HTML, CSS and JavaScript. **There is
+no build step**: `app/` is exactly what gets deployed. Keep it that way unless
+the owner agrees to add one. No frameworks or runtime dependencies; dev
+dependencies only for testing.
+
+## Workflow
+
+- Branch from the latest `origin/main` for each task; one focused PR per task.
+- `main` is production (Cloudflare Pages deploys it), so never push to it
+  directly.
+- Before every push, run `npm run check` (unit + browser tests on iPhone and
+  Android emulation) and report the results. Rerun when the head or base
+  changes.
+- Every bug fix comes with a regression test, shown failing before the fix and
+  passing after. Report both.
+- Rerun an intermittent failure to confirm it, then fix the test or the race.
+  Never skip or weaken a test to get green.
+- Claude may merge its own routine PRs once CI passes on the current head.
+  Ask the owner first for anything that touches production settings, secrets,
+  billing, external services, or that could lose data on their devices.
+
+## Rules that keep installed copies healthy
+
+- **Release = bump the version.** Any change under `app/` needs `VERSION` in
+  `app/sw.js` and `version` in `package.json` bumped together (a unit test
+  enforces the match). Without it, installed phones never see the change.
+- Every file in `app/` (except `sw.js` and `_*` host files) must be listed in
+  `PRECACHE`. A unit test enforces this.
+- Updates wait for the person to tap **Update**. Never call `skipWaiting()`
+  without that message.
+- Use relative paths only, so the app works from any subpath.
+- Local data is the owner's: keep `pocket-preferences-v1` readable, migrate
+  rather than reset, and bump `BACKUP_VERSION` (keeping old imports working)
+  when the backup shape changes.
+- No inline scripts or styles beyond the one theme script. If you change that
+  script, update its `sha256-` hash in `app/_headers` (a unit test tells you the
+  value).
+- Design for a phone first: 44px touch targets, safe-area insets, 16px inputs
+  (stops iOS zoom), light and dark themes. Check both themes at iPhone size
+  when changing UI.
+- Record significant decisions in `docs/ARCHITECTURE.md`.
