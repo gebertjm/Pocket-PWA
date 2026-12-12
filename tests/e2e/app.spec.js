@@ -187,7 +187,11 @@ test("backup exports and imports settings", async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^pocket-backup-\d{4}-\d{2}-\d{2}\.json$/);
   const path = await download.path();
   const backup = JSON.parse(await readFile(path, "utf8"));
-  expect(backup).toMatchObject({ format: "pocket-backup", version: 1, data: { preferences: { appName: "Backed Up", theme: "dark" } } });
+  expect(backup).toMatchObject({
+    format: "pocket-backup",
+    version: 2,
+    data: { preferences: { appName: "Backed Up", theme: "dark" }, game: { levels: {}, sound: true, vibrate: true } },
+  });
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
@@ -197,6 +201,22 @@ test("backup exports and imports settings", async ({ page }) => {
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   await expect(page.locator(".top-bar__title")).toHaveText("Backed Up");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("version 1 backups still import and keep game progress", async ({ page }) => {
+  await page.goto("./#/settings");
+  await page.evaluate(() =>
+    localStorage.setItem("pocket-game-v1", JSON.stringify({ levels: { "1-1": { done: true, gem: true, best: 1 } } }))
+  );
+  await page.locator("#import-file").setInputFiles({
+    name: "old.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "pocket-backup", version: 1, data: { preferences: { appName: "Old", theme: "light" } } })),
+  });
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  await expect(page.locator(".top-bar__title")).toHaveText("Old");
+  const game = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-game-v1")));
+  expect(game.levels["1-1"]).toEqual({ done: true, gem: true, best: 1 });
 });
 
 test("rejects files that are not Pocket backups", async ({ page }) => {

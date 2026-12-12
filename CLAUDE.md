@@ -51,3 +51,15 @@ dependencies only for testing.
   (stops iOS zoom), light and dark themes. Check both themes at iPhone size
   when changing UI.
 - Record significant decisions in `docs/ARCHITECTURE.md`.
+
+## Game rules
+
+- `app/game/sim.js` stays pure and deterministic: no DOM, `Date`,
+  `performance.now()` or `Math.random()`. Randomness is fine in `render.js`.
+- Every level keeps a passing target replay and gem replay in
+  `tests/unit/solutions.js`. After changing physics or a level, re-solve it
+  (`scripts/solve.mjs`) rather than loosening the test.
+- Never lower a level's `target` below what a replay proves, and never remove a
+  level's gem (the second star would become impossible).
+- Saved progress is the owner's: keep `pocket-game-v1` readable and migrate it
+  if its shape changes.

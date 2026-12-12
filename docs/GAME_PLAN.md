@@ -1,7 +1,38 @@
 # Game plan: Stash & Dash (working title)
 
-Status: **planned, not started.** The owner asked for this plan on 2026-12-12
-and asked that building wait until they say go.
+Status: **built** (version 0.2.0, 22 levels). The owner asked for the plan on
+2026-12-12 and then asked for the game to be built. The owner's open decisions
+below were taken as the recommendations.
+
+## What changed while building
+
+- **Crates split in two.** A crate that falls when unsupported can't be a
+  mid-air step (it falls away under you). So **blocks** stay exactly where they
+  are placed, and **weights** fall, carry momentum and break cracked tiles.
+  Springs and lanterns stay put like blocks.
+- **No checkpoints.** Levels are short, and respawning into a world you already
+  rearranged can leave it unsolvable. Death restarts the level instantly, and a
+  Restart button is always on screen.
+- **Pocket buffer.** Like the jump buffer, a Pocket press up to 8 frames before
+  an object comes into reach still grabs it. This makes catching a falling
+  weight a matter of timing, not luck.
+- **Cracked tiles break both ways.** A fast weight going up smashes a cracked
+  ceiling (level 3-3), not only floors.
+- **Stars are kept per level across attempts:** the gem and the placement goal
+  don't have to happen in the same run.
+- **22 levels** (5, 5, 5, 4, 3) instead of about 24.
+- **Every level is proven solvable.** A search tool (`scripts/solve.mjs`) and
+  hand-written replays finish each level twice: once within its placement
+  goal and once with the gem. This caught two broken drafts: 3-5's switch sat
+  behind its own door (now the switch is in the chamber under the cracked
+  floor, so the weight is relayed twice), and 4-3's gem hung over a spike pit
+  with nothing to land on (it now floats above the stairs).
+- **Placing in mid-air under your feet is a real move.** It works as a step
+  you can jump off again, so expert routes can beat the placement goal (the
+  last level can be finished with one placement against a goal of three).
+  Goals stay generous on purpose and are never set below what a replay proves.
+- **Portrait works too.** The camera always shows at least 15 columns, so the
+  game is playable upright; a tip suggests turning sideways.
 
 This is a short-level puzzle platformer inside Pocket. You play with your
 thumbs, each level takes 30–90 seconds, and it works offline like the rest of

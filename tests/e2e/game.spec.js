@@ -1,0 +1,141 @@
+import { test, expect } from "@playwright/test";
+
+// A route through 1-1 that tolerates a frame or two of timing drift: walking
+// into walls absorbs it, and the mid-air placement has a wide window.
+const ROUTE_1_1 = "L40 P2 -2 R80 J14 JP2 J20 -10 RJ30 R120";
+const KEY = { L: "ArrowLeft", R: "ArrowRight", J: "Space", P: "KeyE" };
+const FRAME = 1000 / 60;
+
+async function playRoute(page, route) {
+  const held = new Set();
+  let frames = 0;
+  let t = 0;
+  for (const token of route.split(" ")) {
+    const [, keys, n] = token.match(/^([LRJP-]+)(\d+)$/);
+    const want = new Set([...keys].filter((k) => k !== "-"));
+    for (const k of [...held]) if (!want.has(k)) { await page.keyboard.up(KEY[k]); held.delete(k); }
+    for (const k of want) if (!held.has(k)) { await page.keyboard.down(KEY[k]); held.add(k); }
+    frames += Number(n);
+    const target = Math.round(frames * FRAME);
+    await page.clock.runFor(target - t);
+    t = target;
+  }
+  for (const k of held) await page.keyboard.up(KEY[k]);
+}
+
+const problems = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  const found = [];
+  problems.set(page, found);
+  page.on("pageerror", (error) => found.push(error.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
+  });
+});
+test.afterEach(async ({ page }) => {
+  expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
+});
+
+test("the Play tab lists every level with only the first unlocked", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("link", { name: "Play" }).click();
+  await expect(page.getByRole("heading", { name: "Stash & Dash" })).toBeVisible();
+  const levels = page.locator("[data-level]");
+  await expect(levels).toHaveCount(22);
+  await expect(page.locator("a[data-level]")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Level 1-1, First step, 0 of 3 stars/ })).toBeVisible();
+  await expect(page.locator("#star-total")).toHaveText("0 / 66");
+});
+
+test("a locked level's address goes back to the level list", async ({ page }) => {
+  await page.goto("./#/play/3-2");
+  await expect(page).toHaveURL(/#\/play$/);
+  await expect(page.locator("#game")).toBeHidden();
+});
+
+test("finishing a level earns stars, unlocks the next and is remembered", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("./#/play");
+  await page.getByRole("link", { name: /Level 1-1/ }).click();
+  await expect(page.locator("#game")).toBeVisible();
+  await expect(page.locator("#game-placements")).toHaveText("Placed 0 · goal 1");
+  await page.clock.runFor(100);
+
+  await playRoute(page, ROUTE_1_1);
+  await page.clock.runFor(1500);
+  await expect(page.locator("#win-dialog")).toBeVisible();
+  await expect(page.locator("#win-stars .stars")).toHaveAttribute("aria-label", "3 of 3 stars this run");
+  await expect(page.locator("#win-list")).toContainText("Found the gem");
+
+  await page.getByRole("button", { name: "Next level" }).click();
+  await expect(page).toHaveURL(/#\/play\/1-2$/);
+  await expect(page.locator("#game-level-name")).toHaveText("1-2 Mind the gap");
+
+  await page.locator("#game-pause").click();
+  await expect(page.locator("#pause-dialog")).toBeVisible();
+  await page.locator("#pause-dialog").getByRole("button", { name: "Levels" }).click();
+  await expect(page.locator("#game")).toBeHidden();
+  await expect(page.getByRole("link", { name: /Level 1-1, First step, 3 of 3 stars/ })).toBeVisible();
+  await expect(page.locator("a[data-level]")).toHaveCount(2);
+
+  await page.reload();
+  await page.clock.runFor(100);
+  await expect(page.locator("#star-total")).toHaveText("3 / 66");
+  await expect(page.locator("a[data-level]")).toHaveCount(2);
+});
+
+test("touch controls: hold a direction and press Pocket with a second finger", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("./#/play/1-1");
+  await page.clock.runFor(100);
+  const center = async (sel) => {
+    const box = await page.locator(sel).boundingBox();
+    return { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+  };
+  const touch = (type, id, at) =>
+    page.locator("#game-controls").dispatchEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, bubbles: true, ...at });
+
+  const left = await center('[data-action="left"]');
+  const pocket = await center('[data-action="pocket"]');
+  await touch("pointerdown", 1, left);
+  await expect(page.locator('[data-action="left"]')).toHaveClass(/is-down/);
+  await page.clock.runFor(800);
+  await touch("pointerdown", 2, pocket);
+  await page.clock.runFor(50);
+  await touch("pointerup", 2, pocket);
+  await touch("pointerup", 1, left);
+  await page.clock.runFor(50);
+  await expect(page.locator("#pocket-slot")).toHaveAttribute("aria-label", "Pocket: block");
+  await expect(page.locator('[data-action="left"]')).not.toHaveClass(/is-down/);
+});
+
+test("the back button leaves a level", async ({ page }) => {
+  await page.goto("./#/play");
+  await page.getByRole("link", { name: /Level 1-1/ }).click();
+  await expect(page.locator("#game")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#game")).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Stash & Dash" })).toBeVisible();
+});
+
+test("the game works offline", async ({ page, context }) => {
+  await page.goto("./");
+  await expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
+  await context.setOffline(true);
+  await page.goto("./#/play/1-1");
+  await page.reload();
+  await expect(page.locator("#game")).toBeVisible();
+  await expect(page.locator("#game-level-name")).toHaveText("1-1 First step");
+  await context.setOffline(false);
+});
+
+test("game sound and vibration settings are saved", async ({ page }) => {
+  await page.goto("./#/settings");
+  const sound = page.getByLabel("Sound");
+  await expect(sound).toBeChecked();
+  await sound.uncheck();
+  await page.reload();
+  await expect(page.getByLabel("Sound")).not.toBeChecked();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-game-v1")));
+  expect(stored.sound).toBe(false);
+});

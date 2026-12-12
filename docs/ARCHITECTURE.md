@@ -14,6 +14,32 @@
 | `tests/unit/` | Node test runner: precache list, versions, manifest, CSP hash, relative paths. |
 | `tests/e2e/` | Playwright on iPhone 15 and Pixel 7 emulation. |
 
+## Game: Stash & Dash
+
+Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
+
+| Path | Role |
+| --- | --- |
+| `app/game/sim.js` | Pure, deterministic simulation: integer sub-pixels, fixed 60 Hz steps, no DOM, clocks or randomness. |
+| `app/game/levels.js` | Level grids and placement goals. |
+| `app/game/render.js` | Canvas drawing and effects (effects may use randomness; they never touch the simulation). |
+| `app/game/input.js` | Touch buttons (multi-touch, sliding between directions) and keyboard → one input per step; presses shorter than a step are latched. |
+| `app/game/main.js` | Level select, game loop (fixed-step accumulator), pause, results, `#/play/<id>` routes. |
+| `app/game/audio.js`, `save.js` | Synthesized sound and vibration; progress in `localStorage["pocket-game-v1"]`. |
+
+- `app.js` is an ES module and imports the game. Routes: `#/play` lists levels,
+  `#/play/<id>` opens one, so the Android back button leaves a level.
+- Progress `{ levels: { id: { done, gem, best } }, sound, vibrate }` is always
+  passed through `sanitizeProgress`. Backups are version 2 and include it;
+  version 1 backups still import and leave progress alone. **Reset app** clears
+  it too.
+- **Every level has two replays** in `tests/unit/solutions.js`: one finishing
+  within the placement goal, one collecting the gem. Because the simulation is
+  deterministic, unit tests replay them; a change to physics or a level that
+  breaks either fails the tests. Replays come from `scripts/solve.mjs`, a
+  best-first search over inputs (dev tool, not shipped); collect them with
+  `scripts/collect-solutions.mjs`.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

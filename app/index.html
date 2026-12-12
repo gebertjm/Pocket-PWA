@@ -24,7 +24,7 @@
       document.documentElement.dataset.theme = t;
     } catch (e) {}
   </script>
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -79,6 +79,24 @@
       </div>
     </section>
 
+    <section class="view" data-view="play" aria-labelledby="play-title" hidden>
+      <h2 class="view__title" id="play-title">Stash &amp; Dash</h2>
+      <p class="view__lead">Pick up one piece of the level, carry it, and put it down somewhere better.</p>
+
+      <div class="card">
+        <h3 class="card__title">How to play</h3>
+        <ul class="feature-list">
+          <li><span class="dot" aria-hidden="true"></span><span><strong>Pocket</strong> grabs the glowing thing in front of you.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span><strong>Pocket</strong> again puts it down where the outline shows.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>In mid-air, it goes right under your feet.</span></li>
+        </ul>
+        <p class="card__text card__text--small">Stars: finish, find the gem, and place no more than the goal. <span class="star-total">★ <span id="star-total">0 / 0</span></span></p>
+      </div>
+
+      <div id="level-select"></div>
+      <p class="footnote rotate-tip">Turn your phone sideways for a wider view.</p>
+    </section>
+
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
       <h2 class="view__title" id="settings-title">Settings</h2>
 
@@ -101,6 +119,18 @@
       </fieldset>
 
       <div class="card">
+        <h3 class="card__title">Game</h3>
+        <label class="switch-row">
+          <span>Sound</span>
+          <input type="checkbox" class="switch" id="game-sound">
+        </label>
+        <label class="switch-row">
+          <span>Vibration <span class="card__text--inline">(Android)</span></span>
+          <input type="checkbox" class="switch" id="game-vibrate">
+        </label>
+      </div>
+
+      <div class="card">
         <h3 class="card__title">Offline access</h3>
         <p class="card__text"><span data-offline-status>Checking…</span></p>
         <div class="button-row">
@@ -112,7 +142,7 @@
 
       <div class="card">
         <h3 class="card__title">Your data</h3>
-        <p class="card__text">Browsers can clear website storage. Export a backup now and then.</p>
+        <p class="card__text">Settings and game progress. Browsers can clear website storage, so export a backup now and then.</p>
         <div class="button-row">
           <button type="button" class="button button--ghost" id="export-data">Export backup</button>
           <label class="button button--ghost" for="import-file">Import backup</label>
@@ -130,11 +160,66 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
       <span>Home</span>
     </a>
+    <a class="tab-bar__item" href="#/play" data-tab="play">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 0 10c-1.6 0-2.6-.8-3.4-1.8l-.6-.7h-2l-.6.7C9.6 16.2 8.6 17 7 17A5 5 0 0 1 7 7Zm0 3v1.2H5.8v1.6H7V14h1.6v-1.2h1.2v-1.6H8.6V10Zm9.5.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+      <span>Play</span>
+    </a>
     <a class="tab-bar__item" href="#/settings" data-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9.2a3 3 0 0 1 5.6 0H21v2h-3.2a3 3 0 0 1-5.6 0H3zm12 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM3 16h3.2a3 3 0 0 1 5.6 0H21v2h-9.2a3 3 0 0 1-5.6 0H3zm6 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></svg>
       <span>Settings</span>
     </a>
   </nav>
+
+  <div class="game" id="game" hidden>
+    <canvas class="game__canvas" id="game-canvas" aria-label="Game"></canvas>
+    <div class="game__hud">
+      <button type="button" class="hud-button" id="game-pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>
+      </button>
+      <button type="button" class="hud-button" id="game-restart" aria-label="Restart level">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.6 9.3l1.9-.6A5 5 0 1 0 12 7v3L7.5 6 12 2z"/></svg>
+      </button>
+      <div class="hud-title">
+        <span id="game-level-name"></span>
+        <span class="hud-sub" id="game-placements"></span>
+      </div>
+      <div class="pocket-slot" id="pocket-slot" role="img" aria-label="Pocket: empty"><canvas id="pocket-icon"></canvas></div>
+    </div>
+    <div class="game__controls" id="game-controls">
+      <div class="pad">
+        <button type="button" class="pad-button" data-action="left" tabindex="-1" aria-label="Left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7z"/></svg>
+        </button>
+        <button type="button" class="pad-button" data-action="right" tabindex="-1" aria-label="Right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7z"/></svg>
+        </button>
+      </div>
+      <div class="pad">
+        <button type="button" class="pad-button pad-button--pocket" data-action="pocket" tabindex="-1">Pocket</button>
+        <button type="button" class="pad-button pad-button--jump" data-action="jump" tabindex="-1">Jump</button>
+      </div>
+    </div>
+
+    <div class="game__dialog" id="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="dialog-card">
+        <h2 class="dialog-card__title" id="pause-title">Paused</h2>
+        <button type="button" class="button" id="pause-resume">Resume</button>
+        <button type="button" class="button button--ghost" id="pause-restart">Restart level</button>
+        <button type="button" class="button button--ghost" data-game-levels>Levels</button>
+      </div>
+    </div>
+
+    <div class="game__dialog" id="win-dialog" role="dialog" aria-modal="true" aria-labelledby="win-title" hidden>
+      <div class="dialog-card">
+        <h2 class="dialog-card__title" id="win-title">Level complete</h2>
+        <div class="win-stars" id="win-stars"></div>
+        <ul class="win-list" id="win-list"></ul>
+        <button type="button" class="button" id="win-next">Next level</button>
+        <button type="button" class="button button--ghost" id="win-replay">Play again</button>
+        <button type="button" class="button button--ghost" data-game-levels>Levels</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
