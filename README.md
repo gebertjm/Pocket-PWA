@@ -4,9 +4,12 @@ A mobile-first, offline-first personal web app (PWA), built and maintained by
 Claude Code. Plain HTML, CSS and JavaScript with **no build step**: the `app/`
 folder is the whole site.
 
-This is the starter shell: Home and Settings tabs, light/dark/system
-appearance, offline support with explicit updates, install guidance for iPhone
-and Android, and backup export/import. Features get added from here.
+- **Stash & Dash** (Play tab): a puzzle platformer where you pocket one piece
+  of the level and put it down somewhere better. 22 levels across five worlds,
+  touch controls, works offline. See [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
+- Light/dark/system appearance, offline support with explicit updates, install
+  guidance for iPhone and Android, and backup export/import (settings and game
+  progress).
 
 ## Use it on your phone
 
@@ -36,9 +39,16 @@ npm run check                     # unit tests + browser tests (iPhone and Andro
 
 `npm run icons` regenerates the PNG icons from `app/icons/icon.svg`.
 
-## Deploy (Cloudflare Pages, free)
+Game levels: after changing a level or the physics, find new replays with
+`node scripts/solve.mjs <level-id> [--gem] [--max-placements N]` (or
+`OUT=dir scripts/solve-all.sh <ids...>`), then
+`node scripts/collect-solutions.mjs dir`. The unit tests check every replay.
 
-Workers & Pages → Create → Pages → **Connect to Git** → select this repository:
+## Deploy (Cloudflare, free)
+
+The live copy is a Cloudflare **Worker with static assets**, connected to this
+repository, at https://pocket-pwa.jgebertmke.workers.dev. Cloudflare Pages works
+the same way: Workers & Pages → Create → Pages → **Connect to Git**:
 
 | Setting | Value |
 | --- | --- |

@@ -1,14 +1,15 @@
-"use strict";
+import { loadProgress, saveProgress, sanitizeProgress, clearProgress } from "./game/save.js";
+import "./game/main.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 1;
+  const BACKUP_VERSION = 2;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system" });
-  const ROUTES = ["home", "settings"];
+  const ROUTES = ["home", "play", "settings"];
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -62,7 +63,24 @@
     const nameInput = $("#app-name-input");
     if (document.activeElement !== nameInput) nameInput.value = prefs.appName;
     $$('input[name="theme"]').forEach((radio) => { radio.checked = radio.value === prefs.theme; });
+    const game = loadProgress();
+    $("#game-sound").checked = game.sound;
+    $("#game-vibrate").checked = game.vibrate;
   }
+
+  function gameChanged() {
+    window.dispatchEvent(new Event("pocket:progress"));
+    applyPrefs();
+  }
+
+  $("#game-sound").addEventListener("change", (event) => {
+    saveProgress({ ...loadProgress(), sound: event.target.checked });
+    gameChanged();
+  });
+  $("#game-vibrate").addEventListener("change", (event) => {
+    saveProgress({ ...loadProgress(), vibrate: event.target.checked });
+    gameChanged();
+  });
 
   darkQuery.addEventListener("change", () => {
     if (prefs.theme === "system") applyPrefs();
@@ -71,7 +89,7 @@
   // ---------- Routing ----------
 
   function currentRoute() {
-    const name = location.hash.replace(/^#\/?/, "");
+    const name = location.hash.replace(/^#\/?/, "").split("/")[0];
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -299,10 +317,11 @@
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs },
+      data: { preferences: prefs, game: loadProgress() },
     };
   }
 
+  // Version 1 backups hold preferences only; they leave game progress as is.
   function parseBackup(text) {
     let parsed;
     try {
@@ -316,7 +335,11 @@
     if (parsed.version > BACKUP_VERSION) {
       throw new Error("That backup is from a newer version. Update the app first.");
     }
-    return sanitizePrefs(parsed.data && parsed.data.preferences);
+    const data = parsed.data || {};
+    return {
+      preferences: sanitizePrefs(data.preferences),
+      game: parsed.version >= 2 && data.game ? sanitizeProgress(data.game) : null,
+    };
   }
 
   $("#export-data").addEventListener("click", async () => {
@@ -355,7 +378,10 @@
       return;
     }
     try {
-      savePrefs(parseBackup(await file.text()));
+      const backup = parseBackup(await file.text());
+      savePrefs(backup.preferences);
+      if (backup.game) saveProgress(backup.game);
+      gameChanged();
       toast("Backup imported.");
     } catch (error) {
       toast(error.message);
@@ -363,14 +389,15 @@
   });
 
   $("#reset-data").addEventListener("click", () => {
-    if (!confirm("Reset Pocket on this device? Your settings will return to defaults.")) return;
+    if (!confirm("Reset Pocket on this device? Your settings and game progress will be erased.")) return;
     try {
       localStorage.removeItem(PREFS_KEY);
     } catch {
       // Ignore: defaults are applied below either way.
     }
+    clearProgress();
     prefs = { ...DEFAULTS };
-    applyPrefs();
+    gameChanged();
     toast("Pocket was reset.");
   });
 

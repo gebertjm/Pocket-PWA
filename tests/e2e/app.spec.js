@@ -101,9 +101,9 @@ test("works offline after the first visit", async ({ page, context }) => {
   await context.setOffline(false);
 });
 
-test("updates wait for the person to accept them", async ({ page }) => {
-  // Serve a private copy of app/ so this test can publish a "new release" on disk.
-  const root = await mkdtemp(join(tmpdir(), "pocket-update-"));
+// Serve a private copy of app/ so a test can publish a "new release" on disk.
+async function withTempServer(run) {
+  const root = await mkdtemp(join(tmpdir(), "pocket-release-"));
   await cp(fileURLToPath(new URL("../../app/", import.meta.url)), root, { recursive: true });
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/serve.mjs", import.meta.url))], {
     env: { ...process.env, PORT: "0", POCKET_ROOT: root },
@@ -113,11 +113,29 @@ test("updates wait for the person to accept them", async ({ page }) => {
     const base = await new Promise((resolve) =>
       server.stdout.once("data", (chunk) => resolve(String(chunk).match(/http:\/\/\S+/)[0]))
     );
+    await run({ base, swPath: join(root, "sw.js") });
+  } finally {
+    server.kill();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test("reloading after the offline copy installs still loads the app", async ({ page }) => {
+  await page.goto("./");
+  await offlineReady(page);
+  await page.reload();
+  await expect(page.locator("#home-title")).toBeVisible();
+  await page.goto("./#/settings");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Settings", level: 2 })).toBeVisible();
+});
+
+test("updates wait for the person to accept them", async ({ page }) => {
+  await withTempServer(async ({ base, swPath }) => {
     await page.goto(base);
     await offlineReady(page);
     const before = await page.locator("#main [data-version]").first().textContent();
 
-    const swPath = join(root, "sw.js");
     const sw = await readFile(swPath, "utf8");
     await writeFile(swPath, sw.replace(/const VERSION = "[^"]+"/, 'const VERSION = "9.9.9"'));
 
@@ -133,10 +151,27 @@ test("updates wait for the person to accept them", async ({ page }) => {
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Update" }).click()]);
     await expect(page.locator("#main [data-version]").first()).toHaveText("9.9.9", { timeout: 15_000 });
     await expect(page.locator("#update-banner")).toBeHidden();
-  } finally {
-    server.kill();
-    await rm(root, { recursive: true, force: true });
-  }
+  });
+});
+
+test("phones stuck on broken 0.1.0 recover on their own", async ({ page }) => {
+  const broken = await readFile(new URL("./fixtures/sw-0.1.0.js", import.meta.url), "utf8");
+  await withTempServer(async ({ base, swPath }) => {
+    const fixed = await readFile(swPath, "utf8");
+    await writeFile(swPath, broken);
+    await page.goto(base);
+    await offlineReady(page);
+    await expect(page.reload()).rejects.toThrow(); // the 0.1.0 bug: later loads fail
+
+    await writeFile(swPath, fixed);
+    // A failed load still triggers the browser's update check; the fix then takes over.
+    await expect(async () => {
+      await page.goto(base).catch(() => {});
+      await expect(page.locator("#home-title")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.locator("#main [data-version]").first()).not.toHaveText("0.1.0", { timeout: 15_000 });
+    await expect(page.locator("#update-banner")).toBeHidden();
+  });
 });
 
 test("backup exports and imports settings", async ({ page }) => {
@@ -152,7 +187,11 @@ test("backup exports and imports settings", async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^pocket-backup-\d{4}-\d{2}-\d{2}\.json$/);
   const path = await download.path();
   const backup = JSON.parse(await readFile(path, "utf8"));
-  expect(backup).toMatchObject({ format: "pocket-backup", version: 1, data: { preferences: { appName: "Backed Up", theme: "dark" } } });
+  expect(backup).toMatchObject({
+    format: "pocket-backup",
+    version: 2,
+    data: { preferences: { appName: "Backed Up", theme: "dark" }, game: { levels: {}, sound: true, vibrate: true } },
+  });
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
@@ -162,6 +201,22 @@ test("backup exports and imports settings", async ({ page }) => {
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   await expect(page.locator(".top-bar__title")).toHaveText("Backed Up");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("version 1 backups still import and keep game progress", async ({ page }) => {
+  await page.goto("./#/settings");
+  await page.evaluate(() =>
+    localStorage.setItem("pocket-game-v1", JSON.stringify({ levels: { "1-1": { done: true, gem: true, best: 1 } } }))
+  );
+  await page.locator("#import-file").setInputFiles({
+    name: "old.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "pocket-backup", version: 1, data: { preferences: { appName: "Old", theme: "light" } } })),
+  });
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  await expect(page.locator(".top-bar__title")).toHaveText("Old");
+  const game = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-game-v1")));
+  expect(game.levels["1-1"]).toEqual({ done: true, gem: true, best: 1 });
 });
 
 test("rejects files that are not Pocket backups", async ({ page }) => {
