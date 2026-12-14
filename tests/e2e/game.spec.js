@@ -109,6 +109,55 @@ test("touch controls: hold a direction and press Pocket with a second finger", a
   await expect(page.locator('[data-action="left"]')).not.toHaveClass(/is-down/);
 });
 
+test("holding the controls never starts a text selection", async ({ page }) => {
+  // iOS treats a held thumb as a long press: it selects text, shows the
+  // magnifier and cancels the touch, freezing the controls. Chromium can't
+  // replay that gesture, so check each guard that stops it.
+  await page.clock.install();
+  await page.goto("./#/play");
+  // A selection left over from the level list is cleared on entering a level.
+  await page.evaluate(() => getSelection().selectAllChildren(document.querySelector("#level-select")));
+  await page.goto("./#/play/1-1");
+  await page.clock.runFor(100);
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+
+  const result = await page.evaluate(() => {
+    const press = (el) => {
+      const r = el.getBoundingClientRect();
+      const touch = new Touch({ identifier: 1, target: el, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 });
+      const event = new TouchEvent("touchstart", { cancelable: true, bubbles: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] });
+      return el.dispatchEvent(event) ? "allowed" : "claimed";
+    };
+    const selectstart = (el) => (el.dispatchEvent(new Event("selectstart", { cancelable: true, bubbles: true })) ? "allowed" : "blocked");
+    const css = (el) => {
+      const style = getComputedStyle(el);
+      return `${style.webkitUserSelect || style.userSelect} ${style.webkitTouchCallout ?? "none"}`;
+    };
+    const game = document.querySelector("#game");
+    return {
+      touch: {
+        jump: press(document.querySelector('[data-action="jump"]')),
+        left: press(document.querySelector('[data-action="left"] svg')),
+        controls: press(document.querySelector("#game-controls")),
+        canvas: press(document.querySelector("#game-canvas")),
+        // HUD buttons still need their tap to become a click.
+        pause: press(document.querySelector("#game-pause")),
+      },
+      selectstart: [selectstart(document.querySelector("#game-level-name")), selectstart(document.querySelector('[data-action="pocket"]'))],
+      css: [...game.querySelectorAll("*")].filter((el) => css(el) !== "none none").map((el) => el.id || el.className || el.tagName),
+    };
+  });
+  expect(result).toEqual({
+    touch: { jump: "claimed", left: "claimed", controls: "claimed", canvas: "claimed", pause: "allowed" },
+    selectstart: ["blocked", "blocked"],
+    css: [],
+  });
+
+  // The controls still work after a claimed touch.
+  await page.locator("#game-controls").dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, bubbles: true, ...(await page.locator('[data-action="right"]').boundingBox().then((b) => ({ clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 }))) });
+  await expect(page.locator('[data-action="right"]')).toHaveClass(/is-down/);
+});
+
 test("the back button leaves a level", async ({ page }) => {
   await page.goto("./#/play");
   await page.getByRole("link", { name: /Level 1-1/ }).click();

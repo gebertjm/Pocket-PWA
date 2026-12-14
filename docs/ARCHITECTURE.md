@@ -39,6 +39,14 @@ Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
   breaks either fails the tests. Replays come from `scripts/solve.mjs`, a
   best-first search over inputs (dev tool, not shipped); collect them with
   `scripts/collect-solutions.mjs`.
+- **Touches on the controls and canvas are claimed** (`touchstart`
+  `preventDefault`). Without it, iOS reads a thumb held on a direction as a
+  long press: it starts a text selection, shows the magnifier and cancels the
+  touch, so the controls stop responding (fixed in 0.2.1). Pointer events still
+  arrive. HUD and dialog buttons are not claimed, because on iOS a claimed
+  touch never becomes a click. The game screen also blocks `selectstart`, sets
+  `user-select`/`-webkit-touch-callout: none` on every element, and clears any
+  text selection when a level starts.
 
 ## Why no build step
 

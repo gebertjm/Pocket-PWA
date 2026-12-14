@@ -622,6 +622,11 @@ body.in-game {
   z-index: 30;
   background: var(--bg);
   touch-action: none;
+}
+
+/* iOS doesn't pass these down reliably, so set them on every element. */
+.game,
+.game * {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
