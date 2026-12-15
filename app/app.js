@@ -1,15 +1,19 @@
 import { loadProgress, saveProgress, sanitizeProgress, clearProgress } from "./game/save.js";
 import "./game/main.js";
+import { loadLattice, saveLattice, sanitizeLattice, clearLattice } from "./lattice/save.js";
+import "./lattice/main.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 2;
+  const BACKUP_VERSION = 3;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system" });
-  const ROUTES = ["home", "play", "settings"];
+  const ROUTES = ["home", "play", "lattice", "settings"];
+  // Views that live under another tab.
+  const TAB_OF = { lattice: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -97,7 +101,7 @@ import "./game/main.js";
     const route = currentRoute();
     $$("[data-view]").forEach((view) => { view.hidden = view.dataset.view !== route; });
     $$("[data-tab]").forEach((tab) => {
-      if (tab.dataset.tab === route) tab.setAttribute("aria-current", "page");
+      if (tab.dataset.tab === (TAB_OF[route] || route)) tab.setAttribute("aria-current", "page");
       else tab.removeAttribute("aria-current");
     });
     window.scrollTo(0, 0);
@@ -317,11 +321,12 @@ import "./game/main.js";
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice() },
     };
   }
 
-  // Version 1 backups hold preferences only; they leave game progress as is.
+  // Version 1 backups hold preferences only, and version 2 adds Stash & Dash;
+  // whatever an older backup lacks is left as it is on this device.
   function parseBackup(text) {
     let parsed;
     try {
@@ -339,6 +344,7 @@ import "./game/main.js";
     return {
       preferences: sanitizePrefs(data.preferences),
       game: parsed.version >= 2 && data.game ? sanitizeProgress(data.game) : null,
+      lattice: parsed.version >= 3 && data.lattice ? sanitizeLattice(data.lattice) : null,
     };
   }
 
@@ -381,6 +387,7 @@ import "./game/main.js";
       const backup = parseBackup(await file.text());
       savePrefs(backup.preferences);
       if (backup.game) saveProgress(backup.game);
+      if (backup.lattice) saveLattice(backup.lattice);
       gameChanged();
       toast("Backup imported.");
     } catch (error) {
@@ -396,6 +403,7 @@ import "./game/main.js";
       // Ignore: defaults are applied below either way.
     }
     clearProgress();
+    clearLattice();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");

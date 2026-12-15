@@ -189,8 +189,12 @@ test("backup exports and imports settings", async ({ page }) => {
   const backup = JSON.parse(await readFile(path, "utf8"));
   expect(backup).toMatchObject({
     format: "pocket-backup",
-    version: 2,
-    data: { preferences: { appName: "Backed Up", theme: "dark" }, game: { levels: {}, sound: true, vibrate: true } },
+    version: 3,
+    data: {
+      preferences: { appName: "Backed Up", theme: "dark" },
+      game: { levels: {}, sound: true, vibrate: true },
+      lattice: { levels: {} },
+    },
   });
 
   page.once("dialog", (dialog) => dialog.accept());
@@ -217,6 +221,31 @@ test("version 1 backups still import and keep game progress", async ({ page }) =
   await expect(page.locator(".top-bar__title")).toHaveText("Old");
   const game = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-game-v1")));
   expect(game.levels["1-1"]).toEqual({ done: true, gem: true, best: 1 });
+});
+
+test("backups carry Lattice progress, and version 2 backups leave it alone", async ({ page }) => {
+  await page.goto("./#/settings");
+  const lattice = { levels: { "1-1": { done: true, relic: true, best: 4 } } };
+  await page.locator("#import-file").setInputFiles({
+    name: "v3.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "pocket-backup", version: 3, data: { preferences: {}, lattice } })),
+  });
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-lattice-v1")))).toEqual(lattice);
+
+  await page.locator("#import-file").setInputFiles({
+    name: "v2.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "pocket-backup", version: 2, data: { preferences: {}, game: { levels: {} } } })),
+  });
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-lattice-v1")))).toEqual(lattice);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Reset app" }).click();
+  await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
+  expect(await page.evaluate(() => localStorage.getItem("pocket-lattice-v1"))).toBeNull();
 });
 
 test("rejects files that are not Pocket backups", async ({ page }) => {
