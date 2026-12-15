@@ -21,7 +21,7 @@ Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
 | Path | Role |
 | --- | --- |
 | `app/game/sim.js` | Pure, deterministic simulation: integer sub-pixels, fixed 60 Hz steps, no DOM, clocks or randomness. |
-| `app/game/levels.js` | Level grids and placement goals. |
+| `app/game/levels.js` | Level grids, placement goals and optional one-line hints. |
 | `app/game/render.js` | Canvas drawing and effects (effects may use randomness; they never touch the simulation). |
 | `app/game/input.js` | Touch buttons (multi-touch, sliding between directions) and keyboard → one input per step; presses shorter than a step are latched. |
 | `app/game/main.js` | Level select, game loop (fixed-step accumulator), pause, results, `#/play/<id>` routes. |
@@ -39,6 +39,14 @@ Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
   breaks either fails the tests. Replays come from `scripts/solve.mjs`, a
   best-first search over inputs (dev tool, not shipped); collect them with
   `scripts/collect-solutions.mjs`.
+- **Doors (0.3.0).** `s` opens `D` and closes `d`; `t` opens `T`. A door stays
+  open while any body (player, block, spring, weight, balloon) overlaps one of
+  its tiles, and because a door kind shares one state, a balloon jammed into a
+  ceiling `D` keeps every `D` open. Weights carried by belts can pulse a
+  switch, so levels keep doors well away from switches a belt runs across.
+- **Belts and balloons are part of the simulation** (`stepWeights`,
+  `stepBalloons`); the solver's state key includes the three door states.
+  Levels may be up to 20 rows tall; the camera scrolls vertically.
 - **Touches on the controls and canvas are claimed** (`touchstart`
   `preventDefault`). Without it, iOS reads a thumb held on a direction as a
   long press: it starts a text selection, shows the magnifier and cancels the

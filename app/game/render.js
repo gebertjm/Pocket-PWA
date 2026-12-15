@@ -1,5 +1,5 @@
 // Canvas drawing for Stash & Dash. Reads simulation state; never changes it.
-import { SUB, TILE, PHYS, lights, isLit, pocketTarget, placementCell } from "./sim.js";
+import { SUB, TILE, PHYS, BELTS, lights, isLit, pocketTarget, placementCell } from "./sim.js";
 
 const PX = 16; // game pixels per tile
 const MIN_ROWS = 11;
@@ -27,6 +27,10 @@ const PALETTES = {
     exitDark: "#1e6e54",
     spike: "#b3261e",
     door: "#7a6f8f",
+    teal: "#1f8a9c",
+    belt: "#e0a44a",
+    balloon: "#e5603b",
+    balloonDark: "#b8401f",
     ghost: "#9c8de0",
     ok: "#ffffff",
     bad: "#e5484d",
@@ -54,6 +58,10 @@ const PALETTES = {
     exitDark: "#2f8f6f",
     spike: "#ff8a80",
     door: "#8f86a6",
+    teal: "#4cc3d6",
+    belt: "#e8b25c",
+    balloon: "#ff8a65",
+    balloonDark: "#d4623f",
     ghost: "#b4a3ff",
     ok: "#ffffff",
     bad: "#ff6b6b",
@@ -239,10 +247,34 @@ export class Renderer {
     const x = tx * PX;
     const y = ty * PX;
     const above = ty > 0 ? s.grid[ty - 1][tx] : ".";
-    if (c === "#" || c === "=") {
+    const solidTile = (t) => t === "#" || t === "=" || t in BELTS;
+    if (c in BELTS) {
+      ctx.fillStyle = pal.wall;
+      ctx.fillRect(x - 0.25, y - 0.25, PX + 0.5, PX + 0.5);
+      ctx.fillStyle = pal.belt;
+      ctx.fillRect(x, y, PX, 5);
+      // Chevrons that slide the way the belt runs.
+      const dir = BELTS[c];
+      const shift = ((s.frame * PHYS.beltSpeed) / SUB) % 8;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, PX, 5);
+      ctx.clip();
+      ctx.strokeStyle = pal.wall;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = -1; i < 3; i++) {
+        const cx = x + i * 8 + (dir > 0 ? shift : 8 - shift);
+        ctx.moveTo(cx - 2 * dir, y + 0.5);
+        ctx.lineTo(cx + 1 * dir, y + 2.5);
+        ctx.lineTo(cx - 2 * dir, y + 4.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    } else if (c === "#" || c === "=") {
       ctx.fillStyle = pal.wall;
       ctx.fillRect(x - 0.25, y - 0.25, PX + 0.5, PX + 0.5); // overlap hides seams
-      if (above !== "#" && above !== "=") {
+      if (!solidTile(above)) {
         ctx.fillStyle = pal.wallTop;
         ctx.fillRect(x, y, PX, 3);
       }
@@ -269,17 +301,23 @@ export class Renderer {
         ctx.lineTo(x + 6 + i * 5, y + PX);
       }
       ctx.fill();
-    } else if (c === "s") {
-      const pressed = s.doorsOpen;
-      ctx.fillStyle = pal.block;
+    } else if (c === "s" || c === "t") {
+      const pressed = c === "s" ? !s.dOpen || s.doorsOpen : s.tOpen;
+      ctx.fillStyle = c === "s" ? pal.block : pal.teal;
       ctx.fillRect(x + 2, y + PX - (pressed ? 2 : 4), PX - 4, pressed ? 2 : 4);
-    } else if (c === "D") {
-      ctx.strokeStyle = pal.door;
-      ctx.fillStyle = pal.door;
-      if (s.doorsOpen) {
+    } else if (c === "D" || c === "T" || c === "d") {
+      const open = c === "D" ? s.doorsOpen : c === "T" ? s.tOpen : s.dOpen;
+      const color = c === "T" ? pal.teal : pal.door;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      if (open) {
         ctx.globalAlpha = 0.25;
         ctx.strokeRect(x + 0.5, y + 0.5, PX - 1, PX - 1);
         ctx.globalAlpha = 1;
+      } else if (c === "d") {
+        // Inverse doors: horizontal bars, closed while the s switch is down.
+        for (let i = 0; i < 4; i++) ctx.fillRect(x, y + 1 + i * 4, PX, 2);
+        ctx.fillRect(x + 7, y, 2, PX);
       } else {
         for (let i = 0; i < 4; i++) ctx.fillRect(x + 1 + i * 4, y, 2, PX);
         ctx.fillRect(x, y + 6, PX, 2);
@@ -352,6 +390,29 @@ export class Renderer {
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
+    } else if (o.kind === "balloon") {
+      ctx.strokeStyle = pal.weightDark;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + PX / 2, y + 12);
+      ctx.quadraticCurveTo(x + PX / 2 + 2, y + 14, x + PX / 2, y + PX);
+      ctx.stroke();
+      ctx.fillStyle = pal.balloon;
+      ctx.beginPath();
+      ctx.ellipse(x + PX / 2, y + 6.5, 6, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.balloonDark;
+      ctx.beginPath();
+      ctx.moveTo(x + PX / 2 - 1.5, y + 13.5);
+      ctx.lineTo(x + PX / 2 + 1.5, y + 13.5);
+      ctx.lineTo(x + PX / 2, y + 12);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.ellipse(x + PX / 2 - 2.5, y + 4, 1.5, 2.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (o.kind === "lantern") {
       ctx.fillStyle = pal.weightDark;
       ctx.fillRect(x + 6, y + 1, 4, 2);

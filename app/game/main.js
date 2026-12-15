@@ -19,6 +19,7 @@ const el = {
   canvas: $("#game-canvas"),
   controls: $("#game-controls"),
   name: $("#game-level-name"),
+  hint: $("#game-hint"),
   placements: $("#game-placements"),
   slot: $("#pocket-slot"),
   icon: $("#pocket-icon"),
@@ -38,6 +39,7 @@ let current = null; // { def, level, state }
 let mode = "off"; // off | playing | paused | won
 let raf = 0;
 let last = null;
+let hintTimer = 0;
 let acc = 0;
 let deadFrames = 0;
 let wonFrames = 0;
@@ -142,6 +144,7 @@ function start(id) {
   const def = LEVELS.find((l) => l.id === id);
   current = { def, level: parsed.get(id), state: null };
   el.name.textContent = `${def.id} ${def.name}`;
+  showHint(def.hint);
   el.pause.hidden = true;
   el.win.hidden = true;
   el.game.hidden = false;
@@ -151,7 +154,16 @@ function start(id) {
   resume();
 }
 
+// A level's hint shows for a few seconds when it starts.
+function showHint(text) {
+  clearTimeout(hintTimer);
+  el.hint.textContent = text || "";
+  el.hint.hidden = !text;
+  if (text) hintTimer = setTimeout(() => (el.hint.hidden = true), 6000);
+}
+
 function stop() {
+  showHint("");
   mode = "off";
   cancelAnimationFrame(raf);
   input.enabled = false;
