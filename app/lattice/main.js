@@ -66,6 +66,11 @@ const KIND_NAME = {
 let progress = loadLattice();
 let current = null; // { def, level, history, selected, view, nodes: Map }
 let tween = null;
+let lastSize = ""; // board size at the last fit
+const boardBox = () => {
+  const r = el.board.getBoundingClientRect();
+  return `${Math.round(r.width)}x${Math.round(r.height)}`;
+};
 
 // ---------- Level list ----------
 
@@ -288,6 +293,7 @@ function applyView() {
 
 // Show the whole board when it fits at a readable size, else zoom in on you.
 function fitView() {
+  lastSize = boardBox();
   const rect = el.board.getBoundingClientRect();
   const { w, h } = current.size;
   const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : w / h;
@@ -730,6 +736,14 @@ function onRoute() {
 // ---------- Wiring ----------
 
 if (el.root) {
+  // Claim touches on the board. iOS Safari ignores touch-action on SVG, so
+  // without this a drag becomes a page gesture and the pan is cancelled.
+  // Taps still work: they are read from pointer events, not clicks.
+  const claim = (e) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  el.board.addEventListener("touchstart", claim, { passive: false });
+  el.board.addEventListener("touchmove", claim, { passive: false });
   el.board.addEventListener("pointerdown", onPointerDown);
   el.board.addEventListener("pointermove", onPointerMove);
   el.board.addEventListener("pointerup", onPointerUp);
@@ -765,6 +779,8 @@ if (el.root) {
   });
   window.addEventListener("resize", () => {
     if (!current) return;
+    // iOS fires resize without a size change; refitting then would undo a pan.
+    if (boardBox() === lastSize) return;
     const tall = current.tall;
     if (pickTall(current.level) !== tall) buildBoard();
     else fitView();

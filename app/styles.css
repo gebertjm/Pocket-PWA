@@ -989,6 +989,17 @@ body.in-game {
   background: radial-gradient(ellipse at 50% 40%, #171b3a 0%, #0d0f1f 70%);
 }
 
+/* iOS doesn't honour touch-action on the SVG itself; set it on the screen too. */
+.lattice {
+  touch-action: none;
+}
+
+.lattice__sheet,
+.lattice__top,
+.lattice__stats {
+  touch-action: manipulation;
+}
+
 .lattice[hidden] {
   display: none;
 }
