@@ -80,6 +80,10 @@
     </section>
 
     <section class="view" data-view="play" aria-labelledby="play-title" hidden>
+      <nav class="game-switch" aria-label="Games">
+        <a class="game-switch__item" href="#/play" aria-current="page">Stash &amp; Dash</a>
+        <a class="game-switch__item" href="#/lattice">Lattice</a>
+      </nav>
       <h2 class="view__title" id="play-title">Stash &amp; Dash</h2>
       <p class="view__lead">Pick up one piece of the level, carry it, and put it down somewhere better.</p>
 
@@ -97,6 +101,28 @@
 
       <div id="level-select"></div>
       <p class="footnote rotate-tip">Turn your phone sideways for a wider view.</p>
+    </section>
+
+    <section class="view" data-view="lattice" aria-labelledby="lattice-title" hidden>
+      <nav class="game-switch" aria-label="Games">
+        <a class="game-switch__item" href="#/play">Stash &amp; Dash</a>
+        <a class="game-switch__item" href="#/lattice" aria-current="page">Lattice</a>
+      </nav>
+      <h2 class="view__title" id="lattice-title">Lattice</h2>
+      <p class="view__lead">Grow a path across a web of nodes. Build your seeker, then beat the Warden.</p>
+
+      <div class="card">
+        <h3 class="card__title">How to play</h3>
+        <ul class="feature-list">
+          <li><span class="dot" aria-hidden="true"></span><span>Tap a node to see it. Tap <strong>Go</strong> to step along a line; each step counts.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>Fights are certain: the preview shows exactly what you'll lose. You strike first.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>Spend shards to <strong>attune</strong> and <strong>upgrade</strong> stat nodes. Keys open locks.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>Runes in a socket grow beside attuned nodes of their kind. A link rune opens dashed paths.</span></li>
+        </ul>
+        <p class="card__text card__text--small">Stars: beat the Warden, take the relic, and finish within par. Stars add up over your runs: the relic is never on the shortest path. <span class="star-total">★ <span id="lattice-star-total">0 / 0</span></span></p>
+      </div>
+
+      <div id="lattice-select"></div>
     </section>
 
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
@@ -220,6 +246,39 @@
         <button type="button" class="button" id="win-next">Next level</button>
         <button type="button" class="button button--ghost" id="win-replay">Play again</button>
         <button type="button" class="button button--ghost" data-game-levels>Levels</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lattice" id="lattice" hidden>
+    <div class="lattice__top">
+      <button type="button" class="hud-button" id="lattice-back" aria-label="Levels">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7 1.4-1.4L10.8 12l5.6-5.6z"/></svg>
+      </button>
+      <div class="hud-title">
+        <span id="lattice-name"></span>
+        <span class="hud-sub" id="lattice-steps"></span>
+      </div>
+      <button type="button" class="hud-button" id="lattice-undo" aria-label="Undo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 10.5 9 16v-4h5a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12H9z"/></svg>
+      </button>
+      <button type="button" class="hud-button" id="lattice-restart" aria-label="Restart level">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.6 9.3l1.9-.6A5 5 0 1 0 12 7v3L7.5 6 12 2z"/></svg>
+      </button>
+    </div>
+    <ul class="lattice__stats" id="lattice-stats" aria-label="Your seeker"></ul>
+    <svg class="lattice__board" id="lattice-board" role="img" aria-label="Lattice board"></svg>
+    <p class="game__hint lattice__hint" id="lattice-hint" role="status" hidden></p>
+    <section class="lattice__sheet" id="lattice-sheet" aria-live="polite"></section>
+
+    <div class="game__dialog" id="lattice-win" role="dialog" aria-modal="true" aria-labelledby="lattice-win-title" hidden>
+      <div class="dialog-card">
+        <h2 class="dialog-card__title" id="lattice-win-title">Warden beaten</h2>
+        <div class="win-stars" id="lattice-win-stars"></div>
+        <ul class="win-list" id="lattice-win-list"></ul>
+        <button type="button" class="button" id="lattice-next">Next level</button>
+        <button type="button" class="button button--ghost" id="lattice-replay">Play again</button>
+        <button type="button" class="button button--ghost" id="lattice-levels">Levels</button>
       </div>
     </div>
   </div>

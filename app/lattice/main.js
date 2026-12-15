@@ -1,0 +1,779 @@
+// Lattice: level list, the board (SVG), node sheet, undo and results.
+import { LEVELS, CHAPTERS } from "./levels.js";
+import {
+  parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
+  fightPreview, tierCost, STAT_KINDS,
+} from "./sim.js";
+import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars } from "./save.js";
+import { loadProgress } from "../game/save.js";
+import { unlockAudio, play, buzz } from "../game/audio.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+// Spacing between eras (along) and between rows (across). On a tall screen
+// the board turns so the eras run top to bottom.
+const ALONG = 130;
+const ACROSS = 104;
+const ALONG_TALL = 124;
+const ACROSS_TALL = 96;
+const PAD = 70;
+const TOP = 54; // room for the era banners
+const NODE_R = 30;
+
+const $ = (sel) => document.querySelector(sel);
+const parsed = new Map(LEVELS.map((l) => [l.id, parseLevel(l)]));
+
+const el = {
+  root: $("#lattice"),
+  board: $("#lattice-board"),
+  name: $("#lattice-name"),
+  steps: $("#lattice-steps"),
+  stats: $("#lattice-stats"),
+  sheet: $("#lattice-sheet"),
+  hint: $("#lattice-hint"),
+  win: $("#lattice-win"),
+  winStars: $("#lattice-win-stars"),
+  winList: $("#lattice-win-list"),
+  winNext: $("#lattice-next"),
+  select: $("#lattice-select"),
+  total: $("#lattice-star-total"),
+};
+
+// 24-unit icons, drawn centred on each node.
+const ICONS = {
+  start: "M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  atk: "M19.5 2.5H22v2.5L11.4 15.6l1.4 1.4-1.4 1.4-2-2-3.3 3.3a1.5 1.5 0 0 1-2.2-2.2L7.2 14.2l-2-2 1.4-1.4 1.4 1.4z",
+  def: "M12 2 20 5v6c0 5.2-3.4 9.4-8 11-4.6-1.6-8-5.8-8-11V5z",
+  hp: "M12 21s-8.5-5.3-8.5-11.2A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.5 2.8C20.5 15.7 12 21 12 21z",
+  cache: "M12 2 20 10 12 22 4 10z",
+  foe: "M3 4l4.5 3.5L12 3l4.5 4.5L21 4l-1.8 10.5C17.8 18.4 15 21 12 21s-5.8-2.6-7.2-6.5zm6 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
+  warden: "M2.5 18.5 4.5 6.5l4.7 5L12 4l2.8 7.5 4.7-5 2 12zM4 20h16v2H4z",
+  rest: "M12 2c1.2 4 6.5 6.2 6.5 12A6.5 6.5 0 0 1 5.5 14c0-3 1.7-5 3-6.8.2 2.8 1.2 4 2.4 4.5C10.6 8.5 11 5 12 2z",
+  key: "M15 3a6 6 0 1 1-4.7 9.7L4 19v3H1v-3.4l7.4-7.4A6 6 0 0 1 15 3zm1.5 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  lock: "M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z",
+  rune: "M12 2 21 7v10l-9 5-9-5V7zm0 5-4 5 4 5 4-5z",
+  socket: "M12 2 21 7v10l-9 5-9-5V7zm0 3.2L5.8 8.6v6.8L12 18.8l6.2-3.4V8.6z",
+  relic: "M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z",
+  empty: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
+  shard: "M12 2 20 10 12 22 4 10z",
+};
+const STAT_NAME = { atk: "Might", def: "Guard", hp: "Vigor" };
+const RUNE_NAME = { might: "Might rune", guard: "Guard rune", vigor: "Vigor rune", link: "Link rune" };
+const KIND_NAME = {
+  start: "Start", atk: "Might node", def: "Guard node", hp: "Vigor node", cache: "Shard cache",
+  rest: "Spring", key: "Key", lock: "Lock", rune: "Rune", socket: "Socket", relic: "Relic", empty: "Junction",
+};
+
+let progress = loadLattice();
+let current = null; // { def, level, history, selected, view, nodes: Map }
+let tween = null;
+
+// ---------- Level list ----------
+
+function starIcons(n, label) {
+  const wrap = document.createElement("span");
+  wrap.className = "stars";
+  wrap.setAttribute("aria-label", label ?? `${n} of 3 stars`);
+  for (let i = 0; i < 3; i++) {
+    const star = document.createElement("span");
+    star.className = i < n ? "star is-on" : "star";
+    star.setAttribute("aria-hidden", "true");
+    star.textContent = "★";
+    wrap.append(star);
+  }
+  return wrap;
+}
+
+function renderSelect() {
+  if (!el.select) return;
+  el.select.replaceChildren();
+  let total = 0;
+  for (const ch of CHAPTERS) {
+    const card = document.createElement("section");
+    card.className = "card world";
+    const h = document.createElement("h3");
+    h.className = "card__title";
+    h.textContent = `Chapter ${ch.id} · ${ch.name}`;
+    const grid = document.createElement("div");
+    grid.className = "level-grid";
+    for (const level of LEVELS.filter((l) => l.id.startsWith(`${ch.id}-`))) {
+      const stars = latticeStars(progress, level);
+      total += stars;
+      const open = isLatticeUnlocked(progress, level.id);
+      const item = document.createElement(open ? "a" : "span");
+      item.className = open ? "level" : "level is-locked";
+      item.dataset.lattice = level.id;
+      const num = document.createElement("span");
+      num.className = "level__num";
+      num.textContent = level.id;
+      const name = document.createElement("span");
+      name.className = "level__name";
+      name.textContent = open ? level.name : "Locked";
+      item.append(num, name);
+      if (open) {
+        item.href = `#/lattice/${level.id}`;
+        item.setAttribute("aria-label", `Lattice ${level.id}, ${level.name}, ${stars} of 3 stars`);
+        item.append(starIcons(stars));
+      } else {
+        item.setAttribute("aria-label", `Lattice ${level.id}, locked`);
+      }
+      grid.append(item);
+    }
+    card.append(h, grid);
+    el.select.append(card);
+  }
+  if (el.total) el.total.textContent = `${total} / ${LEVELS.length * 3}`;
+}
+
+// ---------- Board ----------
+
+const make = (tag, attrs = {}, parent = null) => {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (parent) parent.append(node);
+  return node;
+};
+// Board position of era column `c` and row `r`.
+function place(c, r) {
+  return current.tall
+    ? { x: PAD + r * ACROSS_TALL, y: PAD + TOP + c * ALONG_TALL }
+    : { x: PAD + c * ALONG, y: PAD + TOP + r * ACROSS };
+}
+const pos = (n) => place(n.at[0], n.at[1]);
+
+// Lay the board out whichever way shows it larger on this screen.
+function pickTall(level) {
+  const rect = el.board.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
+  const was = current.tall;
+  const fit = (tall) => {
+    current.tall = tall;
+    const { w, h } = boardSize(level);
+    return Math.min(rect.width / w, rect.height / h);
+  };
+  const tall = fit(true) > fit(false) * 1.05;
+  current.tall = was;
+  return tall;
+}
+
+function boardSize(level) {
+  const nodes = Object.values(level.nodes);
+  const cols = Math.max(...nodes.map((n) => n.at[0])) + 1;
+  const rows = Math.max(...nodes.map((n) => n.at[1])) + 1;
+  const far = place(cols - 1, rows - 1);
+  return { cols, w: far.x + PAD, h: far.y + PAD };
+}
+
+function iconPath(parent, kind, cls = "ln__icon") {
+  return make("path", { d: ICONS[kind] || ICONS.empty, class: cls, transform: "translate(-12 -12)", "fill-rule": "evenodd" }, parent);
+}
+
+function nodeLabel(level, s, n) {
+  if (n.kind === "foe" || n.kind === "warden") return s.marks[n.id] === "down" ? "" : n.name;
+  if (STAT_KINDS.includes(n.kind)) {
+    const cost = tierCost(s, n);
+    const tier = s.marks[n.id] || 0;
+    return cost === null ? "Max" : `+${n.gain[tier]} · ${cost}◆`;
+  }
+  if (n.kind === "cache") return s.marks[n.id] ? "" : `+${n.shards}◆`;
+  if (n.kind === "rune") return s.marks[n.id] ? "" : RUNE_NAME[n.rune].replace(" rune", "");
+  if (n.kind === "socket") return s.marks[n.id] ? RUNE_NAME[s.marks[n.id]].replace(" rune", "") : "Socket";
+  if (n.kind === "key") return s.marks[n.id] ? "" : "Key";
+  if (n.kind === "lock") return s.marks[n.id] ? "Open" : "Lock";
+  if (n.kind === "rest") return s.marks[n.id] ? "Used" : "Spring";
+  if (n.kind === "relic") return s.marks[n.id] ? "" : "Relic";
+  return "";
+}
+
+function buildBoard() {
+  const { level } = current;
+  const svg = el.board;
+  svg.replaceChildren();
+  current.tall = pickTall(level);
+  const size = boardSize(level);
+  current.size = size;
+  // Era banners: columns split evenly between the level's eras.
+  const eras = level.eras || [];
+  const bands = make("g", { class: "lb-bands" }, svg);
+  const edge = (c) => (current.tall ? place(c, 0).y : place(c, 0).x);
+  const span = current.tall ? size.h : size.w;
+  eras.forEach((name, i) => {
+    const c0 = Math.round((i * size.cols) / eras.length);
+    const c1 = Math.round(((i + 1) * size.cols) / eras.length);
+    const a0 = i === 0 ? 0 : edge(c0 - 0.5);
+    const a1 = i === eras.length - 1 ? span : edge(c1 - 0.5);
+    const cls = `lb-band lb-band--${i % 2}`;
+    if (current.tall) {
+      make("rect", { x: 0, y: a0, width: size.w, height: a1 - a0, class: cls }, bands);
+      const t = make("text", { x: size.w / 2, y: i === 0 ? 34 : a0 + 17, class: "lb-era", "text-anchor": "middle" }, bands);
+      t.textContent = name.toUpperCase();
+    } else {
+      make("rect", { x: a0, y: 0, width: a1 - a0, height: size.h, class: cls }, bands);
+      const t = make("text", { x: (a0 + a1) / 2, y: 34, class: "lb-era", "text-anchor": "middle" }, bands);
+      t.textContent = name.toUpperCase();
+    }
+  });
+  const edges = make("g", { class: "lb-edges" }, svg);
+  current.edgeEls = [];
+  for (const [a, b] of level.edges) {
+    const pa = pos(level.nodes[a]);
+    const pb = pos(level.nodes[b]);
+    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: "le" }, edges);
+    current.edgeEls.push({ a, b, line, link: false });
+  }
+  for (const [a, b] of level.links) {
+    const pa = pos(level.nodes[a]);
+    const pb = pos(level.nodes[b]);
+    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: "le le--link" }, edges);
+    current.edgeEls.push({ a, b, line, link: true });
+  }
+  const nodesG = make("g", { class: "lb-nodes" }, svg);
+  current.nodeEls = new Map();
+  for (const n of Object.values(level.nodes)) {
+    const p = pos(n);
+    const g = make("g", { class: `ln ln--${n.kind}`, transform: `translate(${p.x} ${p.y})`, "data-id": n.id }, nodesG);
+    make("circle", { r: NODE_R + 22, class: "ln__hit" }, g);
+    make("circle", { r: NODE_R + 7, class: "ln__halo" }, g);
+    make("circle", { r: NODE_R, class: "ln__ring" }, g);
+    iconPath(g, n.kind === "rune" ? "rune" : n.kind);
+    const pips = make("g", { class: "ln__pips" }, g);
+    if (STAT_KINDS.includes(n.kind)) {
+      n.cost.forEach((_, i) => {
+        const angle = (-90 + (i - (n.cost.length - 1) / 2) * 26) * (Math.PI / 180);
+        make("circle", { r: 4.5, cx: Math.cos(angle) * (NODE_R + 1), cy: Math.sin(angle) * (NODE_R + 1), class: "ln__pip", "data-tier": i + 1 }, pips);
+      });
+    }
+    const label = make("text", { y: NODE_R + 21, class: "ln__label", "text-anchor": "middle" }, g);
+    current.nodeEls.set(n.id, { g, label });
+  }
+  const seeker = make("g", { class: "seeker" }, svg);
+  make("circle", { r: 15, class: "seeker__glow" }, seeker);
+  make("circle", { r: 9, class: "seeker__core" }, seeker);
+  current.seeker = seeker;
+  current.fx = make("g", { class: "lb-fx" }, svg);
+  placeSeeker(pos(level.nodes[state().at]));
+  fitView();
+}
+
+function placeSeeker(p) {
+  current.seekerAt = p;
+  current.seeker.setAttribute("transform", `translate(${p.x} ${p.y - NODE_R - 4})`);
+}
+
+function moveSeekerTo(p) {
+  const from = current.seekerAt;
+  const t0 = performance.now();
+  cancelAnimationFrame(tween);
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / 220);
+    const e = k * (2 - k);
+    placeSeeker({ x: from.x + (p.x - from.x) * e, y: from.y + (p.y - from.y) * e });
+    if (k < 1) tween = requestAnimationFrame(tick);
+  };
+  tween = requestAnimationFrame(tick);
+}
+
+function floatText(id, text, cls) {
+  const p = pos(current.level.nodes[id]);
+  const t = make("text", { x: p.x, y: p.y - NODE_R - 14, class: `lfx ${cls}`, "text-anchor": "middle" }, current.fx);
+  t.textContent = text;
+  setTimeout(() => t.remove(), 1100);
+}
+
+// ---------- View: pan and zoom ----------
+
+function applyView() {
+  const v = current.view;
+  el.board.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+}
+
+// Show the whole board when it fits at a readable size, else zoom in on you.
+function fitView() {
+  const rect = el.board.getBoundingClientRect();
+  const { w, h } = current.size;
+  const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : w / h;
+  const readable = Math.max(PAD * 2 + 4 * ACROSS_TALL, rect.width * 1.45);
+  const vw = Math.min(Math.max(w, h * aspect), readable);
+  current.view = { x: 0, y: 0, w: vw, h: vw / aspect };
+  current.maxW = Math.max(w, h * aspect) * 1.05;
+  centreOn(pos(current.level.nodes[state().at]), true);
+  frameAround(state().at);
+}
+
+function clampView() {
+  const v = current.view;
+  const { w, h } = current.size;
+  v.x = v.w >= w ? (w - v.w) / 2 : Math.max(0, Math.min(w - v.w, v.x));
+  v.y = v.h >= h ? (h - v.h) / 2 : Math.max(0, Math.min(h - v.h, v.y));
+}
+
+function centreOn(p, force = false) {
+  const v = current.view;
+  const margin = Math.min(v.w, v.h) * 0.22;
+  const inside = p.x > v.x + margin && p.x < v.x + v.w - margin && p.y > v.y + margin && p.y < v.y + v.h - margin;
+  if (inside && !force) return;
+  v.x = p.x - v.w / 2;
+  v.y = p.y - v.h / 2;
+  clampView();
+  applyView();
+}
+
+// Scroll just enough to show where you are and every node next to you.
+function frameAround(id) {
+  const v = current.view;
+  const pts = [id, ...neighbours(current.level, state(), id)].map((n) => pos(current.level.nodes[n]));
+  const m = NODE_R + 34;
+  const x0 = Math.min(...pts.map((p) => p.x)) - m;
+  const x1 = Math.max(...pts.map((p) => p.x)) + m;
+  const y0 = Math.min(...pts.map((p) => p.y)) - m;
+  const y1 = Math.max(...pts.map((p) => p.y)) + m;
+  if (x1 - x0 > v.w || y1 - y0 > v.h) {
+    centreOn(pos(current.level.nodes[id]), true);
+    return;
+  }
+  if (x0 < v.x) v.x = x0;
+  else if (x1 > v.x + v.w) v.x = x1 - v.w;
+  if (y0 < v.y) v.y = y0;
+  else if (y1 > v.y + v.h) v.y = y1 - v.h;
+  clampView();
+  applyView();
+}
+
+function zoomAt(factor, cx, cy) {
+  const v = current.view;
+  const nw = Math.max(ALONG * 2.4, Math.min(current.maxW, v.w / factor));
+  const k = nw / v.w;
+  const px = v.x + cx * v.w;
+  const py = v.y + cy * v.h;
+  v.w = nw;
+  v.h *= k;
+  v.x = px - cx * v.w;
+  v.y = py - cy * v.h;
+  clampView();
+  applyView();
+}
+
+const pointers = new Map();
+let gesture = null;
+
+function onPointerDown(e) {
+  unlockAudio();
+  el.board.setPointerCapture?.(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    gesture = { kind: "pan", moved: 0, start: { x: e.clientX, y: e.clientY }, target: e.target, view: { ...current.view } };
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    gesture = { kind: "pinch", dist: Math.hypot(a.x - b.x, a.y - b.y), moved: 99 };
+  }
+}
+
+function onPointerMove(e) {
+  if (!pointers.has(e.pointerId) || !gesture) return;
+  const rect = el.board.getBoundingClientRect();
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (gesture.kind === "pan" && pointers.size === 1) {
+    const dx = e.clientX - gesture.start.x;
+    const dy = e.clientY - gesture.start.y;
+    gesture.moved = Math.max(gesture.moved, Math.hypot(dx, dy));
+    if (gesture.moved < 8) return;
+    const k = current.view.w / rect.width;
+    current.view.x = gesture.view.x - dx * k;
+    current.view.y = gesture.view.y - dy * k;
+    clampView();
+    applyView();
+  } else if (gesture.kind === "pinch" && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (gesture.dist > 0) {
+      const cx = ((a.x + b.x) / 2 - rect.left) / rect.width;
+      const cy = ((a.y + b.y) / 2 - rect.top) / rect.height;
+      zoomAt(dist / gesture.dist, cx, cy);
+    }
+    gesture.dist = dist;
+  }
+}
+
+function onPointerUp(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (gesture?.kind === "pan" && gesture.moved < 8 && pointers.size === 0) {
+    const hit = gesture.target?.closest?.("[data-id]");
+    if (hit) tapNode(hit.dataset.id);
+  }
+  if (pointers.size === 0) gesture = null;
+}
+
+// ---------- Playing ----------
+
+const state = () => current.history[current.history.length - 1];
+const settings = () => loadProgress();
+
+function feedback(events) {
+  const prefs = settings();
+  if (prefs.sound) play(events);
+  if (prefs.vibrate) buzz(events);
+}
+
+function tapNode(id) {
+  const s = state();
+  if (s.won) return;
+  const near = neighbours(current.level, s, s.at).includes(id);
+  // A second tap on a reachable node steps there.
+  if (current.selected === id && near && !moveBlocker(current.level, s, id)) {
+    act({ type: "move", to: id });
+    return;
+  }
+  current.selected = id;
+  render();
+}
+
+function act(action) {
+  const before = state();
+  let after;
+  try {
+    after = apply(current.level, before, action);
+  } catch {
+    feedback(["denied"]);
+    return;
+  }
+  current.history.push(after);
+  if (action.type === "move") {
+    const n = current.level.nodes[action.to];
+    moveSeekerTo(pos(n));
+    const lost = before.hp - after.hp;
+    const gained = after.shards - before.shards;
+    if (lost > 0) floatText(n.id, `−${lost}`, "lfx--hurt");
+    else if (gained > 0) floatText(n.id, `+${gained}◆`, "lfx--gain");
+    if (after.keys > before.keys) floatText(n.id, "+Key", "lfx--gain");
+    if (after.relic && !before.relic) floatText(n.id, "Relic!", "lfx--gain");
+    feedback([n.kind === "foe" || n.kind === "warden" ? "thud" : after.relic && !before.relic ? "gem" : "land"]);
+    current.selected = after.at;
+    frameAround(after.at);
+  } else {
+    const word = { rest: "Rested", place: "Placed", upgrade: "Upgraded" }[action.type] || "Attuned";
+    floatText(before.at, word, "lfx--gain");
+    frameAround(after.at);
+    feedback([action.type === "rest" ? "pocket" : "place"]);
+  }
+  render();
+  if (after.won) setTimeout(showWin, 650);
+}
+
+function undo() {
+  if (!current || current.history.length < 2) return;
+  current.history.pop();
+  el.win.hidden = true;
+  current.selected = state().at;
+  cancelAnimationFrame(tween);
+  placeSeeker(pos(current.level.nodes[state().at]));
+  frameAround(state().at);
+  render();
+}
+
+function restartLevel() {
+  if (!current) return;
+  current.history = [createState(current.level)];
+  current.selected = state().at;
+  el.win.hidden = true;
+  cancelAnimationFrame(tween);
+  placeSeeker(pos(current.level.nodes[state().at]));
+  centreOn(current.seekerAt, true);
+  frameAround(state().at);
+  render();
+}
+
+function statItem(kind, value, label, extra = "") {
+  const li = document.createElement("li");
+  li.className = `lstat lstat--${kind}${extra}`;
+  li.setAttribute("aria-label", label);
+  const svg = make("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+  make("path", { d: ICONS[kind], "fill-rule": "evenodd" }, svg);
+  const v = document.createElement("span");
+  v.textContent = value;
+  li.append(svg, v);
+  return li;
+}
+
+function renderStats(s) {
+  const items = [
+    statItem("hp", `${s.hp}/${s.maxHp}`, `HP ${s.hp} of ${s.maxHp}`, s.hp * 3 <= s.maxHp ? " is-low" : ""),
+    statItem("atk", s.atk, `Might ${s.atk}`),
+    statItem("def", s.def, `Guard ${s.def}`),
+    statItem("shard", s.shards, `${s.shards} shards`),
+  ];
+  if (s.keys || Object.values(current.level.nodes).some((n) => n.kind === "key" || n.kind === "lock")) {
+    items.push(statItem("key", s.keys, `${s.keys} keys`));
+  }
+  for (const [rune, count] of Object.entries(s.runes)) {
+    if (count > 0) items.push(statItem("rune", count > 1 ? `${RUNE_NAME[rune].split(" ")[0]} ×${count}` : RUNE_NAME[rune].split(" ")[0], `${RUNE_NAME[rune]} ×${count}`));
+  }
+  el.stats.replaceChildren(...items);
+}
+
+function nodeTitle(n) {
+  if (n.kind === "foe" || n.kind === "warden") return n.name;
+  if (n.kind === "rune") return RUNE_NAME[n.rune];
+  return KIND_NAME[n.kind];
+}
+
+function describe(level, s, n) {
+  const mark = s.marks[n.id];
+  switch (n.kind) {
+    case "start": return "Where you began. Tap a glowing node beside you to look at it.";
+    case "atk": case "def": case "hp": {
+      const tier = mark || 0;
+      const what = STAT_NAME[n.kind];
+      const tiers = n.gain.map((g, i) => `+${g} for ${n.cost[i]}◆`).join(", then ");
+      return tier ? `Attuned (tier ${tier} of ${n.gain.length}). ${what}: ${tiers}.` : `${what}: ${tiers}.`;
+    }
+    case "cache": return mark ? "Emptied." : `Holds ${n.shards} shards.`;
+    case "foe": case "warden": {
+      if (mark === "down") return "Beaten.";
+      const stats = `HP ${n.hp} · Might ${n.atk || 0} · Guard ${n.def || 0}`;
+      const loot = n.kind === "warden" ? "Beat it to finish." : n.loot ? `Drops ${n.loot}◆.` : "Drops nothing.";
+      return `${stats}. ${loot}`;
+    }
+    case "rest": return mark ? "Already used." : "Refills your HP, once.";
+    case "key": return mark ? "Taken." : "Opens one lock.";
+    case "lock": return mark ? "Open." : "Needs a key to enter.";
+    case "rune": return mark ? "Taken." : `Carry it to a socket.`;
+    case "socket": {
+      if (mark) return `Holds a ${RUNE_NAME[mark].toLowerCase()}.`;
+      const opens = level.links.some(([sock]) => sock === n.id);
+      return opens ? "Holds one rune. A link rune here opens its dashed path." : "Holds one rune.";
+    }
+    case "relic": return mark ? "Taken." : "Take it for the second star.";
+    default: return "A junction.";
+  }
+}
+
+function button(text, onClick, { primary = true, disabled = false } = {}) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = primary ? "button" : "button button--ghost";
+  b.textContent = text;
+  b.disabled = disabled;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function renderSheet(s) {
+  const { level } = current;
+  const id = current.selected ?? s.at;
+  const n = level.nodes[id];
+  const head = document.createElement("div");
+  head.className = "lsheet__head";
+  const icon = make("svg", { viewBox: "0 0 24 24", class: `lsheet__icon ln--${n.kind}`, "aria-hidden": "true" });
+  make("path", { d: ICONS[n.kind === "rune" ? "rune" : n.kind], "fill-rule": "evenodd" }, icon);
+  const title = document.createElement("h3");
+  title.className = "lsheet__title";
+  title.textContent = id === s.at ? `${nodeTitle(n)} · you are here` : nodeTitle(n);
+  head.append(icon, title);
+  const text = document.createElement("p");
+  text.className = "lsheet__text";
+  text.textContent = describe(level, s, n);
+  const row = document.createElement("div");
+  row.className = "lsheet__actions";
+  const parts = [head, text];
+
+  if (s.won) {
+    text.textContent = "The Warden is beaten.";
+  } else if (id === s.at) {
+    for (const a of nodeActions(level, s)) {
+      if (a.type === "attune" || a.type === "upgrade") {
+        const verb = a.type === "attune" ? "Attune" : "Upgrade";
+        row.append(button(`${verb}: +${a.gain} ${STAT_NAME[a.stat]} · ${a.cost}◆`, () => act({ type: a.type }), { disabled: !a.ok }));
+      } else if (a.type === "rest") {
+        row.append(button(a.ok ? `Rest: +${a.gain} HP` : "Rest (HP is full)", () => act({ type: "rest" }), { disabled: !a.ok }));
+      } else if (a.type === "place") {
+        const what = a.rune === "link" ? "opens the dashed path" : `+${a.gain} ${STAT_NAME[a.stat]}`;
+        row.append(button(`Place ${RUNE_NAME[a.rune].toLowerCase()}: ${what}`, () => act({ type: "place", rune: a.rune })));
+      }
+    }
+    if (!row.childElementCount && n.kind === "socket" && !s.marks[n.id]) {
+      text.textContent += " You carry no rune that fits.";
+    }
+  } else {
+    const near = neighbours(level, s, s.at).includes(id);
+    if (!near) {
+      text.textContent += " Not next to you.";
+    } else {
+      const why = moveBlocker(level, s, id);
+      const foe = (n.kind === "foe" || n.kind === "warden") && s.marks[id] !== "down";
+      if (foe) {
+        const f = fightPreview(s, n);
+        const preview = document.createElement("p");
+        preview.className = `lsheet__fight${f.survives ? "" : " is-bad"}`;
+        const hits = f.rounds === 1 ? "one blow" : `${f.rounds} blows`;
+        preview.textContent = f.survives
+          ? `You win in ${hits} and lose ${f.taken} HP (${s.hp} → ${s.hp - f.taken}).`
+          : `You'd fall: ${hits} costs ${f.taken} HP and you have ${s.hp}.`;
+        parts.push(preview);
+        row.append(button(f.survives ? "Fight" : "Too strong", () => act({ type: "move", to: id }), { disabled: !f.survives }));
+      } else if (why === "key") {
+        row.append(button("Needs a key", () => {}, { disabled: true }));
+      } else {
+        const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)" : "Go";
+        row.append(button(label, () => act({ type: "move", to: id })));
+      }
+    }
+  }
+  el.sheet.replaceChildren(...parts, row);
+}
+
+function render() {
+  const s = state();
+  const { level } = current;
+  const near = new Set(neighbours(level, s, s.at));
+  for (const [id, { g, label }] of current.nodeEls) {
+    const n = level.nodes[id];
+    const mark = s.marks[id];
+    const done =
+      mark === "down" || mark === "taken" || mark === "used" || mark === "open" ||
+      (n.kind === "socket" && Boolean(mark)) || (STAT_KINDS.includes(n.kind) && mark > 0);
+    g.classList.toggle("is-here", id === s.at);
+    g.classList.toggle("is-near", near.has(id) && !moveBlocker(level, s, id));
+    g.classList.toggle("is-blocked", near.has(id) && Boolean(moveBlocker(level, s, id)));
+    g.classList.toggle("is-done", done);
+    g.classList.toggle("is-seen", Boolean(s.visited[id]));
+    g.classList.toggle("is-selected", id === current.selected && id !== s.at);
+    for (const pip of g.querySelectorAll(".ln__pip")) {
+      pip.classList.toggle("is-on", Number(pip.dataset.tier) <= (Number(mark) || 0));
+    }
+    label.textContent = nodeLabel(level, s, n);
+  }
+  for (const e of current.edgeEls) {
+    const open = !e.link || s.marks[e.a] === "link";
+    e.line.classList.toggle("is-open", open);
+    e.line.classList.toggle("is-lit", open && Boolean(s.visited[e.a] && s.visited[e.b]));
+    e.line.classList.toggle("is-near", open && ((e.a === s.at && near.has(e.b)) || (e.b === s.at && near.has(e.a))));
+  }
+  el.steps.textContent = `Steps ${s.steps} · par ${current.def.par}`;
+  renderStats(s);
+  renderSheet(s);
+  el.root.querySelector("#lattice-undo").disabled = current.history.length < 2;
+}
+
+function showWin() {
+  if (!current || !state().won) return;
+  const s = state();
+  progress = recordLatticeWin(progress, current.def.id, { relic: s.relic, steps: s.steps });
+  // Stars add up across runs: the relic route is never the shortest one.
+  const stars = latticeStars(progress, current.def);
+  el.winStars.replaceChildren(starIcons(stars, `${stars} of 3 stars for this level`));
+  const lines = [
+    ["Beat the Warden", true],
+    [s.relic ? "Took the relic" : "Relic not taken", s.relic],
+    [`${s.steps} steps (par ${current.def.par})`, s.steps <= current.def.par],
+  ];
+  el.winList.replaceChildren(
+    ...lines.map(([t, ok]) => {
+      const li = document.createElement("li");
+      if (ok) li.className = "is-ok";
+      li.textContent = t;
+      return li;
+    }),
+  );
+  const i = LEVELS.findIndex((l) => l.id === current.def.id);
+  const next = LEVELS[i + 1];
+  el.winNext.hidden = !next;
+  el.winNext.dataset.next = next ? next.id : "";
+  el.win.hidden = false;
+  feedback(["win"]);
+  el.winNext.focus?.({ preventScroll: true });
+}
+
+function showHint(text) {
+  clearTimeout(showHint.timer);
+  el.hint.textContent = text || "";
+  el.hint.hidden = !text;
+  if (text) showHint.timer = setTimeout(() => (el.hint.hidden = true), 7000);
+}
+
+function start(id) {
+  const def = LEVELS.find((l) => l.id === id);
+  const level = parsed.get(id);
+  current = { def, level, history: [createState(level)], selected: null };
+  current.selected = state().at;
+  el.name.textContent = `${def.id} ${def.name}`;
+  el.win.hidden = true;
+  el.root.hidden = false;
+  document.body.classList.add("in-game");
+  buildBoard();
+  render();
+  showHint(def.hint);
+}
+
+function stop() {
+  showHint("");
+  current = null;
+  el.root.hidden = true;
+  el.win.hidden = true;
+  document.body.classList.remove("in-game");
+  renderSelect();
+}
+
+function onRoute() {
+  const m = location.hash.match(/^#\/lattice\/([\w-]+)$/);
+  if (m && parsed.has(m[1])) {
+    if (!isLatticeUnlocked(progress, m[1])) {
+      location.replace("#/lattice");
+      return;
+    }
+    if (!current || current.def.id !== m[1]) start(m[1]);
+    return;
+  }
+  if (current) stop();
+  else renderSelect();
+}
+
+// ---------- Wiring ----------
+
+if (el.root) {
+  el.board.addEventListener("pointerdown", onPointerDown);
+  el.board.addEventListener("pointermove", onPointerMove);
+  el.board.addEventListener("pointerup", onPointerUp);
+  el.board.addEventListener("pointercancel", (e) => {
+    pointers.delete(e.pointerId);
+    gesture = null;
+  });
+  el.board.addEventListener(
+    "wheel",
+    (e) => {
+      if (!current) return;
+      e.preventDefault();
+      const rect = el.board.getBoundingClientRect();
+      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    },
+    { passive: false },
+  );
+  el.root.addEventListener("selectstart", (e) => e.preventDefault());
+  $("#lattice-back").addEventListener("click", () => location.replace("#/lattice"));
+  $("#lattice-levels").addEventListener("click", () => location.replace("#/lattice"));
+  $("#lattice-undo").addEventListener("click", undo);
+  $("#lattice-restart").addEventListener("click", restartLevel);
+  $("#lattice-replay").addEventListener("click", restartLevel);
+  el.winNext.addEventListener("click", () => {
+    if (el.winNext.dataset.next) location.replace(`#/lattice/${el.winNext.dataset.next}`);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (!current) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+      e.preventDefault();
+      undo();
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (!current) return;
+    const tall = current.tall;
+    if (pickTall(current.level) !== tall) buildBoard();
+    else fitView();
+    render();
+  });
+  window.addEventListener("hashchange", onRoute);
+  window.addEventListener("pocket:progress", () => {
+    progress = loadLattice();
+    renderSelect();
+  });
+  onRoute();
+}

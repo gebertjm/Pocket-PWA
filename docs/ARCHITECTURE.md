@@ -56,6 +56,29 @@ Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
   `user-select`/`-webkit-touch-callout: none` on every element, and clears any
   text selection when a level starts.
 
+## Game: Lattice (0.4.0)
+
+Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
+
+| Path | Role |
+| --- | --- |
+| `app/lattice/sim.js` | Pure rules: graph parsing, moves, certain fights, attune/upgrade, keys, runes and links, stars. `apply` returns a new state, so undo is a stack of states. |
+| `app/lattice/levels.js` | Chapters and levels: node positions (era column, row), kinds, edges, dashed links, par. |
+| `app/lattice/main.js` | Level list, SVG board, pan/zoom, node sheet, undo, results, `#/lattice/<id>` routes. Reuses Stash & Dash's sound and its sound/vibration settings. |
+| `app/lattice/save.js` | Progress `{ levels: { id: { done, relic, best } } }` in `localStorage["pocket-lattice-v1"]`. |
+
+- Both games live under the Play tab; a switcher at the top of each list moves
+  between `#/play` and `#/lattice`.
+- **Turn-free and deterministic** rather than real-time: the board is a graph,
+  and it suits tapping on a phone. Since a state is small, a breadth-first
+  search (`scripts/lattice-solve.mjs`) proves each level's fewest steps, which
+  is its par. `tests/unit/lattice-solutions.js` holds a fewest-steps replay and
+  a relic replay for every level.
+- The board is SVG, built once per level and restyled by class each move, so
+  the themes are plain CSS. Node colours come from per-kind custom properties.
+- Backups are version 3 and add `lattice`; versions 1 and 2 still import and
+  leave Lattice progress alone. **Reset app** clears it.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -73,8 +96,8 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 1, exportedAt, data: {
-  preferences } }`. Imports reject other formats and newer versions. Exports use
+- Backup file: `{ format: "pocket-backup", version: 3, exportedAt, data: {
+  preferences, game, lattice } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates

@@ -8,9 +8,14 @@ folder is the whole site.
   of the level and put it down somewhere better. 37 levels across nine worlds
   (belts, balloons and coloured doors among them), touch controls, works
   offline. See [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
+- **Lattice** (Play tab → Lattice): a strategy/puzzle/RPG on a glowing web of
+  nodes. Step along edges, grow stat nodes with shards, socket runes, open
+  locks and beat the Warden in as few steps as you can. 12 levels in three
+  chapters; fights are certain, so it's pure planning. See
+  [docs/LATTICE_PLAN.md](docs/LATTICE_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
-  guidance for iPhone and Android, and backup export/import (settings and game
-  progress).
+  guidance for iPhone and Android, and backup export/import (settings and
+  progress in both games).
 
 ## Use it on your phone
 
@@ -44,6 +49,10 @@ Game levels: after changing a level or the physics, find new replays with
 `node scripts/solve.mjs <level-id> [--gem] [--max-placements N]` (or
 `OUT=dir scripts/solve-all.sh <ids...>`), then
 `node scripts/collect-solutions.mjs dir`. The unit tests check every replay.
+
+Lattice levels: `node scripts/lattice-solve.mjs [ids...]` prints the fewest
+steps (par) with and without the relic; `--write` regenerates
+`tests/unit/lattice-solutions.js`.
 
 ## Deploy (Cloudflare, free)
 
