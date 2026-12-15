@@ -32,7 +32,7 @@ const el = {
 };
 
 const renderer = new Renderer(el.canvas);
-const input = new Input(el.controls);
+const input = new Input(el.controls, [el.canvas]);
 let progress = loadProgress();
 let current = null; // { def, level, state }
 let mode = "off"; // off | playing | paused | won
@@ -138,6 +138,7 @@ function fit() {
 }
 
 function start(id) {
+  clearSelection();
   const def = LEVELS.find((l) => l.id === id);
   current = { def, level: parsed.get(id), state: null };
   el.name.textContent = `${def.id} ${def.name}`;
@@ -285,6 +286,18 @@ window.addEventListener("pocket:progress", () => {
   renderSelect();
 });
 el.game.addEventListener("pointerdown", unlockAudio);
+el.game.addEventListener("pointerup", unlockAudio);
+// Nothing in the game screen is text to copy. Block selections from starting,
+// and drop any that already exist (one left on the page below can keep iOS's
+// selection handles grabbing touches meant for the controls).
+el.game.addEventListener("selectstart", (e) => e.preventDefault());
+function clearSelection() {
+  const selection = getSelection();
+  if (selection && selection.rangeCount) selection.removeAllRanges();
+}
+document.addEventListener("selectionchange", () => {
+  if (!el.game.hidden) clearSelection();
+});
 window.addEventListener("keydown", (e) => {
   if (!current) return;
   unlockAudio();

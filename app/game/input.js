@@ -10,7 +10,7 @@ const KEYS = {
 const ACTIONS = ["left", "right", "jump", "pocket"];
 
 export class Input {
-  constructor(controls) {
+  constructor(controls, surfaces = []) {
     this.controls = controls;
     this.buttons = [...controls.querySelectorAll("[data-action]")];
     this.held = Object.fromEntries(ACTIONS.map((a) => [a, false]));
@@ -24,6 +24,12 @@ export class Input {
       controls.addEventListener(type, onPointer);
     }
     controls.addEventListener("contextmenu", (e) => e.preventDefault());
+    // iOS treats a thumb held on a button as a long press: it starts selecting
+    // text, shows the magnifier and cancels the touch, which froze the
+    // controls. Claiming the touch stops all of that; pointer events still come.
+    for (const el of [controls, ...surfaces]) {
+      el.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    }
     window.addEventListener("keydown", (e) => this.key(e, true));
     window.addEventListener("keyup", (e) => this.key(e, false));
     window.addEventListener("blur", () => this.clear());
