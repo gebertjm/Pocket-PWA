@@ -74,6 +74,11 @@ Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
   search (`scripts/lattice-solve.mjs`) proves each level's fewest steps, which
   is its par. `tests/unit/lattice-solutions.js` holds a fewest-steps replay and
   a relic replay for every level.
+- **Board touches are claimed** (`touchstart`/`touchmove` `preventDefault`,
+  0.4.1). iOS Safari ignores `touch-action` on SVG, so a drag became a page
+  gesture, the board got `pointercancel` and couldn't be panned past the first
+  view. Pointer events still arrive, and taps are read from them (not clicks).
+  A browser test mimics iOS by removing `touch-action` from the board.
 - The board is SVG, built once per level and restyled by class each move, so
   the themes are plain CSS. Node colours come from per-kind custom properties.
 - Backups are version 3 and add `lattice`; versions 1 and 2 still import and
