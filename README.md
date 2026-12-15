@@ -5,8 +5,9 @@ Claude Code. Plain HTML, CSS and JavaScript with **no build step**: the `app/`
 folder is the whole site.
 
 - **Stash & Dash** (Play tab): a puzzle platformer where you pocket one piece
-  of the level and put it down somewhere better. 22 levels across five worlds,
-  touch controls, works offline. See [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
+  of the level and put it down somewhere better. 37 levels across nine worlds
+  (belts, balloons and coloured doors among them), touch controls, works
+  offline. See [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and game
   progress).

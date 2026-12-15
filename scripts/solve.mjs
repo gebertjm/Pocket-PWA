@@ -20,10 +20,10 @@ const ACTIONS = ["R", "L", "-", "RJ", "LJ", "J", "P", "RP", "LP"].map((keys) => 
 
 function key(s) {
   const p = s.player;
-  const objs = s.objects.map((o) => `${o.kind[0]}${o.x >> 6},${o.y >> 6},${o.vy >> 5}`).sort().join(";");
+  const objs = s.objects.map((o) => `${o.kind.slice(0, 2)}${o.x >> 6},${o.y >> 6},${o.vy >> 5}`).sort().join(";");
   const cracked = s.grid.flat().filter((c) => c === "=").length;
   return [p.x >> 6, p.y >> 6, p.vx >> 4, p.vy >> 5, p.onGround ? 1 : 0, p.jumping ? 1 : 0, p.prevJump ? 1 : 0, p.prevPocket ? 1 : 0, p.pocketBuffer,
-    p.facing, s.pocket ? s.pocket.kind + (s.pocket.vy >> 4) : "", objs, s.doorsOpen ? 1 : 0, s.gemTaken ? 1 : 0, s.placements, cracked].join("|");
+    p.facing, s.pocket ? s.pocket.kind + (s.pocket.vy >> 4) : "", objs, `${+s.doorsOpen}${+s.tOpen}${+s.dOpen}`, s.gemTaken ? 1 : 0, s.placements, cracked].join("|");
 }
 
 function goal(s) {

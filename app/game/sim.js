@@ -21,14 +21,21 @@ export const PHYS = Object.freeze({
   breakSpeed: 80,
   reach: 14 * SUB,
   lightRadius: 56 * SUB,
+  beltSpeed: 16,
+  balloonRise: 12,
 });
 
 const PLAYER_W = 10 * SUB;
 const PLAYER_H = 12 * SUB;
-const SOLID_KINDS = new Set(["block", "spring", "weight"]);
-export const POCKETABLE = ["block", "spring", "weight", "lantern"];
-const OBJECT_CHARS = { B: "block", S: "spring", W: "weight", L: "lantern" };
-const STATIC_CHARS = new Set([".", "#", "^", "s", "D", "=", "%"]);
+const SOLID_KINDS = new Set(["block", "spring", "weight", "balloon"]);
+export const POCKETABLE = ["block", "spring", "weight", "lantern", "balloon"];
+const OBJECT_CHARS = { B: "block", S: "spring", W: "weight", L: "lantern", O: "balloon" };
+const STATIC_CHARS = new Set([".", "#", "^", "s", "D", "=", "%", "<", ">", "t", "T", "d"]);
+// Belt tiles and the way they carry whatever rests on them.
+export const BELTS = { "<": -1, ">": 1 };
+// Switch tiles and the door tiles they open.
+const SWITCHES = { s: "D", t: "T" };
+const BALLOON_GONE = -3 * TILE;
 
 // ---------- Levels ----------
 
@@ -71,7 +78,8 @@ export function parseLevel(def) {
   }
   if (!start) throw new Error(`${def.id}: no P`);
   if (!exit) throw new Error(`${def.id}: no E`);
-  return { ...def, w, h, grid, objects, start, exit, gem };
+  const doorKinds = new Set(grid.flat().filter((c) => c === "D" || c === "T" || c === "d"));
+  return { ...def, w, h, grid, objects, start, exit, gem, doorKinds };
 }
 
 export function createState(level) {
@@ -109,7 +117,9 @@ export function createState(level) {
     })),
     nextId,
     pocket: null,
-    doorsOpen: false,
+    doorsOpen: false, // D doors (switch s)
+    tOpen: false, // T doors (switch t)
+    dOpen: true, // d doors: open unless switch s is pressed
     gemTaken: false,
     placements: 0,
     frame: 0,
@@ -163,8 +173,10 @@ function tileSolid(s, tx, ty, before, lightList) {
   if (tx < 0 || tx >= s.w) return true;
   if (ty < 0 || ty >= s.h) return false;
   const c = s.grid[ty][tx];
-  if (c === "#" || c === "=") return true;
+  if (c === "#" || c === "=" || c === "<" || c === ">") return true;
   if (c === "D") return !s.doorsOpen;
+  if (c === "T") return !s.tOpen;
+  if (c === "d") return !s.dOpen;
   if (c === "%") return isLit(s, tx, ty, lightList) && !(before && overlaps(before, tileRect(tx, ty)));
   return false;
 }
@@ -189,11 +201,11 @@ function solidsAt(s, box, body, lightList, withPlayer = false, before = null) {
   return out;
 }
 
-function moveX(s, body, dx, lightList) {
+function moveX(s, body, dx, lightList, withPlayer = false) {
   if (!dx) return [];
   const before = { x: body.x, y: body.y, w: body.w, h: body.h };
   body.x += dx;
-  const hits = solidsAt(s, body, body, lightList, false, before);
+  const hits = solidsAt(s, body, body, lightList, withPlayer, before);
   if (!hits.length) return [];
   body.x = dx > 0 ? Math.min(...hits.map((r) => r.x)) - body.w : Math.max(...hits.map((r) => r.x + r.w));
   return hits;
@@ -253,7 +265,7 @@ export function placementCell(s) {
 
 function canPlace(s, tx, ty) {
   if (tx < 0 || ty < 0 || tx >= s.w || ty >= s.h) return false;
-  if (![".", "^", "s"].includes(s.grid[ty][tx])) return false;
+  if (![".", "^", "s", "t"].includes(s.grid[ty][tx])) return false;
   const { exit, gem } = s.level;
   if (exit.tx === tx && exit.ty === ty) return false;
   if (gem && !s.gemTaken && gem.tx === tx && gem.ty === ty) return false;
@@ -300,24 +312,42 @@ function usePocket(s) {
 
 // ---------- Step ----------
 
+// A door never closes on a body standing in its doorway.
 function updateDoors(s) {
   const bodies = [s.player, ...s.objects.filter((o) => SOLID_KINDS.has(o.kind))];
-  let pressed = false;
-  let blocked = false;
+  const pressed = { s: false, t: false };
+  const blocked = { D: false, T: false, d: false };
   for (let ty = 0; ty < s.h; ty++) {
     for (let tx = 0; tx < s.w; tx++) {
       const c = s.grid[ty][tx];
-      if (c === "s") {
+      if (SWITCHES[c]) {
         const plate = { x: tx * TILE, y: (ty + 1) * TILE - 4 * SUB, w: TILE, h: 4 * SUB };
-        if (bodies.some((b) => overlaps(plate, b))) pressed = true;
-      } else if (c === "D" && bodies.some((b) => overlaps(tileRect(tx, ty), b))) {
-        blocked = true;
+        if (bodies.some((b) => overlaps(plate, b))) pressed[c] = true;
+      } else if (c in blocked && bodies.some((b) => overlaps(tileRect(tx, ty), b))) {
+        blocked[c] = true;
       }
     }
   }
-  const open = pressed || blocked;
-  if (open !== s.doorsOpen) s.events.push(open ? "door-open" : "door-close");
-  s.doorsOpen = open;
+  const set = (key, door, open) => {
+    if (open !== s[key] && s.level.doorKinds?.has(door)) s.events.push(open ? "door-open" : "door-close");
+    s[key] = open;
+  };
+  set("doorsOpen", "D", pressed.s || blocked.D);
+  set("tOpen", "T", pressed.t || blocked.T);
+  set("dOpen", "d", !pressed.s || blocked.d);
+}
+
+// The belt carrying a body that rests on top of it: the tile under its
+// centre, or else under whichever edge holds it up.
+function beltUnder(s, body) {
+  const ty = Math.floor((body.y + body.h) / TILE);
+  if ((body.y + body.h) % TILE !== 0 || ty < 0 || ty >= s.h) return 0;
+  const row = s.grid[ty];
+  const at = (x) => row[Math.floor(x / TILE)];
+  const mid = at(body.x + body.w / 2);
+  if (mid in BELTS) return BELTS[mid];
+  if (mid === "#" || mid === "=") return 0; // resting mostly on solid ground
+  return BELTS[at(body.x)] || BELTS[at(body.x + body.w - 1)] || 0;
 }
 
 function stepPlayer(s, input, lightList) {
@@ -372,6 +402,11 @@ function stepPlayer(s, input, lightList) {
     p.onGround = false;
   }
 
+  if (p.onGround) {
+    const belt = beltUnder(s, p);
+    if (belt) moveX(s, p, belt * PHYS.beltSpeed, lightList);
+  }
+
   if (pocketPressed) usePocket(s);
   else if (p.pocketBuffer > 0 && !s.pocket) {
     p.pocketBuffer -= 1;
@@ -380,6 +415,10 @@ function stepPlayer(s, input, lightList) {
 }
 
 function stepWeights(s, lightList) {
+  // A weight that falls out of the level is gone for good.
+  if (s.objects.some((o) => o.kind === "weight" && o.y > (s.h + 2) * TILE)) {
+    s.objects = s.objects.filter((o) => !(o.kind === "weight" && o.y > (s.h + 2) * TILE));
+  }
   for (const o of s.objects) {
     if (o.kind !== "weight") continue;
     o.vy = Math.min(o.vy + PHYS.gravity, PHYS.maxFall);
@@ -409,6 +448,32 @@ function stepWeights(s, lightList) {
     }
     if (Math.abs(speed) > 40) s.events.push("thud");
     o.vy = 0;
+    if (speed > 0) {
+      const belt = beltUnder(s, o);
+      if (belt) moveX(s, o, belt * PHYS.beltSpeed, lightList, true);
+    }
+  }
+}
+
+// Balloons rise until something stops them, lifting the player if they stand
+// on top. Anything else on top (a weight, a block above) holds them down.
+function stepBalloons(s, lightList) {
+  const p = s.player;
+  for (const o of s.objects) {
+    if (o.kind !== "balloon") continue;
+    let rise = PHYS.balloonRise;
+    if (p.vy >= 0 && standingOn(p, o)) {
+      const y0 = p.y;
+      moveY(s, p, -rise, lightList);
+      rise = y0 - p.y;
+      if (rise <= 0) continue;
+    }
+    moveY(s, o, -rise, lightList, true);
+  }
+  const gone = s.objects.filter((o) => o.kind === "balloon" && o.y < BALLOON_GONE);
+  if (gone.length) {
+    s.objects = s.objects.filter((o) => !gone.includes(o));
+    s.events.push("float-away");
   }
 }
 
@@ -462,6 +527,7 @@ export function step(s, input = NO_INPUT) {
   const lightList = lights(s);
   stepPlayer(s, input, lightList);
   stepWeights(s, lights(s));
+  stepBalloons(s, lights(s));
   checkPlayer(s);
   return s;
 }

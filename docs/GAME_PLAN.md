@@ -1,8 +1,34 @@
 # Game plan: Stash & Dash (working title)
 
-Status: **built** (version 0.2.0, 22 levels). The owner asked for the plan on
-2026-12-12 and then asked for the game to be built. The owner's open decisions
-below were taken as the recommendations.
+Status: **built** (version 0.3.0, 37 levels in 9 worlds). The owner asked for
+the plan on 2026-12-12 and then asked for the game to be built. The owner's
+open decisions below were taken as the recommendations. On 2026-12-15 the
+owner asked for more levels, new mechanics and harder puzzles (see
+[Expansion](#expansion-030)).
+
+## Expansion (0.3.0)
+
+Three new mechanics, a world each, then a finale that chains them:
+
+| World | Adds | The idea players have to find |
+| --- | --- | --- |
+| 6. Belts | `<` `>` belts carry you and resting weights 1 px a frame; walking against one is slow | A block placed on a belt stops whatever rides it; a belt can deliver a weight over a ledge to smash cracked floor |
+| 7. Balloons | `O` balloons rise until stopped, lifting you; anything on top holds them down | Ride up with a weight in your pocket; step off and pocket the balloon before it floats away; place one under your feet mid-air |
+| 8. Gates | Teal switch/door pair (`t`/`T`) and the barred door `d`, open unless the normal switch is pressed | A door never closes on whatever stands in it, so stand in it yourself, or jam a balloon into a door set in the ceiling and every door of that colour stays open |
+| 9. Masterworks | Nothing new | 9-1 rides, smashes and jams; 9-2 parks a balloon on a plate under a low ceiling, then uses a belt as a timer so the weight reaches the switch only after you are through the barred door; 9-3 needs all of that in one run |
+
+- **Short text hints.** A level may carry a one-line `hint`, shown for six
+  seconds when it starts. Only the first level of each new idea has one; the
+  finale has none. This relaxes the old "never by text" rule because doors,
+  plates and balloons interact in ways the layout alone can't show.
+- **Taller levels.** Balloon climbs need height, so levels may be up to 20
+  rows (was 14). The camera already follows the player vertically.
+- **Placement goals are proven, not guessed.** Each new level was solved by
+  hand or by the solver at its goal. One draft (9-1) was cheaper than
+  intended, because standing on the switch yourself jams a balloon just as
+  well as a weight, so its goal was lowered to what the replay proves. The
+  solver also found that riding a balloon above the top of a level skips its
+  walls, so 7-4 got a ceiling.
 
 ## What changed while building
 
@@ -187,7 +213,8 @@ Levels are small text grids, easy to read and edit:
 
 Key: `#` wall, `P` player start, `C` crate, `S` spring, `E` exit, `G` gem,
 `^` spikes, `K` checkpoint, `=` cracked floor, `L` lantern, `s`/`D` switch and
-door. A unit test checks every level parses and has exactly one start and one
+door. Since 0.3.0 (the live key is the comment at the top of `levels.js`):
+`<`/`>` belts, `O` balloon, `t`/`T` teal switch and door, `d` barred door. A unit test checks every level parses and has exactly one start and one
 exit.
 
 ### Saving

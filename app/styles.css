@@ -708,6 +708,29 @@ body.in-game {
   font-weight: 550;
 }
 
+.game__hint {
+  position: absolute;
+  top: calc(var(--safe-top) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 32px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
+.game__hint[hidden] {
+  display: none;
+}
+
 .pocket-slot {
   display: grid;
   place-items: center;

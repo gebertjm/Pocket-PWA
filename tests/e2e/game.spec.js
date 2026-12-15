@@ -41,16 +41,33 @@ test("the Play tab lists every level with only the first unlocked", async ({ pag
   await page.getByRole("link", { name: "Play" }).click();
   await expect(page.getByRole("heading", { name: "Stash & Dash" })).toBeVisible();
   const levels = page.locator("[data-level]");
-  await expect(levels).toHaveCount(22);
+  await expect(levels).toHaveCount(37);
   await expect(page.locator("a[data-level]")).toHaveCount(1);
   await expect(page.getByRole("link", { name: /Level 1-1, First step, 0 of 3 stars/ })).toBeVisible();
-  await expect(page.locator("#star-total")).toHaveText("0 / 66");
+  await expect(page.locator("#star-total")).toHaveText("0 / 111");
 });
 
 test("a locked level's address goes back to the level list", async ({ page }) => {
   await page.goto("./#/play/3-2");
   await expect(page).toHaveURL(/#\/play$/);
   await expect(page.locator("#game")).toBeHidden();
+});
+
+test("a level with a hint shows it when it starts, then hides it", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const levels = {};
+    for (const w of [1, 2, 3, 4, 5]) for (let n = 1; n <= 6; n++) levels[`${w}-${n}`] = { done: true, gem: false, best: 9 };
+    localStorage.setItem("pocket-game-v1", JSON.stringify({ levels }));
+  });
+  await page.goto("./#/play/6-1");
+  await page.clock.runFor(100);
+  await expect(page.locator("#game-level-name")).toHaveText("6-1 Conveyor");
+  const hint = page.locator("#game-hint");
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText(/Belts carry you/);
+  await page.clock.runFor(6500);
+  await expect(hint).toBeHidden();
 });
 
 test("finishing a level earns stars, unlocks the next and is remembered", async ({ page }) => {
@@ -80,7 +97,7 @@ test("finishing a level earns stars, unlocks the next and is remembered", async 
 
   await page.reload();
   await page.clock.runFor(100);
-  await expect(page.locator("#star-total")).toHaveText("3 / 66");
+  await expect(page.locator("#star-total")).toHaveText("3 / 111");
   await expect(page.locator("a[data-level]")).toHaveCount(2);
 });
 

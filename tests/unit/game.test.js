@@ -37,7 +37,8 @@ test("every level parses with one start, one exit and one gem", () => {
     assert.ok(level.gem, `${def.id} has no gem, so its second star is impossible`);
     assert.ok(Number.isInteger(def.target) && def.target >= 0, `${def.id} target`);
     assert.ok(def.name && def.name.length <= 20, `${def.id} name`);
-    assert.ok(level.h <= 14, `${def.id} is too tall for a phone held sideways`);
+    // Taller levels scroll vertically (balloon climbs); keep them modest.
+    assert.ok(level.h <= 20, `${def.id} is too tall`);
   }
 });
 
@@ -284,6 +285,104 @@ test("a switch holds its door open while something rests on it", () => {
   s.objects = [];
   settle(s, 2);
   assert.equal(s.doorsOpen, false);
+});
+
+test("teal switches open teal doors only; inverse doors close while s is pressed", () => {
+  const s = make(["E.......", "P.s.t...", "########"]);
+  settle(s);
+  assert.deepEqual([s.doorsOpen, s.tOpen, s.dOpen], [false, false, true]);
+  s.objects.push({ id: 9, kind: "block", x: 2 * TILE, y: TILE, w: TILE, h: TILE, vy: 0 });
+  settle(s, 2);
+  assert.deepEqual([s.doorsOpen, s.tOpen, s.dOpen], [true, false, false], "s pressed: D open, d closed");
+  s.objects[0].x = 4 * TILE;
+  settle(s, 2);
+  assert.deepEqual([s.doorsOpen, s.tOpen, s.dOpen], [false, true, true], "t pressed: only T opens");
+});
+
+test("an inverse door blocks the way while its switch is pressed, but never closes on you", () => {
+  const open = make(["......", "P.d..E", "######"]);
+  for (let i = 0; i < 120 && !open.won; i++) step(open, press("R"));
+  assert.ok(open.won, "d is open while nothing presses s");
+
+  const s2 = make(["........", "PsBd...E", "########"]);
+  s2.objects[0].x = TILE; // block resting on the switch
+  for (let i = 0; i < 120; i++) step(s2, press("R"));
+  assert.ok(!s2.won, "stopped by the closed d door");
+
+  // Standing in the doorway when the switch gets pressed keeps it open.
+  const inside = make(["........", "Ps..d..E", "########"]);
+  run(inside, "R4");
+  inside.player.x = 4 * TILE + 3 * SUB;
+  inside.objects.push({ id: 9, kind: "block", x: TILE, y: TILE, w: TILE, h: TILE, vy: 0 });
+  settle(inside, 2);
+  assert.equal(inside.dOpen, true, "the player in the doorway holds it open");
+  run(inside, "R40");
+  assert.ok(inside.won);
+});
+
+test("belts carry the player and weights, and walking against one is slow", () => {
+  const s = make(["E.........", "P.........", ">>>>>>>>>>"]);
+  settle(s, 10);
+  const x0 = s.player.x;
+  settle(s, 30);
+  assert.equal(s.player.x - x0, 30 * PHYS.beltSpeed, "carried right while standing still");
+  const x1 = s.player.x;
+  run(s, "L60");
+  assert.ok(s.player.x < x1, "walking left against the belt still makes progress");
+  assert.ok(x1 - s.player.x < 60 * (PHYS.runMax - PHYS.beltSpeed) + 40 * SUB, "but slowly");
+
+  const w = make(["W.......PE", ">>>>>>>>##"]);
+  settle(w, 30);
+  assert.ok(w.objects[0].x > 0, "a weight resting on a belt is carried");
+  settle(w, 200);
+  assert.equal(w.objects[0].x + TILE, w.player.x, "and it stops against the player");
+});
+
+test("a weight carried off a ledge by a belt falls fast enough to break cracked floor", () => {
+  const s = make(["W.....E", ">>.....", ".......", ".......", ".......", ".....P.", "=======", "#######"]);
+  settle(s, 150);
+  assert.ok(s.grid[6].includes("."), "the floor broke");
+});
+
+test("balloons rise until stopped, and lift a player standing on them", () => {
+  const s = make(["#####", ".....", ".....", ".....", "..O..", "P...E", "#####"]);
+  settle(s, 200);
+  assert.equal(s.objects[0].y, TILE, "stopped under the ceiling");
+
+  const ride = make(["#####", ".....", ".....", ".....", ".....", "..P..", "..O.E", "#####"]);
+  ride.player.y = 6 * TILE - ride.player.h; // standing on the balloon
+  settle(ride, 300);
+  assert.equal(ride.player.y + ride.player.h, ride.objects[0].y, "still standing on it");
+  assert.equal(ride.player.y, TILE, "carried up until the player's head reached the ceiling");
+});
+
+test("a weight on top holds a balloon down", () => {
+  const s = make(["....E", "..W..", ".....", "..O..", "P....", "#####"]);
+  settle(s, 120);
+  const balloon = s.objects.find((o) => o.kind === "balloon");
+  const weight = s.objects.find((o) => o.kind === "weight");
+  assert.equal(weight.y + weight.h, balloon.y, "the weight rests on the balloon");
+  assert.ok(balloon.y >= TILE * 2, "and the balloon stopped rising");
+  const y = balloon.y;
+  settle(s, 60);
+  assert.equal(balloon.y, y);
+});
+
+test("a balloon placed under your feet in mid-air carries you up", () => {
+  const s = make(["##########", "..........", "..........", "..........", "..........", ".........E", "P.........", "##########"]);
+  s.pocket = { kind: "balloon", vy: 0 };
+  run(s, "J12 P1 -2");
+  assert.equal(s.placements, 1);
+  const y = s.player.y;
+  settle(s, 60);
+  assert.ok(s.player.y < y - 20 * SUB, "rising with the balloon");
+  assert.equal(s.player.y + s.player.h, s.objects[0].y);
+});
+
+test("a balloon that rises out of the level is gone", () => {
+  const s = make(["......", "..O...", "P....E", "######"]);
+  settle(s, 200);
+  assert.equal(s.objects.length, 0);
 });
 
 test("ghost tiles are solid only when lit", () => {
