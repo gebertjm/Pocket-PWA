@@ -44,3 +44,38 @@ for (const ios of [false, true]) {
     await expect(page.locator("#lattice-steps")).toHaveText(/^Steps 0/);
   });
 }
+
+// iOS Safari resolved the SVG's height: 100% against the whole screen, not
+// its grid row, so the board ran down behind the sheet and the view thought
+// it showed far more than it did (so it hardly panned). Mimic that.
+test("the board stays between the stats and the sheet even if the SVG is sized against the whole screen (iOS)", async ({ page }) => {
+  await page.route("**/styles.css", async (route) => {
+    const response = await route.fetch();
+    const css = (await response.text()) + "\n.lattice__board { height: 100vh; }\n";
+    await route.fulfill({ response, body: css });
+  });
+  for (const id of ["1-1", "3-4"]) {
+    await page.goto(`./#/lattice/${id}`);
+    await expect(page.locator("#lattice-name")).toContainText(id);
+    const board = await page.locator("#lattice-board").boundingBox();
+    const stats = await page.locator("#lattice-stats").boundingBox();
+    const sheet = await page.locator("#lattice-sheet").boundingBox();
+    expect(board.y, `${id}: board starts below the stats`).toBeGreaterThanOrEqual(stats.y + stats.height - 1);
+    expect(board.y + board.height, `${id}: board ends above the sheet`).toBeLessThanOrEqual(sheet.y + 1);
+  }
+
+  // And you can drag far enough to see the far end: on 1-1, the Warden.
+  await page.goto("./#/lattice/1-1");
+  await expect(page.locator("#lattice-name")).toContainText("1-1");
+  const stage = await page.locator("#lattice-stage").boundingBox();
+  const warden = page.locator('#lattice-board [data-id="W"] .ln__ring');
+  const mid = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+  await drag(page, { x: mid.x + 60, y: mid.y + 150 }, { x: mid.x - 60, y: mid.y - 150 });
+  await drag(page, { x: mid.x + 60, y: mid.y + 150 }, { x: mid.x - 60, y: mid.y - 150 });
+  await expect
+    .poll(async () => {
+      const w = await warden.boundingBox();
+      return w.y >= stage.y && w.y + w.height <= stage.y + stage.height && w.x >= stage.x && w.x + w.width <= stage.x + stage.width;
+    }, { message: "the Warden can be dragged fully into view" })
+    .toBe(true);
+});
