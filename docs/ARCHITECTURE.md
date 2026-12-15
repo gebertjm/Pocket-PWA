@@ -79,6 +79,15 @@ Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
   gesture, the board got `pointercancel` and couldn't be panned past the first
   view. Pointer events still arrive, and taps are read from them (not clicks).
   A browser test mimics iOS by removing `touch-action` from the board.
+- **The board's size comes from a stage `div`** (0.4.2). iOS Safari resolved
+  the SVG's `height: 100%` against the whole screen instead of its grid row,
+  so the board ran down behind the sheet; the view, measuring that oversized
+  SVG, thought it already showed most of the board and allowed only a little
+  panning. Now `#lattice-stage` takes the grid row and the SVG is absolutely
+  positioned in it with its width and height set in pixels from the stage
+  (`sizeBoard`). Everything is measured from the stage, and a
+  `ResizeObserver` refits when it changes. A browser test mimics iOS by
+  giving the SVG `height: 100vh`, then drags to bring the Warden into view.
 - The board is SVG, built once per level and restyled by class each move, so
   the themes are plain CSS. Node colours come from per-kind custom properties.
 - Backups are version 3 and add `lattice`; versions 1 and 2 still import and

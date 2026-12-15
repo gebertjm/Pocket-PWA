@@ -24,6 +24,7 @@ const parsed = new Map(LEVELS.map((l) => [l.id, parseLevel(l)]));
 
 const el = {
   root: $("#lattice"),
+  stage: $("#lattice-stage"),
   board: $("#lattice-board"),
   name: $("#lattice-name"),
   steps: $("#lattice-steps"),
@@ -66,11 +67,20 @@ const KIND_NAME = {
 let progress = loadLattice();
 let current = null; // { def, level, history, selected, view, nodes: Map }
 let tween = null;
-let lastSize = ""; // board size at the last fit
+let lastSize = ""; // stage size at the last fit
+// The space the board has. Measured from the stage, never from the SVG, whose
+// own percentage size iOS Safari doesn't resolve against the grid row.
+const stageRect = () => el.stage.getBoundingClientRect();
 const boardBox = () => {
-  const r = el.board.getBoundingClientRect();
+  const r = stageRect();
   return `${Math.round(r.width)}x${Math.round(r.height)}`;
 };
+// Give the SVG exactly the stage's size, in pixels.
+function sizeBoard() {
+  const r = stageRect();
+  el.board.style.width = `${Math.round(r.width)}px`;
+  el.board.style.height = `${Math.round(r.height)}px`;
+}
 
 // ---------- Level list ----------
 
@@ -147,7 +157,7 @@ const pos = (n) => place(n.at[0], n.at[1]);
 
 // Lay the board out whichever way shows it larger on this screen.
 function pickTall(level) {
-  const rect = el.board.getBoundingClientRect();
+  const rect = stageRect();
   if (!rect.width || !rect.height) return false;
   const was = current.tall;
   const fit = (tall) => {
@@ -193,6 +203,7 @@ function buildBoard() {
   const { level } = current;
   const svg = el.board;
   svg.replaceChildren();
+  sizeBoard();
   current.tall = pickTall(level);
   const size = boardSize(level);
   current.size = size;
@@ -293,8 +304,9 @@ function applyView() {
 
 // Show the whole board when it fits at a readable size, else zoom in on you.
 function fitView() {
+  sizeBoard();
   lastSize = boardBox();
-  const rect = el.board.getBoundingClientRect();
+  const rect = stageRect();
   const { w, h } = current.size;
   const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : w / h;
   const readable = Math.max(PAD * 2 + 4 * ACROSS_TALL, rect.width * 1.45);
@@ -705,6 +717,7 @@ function start(id) {
   el.win.hidden = true;
   el.root.hidden = false;
   document.body.classList.add("in-game");
+  renderStats(state()); // fill the stats row first: the board gets the space left
   buildBoard();
   render();
   showHint(def.hint);
@@ -777,15 +790,20 @@ if (el.root) {
       undo();
     }
   });
-  window.addEventListener("resize", () => {
-    if (!current) return;
-    // iOS fires resize without a size change; refitting then would undo a pan.
+  // Refit when the board's space changes (rotation, stats row wrapping, the
+  // sheet changing size), but not on resizes that change nothing: iOS fires
+  // those, and refitting would undo a pan.
+  const refit = () => {
+    if (!current || el.root.hidden) return;
     if (boardBox() === lastSize) return;
+    sizeBoard();
     const tall = current.tall;
     if (pickTall(current.level) !== tall) buildBoard();
     else fitView();
     render();
-  });
+  };
+  window.addEventListener("resize", refit);
+  if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(el.stage);
   window.addEventListener("hashchange", onRoute);
   window.addEventListener("pocket:progress", () => {
     progress = loadLattice();
