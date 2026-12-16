@@ -26,10 +26,13 @@ test("the game switcher leads to Lattice, which lists every level with only the 
   await expect(page.getByRole("heading", { name: "Lattice", level: 2 })).toBeVisible();
   // The Play tab stays highlighted for either game.
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("[data-lattice]")).toHaveCount(12);
+  await expect(page.locator("[data-lattice]")).toHaveCount(28);
   await expect(page.locator("a[data-lattice]")).toHaveCount(1);
-  await expect(page.getByRole("link", { name: /Lattice 1-1, First light, 0 of 3 stars/ })).toBeVisible();
-  await expect(page.locator("#lattice-star-total")).toHaveText("0 / 36");
+  await expect(page.getByRole("link", { name: /Stage 1-1, First light, 0 of 3 stars/ })).toBeVisible();
+  await expect(page.locator("#lattice-star-total")).toHaveText("0 / 84");
+  // The current stages are tutorial stages, one chapter per new idea.
+  await expect(page.locator(".stage-group")).toHaveText(["Tutorial stages"]);
+  await expect(page.getByRole("heading", { name: "Chapter 4 · Currents" })).toBeVisible();
 });
 
 test("a locked level's address goes back to the level list", async ({ page }) => {
@@ -40,7 +43,7 @@ test("a locked level's address goes back to the level list", async ({ page }) =>
 
 test("playing 1-1: tap to look, tap again to step, attune, fight, win", async ({ page }) => {
   await page.goto("./#/lattice");
-  await page.getByRole("link", { name: /Lattice 1-1/ }).click();
+  await page.getByRole("link", { name: /Stage 1-1/ }).click();
   await expect(page.locator("#lattice")).toBeVisible();
   await expect(page.locator("#lattice-name")).toHaveText("1-1 First light");
   await expect(page.locator("#lattice-steps")).toHaveText("Steps 0 · par 4");
@@ -79,12 +82,12 @@ test("playing 1-1: tap to look, tap again to step, attune, fight, win", async ({
   await expect(win.locator(".win-list li.is-ok")).toHaveCount(2);
   await expect(page.locator("#lattice-win-stars .star.is-on")).toHaveCount(2);
 
-  await win.getByRole("button", { name: "Levels" }).click();
+  await win.getByRole("button", { name: "Stages" }).click();
   await expect(page).toHaveURL(/#\/lattice$/);
-  await expect(page.getByRole("link", { name: /Lattice 1-1, First light, 2 of 3 stars/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Stage 1-1, First light, 2 of 3 stars/ })).toBeVisible();
   await expect(page.locator("a[data-lattice]")).toHaveCount(2);
   await page.reload();
-  await expect(page.locator("#lattice-star-total")).toHaveText("2 / 36");
+  await expect(page.locator("#lattice-star-total")).toHaveText("2 / 84");
 });
 
 test("a fight you would lose is shown and refused", async ({ page }) => {
@@ -130,4 +133,71 @@ test("a level from each chapter opens and draws its board", async ({ page }) => 
     await expect(page.locator("#lattice-board .ln.is-here")).toHaveCount(1);
     await expect(page.locator("#lattice-board .ln.is-near").first()).toBeVisible();
   }
+});
+
+// Every stage unlocked, for the mechanic tests below.
+const unlockAll = (page) =>
+  page.addInitScript(() => {
+    const levels = {};
+    for (let c = 1; c <= 7; c++) for (let n = 1; n <= 4; n++) levels[`${c}-${n}`] = { done: true, relic: false, best: 99 };
+    localStorage.setItem("pocket-lattice-v1", JSON.stringify({ levels }));
+  });
+const step = async (page, id) => {
+  await tap(page, id);
+  await page.getByRole("button", { name: /^(Go|Fight|Unlock)/ }).click();
+};
+
+test("currents: drifting down one leaves no way back up", async ({ page }) => {
+  await unlockAll(page);
+  await page.goto("./#/lattice/4-1");
+  await step(page, "c");
+  await tap(page, "m");
+  await expect(page.locator("#lattice-sheet")).toContainText("A current: you can't come back along it.");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await tap(page, "c");
+  await expect(page.locator("#lattice-sheet")).toContainText("The current runs the other way");
+  await expect(page.getByRole("button", { name: /^(Go|Fight)/ })).toHaveCount(0);
+});
+
+test("crumbling bridges fall once crossed", async ({ page }) => {
+  await unlockAll(page);
+  await page.goto("./#/lattice/5-1");
+  await step(page, "c");
+  await step(page, "s");
+  await step(page, "f");
+  await tap(page, "A");
+  await expect(page.locator("#lattice-sheet")).toContainText("A crumbling bridge: it falls once you cross it.");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await expect(page.locator("#lattice-steps")).toHaveText("Steps 4 · par 5");
+  await expect(page.locator("#lattice-board .le--crumble.is-gone")).toHaveCount(1);
+  await tap(page, "f");
+  await expect(page.locator("#lattice-sheet")).toContainText("The bridge between you has fallen.");
+});
+
+test("seals open only once the stat is high enough", async ({ page }) => {
+  await unlockAll(page);
+  await page.goto("./#/lattice/6-1");
+  await step(page, "c");
+  await step(page, "A");
+  await tap(page, "S1");
+  await expect(page.getByRole("button", { name: "Sealed: needs Might 4" })).toBeDisabled();
+  await tap(page, "A"); // back to your own node for its actions
+  await page.getByRole("button", { name: /^Attune/ }).click();
+  await tap(page, "S1");
+  await expect(page.locator("#lattice-sheet")).toContainText("Open: needs Might 4, and you have 4.");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await step(page, "W");
+  await expect(page.locator("#lattice-win")).toBeVisible();
+});
+
+test("a waxing foe's might grows as you take steps", async ({ page }) => {
+  await unlockAll(page);
+  await page.goto("./#/lattice/7-1");
+  const badge = node(page, "W").locator(".ln__wax text");
+  await expect(badge).toHaveText("2");
+  await step(page, "c");
+  await step(page, "s");
+  await expect(badge).toHaveText("3");
+  await tap(page, "W");
+  await expect(page.locator("#lattice-sheet")).toContainText("Waxing: +1 might every 2 steps you take.");
 });

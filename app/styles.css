@@ -535,6 +535,24 @@ legend.card__title + * {
   margin-bottom: 12px;
 }
 
+.world .card__title:has(+ .world__teaches) {
+  margin-bottom: 2px;
+}
+
+.world__teaches {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.stage-group {
+  margin: 22px 4px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -1129,6 +1147,32 @@ body.in-game {
   stroke: var(--l-lit);
 }
 
+/* Crumbling bridges look like planks; once fallen, only a faint trace stays. */
+.le--crumble {
+  stroke-dasharray: 16 7;
+  stroke-linecap: butt;
+  stroke-width: 7;
+}
+
+.le--crumble.is-gone {
+  stroke-dasharray: 3 12;
+  stroke-width: 3;
+  opacity: 0.35;
+}
+
+.le-arrow {
+  fill: none;
+  stroke: var(--l-lit);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.le-arrow.is-near {
+  stroke: var(--l-glow);
+}
+
 .le.is-near {
   stroke: var(--l-glow);
   stroke-width: 6;
@@ -1152,6 +1196,10 @@ body.in-game {
 .ln--rune,
 .ln--socket { --k: var(--k-rune); }
 .ln--relic { --k: var(--k-relic); }
+.ln--seal { --k: var(--k-plain); }
+.ln--seal-atk { --k: var(--k-atk); }
+.ln--seal-def { --k: var(--k-def); }
+.ln--seal-hp { --k: var(--k-hp); }
 
 .ln__hit {
   fill: transparent;
@@ -1175,8 +1223,27 @@ body.in-game {
 }
 
 .ln--socket .ln__ring,
-.ln--lock .ln__ring {
+.ln--lock .ln__ring,
+.ln--seal .ln__ring {
   stroke-dasharray: 6 5;
+}
+
+/* A waxing foe's might now. */
+.ln__wax circle {
+  fill: var(--k-warden);
+  stroke: var(--l-node);
+  stroke-width: 2.5;
+}
+
+.ln__wax text {
+  fill: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.ln--foe.is-done .ln__wax,
+.ln--warden.is-done .ln__wax {
+  display: none;
 }
 
 .ln__icon {
@@ -1350,6 +1417,14 @@ body.in-game {
 
 .lsheet__fight.is-bad {
   color: var(--danger);
+}
+
+.lsheet__edge {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.35;
 }
 
 .lsheet__actions {

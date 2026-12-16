@@ -48,4 +48,68 @@ export const SOLUTIONS = {
     target: "f2 H R .r H f2 k1 f1 A .a .u lr L gr L x .link f3 D .a x2 D2 .a x2 .guard D f3 x y W",
     relic: "f2 H R .r H f2 k1 f1 A .a .u lr L gr r gr L x .link f3 D .a x2 D2 .a x2 .guard D f3 x y W",
   },
+  "4-1": {
+    target: "c s a .a m W",
+    relic: "c s a .a r a m W",
+  },
+  "4-2": {
+    target: "r1 r2 .a r3 r4 r5 .a r6 r7 r1 r2 .u r3 r4 W",
+    relic: "r1 r2 .a r3 r4 r5 .a rel r5 r6 r7 r1 r2 .u r3 r4 W",
+  },
+  "4-3": {
+    target: "u1 s l1 l2 .a l3 l4 u3 .a L u5 W",
+    relic: "u1 s l1 l2 .a l3 l4 u3 .a L rel u5 W",
+  },
+  "4-4": {
+    target: "a D1 .a x b D2 .a R .r x .guard A .a k W",
+    relic: "b s a D1 .a A .a c R .r x .guard A .u c R o rel o W",
+  },
+  "5-1": {
+    target: "c s f A .a W",
+    relic: "c s f r f A .a W",
+  },
+  "5-2": {
+    target: "P Q M .a T .a U M .u W",
+    relic: "P Q M .a T .a r T U M .u W",
+  },
+  "5-3": {
+    target: "f1 R .r D c k A .a .u L m W",
+    relic: "f1 R .r D r D c k A .a .u L m W",
+  },
+  "5-4": {
+    target: "w A1 .a x .might i H .a x A2 .a k A3 .a c R o R .r o W",
+    relic: "w A1 .a x .might i H .a x A2 .a k A3 .a c R o R .r o r o W",
+  },
+  "6-1": {
+    target: "c A .a S1 W",
+    relic: "f D .a S2 r W",
+  },
+  "6-2": {
+    target: "c s w A1 .a SA A2 .a i D2 .a SD D1 .a SD D2 i W",
+    relic: "c s w A1 .a SA A2 .a i D2 .a SD D1 .a SD D2 r D2 i W",
+  },
+  "6-3": {
+    target: "i D1 .a D2 .a D1 x1 .guard c H1 .a x1 SD x2 .vigor R .r x2 W",
+    relic: "i D1 .a D2 .a D1 x1 .guard c H1 .a x1 SD x2 .vigor R .r r R x2 W",
+  },
+  "6-4": {
+    target: "i H1 .a S2 c A2 .a x .might S1 A1 .a w k L S2 D .a S3 W",
+    relic: "i H1 .a S2 c A2 .a x .might r x S1 A1 .a w k L S2 D .a S3 W",
+  },
+  "7-1": {
+    target: "c A .a e W",
+    relic: "f s c A .a .u e r e W",
+  },
+  "7-2": {
+    target: "b1 A .a b1 c b2 D .a .u b4 W",
+    relic: "b1 A .a b1 c b2 D .a .u b4 r b4 W",
+  },
+  "7-3": {
+    target: "f1 D .a f2 R .r c1 A .a .u k L W",
+    relic: "f1 D .a f2 r f2 R .r c1 A .a .u k L W",
+  },
+  "7-4": {
+    target: "i s w A .a .u S1 k x .might R o H .a D2 .a x R .r S1 L c S2 W",
+    relic: "i s w A .a .u S1 k x .might R o H .a r H D2 .a x R .r S1 L c S2 W",
+  },
 };

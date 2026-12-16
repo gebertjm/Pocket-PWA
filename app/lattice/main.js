@@ -2,7 +2,7 @@
 import { LEVELS, CHAPTERS } from "./levels.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
-  fightPreview, tierCost, STAT_KINDS,
+  fightPreview, tierCost, STAT_KINDS, foeMight, sealValue,
 } from "./sim.js";
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars } from "./save.js";
 import { loadProgress } from "../game/save.js";
@@ -56,12 +56,18 @@ const ICONS = {
   relic: "M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z",
   empty: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   shard: "M12 2 20 10 12 22 4 10z",
+  seal: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4-1.9 4.1-4.4.5 3.3 3-1 4.4L12 15.8l4 2.2-1-4.4 3.3-3-4.4-.5z",
 };
 const STAT_NAME = { atk: "Might", def: "Guard", hp: "Vigor" };
 const RUNE_NAME = { might: "Might rune", guard: "Guard rune", vigor: "Vigor rune", link: "Link rune" };
 const KIND_NAME = {
   start: "Start", atk: "Might node", def: "Guard node", hp: "Vigor node", cache: "Shard cache",
   rest: "Spring", key: "Key", lock: "Lock", rune: "Rune", socket: "Socket", relic: "Relic", empty: "Junction",
+  seal: "Seal",
+};
+const EDGE_NOTE = {
+  one: "A current: you can't come back along it.",
+  crumble: "A crumbling bridge: it falls once you cross it.",
 };
 
 let progress = loadLattice();
@@ -102,7 +108,15 @@ function renderSelect() {
   if (!el.select) return;
   el.select.replaceChildren();
   let total = 0;
+  let group = null;
   for (const ch of CHAPTERS) {
+    if (ch.group && ch.group !== group) {
+      group = ch.group;
+      const heading = document.createElement("h3");
+      heading.className = "stage-group";
+      heading.textContent = group;
+      el.select.append(heading);
+    }
     const card = document.createElement("section");
     card.className = "card world";
     const h = document.createElement("h3");
@@ -126,14 +140,21 @@ function renderSelect() {
       item.append(num, name);
       if (open) {
         item.href = `#/lattice/${level.id}`;
-        item.setAttribute("aria-label", `Lattice ${level.id}, ${level.name}, ${stars} of 3 stars`);
+        item.setAttribute("aria-label", `Stage ${level.id}, ${level.name}, ${stars} of 3 stars`);
         item.append(starIcons(stars));
       } else {
-        item.setAttribute("aria-label", `Lattice ${level.id}, locked`);
+        item.setAttribute("aria-label", `Stage ${level.id}, locked`);
       }
       grid.append(item);
     }
-    card.append(h, grid);
+    card.append(h);
+    if (ch.teaches) {
+      const teaches = document.createElement("p");
+      teaches.className = "card__text card__text--small world__teaches";
+      teaches.textContent = ch.teaches;
+      card.append(teaches);
+    }
+    card.append(grid);
     el.select.append(card);
   }
   if (el.total) el.total.textContent = `${total} / ${LEVELS.length * 3}`;
@@ -196,6 +217,7 @@ function nodeLabel(level, s, n) {
   if (n.kind === "lock") return s.marks[n.id] ? "Open" : "Lock";
   if (n.kind === "rest") return s.marks[n.id] ? "Used" : "Spring";
   if (n.kind === "relic") return s.marks[n.id] ? "" : "Relic";
+  if (n.kind === "seal") return `${STAT_NAME[n.stat]} ${n.need}`;
   return "";
 }
 
@@ -230,11 +252,22 @@ function buildBoard() {
   });
   const edges = make("g", { class: "lb-edges" }, svg);
   current.edgeEls = [];
-  for (const [a, b] of level.edges) {
+  for (const [a, b, kind, key] of level.edges) {
     const pa = pos(level.nodes[a]);
     const pb = pos(level.nodes[b]);
-    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: "le" }, edges);
-    current.edgeEls.push({ a, b, line, link: false });
+    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `le le--${kind}` }, edges);
+    let arrow = null;
+    if (kind === "one") {
+      // Chevrons along the current, pointing from a to b.
+      const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
+      arrow = make("g", { class: "le-arrow" }, edges);
+      for (const t of [0.4, 0.6]) {
+        const x = pa.x + (pb.x - pa.x) * t;
+        const y = pa.y + (pb.y - pa.y) * t;
+        make("path", { d: "M-6 -8 L4 0 L-6 8", transform: `translate(${x} ${y}) rotate(${angle})` }, arrow);
+      }
+    }
+    current.edgeEls.push({ a, b, line, arrow, kind, key, link: false });
   }
   for (const [a, b] of level.links) {
     const pa = pos(level.nodes[a]);
@@ -258,8 +291,16 @@ function buildBoard() {
         make("circle", { r: 4.5, cx: Math.cos(angle) * (NODE_R + 1), cy: Math.sin(angle) * (NODE_R + 1), class: "ln__pip", "data-tier": i + 1 }, pips);
       });
     }
+    if (n.kind === "seal") g.classList.add(`ln--seal-${n.stat}`);
+    let wax = null;
+    if (n.wax) {
+      // Waxing foes wear their might now, so you can watch it grow.
+      const badge = make("g", { class: "ln__wax", transform: `translate(${NODE_R * 0.78} ${-NODE_R * 0.78})` }, g);
+      make("circle", { r: 12 }, badge);
+      wax = make("text", { y: 5, "text-anchor": "middle" }, badge);
+    }
     const label = make("text", { y: NODE_R + 21, class: "ln__label", "text-anchor": "middle" }, g);
-    current.nodeEls.set(n.id, { g, label });
+    current.nodeEls.set(n.id, { g, label, wax });
   }
   const seeker = make("g", { class: "seeker" }, svg);
   make("circle", { r: 15, class: "seeker__glow" }, seeker);
@@ -345,7 +386,20 @@ function frameAround(id) {
   const y0 = Math.min(...pts.map((p) => p.y)) - m;
   const y1 = Math.max(...pts.map((p) => p.y)) + m;
   if (x1 - x0 > v.w || y1 - y0 > v.h) {
-    centreOn(pos(current.level.nodes[id]), true);
+    // Zoom out just enough to show every neighbour (long edges), if we can.
+    const k = Math.max((x1 - x0) / v.w, (y1 - y0) / v.h);
+    if (v.w * k <= current.maxW) {
+      const cx = (x0 + x1) / 2;
+      const cy = (y0 + y1) / 2;
+      v.w *= k;
+      v.h *= k;
+      v.x = cx - v.w / 2;
+      v.y = cy - v.h / 2;
+      clampView();
+      applyView();
+    } else {
+      centreOn(pos(current.level.nodes[id]), true);
+    }
     return;
   }
   if (x0 < v.x) v.x = x0;
@@ -464,6 +518,11 @@ function act(action) {
     else if (gained > 0) floatText(n.id, `+${gained}◆`, "lfx--gain");
     if (after.keys > before.keys) floatText(n.id, "+Key", "lfx--gain");
     if (after.relic && !before.relic) floatText(n.id, "Relic!", "lfx--gain");
+    const fell = current.level.edges.some(([, , kind, key]) => kind === "crumble" && after.marks[key] && !before.marks[key]);
+    if (fell) {
+      floatText(before.at, "The bridge falls", "lfx--hurt");
+      feedback(["break"]);
+    }
     feedback([n.kind === "foe" || n.kind === "warden" ? "thud" : after.relic && !before.relic ? "gem" : "land"]);
     current.selected = after.at;
     frameAround(after.at);
@@ -547,9 +606,10 @@ function describe(level, s, n) {
     case "cache": return mark ? "Emptied." : `Holds ${n.shards} shards.`;
     case "foe": case "warden": {
       if (mark === "down") return "Beaten.";
-      const stats = `HP ${n.hp} · Might ${n.atk || 0} · Guard ${n.def || 0}`;
+      const stats = `HP ${n.hp} · Might ${foeMight(s, n)} · Guard ${n.def || 0}`;
       const loot = n.kind === "warden" ? "Beat it to finish." : n.loot ? `Drops ${n.loot}◆.` : "Drops nothing.";
-      return `${stats}. ${loot}`;
+      const wax = n.wax ? ` Waxing: +1 might every ${n.wax} ${n.wax === 1 ? "step" : "steps"} you take.` : "";
+      return `${stats}. ${loot}${wax}`;
     }
     case "rest": return mark ? "Already used." : "Refills your HP, once.";
     case "key": return mark ? "Taken." : "Opens one lock.";
@@ -561,6 +621,13 @@ function describe(level, s, n) {
       return opens ? "Holds one rune. A link rune here opens its dashed path." : "Holds one rune.";
     }
     case "relic": return mark ? "Taken." : "Take it for the second star.";
+    case "seal": {
+      const have = sealValue(s, n);
+      const what = n.stat === "hp" ? "max HP" : STAT_NAME[n.stat];
+      return have >= n.need
+        ? `Open: needs ${what} ${n.need}, and you have ${have}.`
+        : `Opens once your ${what} reaches ${n.need}. You have ${have}.`;
+    }
     default: return "A junction.";
   }
 }
@@ -614,8 +681,20 @@ function renderSheet(s) {
   } else {
     const near = neighbours(level, s, s.at).includes(id);
     if (!near) {
-      text.textContent += " Not next to you.";
+      const against = level.moves[id].some(([to, i]) => to === s.at && level.edges[i][2] === "one");
+      const fallen = level.edges.some(([a, b, kind, key]) => kind === "crumble" && s.marks[key] && ((a === id && b === s.at) || (b === id && a === s.at)));
+      text.textContent += against
+        ? " The current runs the other way: you can't go up it."
+        : fallen ? " The bridge between you has fallen." : " Not next to you.";
     } else {
+      const edgeTo = level.moves[s.at].find(([to]) => to === id);
+      const note = edgeTo && EDGE_NOTE[level.edges[edgeTo[1]][2]];
+      if (note) {
+        const p = document.createElement("p");
+        p.className = "lsheet__edge";
+        p.textContent = note;
+        parts.push(p);
+      }
       const why = moveBlocker(level, s, id);
       const foe = (n.kind === "foe" || n.kind === "warden") && s.marks[id] !== "down";
       if (foe) {
@@ -630,6 +709,9 @@ function renderSheet(s) {
         row.append(button(f.survives ? "Fight" : "Too strong", () => act({ type: "move", to: id }), { disabled: !f.survives }));
       } else if (why === "key") {
         row.append(button("Needs a key", () => {}, { disabled: true }));
+      } else if (why === "seal") {
+        const what = n.stat === "hp" ? "max HP" : STAT_NAME[n.stat];
+        row.append(button(`Sealed: needs ${what} ${n.need}`, () => {}, { disabled: true }));
       } else {
         const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)" : "Go";
         row.append(button(label, () => act({ type: "move", to: id })));
@@ -643,12 +725,13 @@ function render() {
   const s = state();
   const { level } = current;
   const near = new Set(neighbours(level, s, s.at));
-  for (const [id, { g, label }] of current.nodeEls) {
+  for (const [id, { g, label, wax }] of current.nodeEls) {
     const n = level.nodes[id];
     const mark = s.marks[id];
     const done =
       mark === "down" || mark === "taken" || mark === "used" || mark === "open" ||
-      (n.kind === "socket" && Boolean(mark)) || (STAT_KINDS.includes(n.kind) && mark > 0);
+      (n.kind === "socket" && Boolean(mark)) || (STAT_KINDS.includes(n.kind) && mark > 0) ||
+      (n.kind === "seal" && sealValue(s, n) >= n.need);
     g.classList.toggle("is-here", id === s.at);
     g.classList.toggle("is-near", near.has(id) && !moveBlocker(level, s, id));
     g.classList.toggle("is-blocked", near.has(id) && Boolean(moveBlocker(level, s, id)));
@@ -659,12 +742,18 @@ function render() {
       pip.classList.toggle("is-on", Number(pip.dataset.tier) <= (Number(mark) || 0));
     }
     label.textContent = nodeLabel(level, s, n);
+    if (wax) wax.textContent = mark === "down" ? "" : String(foeMight(s, n));
   }
   for (const e of current.edgeEls) {
-    const open = !e.link || s.marks[e.a] === "link";
+    const gone = e.kind === "crumble" && s.marks[e.key] === "gone";
+    const open = (!e.link || s.marks[e.a] === "link") && !gone;
+    const forward = e.a === s.at && near.has(e.b);
+    const back = e.kind !== "one" && e.b === s.at && near.has(e.a);
     e.line.classList.toggle("is-open", open);
+    e.line.classList.toggle("is-gone", gone);
     e.line.classList.toggle("is-lit", open && Boolean(s.visited[e.a] && s.visited[e.b]));
-    e.line.classList.toggle("is-near", open && ((e.a === s.at && near.has(e.b)) || (e.b === s.at && near.has(e.a))));
+    e.line.classList.toggle("is-near", open && (forward || back));
+    e.arrow?.classList.toggle("is-near", forward);
   }
   el.steps.textContent = `Steps ${s.steps} · par ${current.def.par}`;
   renderStats(s);
@@ -678,7 +767,7 @@ function showWin() {
   progress = recordLatticeWin(progress, current.def.id, { relic: s.relic, steps: s.steps });
   // Stars add up across runs: the relic route is never the shortest one.
   const stars = latticeStars(progress, current.def);
-  el.winStars.replaceChildren(starIcons(stars, `${stars} of 3 stars for this level`));
+  el.winStars.replaceChildren(starIcons(stars, `${stars} of 3 stars for this stage`));
   const lines = [
     ["Beat the Warden", true],
     [s.relic ? "Took the relic" : "Relic not taken", s.relic],

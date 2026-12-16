@@ -56,17 +56,24 @@ Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
   `user-select`/`-webkit-touch-callout: none` on every element, and clears any
   text selection when a level starts.
 
-## Game: Lattice (0.4.0)
+## Game: Lattice (0.4.0; tutorial stages 4–7 in 0.5.0)
 
 Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
 
 | Path | Role |
 | --- | --- |
-| `app/lattice/sim.js` | Pure rules: graph parsing, moves, certain fights, attune/upgrade, keys, runes and links, stars. `apply` returns a new state, so undo is a stack of states. |
-| `app/lattice/levels.js` | Chapters and levels: node positions (era column, row), kinds, edges, dashed links, par. |
+| `app/lattice/sim.js` | Pure rules: graph parsing, moves, certain fights, attune/upgrade, keys, runes and links, currents, crumbling bridges, seals, waxing foes, stars. `apply` returns a new state, so undo is a stack of states. |
+| `app/lattice/levels.js` | Chapters (grouped; all are "Tutorial stages" for now) and stages: node positions (era column, row), kinds, edges, dashed links, par. |
 | `app/lattice/main.js` | Level list, SVG board, pan/zoom, node sheet, undo, results, `#/lattice/<id>` routes. Reuses Stash & Dash's sound and its sound/vibration settings. |
 | `app/lattice/save.js` | Progress `{ levels: { id: { done, relic, best } } }` in `localStorage["pocket-lattice-v1"]`. |
 
+- **Edges have kinds (0.5.0).** `a-b`, `a>b` (current) and `a~b` (crumbles).
+  `parseLevel` keeps `adj` (who is next to whom, for socket bonuses) apart
+  from `moves` (where you can step, `[to, edge]`); a fallen bridge is a mark
+  under the edge's token, so the solver's state key covers it with no change.
+  Waxing foes read `steps`, which the state key leaves out: that's safe
+  because the breadth-first search reaches each state first at its fewest
+  steps, and fewer steps never makes a foe stronger.
 - Both games live under the Play tab; a switcher at the top of each list moves
   between `#/play` and `#/lattice`.
 - **Turn-free and deterministic** rather than real-time: the board is a graph,

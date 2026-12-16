@@ -5,11 +5,16 @@
 // an edge. Foes block their node until you beat them, locks need a key, and
 // stat nodes can be attuned and upgraded with shards. Sockets take a rune you
 // carry; a link rune opens that socket's dashed edges. Beat the Warden to win.
+//
+// Edges are two-way ("a-b"), one-way ("a>b": only from a to b) or crumbling
+// ("a~b": either way, once; it falls when you cross it). Seals only let you
+// in once a stat is high enough. Waxing foes gain might as your steps pass.
 
 export const KINDS = [
   "start", "atk", "def", "hp", "cache", "foe", "warden", "rest",
-  "key", "lock", "rune", "socket", "relic", "empty",
+  "key", "lock", "rune", "socket", "relic", "empty", "seal",
 ];
+export const EDGE_KINDS = { "-": "two", ">": "one", "~": "crumble" };
 export const STAT_KINDS = ["atk", "def", "hp"];
 export const RUNES = ["might", "guard", "vigor", "link"];
 // What a rune gives in a socket, and which neighbouring stat nodes add to it.
@@ -52,13 +57,34 @@ export function parseLevel(def) {
   }
   if (!start) throw new Error(`${def.id}: no start`);
   if (!warden) throw new Error(`${def.id}: no warden`);
+  for (const n of Object.values(nodes)) {
+    if (n.kind === "seal" && !(STAT_KINDS.includes(n.stat) && n.need > 0)) {
+      throw new Error(`${def.id}: seal ${n.id} needs a stat (atk, def or hp) and a need`);
+    }
+  }
+  // `adj`: which nodes are next to each other, whatever the edge (socket
+  // bonuses count these). `moves`: where you can step from each node, as
+  // [to, edge index]. Each edge is [a, b, kind, key]; `key` names a fallen
+  // crumbling edge in the state's marks.
   const adj = Object.fromEntries(ids.map((id) => [id, []]));
+  const moves = Object.fromEntries(ids.map((id) => [id, []]));
   const edges = [];
-  for (const [a, b] of parsePairs(def.edges)) {
-    if (!nodes[a] || !nodes[b]) throw new Error(`${def.id}: edge ${a}-${b} names a missing node`);
+  const seen = new Set();
+  for (const token of (def.edges || "").split(/\s+/).filter(Boolean)) {
+    const m = token.match(/^(\w+)([->~])(\w+)$/);
+    if (!m) throw new Error(`${def.id}: bad edge "${token}"`);
+    const [, a, sym, b] = m;
+    if (!nodes[a] || !nodes[b]) throw new Error(`${def.id}: edge ${token} names a missing node`);
+    const pair = [a, b].sort().join(" ");
+    if (a === b || seen.has(pair)) throw new Error(`${def.id}: edge ${token} repeats a pair`);
+    seen.add(pair);
+    const kind = EDGE_KINDS[sym];
+    const i = edges.length;
+    edges.push([a, b, kind, token]);
     adj[a].push(b);
     adj[b].push(a);
-    edges.push([a, b]);
+    moves[a].push([b, i]);
+    if (kind !== "one") moves[b].push([a, i]);
   }
   // Dashed edges: the first end is the socket that opens them.
   const links = [];
@@ -66,7 +92,7 @@ export function parseLevel(def) {
     if (nodes[a]?.kind !== "socket" || !nodes[b]) throw new Error(`${def.id}: link ${a}-${b} must start at a socket`);
     links.push([a, b]);
   }
-  return { ...def, nodes, adj, edges, links, start, warden };
+  return { ...def, nodes, adj, moves, edges, links, start, warden };
 }
 
 export function createState(level) {
@@ -100,8 +126,20 @@ const clone = (s) => ({
   visited: { ...s.visited },
 });
 
+// The edge you'd use to step from `from` to `to` (a fallen bridge doesn't count).
+function edgeBetween(level, s, from, to) {
+  for (const [dest, i] of level.moves[from]) {
+    if (dest !== to) continue;
+    const e = level.edges[i];
+    if (e[2] === "crumble" && s.marks[e[3]] === "gone") continue;
+    return e;
+  }
+  return null;
+}
+
 export function neighbours(level, s, id) {
-  const out = [...level.adj[id]];
+  const out = [];
+  for (const [to] of level.moves[id]) if (edgeBetween(level, s, id, to)) out.push(to);
   for (const [sock, other] of level.links) {
     if (s.marks[sock] !== "link") continue;
     if (sock === id) out.push(other);
@@ -114,11 +152,21 @@ export function isLinkOpen(s, sock) {
   return s.marks[sock] === "link";
 }
 
+// A foe's might now. Waxing foes gain 1 for every `wax` steps you've taken.
+export function foeMight(s, n) {
+  return (n.atk || 0) + (n.wax ? Math.floor(s.steps / n.wax) : 0);
+}
+
+// The stat a seal checks (for vigor, your max HP).
+export function sealValue(s, n) {
+  return n.stat === "hp" ? s.maxHp : s[n.stat];
+}
+
 // The fight against foe node `n` from state `s`: you strike first each round.
 export function fightPreview(s, n) {
   const dealt = Math.max(1, s.atk - (n.def || 0));
   const rounds = Math.ceil(n.hp / dealt);
-  const hit = Math.max(0, (n.atk || 0) - s.def);
+  const hit = Math.max(0, foeMight(s, n) - s.def);
   const taken = (rounds - 1) * hit;
   return { dealt, rounds, hit, taken, survives: taken < s.hp };
 }
@@ -131,6 +179,7 @@ export function moveBlocker(level, s, to) {
   if (!neighbours(level, s, s.at).includes(to)) return "far";
   const n = level.nodes[to];
   if (n.kind === "lock" && s.marks[to] !== "open" && s.keys < 1) return "key";
+  if (n.kind === "seal" && sealValue(s, n) < n.need) return "seal";
   if (isFoe(n) && s.marks[to] !== "down" && !fightPreview(s, n).survives) return "fight";
   return null;
 }
@@ -202,13 +251,14 @@ export function apply(level, state, action) {
     const why = moveBlocker(level, s, action.to);
     if (why) throw new Error(`can't move to ${action.to}: ${why}`);
     const n = level.nodes[action.to];
-    s.steps += 1;
+    const e = edgeBetween(level, s, s.at, action.to);
+    if (e && e[2] === "crumble") s.marks[e[3]] = "gone";
     if (n.kind === "lock" && s.marks[n.id] !== "open") {
       s.keys -= 1;
       s.marks[n.id] = "open";
     }
     if (isFoe(n) && s.marks[n.id] !== "down") {
-      s.hp -= fightPreview(s, n).taken;
+      s.hp -= fightPreview(state, n).taken;
       s.marks[n.id] = "down";
       s.shards += n.loot || 0;
       if (n.kind === "warden") s.won = true;
@@ -228,6 +278,7 @@ export function apply(level, state, action) {
         s.marks[n.id] = "taken";
       }
     }
+    s.steps += 1;
     s.at = n.id;
     s.visited[n.id] = true;
     return s;
