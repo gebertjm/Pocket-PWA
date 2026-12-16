@@ -192,4 +192,20 @@ export const SOLUTIONS = {
     target: "b s a G A .a .u G u R y o D .a .u o y R .r u k L W",
     relic: "b s a G A .a .u G u R y o D .a .u o y r y R .r u k L W",
   },
+  "13-1": {
+    target: "b s a G A .a .u u R .r v D .a .u v R W",
+    relic: "b s a G A .a .u u R .r v D .a .u v r v R W",
+  },
+  "13-2": {
+    target: "a H .a S k g k R .r D .a f s a A .a .u S g W",
+    relic: "a H .a f H .u S k g k c r c R .r H a A .a .u S g W",
+  },
+  "13-3": {
+    target: "a G A .a G k m o D .a .u o R .r m k L W",
+    relic: "a G A .a G k m o D .a .u o R .r m k L r L W",
+  },
+  "13-4": {
+    target: "i s a G A .a .u G x .might k x G u G D .a .u G x R .r y W",
+    relic: "i s a G A .a .u G x .might k x G u G D .a .u G x R .r y r y W",
+  },
 };

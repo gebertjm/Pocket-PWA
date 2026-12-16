@@ -26,10 +26,10 @@ test("the game switcher leads to Lattice, which lists every level with only the 
   await expect(page.getByRole("heading", { name: "Lattice", level: 2 })).toBeVisible();
   // The Play tab stays highlighted for either game.
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("[data-lattice]")).toHaveCount(48);
+  await expect(page.locator("[data-lattice]")).toHaveCount(52);
   await expect(page.locator("a[data-lattice]")).toHaveCount(1);
   await expect(page.getByRole("link", { name: /Stage 1-1, First light, 0 of 3 stars/ })).toBeVisible();
-  await expect(page.locator("#lattice-star-total")).toHaveText("0 / 144");
+  await expect(page.locator("#lattice-star-total")).toHaveText("0 / 156");
   // The current stages are tutorial stages, one chapter per new idea.
   await expect(page.locator(".stage-group")).toHaveText(["Tutorial stages · Part 1", "Tutorial stages · Part 2"]);
   await expect(page.getByRole("heading", { name: "Chapter 4 · Currents" })).toBeVisible();
@@ -43,7 +43,11 @@ test("Masterworks is optional: finishing chapter 2 opens chapters 3 and 4 togeth
     localStorage.setItem("pocket-lattice-v1", JSON.stringify({ levels }));
   });
   await page.goto("./#/lattice");
-  await expect(page.locator(".world--optional .card__title")).toHaveText(["Chapter 3 · Masterworks Optional", "Chapter 8 · Masterworks II Optional"]);
+  await expect(page.locator(".world--optional .card__title")).toHaveText([
+    "Chapter 3 · Masterworks Optional",
+    "Chapter 8 · Masterworks II Optional",
+    "Chapter 13 · Masterworks III Optional",
+  ]);
   await expect(page.locator(".world--optional .world__tag").first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Stage 3-1, / })).toBeVisible();
   await expect(page.getByRole("link", { name: /Stage 4-1, Downstream/ })).toBeVisible();
@@ -104,7 +108,7 @@ test("playing 1-1: tap to look, tap again to step, attune, fight, win", async ({
   await expect(page.getByRole("link", { name: /Stage 1-1, First light, 2 of 3 stars/ })).toBeVisible();
   await expect(page.locator("a[data-lattice]")).toHaveCount(2);
   await page.reload();
-  await expect(page.locator("#lattice-star-total")).toHaveText("2 / 144");
+  await expect(page.locator("#lattice-star-total")).toHaveText("2 / 156");
 });
 
 test("a fight you would lose is shown and refused", async ({ page }) => {
@@ -138,11 +142,11 @@ test("restart puts the level back to its start", async ({ page }) => {
 test("a level from each chapter opens and draws its board", async ({ page }) => {
   await page.addInitScript(() => {
     const levels = {};
-    for (let c = 1; c <= 12; c++) for (let n = 1; n <= 3; n++) levels[`${c}-${n}`] = { done: true, relic: false, best: 99 };
-    for (let c = 1; c <= 7; c++) levels[`${c}-4`] = { done: true, relic: false, best: 99 };
+    for (let c = 1; c <= 13; c++) for (let n = 1; n <= 3; n++) levels[`${c}-${n}`] = { done: true, relic: false, best: 99 };
+    for (let c = 1; c <= 12; c++) levels[`${c}-4`] = { done: true, relic: false, best: 99 };
     localStorage.setItem("pocket-lattice-v1", JSON.stringify({ levels }));
   });
-  for (let c = 1; c <= 12; c++) {
+  for (let c = 1; c <= 13; c++) {
     const id = `${c}-4`;
     await page.goto(`./#/lattice/${id}`);
     await expect(page.locator("#lattice-name")).toContainText(id);
@@ -156,7 +160,7 @@ test("a level from each chapter opens and draws its board", async ({ page }) => 
 const unlockAll = (page) =>
   page.addInitScript(() => {
     const levels = {};
-    for (let c = 1; c <= 12; c++) for (let n = 1; n <= 4; n++) levels[`${c}-${n}`] = { done: true, relic: false, best: 99 };
+    for (let c = 1; c <= 13; c++) for (let n = 1; n <= 4; n++) levels[`${c}-${n}`] = { done: true, relic: false, best: 99 };
     localStorage.setItem("pocket-lattice-v1", JSON.stringify({ levels }));
   });
 const step = async (page, id) => {
