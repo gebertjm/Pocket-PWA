@@ -59,8 +59,10 @@ idea and ends with a stage that mixes it with what came before.
 1. **Dawn** (1-1 to 1-4): moving, fights, attuning, upgrading, the spring.
 2. **Keys and runes** (2-1 to 2-4): locks, sockets and adjacency, link runes,
    a guard-stacking crossroads.
-3. **Masterworks** (3-1 to 3-4): everything at once; 3-4 needs a rest,
-   an upgrade, a key, a link and socket adjacency in the right order.
+3. **Masterworks** (3-1 to 3-4), **optional**: everything at once, and a
+   big step up in difficulty; 3-4 needs a rest, an upgrade, a key, a link and
+   socket adjacency in the right order. Winning 2-4 opens 3-1 and 4-1
+   together, so the main path never waits on it (0.5.1).
 4. **Currents** (4-1 to 4-4): one-way edges. 4-1 strands you if you drift
    down the wrong current; 4-2 is a whirlpool you must go round twice;
    4-4's best route loops back through a current to the spring.
@@ -70,6 +72,11 @@ idea and ends with a stage that mixes it with what came before.
    entered from behind; 6-3 and 6-4 reach their numbers with socketed runes.
 7. **Waxing** (7-1 to 7-4): foes that grow with time. Rushing and building
    pull against each other; 7-4 uses every mechanic in the game.
+
+Stages open one at a time along a path. A chapter marked `optional` is a side
+path: its first stage and the next chapter's first stage both open from the
+stage before it, and "Next stage" follows the main path (an optional chapter's
+last stage leads back to it).
 
 New stages were tuned with a lab script (solver, random-play win rate, and the
 step count with each mechanic switched off, to check the mechanic matters).

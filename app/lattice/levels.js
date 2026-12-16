@@ -16,11 +16,12 @@
 // star, and always the fewest steps a replay proves.
 
 // Chapters, in groups shown as sections of the stage list. Each tutorial
-// chapter introduces something new (`teaches`).
+// chapter introduces something new (`teaches`). An `optional` chapter is a
+// side path: it opens with the chapter after it, and the main path skips it.
 export const CHAPTERS = [
   { id: 1, name: "Dawn", group: "Tutorial stages", teaches: "Moving, fights, attuning" },
   { id: 2, name: "Keys and runes", group: "Tutorial stages", teaches: "Locks, sockets, link runes" },
-  { id: 3, name: "Masterworks", group: "Tutorial stages", teaches: "Everything so far" },
+  { id: 3, name: "Masterworks", group: "Tutorial stages", teaches: "A harder test of everything so far", optional: true },
   { id: 4, name: "Currents", group: "Tutorial stages", teaches: "One-way edges" },
   { id: 5, name: "Frail bridges", group: "Tutorial stages", teaches: "Bridges that crumble" },
   { id: 6, name: "Seals", group: "Tutorial stages", teaches: "Stat prerequisites" },

@@ -4,7 +4,7 @@ import {
   parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
   fightPreview, tierCost, STAT_KINDS, foeMight, sealValue,
 } from "./sim.js";
-import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars } from "./save.js";
+import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
 
@@ -122,6 +122,13 @@ function renderSelect() {
     const h = document.createElement("h3");
     h.className = "card__title";
     h.textContent = `Chapter ${ch.id} · ${ch.name}`;
+    if (ch.optional) {
+      card.classList.add("world--optional");
+      const tag = document.createElement("span");
+      tag.className = "world__tag";
+      tag.textContent = "Optional";
+      h.append(" ", tag);
+    }
     const grid = document.createElement("div");
     grid.className = "level-grid";
     for (const level of LEVELS.filter((l) => l.id.startsWith(`${ch.id}-`))) {
@@ -781,10 +788,9 @@ function showWin() {
       return li;
     }),
   );
-  const i = LEVELS.findIndex((l) => l.id === current.def.id);
-  const next = LEVELS[i + 1];
+  const next = latticeNext(current.def.id);
   el.winNext.hidden = !next;
-  el.winNext.dataset.next = next ? next.id : "";
+  el.winNext.dataset.next = next || "";
   el.win.hidden = false;
   feedback(["win"]);
   el.winNext.focus?.({ preventScroll: true });

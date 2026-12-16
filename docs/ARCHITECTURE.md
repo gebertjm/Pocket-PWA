@@ -65,8 +65,13 @@ Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
 | `app/lattice/sim.js` | Pure rules: graph parsing, moves, certain fights, attune/upgrade, keys, runes and links, currents, crumbling bridges, seals, waxing foes, stars. `apply` returns a new state, so undo is a stack of states. |
 | `app/lattice/levels.js` | Chapters (grouped; all are "Tutorial stages" for now) and stages: node positions (era column, row), kinds, edges, dashed links, par. |
 | `app/lattice/main.js` | Level list, SVG board, pan/zoom, node sheet, undo, results, `#/lattice/<id>` routes. Reuses Stash & Dash's sound and its sound/vibration settings. |
-| `app/lattice/save.js` | Progress `{ levels: { id: { done, relic, best } } }` in `localStorage["pocket-lattice-v1"]`. |
+| `app/lattice/save.js` | Progress `{ levels: { id: { done, relic, best } } }` in `localStorage["pocket-lattice-v1"]`; which stages are open (`latticePrereq`) and where "Next stage" goes (`latticeNext`). |
 
+- **Optional chapters (0.5.1).** Masterworks (chapter 3) is a side path, so
+  the jump in difficulty doesn't hold up the new mechanics. Unlocking is
+  derived from saved wins (each stage names the one stage before it on its
+  path), never stored, so no save changed shape and players already part-way
+  through Masterworks simply find chapter 4 open.
 - **Edges have kinds (0.5.0).** `a-b`, `a>b` (current) and `a~b` (crumbles).
   `parseLevel` keeps `adj` (who is next to whom, for socket bonuses) apart
   from `moves` (where you can step, `[to, edge]`); a fallen bridge is a mark

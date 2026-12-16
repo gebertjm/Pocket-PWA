@@ -35,6 +35,22 @@ test("the game switcher leads to Lattice, which lists every level with only the 
   await expect(page.getByRole("heading", { name: "Chapter 4 · Currents" })).toBeVisible();
 });
 
+test("Masterworks is optional: finishing chapter 2 opens chapters 3 and 4 together", async ({ page }) => {
+  await page.addInitScript(() => {
+    const levels = {};
+    for (const id of ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4"]) levels[id] = { done: true, relic: false, best: 99 };
+    localStorage.setItem("pocket-lattice-v1", JSON.stringify({ levels }));
+  });
+  await page.goto("./#/lattice");
+  await expect(page.locator(".world--optional .card__title")).toHaveText("Chapter 3 · Masterworks Optional");
+  await expect(page.locator(".world--optional .world__tag")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Stage 3-1, / })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Stage 4-1, Downstream/ })).toBeVisible();
+  await expect(page.locator("a[data-lattice]")).toHaveCount(10);
+  await page.getByRole("link", { name: /Stage 4-1/ }).click();
+  await expect(page.locator("#lattice-name")).toHaveText("4-1 Downstream");
+});
+
 test("a locked level's address goes back to the level list", async ({ page }) => {
   await page.goto("./#/lattice/3-4");
   await expect(page).toHaveURL(/#\/lattice$/);

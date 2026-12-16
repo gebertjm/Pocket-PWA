@@ -544,6 +544,24 @@ legend.card__title + * {
   color: var(--muted);
 }
 
+.world--optional {
+  border-style: dashed;
+}
+
+.world__tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
 .stage-group {
   margin: 22px 4px 10px;
   color: var(--muted);

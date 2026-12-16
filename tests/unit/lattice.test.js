@@ -7,7 +7,7 @@ import {
   runeGain, parseScript, runScript, starsFor, KINDS, foeMight,
 } from "../../app/lattice/sim.js";
 import {
-  sanitizeLattice, recordLatticeWin, isLatticeUnlocked, latticeStars,
+  sanitizeLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticePrereq, latticeNext,
 } from "../../app/lattice/save.js";
 import { SOLUTIONS } from "./lattice-solutions.js";
 
@@ -385,6 +385,53 @@ test("saved progress is cleaned: unknown levels and bad values are dropped", () 
     },
   });
   assert.deepEqual(clean, { levels: { "1-1": { done: true, relic: true, best: 4 }, "1-2": { done: true, relic: false, best: 9999 } } });
+});
+
+test("Masterworks is optional: chapter 4 opens alongside it, and the main path skips it", () => {
+  assert.ok(CHAPTERS.find((c) => c.id === 3).optional);
+  const done = (...ids) => ({ levels: Object.fromEntries(ids.map((id) => [id, { done: true, relic: false, best: 99 }])) });
+  const through24 = ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4"];
+  // Winning 2-4 opens both 3-1 and 4-1, and nothing further.
+  let p = done(...through24.slice(0, -1));
+  assert.ok(!isLatticeUnlocked(p, "3-1"));
+  assert.ok(!isLatticeUnlocked(p, "4-1"));
+  p = done(...through24);
+  assert.ok(isLatticeUnlocked(p, "3-1"));
+  assert.ok(isLatticeUnlocked(p, "4-1"));
+  assert.ok(!isLatticeUnlocked(p, "3-2"));
+  assert.ok(!isLatticeUnlocked(p, "4-2"));
+  // Within each path, stages still open one at a time.
+  assert.equal(latticePrereq("3-2"), "3-1");
+  assert.equal(latticePrereq("3-1"), "2-4");
+  assert.equal(latticePrereq("4-1"), "2-4");
+  assert.equal(latticePrereq("5-1"), "4-4");
+  assert.equal(latticePrereq("1-1"), null);
+  // The rest of the tutorial never waits on Masterworks.
+  p = done(...through24, "4-1", "4-2", "4-3", "4-4", "5-1", "5-2", "5-3", "5-4", "6-1", "6-2", "6-3", "6-4", "7-1", "7-2", "7-3");
+  for (const l of LEVELS.filter((l) => !l.id.startsWith("3-"))) assert.ok(isLatticeUnlocked(p, l.id), l.id);
+  assert.ok(!isLatticeUnlocked(p, "3-2"));
+  // Every stage is still reachable, each from exactly one earlier stage.
+  for (const [i, l] of LEVELS.entries()) {
+    const before = latticePrereq(l.id);
+    if (i > 0) assert.ok(LEVELS.findIndex((x) => x.id === before) < i, l.id);
+  }
+  assert.ok(!isLatticeUnlocked(p, "9-9"));
+});
+
+test("Next stage follows the main path, and leaves Masterworks back onto it", () => {
+  assert.equal(latticeNext("1-1"), "1-2");
+  assert.equal(latticeNext("2-4"), "4-1");
+  assert.equal(latticeNext("3-1"), "3-2");
+  assert.equal(latticeNext("3-4"), "4-1");
+  assert.equal(latticeNext("4-4"), "5-1");
+  assert.equal(latticeNext(LEVELS.at(-1).id), null);
+  // Wherever Next leads is open once the stage you just won is.
+  for (const l of LEVELS.slice(0, -1)) {
+    const n = latticeNext(l.id);
+    assert.ok(n, l.id);
+    const p = { levels: Object.fromEntries(LEVELS.slice(0, LEVELS.indexOf(l) + 1).map((x) => [x.id, { done: true, relic: false, best: 99 }])) };
+    assert.ok(isLatticeUnlocked(p, n), `${l.id} -> ${n}`);
+  }
 });
 
 test("a win keeps the best of each run, and unlocks the next level", () => {
