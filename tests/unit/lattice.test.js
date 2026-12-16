@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { LEVELS, CHAPTERS } from "../../app/lattice/levels.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, fightPreview, nodeActions,
-  runeGain, parseScript, runScript, starsFor, KINDS,
+  runeGain, parseScript, runScript, starsFor, KINDS, foeMight,
 } from "../../app/lattice/sim.js";
 import {
   sanitizeLattice, recordLatticeWin, isLatticeUnlocked, latticeStars,
@@ -60,12 +60,12 @@ test("every level parses, has a relic, eras, and nodes on distinct spots", () =>
       if (n.kind === "foe" || n.kind === "warden") assert.ok(n.name && n.hp > 0, `${def.id}.${n.id} foe`);
       if (n.kind === "rune") assert.ok(["might", "guard", "vigor", "link"].includes(n.rune), `${def.id}.${n.id} rune`);
     }
-    // Every node can be reached along edges and links.
+    // Every node can be reached from the start, following one-way edges.
     const seen = new Set([level.start]);
     const queue = [level.start];
     while (queue.length) {
       const id = queue.shift();
-      const next = [...level.adj[id], ...level.links.filter(([a]) => a === id).map(([, b]) => b)];
+      const next = [...level.moves[id].map(([to]) => to), ...level.links.filter(([a]) => a === id).map(([, b]) => b)];
       for (const m of next) if (!seen.has(m)) seen.add(m), queue.push(m);
     }
     assert.equal(seen.size, nodes.length, `${def.id} has unreachable nodes`);
@@ -253,6 +253,75 @@ test("a link rune opens its socket's dashed paths, both ways", () => {
   assert.deepEqual(nodeActions(level, t), []);
 });
 
+test("one-way edges go only from the first node to the second", () => {
+  const level = board({ a: { at: [1, 0], kind: "empty" }, b: { at: [2, 0], kind: "empty" } }, "s>a a-b b>s a>W");
+  let s = createState(level);
+  assert.deepEqual(neighbours(level, s, "s"), ["a"]);
+  s = go(level, s, "a");
+  assert.deepEqual(neighbours(level, s, "a").sort(), ["W", "b"]);
+  assert.equal(moveBlocker(level, s, "s"), "far", "can't go back against the arrow");
+  s = go(level, s, "b", "s", "a", "W");
+  assert.ok(s.won);
+});
+
+test("a crumbling bridge can be crossed once, either way, then it's gone", () => {
+  const level = board({ a: { at: [1, 0], kind: "empty" }, b: { at: [1, 1], kind: "empty" } }, "s~a a-W s-b b-a");
+  // Forwards: s to a. The bridge falls behind you.
+  let s = go(level, createState(level), "a");
+  assert.equal(s.marks["s~a"], "gone");
+  assert.equal(moveBlocker(level, s, "s"), "far");
+  s = go(level, s, "b", "s");
+  assert.ok(!neighbours(level, s, "s").includes("a"));
+  // Backwards: a to s counts as its one crossing too.
+  s = go(level, createState(level), "b", "a");
+  assert.equal(moveBlocker(level, s, "s"), null, "it stands until crossed");
+  s = go(level, s, "s");
+  assert.equal(s.marks["s~a"], "gone");
+  assert.ok(!neighbours(level, s, "s").includes("a"));
+});
+
+test("seals let you in only once the stat is high enough, and stay open", () => {
+  const level = board(
+    {
+      c: { at: [1, 0], kind: "cache", shards: 2 },
+      a: { at: [2, 0], kind: "atk", cost: [2], gain: [2] },
+      g: { at: [3, 0], kind: "seal", stat: "atk", need: 4 },
+      h: { at: [3, 1], kind: "seal", stat: "hp", need: 12 },
+    },
+    "s-c c-a a-g g-W a-h",
+  );
+  let s = go(level, createState(level), "c", "a");
+  assert.equal(moveBlocker(level, s, "g"), "seal");
+  assert.equal(moveBlocker(level, s, "h"), "seal", "vigor seals check max HP");
+  s = go(level, s, ".a", "g", "W");
+  assert.ok(s.won);
+  assert.throws(() => parseLevel({ ...level, edges: "s-W", nodes: { ...level.nodes, g: { at: [3, 0], kind: "seal", stat: "luck", need: 1 } } }), /seal/);
+});
+
+test("waxing foes gain might as your steps pass, and fights use it", () => {
+  const level = board(
+    {
+      a: { at: [1, 0], kind: "empty" },
+      b: { at: [1, 1], kind: "empty" },
+      f: { at: [2, 0], kind: "foe", name: "F", hp: 4, atk: 2, wax: 2 },
+    },
+    "s-a s-b b-a a-f f-W",
+  );
+  const n = level.nodes.f;
+  let s = go(level, createState(level), "a");
+  assert.equal(foeMight(s, n), 2);
+  // atk 2 vs hp 4: 2 blows, so one hit back, of the foe's might when you step in.
+  assert.equal(fightPreview(s, n).taken, 2);
+  assert.equal(go(level, s, "f").hp, 8);
+  s = go(level, createState(level), "b", "a");
+  assert.equal(s.steps, 2);
+  assert.equal(foeMight(s, n), 3);
+  assert.equal(go(level, s, "f").hp, 7);
+  s = go(level, createState(level), "b", "s", "a", "b", "a");
+  assert.equal(foeMight(s, n), 4);
+  assert.equal(go(level, s, "f").hp, 6);
+});
+
 test("beating the Warden wins; nothing happens after", () => {
   const level = board({ r: { at: [1, 0], kind: "relic" } }, "s-r r-W");
   const s = go(level, createState(level), "r", "W");
@@ -275,6 +344,10 @@ test("levels are checked when parsed", () => {
   assert.doesNotThrow(() => parseLevel({ ...base, edges: "s-W" }));
   assert.throws(() => parseLevel({ ...base, edges: "s-X" }), /missing/);
   assert.throws(() => parseLevel({ ...base, edges: "s-W-s" }), /bad edge/);
+  assert.throws(() => parseLevel({ ...base, edges: "s=W" }), /bad edge/);
+  assert.throws(() => parseLevel({ ...base, edges: "s-W W>s" }), /repeats/);
+  assert.doesNotThrow(() => parseLevel({ ...base, edges: "s>W" }));
+  assert.doesNotThrow(() => parseLevel({ ...base, edges: "s~W" }));
   assert.throws(() => parseLevel({ ...base, links: "s-W" }), /socket/);
   assert.throws(() => parseLevel({ ...base, nodes: { ...base.nodes, "2x": { at: [2, 0], kind: "empty" } } }), /word/);
   assert.throws(() => parseLevel({ ...base, nodes: { ...base.nodes, q: { at: [2, 0], kind: "dragon" } } }), /kind/);
