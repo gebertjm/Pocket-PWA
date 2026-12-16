@@ -12,7 +12,7 @@ folder is the whole site.
   nodes. Step along edges, grow stat nodes with shards, socket runes, open
   locks and beat the Warden in as few steps as you can. 28 tutorial stages in
   seven chapters, adding currents, crumbling bridges, seals and waxing foes
-  along the way; fights are certain, so it's pure planning. See
+  along the way (chapter 3, Masterworks, is an optional harder detour); fights are certain, so it's pure planning. See
   [docs/LATTICE_PLAN.md](docs/LATTICE_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

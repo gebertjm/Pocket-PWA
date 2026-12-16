@@ -1,5 +1,5 @@
 // Lattice progress on this device. Included in the backup file.
-import { LEVELS } from "./levels.js";
+import { LEVELS, CHAPTERS } from "./levels.js";
 
 export const LATTICE_KEY = "pocket-lattice-v1";
 const IDS = new Set(LEVELS.map((l) => l.id));
@@ -54,9 +54,40 @@ export function recordLatticeWin(progress, id, { relic, steps }) {
   return saveLattice({ ...progress, levels: { ...progress.levels, [id]: next } });
 }
 
+// Optional chapters are side paths. A stage opens once the stage before it
+// on its path is won: within a chapter that is the one before it; at the start
+// of a chapter it is the last stage of the nearest earlier chapter that isn't
+// optional. So the chapter after an optional one opens alongside it.
+const OPTIONAL = new Set(CHAPTERS.filter((c) => c.optional).map((c) => String(c.id)));
+const chapterOf = (id) => id.split("-")[0];
+
+export function latticePrereq(id) {
+  const i = LEVELS.findIndex((l) => l.id === id);
+  if (i <= 0) return null;
+  const ch = chapterOf(id);
+  for (let j = i - 1; j >= 0; j--) {
+    const c = chapterOf(LEVELS[j].id);
+    if (c === ch || !OPTIONAL.has(c)) return LEVELS[j].id;
+  }
+  return null;
+}
+
 export function isLatticeUnlocked(progress, id) {
   const i = LEVELS.findIndex((l) => l.id === id);
-  return i === 0 || (i > 0 && Boolean(progress.levels[LEVELS[i - 1].id]?.done));
+  if (i < 0) return false;
+  const before = latticePrereq(id);
+  return before === null || Boolean(progress.levels[before]?.done);
+}
+
+// Where "Next stage" goes after a win: along the main path, so an optional
+// chapter is skipped unless you are already in it (its last stage leads back
+// to the main path).
+export function latticeNext(id) {
+  const i = LEVELS.findIndex((l) => l.id === id);
+  if (i < 0) return null;
+  const after = LEVELS.slice(i + 1);
+  const main = after.find((l) => latticePrereq(l.id) === id && !OPTIONAL.has(chapterOf(l.id)));
+  return (main || after.find((l) => latticePrereq(l.id) === id) || after.find((l) => !OPTIONAL.has(chapterOf(l.id))) || null)?.id ?? null;
 }
 
 export function latticeStars(progress, level) {
