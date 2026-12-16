@@ -2,18 +2,20 @@ import { loadProgress, saveProgress, sanitizeProgress, clearProgress } from "./g
 import "./game/main.js";
 import { loadLattice, saveLattice, sanitizeLattice, clearLattice } from "./lattice/save.js";
 import "./lattice/main.js";
+import { loadLoom, saveLoom, cleanLoom, clearLoom } from "./lattice/loom-save.js";
+import "./lattice/loom-ui.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 3;
+  const BACKUP_VERSION = 4;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system" });
-  const ROUTES = ["home", "play", "lattice", "settings"];
+  const ROUTES = ["home", "play", "lattice", "loom", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { lattice: "play" };
+  const TAB_OF = { lattice: "play", loom: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -321,12 +323,13 @@ import "./lattice/main.js";
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom() },
     };
   }
 
-  // Version 1 backups hold preferences only, and version 2 adds Stash & Dash;
-  // whatever an older backup lacks is left as it is on this device.
+  // Version 1 backups hold preferences only, version 2 adds Stash & Dash,
+  // 3 adds Lattice and 4 the Loom; whatever an older backup lacks is left as
+  // it is on this device.
   function parseBackup(text) {
     let parsed;
     try {
@@ -345,6 +348,7 @@ import "./lattice/main.js";
       preferences: sanitizePrefs(data.preferences),
       game: parsed.version >= 2 && data.game ? sanitizeProgress(data.game) : null,
       lattice: parsed.version >= 3 && data.lattice ? sanitizeLattice(data.lattice) : null,
+      loom: parsed.version >= 4 && data.loom ? cleanLoom(data.loom) : null,
     };
   }
 
@@ -388,6 +392,7 @@ import "./lattice/main.js";
       savePrefs(backup.preferences);
       if (backup.game) saveProgress(backup.game);
       if (backup.lattice) saveLattice(backup.lattice);
+      if (backup.loom) saveLoom(backup.loom);
       gameChanged();
       toast("Backup imported.");
     } catch (error) {
@@ -404,6 +409,7 @@ import "./lattice/main.js";
     }
     clearProgress();
     clearLattice();
+    clearLoom();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");
