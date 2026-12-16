@@ -522,7 +522,7 @@ test("Masterworks is optional: chapter 4 opens alongside it, and the main path s
   assert.equal(latticePrereq("5-1"), "4-4");
   assert.equal(latticePrereq("1-1"), null);
   // The rest of the tutorial never waits on either Masterworks chapter.
-  const main = LEVELS.filter((l) => !["3", "8"].includes(l.id.split("-")[0]));
+  const main = LEVELS.filter((l) => !["3", "8", "13"].includes(l.id.split("-")[0]));
   p = done(...main.slice(0, -1).map((l) => l.id));
   for (const l of main) assert.ok(isLatticeUnlocked(p, l.id), l.id);
   assert.ok(!isLatticeUnlocked(p, "3-2"));
@@ -546,6 +546,9 @@ test("Next stage follows the main path, and leaves Masterworks back onto it", ()
   assert.equal(latticeNext("4-4"), "5-1");
   assert.equal(latticeNext("7-4"), "9-1");
   assert.equal(latticeNext("8-4"), "9-1");
+  // The last chapter is optional: it's where 12-4 leads, and it ends the list.
+  assert.equal(latticeNext("12-4"), "13-1");
+  assert.equal(latticePrereq("13-1"), "12-4");
   assert.equal(latticeNext(LEVELS.at(-1).id), null);
   // Wherever Next leads is open once the stage you just won is.
   for (const l of LEVELS.slice(0, -1)) {

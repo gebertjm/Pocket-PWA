@@ -67,7 +67,7 @@ reachable state breadth-first by steps, so par is the true fewest steps.
 
 ## Chapters
 
-All 48 stages are **tutorial stages**, in two parts: each chapter introduces
+All 52 stages are **tutorial stages**, in two parts: each chapter introduces
 one new idea and ends with a stage that mixes it with what came before.
 **Part 1** is chapters 1–8.
 
@@ -111,6 +111,9 @@ come from:
 12. **Thorns** (12-1 to 12-4): one thorny crossing is worth it, two aren't;
     a spring after the briars; thorns against a vigor seal; and the grand
     clockwork, with every Part 2 idea.
+13. **Masterworks III** (13-1 to 13-4), **optional**: gears, patrols,
+    flanks and thorns together, with keys, seals, sockets and waxing. Opens
+    with 12-4 (0.6.1).
 
 New stages were tuned with a lab script (solver, random-play win rate, and the
 step count with each mechanic switched off, to check the mechanic matters).
