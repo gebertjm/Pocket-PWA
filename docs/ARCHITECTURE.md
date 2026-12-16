@@ -56,13 +56,13 @@ Design and rules: [GAME_PLAN.md](GAME_PLAN.md).
   `user-select`/`-webkit-touch-callout: none` on every element, and clears any
   text selection when a level starts.
 
-## Game: Lattice (0.4.0; tutorial stages 4–7 in 0.5.0)
+## Game: Lattice (0.4.0; tutorial stages 4–7 in 0.5.0; Part 2 in 0.6.0)
 
 Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
 
 | Path | Role |
 | --- | --- |
-| `app/lattice/sim.js` | Pure rules: graph parsing, moves, certain fights, attune/upgrade, keys, runes and links, currents, crumbling bridges, seals, waxing foes, stars. `apply` returns a new state, so undo is a stack of states. |
+| `app/lattice/sim.js` | Pure rules: graph parsing, moves, certain fights, attune/upgrade, keys, runes and links, currents, crumbling bridges, seals, waxing foes, gears, patrols, flanks, thorns, stars. `apply` returns a new state, so undo is a stack of states. |
 | `app/lattice/levels.js` | Chapters (grouped; all are "Tutorial stages" for now) and stages: node positions (era column, row), kinds, edges, dashed links, par. |
 | `app/lattice/main.js` | Level list, SVG board, pan/zoom, node sheet, undo, results, `#/lattice/<id>` routes. Reuses Stash & Dash's sound and its sound/vibration settings. |
 | `app/lattice/save.js` | Progress `{ levels: { id: { done, relic, best } } }` in `localStorage["pocket-lattice-v1"]`; which stages are open (`latticePrereq`) and where "Next stage" goes (`latticeNext`). |
@@ -72,6 +72,15 @@ Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
   derived from saved wins (each stage names the one stage before it on its
   path), never stored, so no save changed shape and players already part-way
   through Masterworks simply find chapter 4 open.
+- **Part 2 mechanics (0.6.0).** Gears, patrols, flanks and thorns all live in
+  `sim.js`. A gear's spokes are ordinary entries in `edges` (kind `spoke`)
+  whose openness depends on the gear's turn, kept as a mark; a full turn
+  deletes the mark so equal states stay equal. `arrival()` is the one place
+  that works out a step's cost in order (thorns, then any patrol met, then
+  the node's foe), and both `moveBlocker` and `apply` use it, so the sheet's
+  preview and the result can't disagree. Patrol positions follow from
+  `steps`, so the solver's state key gains `steps % clock`; the dominance
+  argument below still holds within one phase of the clock.
 - **Edges have kinds (0.5.0).** `a-b`, `a>b` (current) and `a~b` (crumbles).
   `parseLevel` keeps `adj` (who is next to whom, for socket bonuses) apart
   from `moves` (where you can step, `[to, edge]`); a fallen bridge is a mark

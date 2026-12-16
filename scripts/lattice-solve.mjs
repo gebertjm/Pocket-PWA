@@ -10,9 +10,12 @@ const maxAt = args.indexOf("--max");
 const MAX = maxAt >= 0 ? Number(args[maxAt + 1]) : 2_000_000;
 const ids = args.filter((a, i) => !a.startsWith("--") && (maxAt < 0 || i !== maxAt + 1));
 
-const keyOf = (s) =>
+// Patrols make the step count matter beyond what the marks show, but only
+// its place in their shared cycle (`clock`). Fewer steps with the same
+// everything else is never worse: waxing foes are weaker earlier.
+const keyOf = (level, s) =>
   [
-    s.at, s.hp, s.maxHp, s.atk, s.def, s.shards, s.keys, s.relic ? 1 : 0,
+    s.at, level.clock ? s.steps % level.clock : 0, s.hp, s.maxHp, s.atk, s.def, s.shards, s.keys, s.relic ? 1 : 0,
     Object.values(s.runes).join("."),
     Object.keys(s.marks).sort().map((k) => `${k}=${s.marks[k]}`).join(","),
   ].join("|");
@@ -21,13 +24,13 @@ const keyOf = (s) =>
 // on a node (attune, upgrade, rest, place), then expanded by one move.
 export function solve(level, { needRelic = false, max = MAX } = {}) {
   const start = createState(level);
-  const seen = new Set([keyOf(start)]);
+  const seen = new Set([keyOf(level, start)]);
   const parent = new Map();
   let layer = [start];
   let count = 0;
   const pathTo = (s) => {
     const tokens = [];
-    for (let k = keyOf(s); parent.has(k); ) {
+    for (let k = keyOf(level, s); parent.has(k); ) {
       const [pk, tok] = parent.get(k);
       tokens.push(tok);
       k = pk;
@@ -35,10 +38,10 @@ export function solve(level, { needRelic = false, max = MAX } = {}) {
     return tokens.reverse().join(" ");
   };
   const add = (from, s, token, into) => {
-    const k = keyOf(s);
+    const k = keyOf(level, s);
     if (seen.has(k)) return;
     seen.add(k);
-    parent.set(k, [keyOf(from), token]);
+    parent.set(k, [keyOf(level, from), token]);
     into.push(s);
   };
   while (layer.length) {

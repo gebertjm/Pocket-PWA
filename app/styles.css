@@ -991,6 +991,8 @@ body.in-game {
   --k-rune: #7048c0;
   --k-relic: #c99217;
   --k-plain: #8a7d68;
+  --k-gear: #5c6f86;
+  --k-thorn: #6c7a22;
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -1022,6 +1024,8 @@ body.in-game {
   --k-rune: #c3a6ff;
   --k-relic: #ffe17a;
   --k-plain: #8f95c0;
+  --k-gear: #a9bcdc;
+  --k-thorn: #b9d66a;
   background: radial-gradient(ellipse at 50% 40%, #171b3a 0%, #0d0f1f 70%);
 }
 
@@ -1191,6 +1195,82 @@ body.in-game {
   stroke: var(--l-glow);
 }
 
+/* Gear spokes: the arms that connect now are solid; the rest are faint, and
+   the ones that swing in next time you step on are dashed. */
+.le--spoke {
+  stroke-width: 7;
+}
+
+.le--spoke.is-shut {
+  stroke-width: 3;
+  stroke-dasharray: 2 10;
+  opacity: 0.6;
+}
+
+.le--spoke.is-shut.is-next {
+  stroke-dasharray: 8 7;
+  opacity: 0.8;
+}
+
+/* Thorns: a briar-coloured path with barbs. */
+.le--thorn {
+  stroke: color-mix(in srgb, var(--k-thorn) 55%, var(--l-edge));
+}
+
+.le-thorns {
+  fill: none;
+  stroke: var(--k-thorn);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* A patrol's beat, its token and where it steps next. */
+.lbeat {
+  fill: none;
+  stroke: var(--k-foe);
+  stroke-width: 3;
+  stroke-dasharray: 1 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.lpatrol,
+.lpatrol-next {
+  pointer-events: none;
+}
+
+.lpatrol__disc {
+  fill: var(--k-foe);
+  stroke: var(--l-node);
+  stroke-width: 2.5;
+}
+
+.lpatrol__icon {
+  fill: #ffffff;
+}
+
+.lpatrol-next {
+  fill: none;
+  stroke: var(--k-foe);
+  stroke-width: 2.5;
+  stroke-dasharray: 3 4;
+}
+
+.lpatrol.is-down,
+.lpatrol-next.is-down {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lpatrol {
+    transition: transform 0.24s ease-out;
+  }
+}
+
 .le.is-near {
   stroke: var(--l-glow);
   stroke-width: 6;
@@ -1218,6 +1298,7 @@ body.in-game {
 .ln--seal-atk { --k: var(--k-atk); }
 .ln--seal-def { --k: var(--k-def); }
 .ln--seal-hp { --k: var(--k-hp); }
+.ln--gear { --k: var(--k-gear); }
 
 .ln__hit {
   fill: transparent;
@@ -1244,6 +1325,36 @@ body.in-game {
 .ln--lock .ln__ring,
 .ln--seal .ln__ring {
   stroke-dasharray: 6 5;
+}
+
+/* Shields (guard up) and soft sides (guard down) face a neighbour. */
+.ln__side {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.ln__side--shield {
+  stroke: var(--k-def);
+}
+
+.ln__side--soft {
+  stroke: var(--k-warden);
+  stroke-dasharray: 3 6;
+}
+
+.ln__sidetext {
+  fill: var(--l-ink);
+  font-size: 13px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: var(--l-halo);
+  stroke-width: 4;
+}
+
+.ln.is-done .ln__side,
+.ln.is-done .ln__sidetext {
+  display: none;
 }
 
 /* A waxing foe's might now. */

@@ -2,7 +2,8 @@
 import { LEVELS, CHAPTERS } from "./levels.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
-  fightPreview, tierCost, STAT_KINDS, foeMight, sealValue,
+  tierCost, STAT_KINDS, foeMight, sealValue, arrival, isEdgeOpen, edgeBetween,
+  gearTurn, patrolAt,
 } from "./sim.js";
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
 import { loadProgress } from "../game/save.js";
@@ -57,18 +58,22 @@ const ICONS = {
   empty: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   shard: "M12 2 20 10 12 22 4 10z",
   seal: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4-1.9 4.1-4.4.5 3.3 3-1 4.4L12 15.8l4 2.2-1-4.4 3.3-3-4.4-.5z",
+  gear: "M10.3 1.5h3.4l.6 3a8 8 0 0 1 2.2 1.3l2.9-1 1.7 3-2.3 2a8 8 0 0 1 0 2.5l2.3 2-1.7 3-2.9-1a8 8 0 0 1-2.2 1.3l-.6 3h-3.4l-.6-3a8 8 0 0 1-2.2-1.3l-2.9 1-1.7-3 2.3-2a8 8 0 0 1 0-2.5l-2.3-2 1.7-3 2.9 1a8 8 0 0 1 2.2-1.3zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+  patrol: "M12 4C6.5 4 2.6 8.4 1 12c1.6 3.6 5.5 8 11 8s9.4-4.4 11-8c-1.6-3.6-5.5-8-11-8zm0 3.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
 };
 const STAT_NAME = { atk: "Might", def: "Guard", hp: "Vigor" };
 const RUNE_NAME = { might: "Might rune", guard: "Guard rune", vigor: "Vigor rune", link: "Link rune" };
 const KIND_NAME = {
   start: "Start", atk: "Might node", def: "Guard node", hp: "Vigor node", cache: "Shard cache",
   rest: "Spring", key: "Key", lock: "Lock", rune: "Rune", socket: "Socket", relic: "Relic", empty: "Junction",
-  seal: "Seal",
+  seal: "Seal", gear: "Gear",
 };
 const EDGE_NOTE = {
-  one: "A current: you can't come back along it.",
-  crumble: "A crumbling bridge: it falls once you cross it.",
+  one: () => "A current: you can't come back along it.",
+  crumble: () => "A crumbling bridge: it falls once you cross it.",
+  thorn: (level) => `Thorns: crossing costs ${level.thorns} HP, either way.`,
 };
+const SIDE_R = NODE_R + 9; // radius of the shield and soft-side arcs
 
 let progress = loadLattice();
 let current = null; // { def, level, history, selected, view, nodes: Map }
@@ -225,7 +230,21 @@ function nodeLabel(level, s, n) {
   if (n.kind === "rest") return s.marks[n.id] ? "Used" : "Spring";
   if (n.kind === "relic") return s.marks[n.id] ? "" : "Relic";
   if (n.kind === "seal") return `${STAT_NAME[n.stat]} ${n.need}`;
+  if (n.kind === "gear") return "Gear";
   return "";
+}
+
+// A gear's open arms after it turns `extra` more notches.
+function gearArms(n, s, extra = 0) {
+  const len = n.spokes.length;
+  const turn = gearTurn(s, n) + extra;
+  return (n.arms ?? [0]).map((k) => n.spokes[(k + turn) % len]);
+}
+
+// The names of nodes, as a list a person reads: "A, B and C".
+function listNames(level, ids) {
+  const names = ids.map((id) => nodeTitle(level.nodes[id]).toLowerCase());
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 function buildBoard() {
@@ -264,6 +283,19 @@ function buildBoard() {
     const pb = pos(level.nodes[b]);
     const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `le le--${kind}` }, edges);
     let arrow = null;
+    if (kind === "thorn") {
+      // Little barbs across the path.
+      const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
+      const len = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+      arrow = make("g", { class: "le-thorns" }, edges);
+      const count = Math.max(2, Math.round((len - 2 * NODE_R) / 26));
+      for (let k = 1; k <= count; k++) {
+        const t = (NODE_R + ((len - 2 * NODE_R) * k) / (count + 1)) / len;
+        const x = pa.x + (pb.x - pa.x) * t;
+        const y = pa.y + (pb.y - pa.y) * t;
+        make("path", { d: "M-5 -9 L0 0 L-5 9", transform: `translate(${x} ${y}) rotate(${angle + (k % 2 ? 0 : 180)})` }, arrow);
+      }
+    }
     if (kind === "one") {
       // Chevrons along the current, pointing from a to b.
       const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
@@ -274,13 +306,20 @@ function buildBoard() {
         make("path", { d: "M-6 -8 L4 0 L-6 8", transform: `translate(${x} ${y}) rotate(${angle})` }, arrow);
       }
     }
-    current.edgeEls.push({ a, b, line, arrow, kind, key, link: false });
+    current.edgeEls.push({ a, b, line, arrow, kind, key, link: false, edge: level.edges[current.edgeEls.length] });
   }
   for (const [a, b] of level.links) {
     const pa = pos(level.nodes[a]);
     const pb = pos(level.nodes[b]);
     const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: "le le--link" }, edges);
     current.edgeEls.push({ a, b, line, link: true });
+  }
+  // Patrol beats: a faint loop under the nodes.
+  const beats = make("g", { class: "lb-beats" }, svg);
+  for (const p of level.patrols) {
+    const pts = p.route.map((id) => pos(level.nodes[id]));
+    const d = pts.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" ") + " Z";
+    make("path", { d, class: "lbeat" }, beats);
   }
   const nodesG = make("g", { class: "lb-nodes" }, svg);
   current.nodeEls = new Map();
@@ -299,6 +338,19 @@ function buildBoard() {
       });
     }
     if (n.kind === "seal") g.classList.add(`ln--seal-${n.stat}`);
+    if (n.sides) {
+      // Shields (guard up) and soft sides (guard down), facing that neighbour.
+      for (const [x, d] of Object.entries(n.sides)) {
+        const q = pos(level.nodes[x]);
+        const a = Math.atan2(q.y - p.y, q.x - p.x);
+        const w = 0.62;
+        const p0 = { x: Math.cos(a - w) * SIDE_R, y: Math.sin(a - w) * SIDE_R };
+        const p1 = { x: Math.cos(a + w) * SIDE_R, y: Math.sin(a + w) * SIDE_R };
+        make("path", { d: `M${p0.x} ${p0.y} A${SIDE_R} ${SIDE_R} 0 0 1 ${p1.x} ${p1.y}`, class: `ln__side ${d > 0 ? "ln__side--shield" : "ln__side--soft"}` }, g);
+        const t = make("text", { x: Math.cos(a) * (SIDE_R + 15), y: Math.sin(a) * (SIDE_R + 15) + 5, class: "ln__sidetext", "text-anchor": "middle" }, g);
+        t.textContent = d > 0 ? `+${d}` : `−${-d}`;
+      }
+    }
     let wax = null;
     if (n.wax) {
       // Waxing foes wear their might now, so you can watch it grow.
@@ -309,6 +361,16 @@ function buildBoard() {
     const label = make("text", { y: NODE_R + 21, class: "ln__label", "text-anchor": "middle" }, g);
     current.nodeEls.set(n.id, { g, label, wax });
   }
+  // Patrols: a token on the node they stand on, and a mark where they go next.
+  const patrolsG = make("g", { class: "lb-patrols" }, svg);
+  current.patrolEls = level.patrols.map((pt) => {
+    const next = make("circle", { r: 9, class: "lpatrol-next" }, patrolsG);
+    const g = make("g", { class: "lpatrol" }, patrolsG);
+    const body = make("g", { transform: `translate(${-NODE_R * 0.8} ${-NODE_R * 0.8})` }, g);
+    make("circle", { r: 15, class: "lpatrol__disc" }, body);
+    make("path", { d: ICONS.patrol, class: "lpatrol__icon", transform: "translate(-9 -9) scale(0.75)", "fill-rule": "evenodd" }, body);
+    return { p: pt, g, next };
+  });
   const seeker = make("g", { class: "seeker" }, svg);
   make("circle", { r: 15, class: "seeker__glow" }, seeker);
   make("circle", { r: 9, class: "seeker__core" }, seeker);
@@ -525,12 +587,16 @@ function act(action) {
     else if (gained > 0) floatText(n.id, `+${gained}◆`, "lfx--gain");
     if (after.keys > before.keys) floatText(n.id, "+Key", "lfx--gain");
     if (after.relic && !before.relic) floatText(n.id, "Relic!", "lfx--gain");
+    for (const pt of current.level.patrols) {
+      if (after.marks[pt.id] === "down" && before.marks[pt.id] !== "down") floatText(n.id, `${pt.name} beaten`, "lfx--gain");
+    }
     const fell = current.level.edges.some(([, , kind, key]) => kind === "crumble" && after.marks[key] && !before.marks[key]);
     if (fell) {
       floatText(before.at, "The bridge falls", "lfx--hurt");
       feedback(["break"]);
     }
-    feedback([n.kind === "foe" || n.kind === "warden" ? "thud" : after.relic && !before.relic ? "gem" : "land"]);
+    const fought = n.kind === "foe" || n.kind === "warden" || current.level.patrols.some((pt) => after.marks[pt.id] && !before.marks[pt.id]);
+    feedback([fought ? "thud" : after.relic && !before.relic ? "gem" : n.kind === "gear" ? "place" : "land"]);
     current.selected = after.at;
     frameAround(after.at);
   } else {
@@ -616,7 +682,17 @@ function describe(level, s, n) {
       const stats = `HP ${n.hp} · Might ${foeMight(s, n)} · Guard ${n.def || 0}`;
       const loot = n.kind === "warden" ? "Beat it to finish." : n.loot ? `Drops ${n.loot}◆.` : "Drops nothing.";
       const wax = n.wax ? ` Waxing: +1 might every ${n.wax} ${n.wax === 1 ? "step" : "steps"} you take.` : "";
-      return `${stats}. ${loot}${wax}`;
+      const sides = Object.entries(n.sides || {}).map(([x, d]) =>
+        d > 0
+          ? ` Shielded toward the ${nodeTitle(level.nodes[x]).toLowerCase()}: guard +${d} if you strike from there.`
+          : ` Soft toward the ${nodeTitle(level.nodes[x]).toLowerCase()}: guard −${-d} if you strike from there.`,
+      ).join("");
+      return `${stats}. ${loot}${wax}${sides}`;
+    }
+    case "gear": {
+      const now = listNames(level, gearArms(n, s));
+      const then = listNames(level, gearArms(n, s, 1));
+      return `Turns one notch each time you step onto it; only its bright ${(n.arms ?? [0]).length > 1 ? "arms connect" : "arm connects"}. Now: ${now}. Once you step on: ${then}.`;
     }
     case "rest": return mark ? "Already used." : "Refills your HP, once.";
     case "key": return mark ? "Taken." : "Opens one lock.";
@@ -667,6 +743,19 @@ function renderSheet(s) {
   const row = document.createElement("div");
   row.className = "lsheet__actions";
   const parts = [head, text];
+  for (const pt of level.patrols) {
+    if (s.marks[pt.id] === "down" || s.won) continue;
+    const here = patrolAt(pt, s.steps) === id;
+    const next = patrolAt(pt, s.steps + 1) === id;
+    if (!here && !next) continue;
+    const p = document.createElement("p");
+    p.className = "lsheet__edge";
+    const stats = `HP ${pt.hp} · Might ${foeMight(s, pt)} · Guard ${pt.def || 0}${pt.loot ? ` · drops ${pt.loot}◆` : ""}`;
+    p.textContent = here
+      ? `${pt.name} (${stats}) stands here; next it walks to the ${nodeTitle(level.nodes[patrolAt(pt, s.steps + 1)]).toLowerCase()}.`
+      : `${pt.name} (${stats}) walks here next.`;
+    parts.push(p);
+  }
 
   if (s.won) {
     text.textContent = "The Warden is beaten.";
@@ -688,39 +777,49 @@ function renderSheet(s) {
   } else {
     const near = neighbours(level, s, s.at).includes(id);
     if (!near) {
-      const against = level.moves[id].some(([to, i]) => to === s.at && level.edges[i][2] === "one");
-      const fallen = level.edges.some(([a, b, kind, key]) => kind === "crumble" && s.marks[key] && ((a === id && b === s.at) || (b === id && a === s.at)));
+      const between = level.edges.filter(([a, b]) => (a === id && b === s.at) || (b === id && a === s.at));
+      const against = between.some((e) => e[2] === "one" && e[1] === s.at);
+      const fallen = between.some((e) => e[2] === "crumble" && !isEdgeOpen(level, s, e));
+      const turned = between.some((e) => e[2] === "spoke");
       text.textContent += against
         ? " The current runs the other way: you can't go up it."
-        : fallen ? " The bridge between you has fallen." : " Not next to you.";
+        : fallen ? " The bridge between you has fallen."
+        : turned ? " The gear's arm doesn't point this way now." : " Not next to you.";
     } else {
-      const edgeTo = level.moves[s.at].find(([to]) => to === id);
-      const note = edgeTo && EDGE_NOTE[level.edges[edgeTo[1]][2]];
-      if (note) {
+      const e = edgeBetween(level, s, s.at, id);
+      const note = e && EDGE_NOTE[e[2]];
+      const say = (cls, words) => {
         const p = document.createElement("p");
-        p.className = "lsheet__edge";
-        p.textContent = note;
+        p.className = cls;
+        p.textContent = words;
         parts.push(p);
-      }
+      };
+      if (note) say("lsheet__edge", note(level));
       const why = moveBlocker(level, s, id);
-      const foe = (n.kind === "foe" || n.kind === "warden") && s.marks[id] !== "down";
-      if (foe) {
-        const f = fightPreview(s, n);
-        const preview = document.createElement("p");
-        preview.className = `lsheet__fight${f.survives ? "" : " is-bad"}`;
-        const hits = f.rounds === 1 ? "one blow" : `${f.rounds} blows`;
-        preview.textContent = f.survives
-          ? `You win in ${hits} and lose ${f.taken} HP (${s.hp} → ${s.hp - f.taken}).`
-          : `You'd fall: ${hits} costs ${f.taken} HP and you have ${s.hp}.`;
-        parts.push(preview);
-        row.append(button(f.survives ? "Fight" : "Too strong", () => act({ type: "move", to: id }), { disabled: !f.survives }));
+      const a = arrival(level, s, id);
+      if (a.fights.length) {
+        // Every fight this step brings, in order: a patrol first, then the node.
+        let hp = s.hp - a.thorns;
+        for (const f of a.fights) {
+          const hits = f.rounds === 1 ? "one blow" : `${f.rounds} blows`;
+          const who = f.foe.kind === "patrol" ? `${f.foe.name} meets you here. ` : a.fights.length > 1 ? `Then ${f.foe.name}: ` : "";
+          const sideNote = f.foe.sides?.[s.at] ? (f.foe.sides[s.at] > 0 ? " (its shield faces you)" : " (you strike its soft side)") : "";
+          say(`lsheet__fight${f.survives ? "" : " is-bad"}`, f.survives
+            ? `${who}You win in ${hits}${sideNote} and lose ${f.taken} HP (${hp} → ${hp - f.taken}).`
+            : `${who}You'd fall: ${hits}${sideNote} costs ${f.taken} HP and you have ${hp}.`);
+          hp -= f.taken;
+          if (!f.survives) break;
+        }
+        row.append(button(a.ok ? "Fight" : "Too strong", () => act({ type: "move", to: id }), { disabled: !a.ok }));
+      } else if (why === "thorns") {
+        row.append(button(`Thorns would cost all your HP`, () => {}, { disabled: true }));
       } else if (why === "key") {
         row.append(button("Needs a key", () => {}, { disabled: true }));
       } else if (why === "seal") {
         const what = n.stat === "hp" ? "max HP" : STAT_NAME[n.stat];
         row.append(button(`Sealed: needs ${what} ${n.need}`, () => {}, { disabled: true }));
       } else {
-        const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)" : "Go";
+        const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)" : a.thorns ? `Go (−${a.thorns} HP)` : "Go";
         row.append(button(label, () => act({ type: "move", to: id })));
       }
     }
@@ -753,7 +852,14 @@ function render() {
   }
   for (const e of current.edgeEls) {
     const gone = e.kind === "crumble" && s.marks[e.key] === "gone";
-    const open = (!e.link || s.marks[e.a] === "link") && !gone;
+    const shut = e.kind === "spoke" && !isEdgeOpen(level, s, e.edge);
+    const open = (!e.link || s.marks[e.a] === "link") && !gone && !shut;
+    e.line.classList.toggle("is-shut", shut);
+    if (e.kind === "spoke") {
+      // The arm that will swing in when you next step on the gear.
+      const g = level.nodes[e.a];
+      e.line.classList.toggle("is-next", shut && gearArms(g, s, 1).includes(e.b));
+    }
     const forward = e.a === s.at && near.has(e.b);
     const back = e.kind !== "one" && e.b === s.at && near.has(e.a);
     e.line.classList.toggle("is-open", open);
@@ -761,6 +867,16 @@ function render() {
     e.line.classList.toggle("is-lit", open && Boolean(s.visited[e.a] && s.visited[e.b]));
     e.line.classList.toggle("is-near", open && (forward || back));
     e.arrow?.classList.toggle("is-near", forward);
+  }
+  for (const { p, g, next } of current.patrolEls) {
+    const down = s.marks[p.id] === "down";
+    const at = pos(level.nodes[patrolAt(p, s.steps)]);
+    const to = pos(level.nodes[patrolAt(p, s.steps + 1)]);
+    g.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    g.classList.toggle("is-down", down);
+    next.setAttribute("cx", to.x - NODE_R * 0.8);
+    next.setAttribute("cy", to.y - NODE_R * 0.8);
+    next.classList.toggle("is-down", down || patrolAt(p, s.steps + 1) === patrolAt(p, s.steps));
   }
   el.steps.textContent = `Steps ${s.steps} · par ${current.def.par}`;
   renderStats(s);

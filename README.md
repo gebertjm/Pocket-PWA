@@ -10,9 +10,10 @@ folder is the whole site.
   offline. See [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
 - **Lattice** (Play tab → Lattice): a strategy/puzzle/RPG on a glowing web of
   nodes. Step along edges, grow stat nodes with shards, socket runes, open
-  locks and beat the Warden in as few steps as you can. 28 tutorial stages in
-  seven chapters, adding currents, crumbling bridges, seals and waxing foes
-  along the way (chapter 3, Masterworks, is an optional harder detour); fights are certain, so it's pure planning. See
+  locks and beat the Warden in as few steps as you can. 48 tutorial stages in
+  twelve chapters, adding currents, crumbling bridges, seals, waxing foes,
+  gears, patrols, flanks and thorns along the way (chapters 3 and 8,
+  Masterworks, are optional harder detours); fights are certain, so it's pure planning. See
   [docs/LATTICE_PLAN.md](docs/LATTICE_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

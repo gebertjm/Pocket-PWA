@@ -29,6 +29,7 @@ Nothing is random. Before a fight the sheet shows exactly what it will cost.
 | Relic | Optional; the second star. |
 | Junction | Nothing; just a crossing. |
 | Seal | Enter only once a stat reaches its number (Might, Guard, or max HP for Vigor). Stats never drop, so an open seal stays open. Like a tech-tree prerequisite. |
+| Gear | Its spokes are edges, but only its **arms** connect. It turns one notch each time you step onto it, so where you can leave depends on how often you've entered, and you can only come back by an arm. Faint spokes are shut; dashed ones swing in next. |
 
 | Edge | What it does |
 | --- | --- |
@@ -36,9 +37,22 @@ Nothing is random. Before a fight the sheet shows exactly what it will cost.
 | Current (`a>b`, chevrons) | Only from `a` to `b`. |
 | Crumbling bridge (`a~b`, planks) | Either way, but only once: it falls when you cross it. |
 | Dashed link | Opens when a link rune goes in its socket. |
+| Thorns (`a^b`, barbs) | Either way, but each crossing costs `thorns` HP (2 unless the level says). You can't cross with only that much left. |
 
 **Waxing foes** (`wax: n`) gain 1 might for every `n` steps you've taken, so
 every detour makes them stronger. A badge on the node shows their might now.
+
+**Patrols** (`patrols: [{ id, name, hp, atk, def, loot, route }]`) are foes
+that walk `route` in a loop, one node for each step you take. You fight one if
+your step ends where it ends, or if you pass it on the same edge. Its token,
+its dotted beat and a dashed ring where it goes next are drawn on the board.
+Like any fight, a meeting you'd lose is refused. Since only `steps % clock`
+matters (`clock` is the length after which every patrol is back at its start),
+the solver adds that to its state key.
+
+**Flanks** (`sides: { neighbour: n }` on a foe or Warden) change its guard by
+`n` when you strike from that neighbour: an arc on that side, blue for a
+shield (+), red and dashed for a soft side (−).
 
 **Fights.** You strike first. Each blow deals `max(1, atk − foe def)`. The foe
 needs `ceil(hp / dealt)` blows, and hits back once for every blow it survives
@@ -53,8 +67,9 @@ reachable state breadth-first by steps, so par is the true fewest steps.
 
 ## Chapters
 
-All 28 current stages are **tutorial stages**: each chapter introduces one new
-idea and ends with a stage that mixes it with what came before.
+All 48 stages are **tutorial stages**, in two parts: each chapter introduces
+one new idea and ends with a stage that mixes it with what came before.
+**Part 1** is chapters 1–8.
 
 1. **Dawn** (1-1 to 1-4): moving, fights, attuning, upgrading, the spring.
 2. **Keys and runes** (2-1 to 2-4): locks, sockets and adjacency, link runes,
@@ -77,6 +92,25 @@ Stages open one at a time along a path. A chapter marked `optional` is a side
 path: its first stage and the next chapter's first stage both open from the
 stage before it, and "Next stage" follows the main path (an optional chapter's
 last stage leads back to it).
+
+8. **Masterworks II** (8-1 to 8-4), **optional**: currents, bridges, seals
+   and waxing together, with keys, sockets and links. Opens with 9-1 (0.6.0).
+
+**Part 2** (0.6.0) adds things that move, and things that care where you
+come from:
+
+9. **Gears** (9-1 to 9-4): 9-1 walks you round a one-arm gear; 9-2's two
+   arms let you leave by one and come back by the other; 9-3 meshes two
+   gears; 9-4 is a six-spoke clock with a key on the far side.
+10. **Patrols** (10-1 to 10-4): time a crossing past a Sentry; walk in a
+    Ringwalker's wake; meet a Courier where it pays (its loot buys your
+    upgrade); and a gear plus a watchman pacing the gate.
+11. **Flanks** (11-1 to 11-4): go round a shield; reach a soft side down a
+    current; a Warden shielded from one door and soft from another; and a
+    pincer with a gear and an outrider guarding the relic.
+12. **Thorns** (12-1 to 12-4): one thorny crossing is worth it, two aren't;
+    a spring after the briars; thorns against a vigor seal; and the grand
+    clockwork, with every Part 2 idea.
 
 New stages were tuned with a lab script (solver, random-play win rate, and the
 step count with each mechanic switched off, to check the mechanic matters).
