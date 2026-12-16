@@ -6,7 +6,7 @@
 | --- | --- |
 | `app/index.html` | The single page: header, banners, Home and Settings views, tab bar. One inline script applies the saved theme before first paint. |
 | `app/styles.css` | Mobile-first styles; light/dark via `html[data-theme]`; safe-area insets. |
-| `app/app.js` | All behaviour: preferences, hash routing, install guidance, service-worker updates, backup, toasts. |
+| `app/app.js` | Shell behaviour: preferences, hash routing, install guidance, service-worker updates, backup, toasts. |
 | `app/sw.js` | Service worker: precaches the shell, serves it offline, waits for explicit update acceptance. |
 | `app/manifest.webmanifest`, `app/icons/` | Install metadata and icons (any + maskable + Apple). |
 | `app/_headers` | Cloudflare Pages headers (CSP, `sw.js` no-cache). Not served by the app itself. |
@@ -114,6 +114,41 @@ Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
 - Backups are version 3 and add `lattice`; versions 1 and 2 still import and
   leave Lattice progress alone. **Reset app** clears it.
 
+## Game: Lattice, the Loom (0.7.0)
+
+Design: [LOOM_PLAN.md](LOOM_PLAN.md).
+
+| Path | Role |
+| --- | --- |
+| `app/lattice/loom-map.js` | The era I map, built from a short table of lanes and crossroads: node positions in map units, kinds, threads (plain, tidal, exit, shuttle spokes), costs, and charm and root text. |
+| `app/lattice/loom.js` | Pure Loom rules, like `sim.js`: Thread, the Beat, tides and shuttles, walking, weaving, holding, travel, recall, trial access and results, and `sanitizeLoom`. |
+| `app/lattice/trials.js` | The 16 trials, one per trial node, in the stage format plus warden `exit`s and per-charm `pars`. |
+| `app/lattice/loom-save.js` | The Loom save in `localStorage["pocket-loom-v1"]`, when the Loom opens, and the tutorial facts it needs (`loomContext`). |
+| `app/lattice/loom-ui.js` | The Loom screen (`#/loom`): SVG map, pan and zoom, sheet, and the entry card on the Lattice page. |
+
+- **Trials play on the stage board.** `#/loom/<id>[/<charm>]` starts a trial
+  in `main.js` with that charm, so trials get every board feature for free.
+  A win records the result in the Loom save and offers "Back to the Loom".
+  Both screens check access again from the saves, so an address can't skip
+  ahead or bring a charm you don't own.
+- **Charms are rules in `sim.js`** (`createState(level, { charm })`): Ferryman
+  and Mason act on their own; Linchpin and Second wind are actions (`.t`,
+  `.w` in replays). `charmUsed` is in the solver's state key. A trial's par
+  for a loadout is `parFor(level, charm)`.
+- **Several wardens per stage**, each with a distinct `exit`; beating any one
+  wins and records `s.exit`. A lone warden needs no exit (all tutorial stages).
+- **Thread is derived, not stored**: earned from stars, caches and seals,
+  minus `spent`. A save holds only `{ at, beat, spent, woven, trials }`;
+  everything else follows from the map, so `sanitizeLoom` can check it.
+- **The Beat is the Loom's only clock.** Tides and shuttles are functions of
+  `beat`, never stored, so a save can't disagree with the map. Recall is
+  free and takes no Beat, so no Beat can strand the Needle.
+- **The Loom opens after chapter 7**, the end of the tutorial's first part:
+  the Tides lane opens then, and the other lanes open with the Part 2
+  chapters they need.
+- Backups are version 4 and add `loom`; versions 1–3 still import and leave
+  the Loom alone. **Reset app** clears it.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -131,8 +166,8 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 3, exportedAt, data: {
-  preferences, game, lattice } }`. Imports reject other formats and newer versions. Exports use
+- Backup file: `{ format: "pocket-backup", version: 4, exportedAt, data: {
+  preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates

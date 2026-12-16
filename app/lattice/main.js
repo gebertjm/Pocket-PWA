@@ -1,11 +1,16 @@
-// Lattice: level list, the board (SVG), node sheet, undo and results.
+// Lattice: level list, the board (SVG), node sheet, undo and results. Loom
+// trials (#/loom/<id>[/<charm>]) play on the same board.
 import { LEVELS, CHAPTERS } from "./levels.js";
+import { TRIALS } from "./trials.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
   tierCost, STAT_KINDS, foeMight, sealValue, arrival, isEdgeOpen, edgeBetween,
-  gearTurn, patrolAt,
+  gearTurn, patrolAt, parFor, CHARMS,
 } from "./sim.js";
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
+import { CHARM_INFO } from "./loom-map.js";
+import { recordTrial, trialBlocker, trialStars, ownedCharms } from "./loom.js";
+import { LOOM_MAP, loadLoom, saveLoom, loomContext, isLoomOpen } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
 
@@ -22,6 +27,7 @@ const NODE_R = 30;
 
 const $ = (sel) => document.querySelector(sel);
 const parsed = new Map(LEVELS.map((l) => [l.id, parseLevel(l)]));
+const parsedTrials = new Map(TRIALS.map((t) => [t.id, parseLevel(t)]));
 
 const el = {
   root: $("#lattice"),
@@ -36,6 +42,7 @@ const el = {
   winStars: $("#lattice-win-stars"),
   winList: $("#lattice-win-list"),
   winNext: $("#lattice-next"),
+  winLevels: $("#lattice-levels"),
   select: $("#lattice-select"),
   total: $("#lattice-star-total"),
 };
@@ -59,6 +66,7 @@ const ICONS = {
   shard: "M12 2 20 10 12 22 4 10z",
   seal: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4-1.9 4.1-4.4.5 3.3 3-1 4.4L12 15.8l4 2.2-1-4.4 3.3-3-4.4-.5z",
   gear: "M10.3 1.5h3.4l.6 3a8 8 0 0 1 2.2 1.3l2.9-1 1.7 3-2.3 2a8 8 0 0 1 0 2.5l2.3 2-1.7 3-2.9-1a8 8 0 0 1-2.2 1.3l-.6 3h-3.4l-.6-3a8 8 0 0 1-2.2-1.3l-2.9 1-1.7-3 2.3-2a8 8 0 0 1 0-2.5l-2.3-2 1.7-3 2.9 1a8 8 0 0 1 2.2-1.3zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+  charm: "M12 2a5 5 0 0 1 3.6 8.5L21 20h-3.2L12 13.4 6.2 20H3l5.4-9.5A5 5 0 0 1 12 2zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   patrol: "M12 4C6.5 4 2.6 8.4 1 12c1.6 3.6 5.5 8 11 8s9.4-4.4 11-8c-1.6-3.6-5.5-8-11-8zm0 3.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
 };
 const STAT_NAME = { atk: "Might", def: "Guard", hp: "Vigor" };
@@ -390,6 +398,7 @@ function moveSeekerTo(p) {
   const t0 = performance.now();
   cancelAnimationFrame(tween);
   const tick = (now) => {
+    if (!current) return; // the stage was closed mid-step
     const k = Math.min(1, (now - t0) / 220);
     const e = k * (2 - k);
     placeSeeker({ x: from.x + (p.x - from.x) * e, y: from.y + (p.y - from.y) * e });
@@ -600,10 +609,10 @@ function act(action) {
     current.selected = after.at;
     frameAround(after.at);
   } else {
-    const word = { rest: "Rested", place: "Placed", upgrade: "Upgraded" }[action.type] || "Attuned";
+    const word = { rest: "Rested", place: "Placed", upgrade: "Upgraded", wind: "Second wind", turn: "Turned" }[action.type] || "Attuned";
     floatText(before.at, word, "lfx--gain");
     frameAround(after.at);
-    feedback([action.type === "rest" ? "pocket" : "place"]);
+    feedback([action.type === "rest" || action.type === "wind" ? "pocket" : "place"]);
   }
   render();
   if (after.won) setTimeout(showWin, 650);
@@ -622,7 +631,7 @@ function undo() {
 
 function restartLevel() {
   if (!current) return;
-  current.history = [createState(current.level)];
+  current.history = [createState(current.level, { charm: current.charm })];
   current.selected = state().at;
   el.win.hidden = true;
   cancelAnimationFrame(tween);
@@ -654,6 +663,10 @@ function renderStats(s) {
   if (s.keys || Object.values(current.level.nodes).some((n) => n.kind === "key" || n.kind === "lock")) {
     items.push(statItem("key", s.keys, `${s.keys} keys`));
   }
+  if (s.charm) {
+    const name = CHARM_INFO[s.charm].name;
+    items.push(statItem("charm", s.charmUsed ? `${name} · used` : name, s.charmUsed ? `Charm: ${name}, used` : `Charm: ${name}`, s.charmUsed ? " is-used" : ""));
+  }
   for (const [rune, count] of Object.entries(s.runes)) {
     if (count > 0) items.push(statItem("rune", count > 1 ? `${RUNE_NAME[rune].split(" ")[0]} ×${count}` : RUNE_NAME[rune].split(" ")[0], `${RUNE_NAME[rune]} ×${count}`));
   }
@@ -680,7 +693,8 @@ function describe(level, s, n) {
     case "foe": case "warden": {
       if (mark === "down") return "Beaten.";
       const stats = `HP ${n.hp} · Might ${foeMight(s, n)} · Guard ${n.def || 0}`;
-      const loot = n.kind === "warden" ? "Beat it to finish." : n.loot ? `Drops ${n.loot}◆.` : "Drops nothing.";
+      const way = n.exit && current.exitTo?.[n.exit] ? ` On the Loom, this way out leads to the ${current.exitTo[n.exit]}.` : "";
+      const loot = n.kind === "warden" ? `Beat it to finish.${way}` : n.loot ? `Drops ${n.loot}◆.` : "Drops nothing.";
       const wax = n.wax ? ` Waxing: +1 might every ${n.wax} ${n.wax === 1 ? "step" : "steps"} you take.` : "";
       const sides = Object.entries(n.sides || {}).map(([x, d]) =>
         d > 0
@@ -766,6 +780,10 @@ function renderSheet(s) {
         row.append(button(`${verb}: +${a.gain} ${STAT_NAME[a.stat]} · ${a.cost}◆`, () => act({ type: a.type }), { disabled: !a.ok }));
       } else if (a.type === "rest") {
         row.append(button(a.ok ? `Rest: +${a.gain} HP` : "Rest (HP is full)", () => act({ type: "rest" }), { disabled: !a.ok }));
+      } else if (a.type === "wind") {
+        row.append(button(`Second wind: +${a.gain} HP`, () => act({ type: "wind" })));
+      } else if (a.type === "turn") {
+        row.append(button("Linchpin: turn the gear", () => act({ type: "turn" })));
       } else if (a.type === "place") {
         const what = a.rune === "link" ? "opens the dashed path" : `+${a.gain} ${STAT_NAME[a.stat]}`;
         row.append(button(`Place ${RUNE_NAME[a.rune].toLowerCase()}: ${what}`, () => act({ type: "place", rune: a.rune })));
@@ -878,14 +896,55 @@ function render() {
     next.setAttribute("cy", to.y - NODE_R * 0.8);
     next.classList.toggle("is-down", down || patrolAt(p, s.steps + 1) === patrolAt(p, s.steps));
   }
-  el.steps.textContent = `Steps ${s.steps} · par ${current.def.par}`;
+  el.steps.textContent = `Steps ${s.steps} · par ${parFor(level, current.charm)}`;
   renderStats(s);
   renderSheet(s);
   el.root.querySelector("#lattice-undo").disabled = current.history.length < 2;
 }
 
+function showTrialWin() {
+  const s = state();
+  const { def, level, charm } = current;
+  const par = parFor(level, charm);
+  const before = loadLoom();
+  const opened = s.exit && !before.trials[def.id]?.exits?.[s.exit];
+  const after = saveLoom(recordTrial(LOOM_MAP, before, def.id, {
+    relic: s.relic, steps: s.steps, exit: s.exit, par: s.steps <= par, pure: !charm && s.steps <= def.par,
+  }));
+  const stars = trialStars(after.trials[def.id]);
+  el.winStars.replaceChildren(starIcons(stars, `${stars} of 3 stars for this trial`));
+  const lines = [[`Beat ${level.nodes[level.exits.find((x) => x.exit === s.exit)?.id ?? level.warden.id]?.name ?? "the Warden"}`, true]];
+  if (s.exit && current.exitTo[s.exit]) {
+    lines.push([opened ? `New thread: to the ${current.exitTo[s.exit]}` : `Left toward the ${current.exitTo[s.exit]}`, true]);
+  }
+  if (LOOM_MAP.nodes[def.id].seal && !before.trials[def.id]?.done) lines.push(["Earned the Warden's seal", true]);
+  lines.push([s.relic ? "Took the relic" : "Relic not taken", s.relic]);
+  lines.push([`${s.steps} steps (par ${par}${charm ? ` with ${CHARM_INFO[charm].name}` : ""})`, s.steps <= par]);
+  el.winList.replaceChildren(
+    ...lines.map(([t, ok]) => {
+      const li = document.createElement("li");
+      if (ok) li.className = "is-ok";
+      li.textContent = t;
+      return li;
+    }),
+  );
+  el.winNext.hidden = false;
+  el.winNext.textContent = "Back to the Loom";
+  el.winNext.dataset.next = "loom";
+  el.winLevels.hidden = true;
+  el.win.hidden = false;
+  feedback(["win"]);
+  el.winNext.focus?.({ preventScroll: true });
+}
+
 function showWin() {
   if (!current || !state().won) return;
+  if (current.trial) {
+    showTrialWin();
+    return;
+  }
+  el.winNext.textContent = "Next stage";
+  el.winLevels.hidden = false;
   const s = state();
   progress = recordLatticeWin(progress, current.def.id, { relic: s.relic, steps: s.steps });
   // Stars add up across runs: the relic route is never the shortest one.
@@ -919,12 +978,22 @@ function showHint(text) {
   if (text) showHint.timer = setTimeout(() => (el.hint.hidden = true), 7000);
 }
 
-function start(id) {
-  const def = LEVELS.find((l) => l.id === id);
-  const level = parsed.get(id);
-  current = { def, level, history: [createState(level)], selected: null };
+// Where each of a trial's exits leads on the Loom, by name.
+function exitsOf(id) {
+  const to = {};
+  for (const t of LOOM_MAP.threads) {
+    if (t.kind === "exit" && t.trial === id) to[t.exit] = LOOM_MAP.nodes[t.b].name.toLowerCase();
+  }
+  return to;
+}
+
+function start(id, charm = null) {
+  const trial = parsedTrials.has(id);
+  const def = trial ? TRIALS.find((t) => t.id === id) : LEVELS.find((l) => l.id === id);
+  const level = trial ? parsedTrials.get(id) : parsed.get(id);
+  current = { def, level, trial, charm, exitTo: trial ? exitsOf(id) : {}, history: [createState(level, { charm })], selected: null };
   current.selected = state().at;
-  el.name.textContent = `${def.id} ${def.name}`;
+  el.name.textContent = trial ? `${def.name}${charm ? ` · ${CHARM_INFO[charm].name}` : ""}` : `${def.id} ${def.name}`;
   el.win.hidden = true;
   el.root.hidden = false;
   document.body.classList.add("in-game");
@@ -934,23 +1003,53 @@ function start(id) {
   showHint(def.hint);
 }
 
-function stop() {
+function stop(list = true) {
+  cancelAnimationFrame(tween);
   showHint("");
   current = null;
   el.root.hidden = true;
   el.win.hidden = true;
-  document.body.classList.remove("in-game");
-  renderSelect();
+  if (list) {
+    document.body.classList.remove("in-game");
+    renderSelect();
+  }
+}
+
+// Leave a stage for the list it came from: the Loom, or the stage list.
+const leave = () => location.replace(current?.trial ? "#/loom" : "#/lattice");
+
+// Whether trial `id` may be played now with `charm`.
+function trialOpen(id, charm) {
+  const progress = loadLattice();
+  if (!isLoomOpen(progress)) return false;
+  const st = loadLoom();
+  if (trialBlocker(LOOM_MAP, st, id, loomContext(progress))) return false;
+  return !charm || (CHARMS.includes(charm) && ownedCharms(LOOM_MAP, st).includes(charm));
 }
 
 function onRoute() {
+  const t = location.hash.match(/^#\/loom\/(\w+)(?:\/(\w+))?$/);
+  if (t && parsedTrials.has(t[1])) {
+    const charm = t[2] || null;
+    if (current?.trial && current.def.id === t[1] && current.charm === charm) return;
+    if (!trialOpen(t[1], charm)) {
+      location.replace("#/loom");
+      return;
+    }
+    start(t[1], charm);
+    return;
+  }
+  if (location.hash.startsWith("#/loom")) {
+    if (current) stop(false);
+    return;
+  }
   const m = location.hash.match(/^#\/lattice\/([\w-]+)$/);
   if (m && parsed.has(m[1])) {
     if (!isLatticeUnlocked(progress, m[1])) {
       location.replace("#/lattice");
       return;
     }
-    if (!current || current.def.id !== m[1]) start(m[1]);
+    if (!current || current.trial || current.def.id !== m[1]) start(m[1]);
     return;
   }
   if (current) stop();
@@ -986,13 +1085,15 @@ if (el.root) {
     { passive: false },
   );
   el.root.addEventListener("selectstart", (e) => e.preventDefault());
-  $("#lattice-back").addEventListener("click", () => location.replace("#/lattice"));
+  $("#lattice-back").addEventListener("click", leave);
   $("#lattice-levels").addEventListener("click", () => location.replace("#/lattice"));
   $("#lattice-undo").addEventListener("click", undo);
   $("#lattice-restart").addEventListener("click", restartLevel);
   $("#lattice-replay").addEventListener("click", restartLevel);
   el.winNext.addEventListener("click", () => {
-    if (el.winNext.dataset.next) location.replace(`#/lattice/${el.winNext.dataset.next}`);
+    const next = el.winNext.dataset.next;
+    if (next === "loom") location.replace("#/loom");
+    else if (next) location.replace(`#/lattice/${next}`);
   });
   window.addEventListener("keydown", (e) => {
     if (!current) return;

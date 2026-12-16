@@ -18,6 +18,11 @@
 //           you fight it if you end a step on the same node, or pass it
 //           on an edge
 //   sides   a foe's guard changes with the neighbour you strike it from
+//
+// Loom trials add two things:
+//   exits   a level may have several wardens, each with an `exit` name;
+//           beating any one wins, and the state records which
+//   charms  one ability you bring in, used once per run (see CHARMS)
 
 export const KINDS = [
   "start", "atk", "def", "hp", "cache", "foe", "warden", "rest",
@@ -30,6 +35,13 @@ export const THORNS = 2;
 const NO_PATROL = ["foe", "warden", "lock", "seal"];
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 export const STAT_KINDS = ["atk", "def", "hp"];
+// Charms, each usable once per run:
+//   ferryman  cross one current against its flow
+//   mason     the first crumbling bridge you cross holds
+//   linchpin  turn a gear you stand on by one notch, once
+//   wind      regain WIND HP anywhere (second wind), once
+export const CHARMS = ["ferryman", "mason", "linchpin", "wind"];
+export const WIND = 4;
 export const RUNES = ["might", "guard", "vigor", "link"];
 // What a rune gives in a socket, and which neighbouring stat nodes add to it.
 export const RUNE_EFFECT = {
@@ -53,7 +65,7 @@ export function parseLevel(def) {
   const ids = Object.keys(def.nodes);
   const nodes = {};
   let start = null;
-  let warden = null;
+  const wardens = [];
   for (const id of ids) {
     const n = def.nodes[id];
     if (!/^[A-Za-z]\w*$/.test(id)) throw new Error(`${def.id}: node id "${id}" must be a word`);
@@ -64,13 +76,19 @@ export function parseLevel(def) {
       if (start) throw new Error(`${def.id}: more than one start`);
       start = id;
     }
-    if (n.kind === "warden") {
-      if (warden) throw new Error(`${def.id}: more than one warden`);
-      warden = id;
-    }
+    if (n.kind === "warden") wardens.push(id);
   }
   if (!start) throw new Error(`${def.id}: no start`);
-  if (!warden) throw new Error(`${def.id}: no warden`);
+  if (!wardens.length) throw new Error(`${def.id}: no warden`);
+  // Several wardens are several exits: each needs its own exit name.
+  if (wardens.length > 1) {
+    const names = wardens.map((id) => nodes[id].exit);
+    if (names.some((x) => typeof x !== "string" || !x) || new Set(names).size !== names.length) {
+      throw new Error(`${def.id}: more than one warden, so each needs its own exit`);
+    }
+  }
+  const warden = wardens[0];
+  const exits = wardens.filter((id) => nodes[id].exit).map((id) => ({ id, exit: nodes[id].exit }));
   for (const n of Object.values(nodes)) {
     if (n.kind === "seal" && !(STAT_KINDS.includes(n.stat) && n.need > 0)) {
       throw new Error(`${def.id}: seal ${n.id} needs a stat (atk, def or hp) and a need`);
@@ -92,6 +110,8 @@ export function parseLevel(def) {
   // crumbling edge in the state's marks.
   const adj = Object.fromEntries(ids.map((id) => [id, []]));
   const moves = Object.fromEntries(ids.map((id) => [id, []]));
+  // `back`: steps against a current, which only the ferryman charm allows.
+  const back = Object.fromEntries(ids.map((id) => [id, []]));
   const edges = [];
   const seen = new Set();
   for (const token of (def.edges || "").split(/\s+/).filter(Boolean)) {
@@ -109,6 +129,7 @@ export function parseLevel(def) {
     adj[b].push(a);
     moves[a].push([b, i]);
     if (kind !== "one") moves[b].push([a, i]);
+    else back[b].push([a, i]);
   }
   // Gear spokes are edges too: [gear, other, "spoke", key, spoke index].
   for (const g of Object.values(nodes)) {
@@ -156,10 +177,21 @@ export function parseLevel(def) {
     links.push([a, b]);
   }
   const thorns = def.thorns ?? THORNS;
-  return { ...def, nodes, adj, moves, edges, links, start, warden, patrols, clock, thorns };
+  if (def.pars) {
+    for (const [c, n] of Object.entries(def.pars)) {
+      if (!CHARMS.includes(c) || !Number.isInteger(n) || n < 1) throw new Error(`${def.id}: bad par for ${c}`);
+    }
+  }
+  return { ...def, nodes, adj, moves, back, edges, links, start, warden, exits, patrols, clock, thorns };
 }
 
-export function createState(level) {
+// The step count for the third star, with the charm you brought (if any).
+export function parFor(level, charm = null) {
+  return (charm && level.pars?.[charm]) || level.par;
+}
+
+export function createState(level, { charm = null } = {}) {
+  if (charm !== null && !CHARMS.includes(charm)) throw new Error(`unknown charm ${charm}`);
   const st = level.startStats || {};
   const hp = st.hp ?? 10;
   const runes = Object.fromEntries(RUNES.map((r) => [r, 0]));
@@ -176,6 +208,9 @@ export function createState(level) {
     steps: 0,
     relic: false,
     won: false,
+    exit: null, // the exit name of the warden you beat, in a level with several
+    charm,
+    charmUsed: false,
     // Per node: stat tier (1, 2), "down" (foe), "taken", "used" (rest),
     // "open" (lock) or a rune name (socket).
     marks: {},
@@ -208,15 +243,24 @@ export function isEdgeOpen(level, s, e) {
   return true;
 }
 
-// The edge you'd use to step from `from` to `to`, if it's open.
+const canFerry = (s) => s.charm === "ferryman" && !s.charmUsed;
+
+// The edge you'd use to step from `from` to `to`, if it's open. With the
+// ferryman charm unused, that can be a current taken against its flow.
 export function edgeBetween(level, s, from, to) {
   for (const [dest, i] of level.moves[from]) {
     if (dest !== to) continue;
     const e = level.edges[i];
     if (isEdgeOpen(level, s, e)) return e;
   }
+  if (canFerry(s)) {
+    for (const [dest, i] of level.back[from]) if (dest === to) return level.edges[i];
+  }
   return null;
 }
+
+// Whether stepping from `from` along edge `e` goes against its current.
+export const isAgainst = (e, from) => e[2] === "one" && e[1] === from;
 
 // Where patrol `p` stands after `steps` steps.
 export function patrolAt(p, steps) {
@@ -236,6 +280,7 @@ export function patrolsMeeting(level, s, to) {
 export function neighbours(level, s, id) {
   const out = [];
   for (const [to] of level.moves[id]) if (edgeBetween(level, s, id, to)) out.push(to);
+  if (canFerry(s)) for (const [to] of level.back[id]) out.push(to);
   for (const [sock, other] of level.links) {
     if (s.marks[sock] !== "link") continue;
     if (sock === id) out.push(other);
@@ -327,6 +372,12 @@ export function runeGain(level, s, n, rune) {
   return gain;
 }
 
+function turnGear(s, n) {
+  const turn = (gearTurn(s, n) + 1) % n.spokes.length;
+  if (turn) s.marks[n.id] = turn;
+  else delete s.marks[n.id];
+}
+
 function addStat(s, stat, gain) {
   if (stat === "hp") {
     s.maxHp += gain;
@@ -363,6 +414,11 @@ export function nodeActions(level, s) {
       out.push({ type: "place", rune, gain: runeGain(level, s, n, rune), stat: RUNE_EFFECT[rune]?.stat, opens, ok: true });
     }
   }
+  if (s.charm === "linchpin" && !s.charmUsed && n.kind === "gear") out.push({ type: "turn", ok: true });
+  // Second wind works on any node.
+  if (s.charm === "wind" && !s.charmUsed && s.hp < s.maxHp) {
+    out.push({ type: "wind", gain: Math.min(WIND, s.maxHp - s.hp), ok: true });
+  }
   return out;
 }
 
@@ -378,12 +434,12 @@ export function apply(level, state, action) {
     const n = level.nodes[action.to];
     const e = edgeBetween(level, s, s.at, action.to);
     const met = arrival(level, state, action.to);
-    if (e && e[2] === "crumble") s.marks[e[3]] = "gone";
-    if (n.kind === "gear") {
-      const turn = (gearTurn(s, n) + 1) % n.spokes.length;
-      if (turn) s.marks[n.id] = turn;
-      else delete s.marks[n.id];
+    if (e && isAgainst(e, s.at)) s.charmUsed = true;
+    if (e && e[2] === "crumble") {
+      if (s.charm === "mason" && !s.charmUsed) s.charmUsed = true;
+      else s.marks[e[3]] = "gone";
     }
+    if (n.kind === "gear") turnGear(s, n);
     if (n.kind === "lock" && s.marks[n.id] !== "open") {
       s.keys -= 1;
       s.marks[n.id] = "open";
@@ -392,7 +448,10 @@ export function apply(level, state, action) {
     for (const { foe } of met.fights) {
       s.marks[foe.id] = "down";
       s.shards += foe.loot || 0;
-      if (foe.kind === "warden") s.won = true;
+      if (foe.kind === "warden") {
+        s.won = true;
+        s.exit = foe.exit ?? null;
+      }
     }
     if (!s.marks[n.id]) {
       if (n.kind === "cache") {
@@ -426,6 +485,12 @@ export function apply(level, state, action) {
   } else if (action.type === "rest") {
     s.hp = s.maxHp;
     s.marks[n.id] = "used";
+  } else if (action.type === "turn") {
+    turnGear(s, n);
+    s.charmUsed = true;
+  } else if (action.type === "wind") {
+    s.hp += found.gain;
+    s.charmUsed = true;
   } else if (action.type === "place") {
     s.runes[action.rune] -= 1;
     s.marks[n.id] = action.rune;
@@ -435,7 +500,9 @@ export function apply(level, state, action) {
 }
 
 // Replay scripts: space-separated tokens. A node id moves there; ".a"
-// attunes, ".u" upgrades, ".r" rests and ".<rune>" places that rune.
+// attunes, ".u" upgrades, ".r" rests, ".w" takes a second wind, ".t" turns
+// a gear (linchpin) and
+// ".<rune>" places that rune.
 export function parseScript(text) {
   return text
     .split(/\s+/)
@@ -446,6 +513,8 @@ export function parseScript(text) {
       if (w === "a") return { type: "attune" };
       if (w === "u") return { type: "upgrade" };
       if (w === "r") return { type: "rest" };
+      if (w === "w") return { type: "wind" };
+      if (w === "t") return { type: "turn" };
       if (RUNES.includes(w)) return { type: "place", rune: w };
       throw new Error(`bad token ${t}`);
     });
@@ -456,17 +525,19 @@ export function actionToken(a) {
   if (a.type === "attune") return ".a";
   if (a.type === "upgrade") return ".u";
   if (a.type === "rest") return ".r";
+  if (a.type === "wind") return ".w";
+  if (a.type === "turn") return ".t";
   return `.${a.rune}`;
 }
 
-export function runScript(level, text) {
-  let s = createState(level);
+export function runScript(level, text, opts = {}) {
+  let s = createState(level, opts);
   for (const a of parseScript(text)) s = apply(level, s, a);
   return s;
 }
 
-// Stars: finished, relic found, and steps within par.
+// Stars: finished, relic found, and steps within par (for the charm used).
 export function starsFor(level, s) {
   if (!s.won) return 0;
-  return 1 + (s.relic ? 1 : 0) + (s.steps <= level.par ? 1 : 0);
+  return 1 + (s.relic ? 1 : 0) + (s.steps <= parFor(level, s.charm) ? 1 : 0);
 }

@@ -14,7 +14,11 @@ folder is the whole site.
   thirteen chapters, adding currents, crumbling bridges, seals, waxing foes,
   gears, patrols, flanks and thorns along the way (chapters 3, 8 and 13,
   Masterworks, are optional harder detours); fights are certain, so it's pure planning. See
-  [docs/LATTICE_PLAN.md](docs/LATTICE_PLAN.md).
+  [docs/LATTICE_PLAN.md](docs/LATTICE_PLAN.md). After chapter 7 the **Loom**
+  opens: a map woven out from a hub across four lanes and four crossroads,
+  with 16 trials whose exits open different threads, charms to bring into
+  trials, lasting roots, tides and shuttles that turn with each Beat. See
+  [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
   progress in both games).
@@ -54,7 +58,9 @@ Game levels: after changing a level or the physics, find new replays with
 
 Lattice levels: `node scripts/lattice-solve.mjs [ids...]` prints the fewest
 steps (par) with and without the relic; `--write` regenerates
-`tests/unit/lattice-solutions.js`.
+`tests/unit/lattice-solutions.js`. Loom trials: `node scripts/lattice-solve.mjs --trials
+[--write]` does the same for `tests/unit/trial-solutions.js`, with a replay for
+each exit and each charm par.
 
 ## Deploy (Cloudflare, free)
 

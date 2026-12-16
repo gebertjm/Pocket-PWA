@@ -1609,3 +1609,270 @@ body.in-game {
     max-width: calc(60% - 32px);
   }
 }
+
+/* ---------- The Loom ---------- */
+.loom {
+  --lane-tides: var(--k-def);
+  --lane-clockwork: var(--k-gear);
+  --lane-wilds: var(--k-hp);
+  --lane-bulwark: var(--k-atk);
+  --lane-cross: var(--k-rune);
+}
+
+.loom .lattice__sheet {
+  height: 220px;
+}
+
+.loom-entry .button {
+  width: 100%;
+  margin-top: 4px;
+  text-decoration: none;
+}
+
+.loom-entry.is-locked {
+  border-style: dashed;
+}
+
+.lm-ring {
+  fill: none;
+  stroke: var(--l-edge);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 9;
+  opacity: 0.7;
+}
+
+.lm-lane {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.26em;
+  opacity: 0.75;
+}
+
+.lm-lane--tides { fill: var(--lane-tides); }
+.lm-lane--clockwork { fill: var(--lane-clockwork); }
+.lm-lane--wilds { fill: var(--lane-wilds); }
+.lm-lane--bulwark { fill: var(--lane-bulwark); }
+
+/* Threads: plain, tidal (chevrons show the flow now), exit threads (dashed
+   until the trial's exit is taken) and shuttle spokes (only the arms). */
+.lt {
+  stroke: var(--l-edge);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.lt.is-lit {
+  stroke: var(--l-lit);
+}
+
+.lt.is-near {
+  stroke: var(--l-glow);
+  stroke-width: 6;
+}
+
+.lt--exit:not(.is-open) {
+  stroke-dasharray: 2 11;
+  stroke-width: 3;
+  opacity: 0.75;
+}
+
+.lt--spoke {
+  stroke-width: 7;
+}
+
+.lt--spoke:not(.is-open) {
+  stroke-width: 3;
+  stroke-dasharray: 2 10;
+  opacity: 0.6;
+}
+
+.lt--spoke.is-next {
+  stroke-dasharray: 8 7;
+  opacity: 0.85;
+}
+
+.lt--tide {
+  stroke: color-mix(in srgb, var(--lane-tides) 45%, var(--l-edge));
+}
+
+.lt--tide.is-lit {
+  stroke: var(--lane-tides);
+}
+
+.lt-arrow {
+  fill: none;
+  stroke: var(--l-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The tide is in: the chevrons point the other way. */
+.lt-arrow.is-in {
+  transform: rotate(180deg);
+}
+
+:root[data-theme="dark"] .lt.is-lit,
+:root[data-theme="dark"] .lt.is-near {
+  filter: drop-shadow(0 0 4px var(--l-lit));
+}
+
+/* Nodes, coloured by lane. */
+.lm { --k: var(--k-plain); cursor: pointer; }
+.lm--tides { --k: var(--lane-tides); }
+.lm--clockwork { --k: var(--lane-clockwork); }
+.lm--wilds { --k: var(--lane-wilds); }
+.lm--bulwark { --k: var(--lane-bulwark); }
+.lm--cross { --k: var(--lane-cross); }
+.lm--hub,
+.lm--gate { --k: var(--l-glow); }
+
+.lsheet__icon.lm--none { fill: var(--l-glow); }
+
+.lm__hit {
+  fill: transparent;
+}
+
+.lm__halo {
+  fill: none;
+  stroke: var(--l-glow);
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.lm__ring {
+  fill: var(--l-node);
+  stroke: var(--k);
+  stroke-width: 3.5;
+  stroke-dasharray: 5 5;
+}
+
+.lm--trial .lm__ring {
+  stroke-width: 5;
+}
+
+.lm__icon {
+  fill: var(--k);
+}
+
+.lm__label,
+.lm__sub {
+  fill: var(--l-ink);
+  font-size: 13px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--l-halo);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.lm__sub {
+  fill: var(--k-cache);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lm.is-woven .lm__ring {
+  fill: var(--k);
+  stroke-dasharray: none;
+}
+
+.lm.is-woven .lm__icon {
+  fill: var(--l-node);
+}
+
+:root[data-theme="dark"] .lm.is-woven .lm__ring {
+  filter: drop-shadow(0 0 6px var(--k));
+}
+
+.lm:not(.is-woven):not(.is-front) {
+  opacity: 0.5;
+}
+
+.lm.is-ready .lm__halo,
+.lm.is-walk .lm__halo {
+  opacity: 0.75;
+}
+
+.lm.is-walk .lm__halo {
+  stroke-dasharray: 3 5;
+}
+
+.lm.is-selected .lm__halo {
+  stroke: var(--l-ink);
+  stroke-width: 4;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+
+.lm.is-here .lm__ring {
+  stroke: var(--l-glow);
+  stroke-width: 6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lm.is-ready .lm__halo {
+    animation: lattice-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+.needle {
+  pointer-events: none;
+}
+
+.needle__glow {
+  fill: var(--l-glow);
+  opacity: 0.3;
+}
+
+.needle__core {
+  fill: var(--l-glow);
+  stroke: var(--l-node);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.lstat--thread { --k: var(--k-cache); }
+.lstat--seal { --k: var(--k-warden); }
+.lstat--star { --k: var(--k-relic); }
+.lstat--charm { --k: var(--k-rune); }
+.lstat--root { --k: var(--k-hp); }
+
+.lstat.is-used {
+  opacity: 0.55;
+}
+
+.loom-charms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chip[aria-checked="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.chip:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

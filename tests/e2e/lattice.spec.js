@@ -111,6 +111,19 @@ test("playing 1-1: tap to look, tap again to step, attune, fight, win", async ({
   await expect(page.locator("#lattice-star-total")).toHaveText("2 / 156");
 });
 
+// Regression: leaving mid-step left the seeker's animation running on a
+// closed board, which threw "Cannot set properties of null".
+test("leaving a stage while the seeker is still moving throws nothing", async ({ page }) => {
+  await page.goto("./#/lattice/1-1");
+  await tap(page, "w1");
+  await page.evaluate(() => {
+    document.querySelector("#lattice-sheet .button").click();
+    document.querySelector("#lattice-back").click();
+  });
+  await expect(page.locator("#lattice")).toBeHidden();
+  await page.waitForTimeout(400);
+});
+
 test("a fight you would lose is shown and refused", async ({ page }) => {
   await page.goto("./#/lattice/1-1");
   await tap(page, "w1");
