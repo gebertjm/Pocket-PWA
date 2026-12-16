@@ -6,15 +6,29 @@
 // stat nodes can be attuned and upgraded with shards. Sockets take a rune you
 // carry; a link rune opens that socket's dashed edges. Beat the Warden to win.
 //
-// Edges are two-way ("a-b"), one-way ("a>b": only from a to b) or crumbling
-// ("a~b": either way, once; it falls when you cross it). Seals only let you
-// in once a stat is high enough. Waxing foes gain might as your steps pass.
+// Edges are two-way ("a-b"), one-way ("a>b": only from a to b), crumbling
+// ("a~b": either way, once; it falls when you cross it) or thorny ("a^b":
+// crossing costs `thorns` HP). Seals only let you in once a stat is high
+// enough. Waxing foes gain might as your steps pass.
+//
+// Part 2 adds things that move or care where you come from:
+//   gear    a node whose spokes turn one notch each time you step onto it;
+//           only its open arms connect
+//   patrol  a foe that walks a fixed beat, one node for each step you take;
+//           you fight it if you end a step on the same node, or pass it
+//           on an edge
+//   sides   a foe's guard changes with the neighbour you strike it from
 
 export const KINDS = [
   "start", "atk", "def", "hp", "cache", "foe", "warden", "rest",
-  "key", "lock", "rune", "socket", "relic", "empty", "seal",
+  "key", "lock", "rune", "socket", "relic", "empty", "seal", "gear",
 ];
-export const EDGE_KINDS = { "-": "two", ">": "one", "~": "crumble" };
+export const EDGE_KINDS = { "-": "two", ">": "one", "~": "crumble", "^": "thorn" };
+// HP lost crossing a thorny edge, unless the level says otherwise.
+export const THORNS = 2;
+// Nodes a patrol can't walk through (they'd mean two fights or a blocker).
+const NO_PATROL = ["foe", "warden", "lock", "seal"];
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 export const STAT_KINDS = ["atk", "def", "hp"];
 export const RUNES = ["might", "guard", "vigor", "link"];
 // What a rune gives in a socket, and which neighbouring stat nodes add to it.
@@ -61,6 +75,16 @@ export function parseLevel(def) {
     if (n.kind === "seal" && !(STAT_KINDS.includes(n.stat) && n.need > 0)) {
       throw new Error(`${def.id}: seal ${n.id} needs a stat (atk, def or hp) and a need`);
     }
+    if (n.kind === "gear") {
+      const sp = n.spokes;
+      if (!Array.isArray(sp) || sp.length < 2 || new Set(sp).size !== sp.length || sp.some((x) => !nodes[x] || x === n.id)) {
+        throw new Error(`${def.id}: gear ${n.id} needs two or more different spokes`);
+      }
+      const arms = n.arms ?? [0];
+      if (!arms.length || arms.some((i) => !Number.isInteger(i) || i < 0 || i >= sp.length) || new Set(arms).size !== arms.length) {
+        throw new Error(`${def.id}: gear ${n.id} has bad arms`);
+      }
+    }
   }
   // `adj`: which nodes are next to each other, whatever the edge (socket
   // bonuses count these). `moves`: where you can step from each node, as
@@ -71,7 +95,7 @@ export function parseLevel(def) {
   const edges = [];
   const seen = new Set();
   for (const token of (def.edges || "").split(/\s+/).filter(Boolean)) {
-    const m = token.match(/^(\w+)([->~])(\w+)$/);
+    const m = token.match(/^(\w+)([->~^])(\w+)$/);
     if (!m) throw new Error(`${def.id}: bad edge "${token}"`);
     const [, a, sym, b] = m;
     if (!nodes[a] || !nodes[b]) throw new Error(`${def.id}: edge ${token} names a missing node`);
@@ -86,13 +110,53 @@ export function parseLevel(def) {
     moves[a].push([b, i]);
     if (kind !== "one") moves[b].push([a, i]);
   }
+  // Gear spokes are edges too: [gear, other, "spoke", key, spoke index].
+  for (const g of Object.values(nodes)) {
+    if (g.kind !== "gear") continue;
+    g.spokes.forEach((x, k) => {
+      const pair = [g.id, x].sort().join(" ");
+      if (seen.has(pair)) throw new Error(`${def.id}: gear ${g.id} spoke ${x} repeats a pair`);
+      seen.add(pair);
+      const i = edges.length;
+      edges.push([g.id, x, "spoke", `${g.id}*${x}`, k]);
+      adj[g.id].push(x);
+      adj[x].push(g.id);
+      moves[g.id].push([x, i]);
+      moves[x].push([g.id, i]);
+    });
+  }
+  // Foes guarded differently from each side: `sides: { neighbour: change }`.
+  for (const n of Object.values(nodes)) {
+    if (!n.sides) continue;
+    if (n.kind !== "foe" && n.kind !== "warden") throw new Error(`${def.id}: only foes have sides (${n.id})`);
+    for (const [x, d] of Object.entries(n.sides)) {
+      if (!adj[n.id].includes(x) || !Number.isInteger(d) || d === 0) throw new Error(`${def.id}: ${n.id} side ${x} is bad`);
+    }
+  }
+  // Patrols: `route` is the beat, walked in a loop, one node per step.
+  const patrols = (def.patrols || []).map((p) => {
+    const route = typeof p.route === "string" ? p.route.split(/\s+/).filter(Boolean) : [...(p.route || [])];
+    if (!/^[A-Za-z]\w*$/.test(p.id || "") || nodes[p.id]) throw new Error(`${def.id}: patrol id "${p.id}" must be a new word`);
+    if (route.length < 2) throw new Error(`${def.id}: patrol ${p.id} needs a route`);
+    route.forEach((id, i) => {
+      if (!nodes[id] || NO_PATROL.includes(nodes[id].kind)) throw new Error(`${def.id}: patrol ${p.id} can't walk ${id}`);
+      const next = route[(i + 1) % route.length];
+      if (next !== id && !adj[id].includes(next)) throw new Error(`${def.id}: patrol ${p.id} jumps ${id} to ${next}`);
+    });
+    if (!(p.hp > 0)) throw new Error(`${def.id}: patrol ${p.id} needs hp`);
+    return { kind: "patrol", def: 0, atk: 0, loot: 0, ...p, route };
+  });
+  if (new Set(patrols.map((p) => p.id)).size !== patrols.length) throw new Error(`${def.id}: patrol ids repeat`);
+  // Steps after which every patrol is back where it began (0: no patrols).
+  const clock = patrols.reduce((c, p) => (c * p.route.length) / gcd(c, p.route.length), patrols.length ? 1 : 0);
   // Dashed edges: the first end is the socket that opens them.
   const links = [];
   for (const [a, b] of parsePairs(def.links)) {
     if (nodes[a]?.kind !== "socket" || !nodes[b]) throw new Error(`${def.id}: link ${a}-${b} must start at a socket`);
     links.push([a, b]);
   }
-  return { ...def, nodes, adj, moves, edges, links, start, warden };
+  const thorns = def.thorns ?? THORNS;
+  return { ...def, nodes, adj, moves, edges, links, start, warden, patrols, clock, thorns };
 }
 
 export function createState(level) {
@@ -126,15 +190,47 @@ const clone = (s) => ({
   visited: { ...s.visited },
 });
 
-// The edge you'd use to step from `from` to `to` (a fallen bridge doesn't count).
-function edgeBetween(level, s, from, to) {
+// How many notches gear `g` has turned (it turns as you step onto it).
+export function gearTurn(s, g) {
+  return s.marks[g.id] || 0;
+}
+
+// Whether an edge can be crossed now: a fallen bridge can't, and a gear's
+// spoke only while one of its arms points along it.
+export function isEdgeOpen(level, s, e) {
+  if (e[2] === "crumble") return s.marks[e[3]] !== "gone";
+  if (e[2] === "spoke") {
+    const g = level.nodes[e[0]];
+    const len = g.spokes.length;
+    const k = (((e[4] - gearTurn(s, g)) % len) + len) % len;
+    return (g.arms ?? [0]).includes(k);
+  }
+  return true;
+}
+
+// The edge you'd use to step from `from` to `to`, if it's open.
+export function edgeBetween(level, s, from, to) {
   for (const [dest, i] of level.moves[from]) {
     if (dest !== to) continue;
     const e = level.edges[i];
-    if (e[2] === "crumble" && s.marks[e[3]] === "gone") continue;
-    return e;
+    if (isEdgeOpen(level, s, e)) return e;
   }
   return null;
+}
+
+// Where patrol `p` stands after `steps` steps.
+export function patrolAt(p, steps) {
+  return p.route[steps % p.route.length];
+}
+
+// Patrols still standing that your next step, to node `to`, would meet:
+// ones that end the step there, and ones you'd pass on the same edge.
+export function patrolsMeeting(level, s, to) {
+  return level.patrols.filter((p) => {
+    if (s.marks[p.id] === "down") return false;
+    const next = patrolAt(p, s.steps + 1);
+    return next === to || (next === s.at && patrolAt(p, s.steps) === to);
+  });
 }
 
 export function neighbours(level, s, id) {
@@ -162,9 +258,15 @@ export function sealValue(s, n) {
   return n.stat === "hp" ? s.maxHp : s[n.stat];
 }
 
-// The fight against foe node `n` from state `s`: you strike first each round.
-export function fightPreview(s, n) {
-  const dealt = Math.max(1, s.atk - (n.def || 0));
+// A foe's guard when you strike it from node `from` (its sides may differ).
+export function foeGuard(n, from) {
+  return Math.max(0, (n.def || 0) + (n.sides?.[from] || 0));
+}
+
+// The fight against foe `n` from state `s`, striking from node `from`
+// (where you stand): you strike first each round.
+export function fightPreview(s, n, from = s.at) {
+  const dealt = Math.max(1, s.atk - foeGuard(n, from));
   const rounds = Math.ceil(n.hp / dealt);
   const hit = Math.max(0, foeMight(s, n) - s.def);
   const taken = (rounds - 1) * hit;
@@ -173,6 +275,29 @@ export function fightPreview(s, n) {
 
 const isFoe = (n) => n.kind === "foe" || n.kind === "warden";
 
+// What stepping from where you stand to `to` costs, in order: thorns on the
+// way, then any patrol that meets you there, then the node's own foe.
+// { thorns, fights: [{ foe, ...fightPreview }], hp (after), ok, why }.
+export function arrival(level, s, to) {
+  const out = { thorns: 0, fights: [], hp: s.hp, ok: true, why: null };
+  const e = edgeBetween(level, s, s.at, to);
+  if (e && e[2] === "thorn") {
+    out.thorns = level.thorns;
+    out.hp -= level.thorns;
+    if (out.hp <= 0) return { ...out, ok: false, why: "thorns" };
+  }
+  const n = level.nodes[to];
+  const foes = [...patrolsMeeting(level, s, to)];
+  if (isFoe(n) && s.marks[to] !== "down") foes.push(n);
+  for (const foe of foes) {
+    const f = fightPreview({ ...s, hp: out.hp }, foe, s.at);
+    out.fights.push({ foe, ...f });
+    out.hp -= f.taken;
+    if (!f.survives) return { ...out, ok: false, why: "fight" };
+  }
+  return out;
+}
+
 // Why a move to `to` is impossible, or null if it is allowed.
 export function moveBlocker(level, s, to) {
   if (s.won) return "done";
@@ -180,8 +305,8 @@ export function moveBlocker(level, s, to) {
   const n = level.nodes[to];
   if (n.kind === "lock" && s.marks[to] !== "open" && s.keys < 1) return "key";
   if (n.kind === "seal" && sealValue(s, n) < n.need) return "seal";
-  if (isFoe(n) && s.marks[to] !== "down" && !fightPreview(s, n).survives) return "fight";
-  return null;
+  const a = arrival(level, s, to);
+  return a.ok ? null : a.why;
 }
 
 // Cost of attuning (tier 0 -> 1) or upgrading (1 -> 2) the stat node `n`.
@@ -252,16 +377,22 @@ export function apply(level, state, action) {
     if (why) throw new Error(`can't move to ${action.to}: ${why}`);
     const n = level.nodes[action.to];
     const e = edgeBetween(level, s, s.at, action.to);
+    const met = arrival(level, state, action.to);
     if (e && e[2] === "crumble") s.marks[e[3]] = "gone";
+    if (n.kind === "gear") {
+      const turn = (gearTurn(s, n) + 1) % n.spokes.length;
+      if (turn) s.marks[n.id] = turn;
+      else delete s.marks[n.id];
+    }
     if (n.kind === "lock" && s.marks[n.id] !== "open") {
       s.keys -= 1;
       s.marks[n.id] = "open";
     }
-    if (isFoe(n) && s.marks[n.id] !== "down") {
-      s.hp -= fightPreview(state, n).taken;
-      s.marks[n.id] = "down";
-      s.shards += n.loot || 0;
-      if (n.kind === "warden") s.won = true;
+    s.hp = met.hp;
+    for (const { foe } of met.fights) {
+      s.marks[foe.id] = "down";
+      s.shards += foe.loot || 0;
+      if (foe.kind === "warden") s.won = true;
     }
     if (!s.marks[n.id]) {
       if (n.kind === "cache") {

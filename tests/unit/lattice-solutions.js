@@ -112,4 +112,84 @@ export const SOLUTIONS = {
     target: "i s w A .a .u S1 k x .might R o H .a D2 .a x R .r S1 L c S2 W",
     relic: "i s w A .a .u S1 k x .might R o H .a r H D2 .a x R .r S1 L c S2 W",
   },
+  "8-1": {
+    target: "i s a A .a .u R o R .r o c D .a .u c o W",
+    relic: "i s a A .a .u R o R .r o c D .a .u c r c o W",
+  },
+  "8-2": {
+    target: "a x .guard f H .a S2 D .a S1 c S1 A .a x S1 c W",
+    relic: "a x .guard f H .a S2 D .a S1 c S1 A .a x S1 c r c W",
+  },
+  "8-3": {
+    target: "f s a A .a .u m f q x .link c x o D .a .u o H .a c W",
+    relic: "f s a A .a .u m f q x .link c x o D .a .u o H .a c r c W",
+  },
+  "8-4": {
+    target: "w k i D .a .u R L c L x A .a .u x .might k R H o L R .r H .a o S2 W",
+    relic: "w k i D .a .u R L c L x A .a .u x .might k R H o L R .r H .a o r o S2 W",
+  },
+  "9-1": {
+    target: "c h G A .a G D .a G W",
+    relic: "c h G A .a G D .a r D G W",
+  },
+  "9-2": {
+    target: "f D .a f s c a G A .a .u G W",
+    relic: "f D .a r D f s c a G A .a .u G W",
+  },
+  "9-3": {
+    target: "G1 a A .a a G1 m G2 D b D .a .u G2 W",
+    relic: "G1 a A .a a G1 m G2 D b D .a .u r D G2 W",
+  },
+  "9-4": {
+    target: "e G A .a G c G e G A .u G k R .r k G x L W",
+    relic: "e G A .a G c G e s R .r s A .u s e G D o D .a .u o r o W",
+  },
+  "10-1": {
+    target: "c A .a c a b d W",
+    relic: "c A .a c a b d r d W",
+  },
+  "10-2": {
+    target: "n1 s n6 n5 .a .u n6 n1 n2 .a n3 W",
+    relic: "n1 n2 .a n3 n4 n5 r n5 n6 n5 .a .u n4 W",
+  },
+  "10-3": {
+    target: "a m R .r s a A .a .u e W",
+    relic: "a m R .r s a A .a .u e r e W",
+  },
+  "10-4": {
+    target: "a G A .a G a s b s a G A .u k y L W",
+    relic: "a G A .a G a s b s a G A .u k r k y L W",
+  },
+  "11-1": {
+    target: "a A .a s b c F W",
+    relic: "a A .a s b c r c F W",
+  },
+  "11-2": {
+    target: "b s a A .a .u a m v W",
+    relic: "b s a A .a .u a m v r v W",
+  },
+  "11-3": {
+    target: "a m f m R .r m a A .a .u k L W",
+    relic: "a m f m R .r r R m a A .a .u k L W",
+  },
+  "11-4": {
+    target: "b s a G A .a .u G u G v G D .a G u G v o W",
+    relic: "b s a G A .a .u G u G v G D .a G u G v r v o W",
+  },
+  "12-1": {
+    target: "a A .a a s b m W",
+    relic: "a A .a a s b c r c d W",
+  },
+  "12-2": {
+    target: "b s a A .a .u a R .r u W",
+    relic: "b s a A .a .u a R .r v r v W",
+  },
+  "12-3": {
+    target: "b s a A .a .u a s b f b H .a S x W",
+    relic: "b s a A .a .u a s b f m r m H .a S x W",
+  },
+  "12-4": {
+    target: "b s a G A .a .u G u R y o D .a .u o y R .r u k L W",
+    relic: "b s a G A .a .u G u R y o D .a .u o y r y R .r u k L W",
+  },
 };

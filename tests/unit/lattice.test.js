@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { LEVELS, CHAPTERS } from "../../app/lattice/levels.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, fightPreview, nodeActions,
-  runeGain, parseScript, runScript, starsFor, KINDS, foeMight,
+  runeGain, parseScript, runScript, starsFor, KINDS, foeMight, arrival, patrolAt, foeGuard,
 } from "../../app/lattice/sim.js";
 import {
   sanitizeLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticePrereq, latticeNext,
@@ -322,6 +322,120 @@ test("waxing foes gain might as your steps pass, and fights use it", () => {
   assert.equal(go(level, s, "f").hp, 6);
 });
 
+test("a gear turns one notch each time you step onto it; only its arms connect", () => {
+  // Spokes in turning order: s, a, b, W. One arm, pointing at s to begin.
+  const level = board(
+    {
+      G: { at: [1, 1], kind: "gear", spokes: ["s", "a", "b", "W"] },
+      a: { at: [1, 0], kind: "empty" },
+      b: { at: [2, 1], kind: "empty" },
+    },
+    "a-b",
+  );
+  let s = createState(level);
+  assert.deepEqual(neighbours(level, s, "s"), ["G"]);
+  assert.equal(moveBlocker(level, s, "W"), "far");
+  s = go(level, s, "G");
+  // Stepping on turned it: now only the arm to a connects, even back to s.
+  assert.deepEqual(neighbours(level, s, "G"), ["a"]);
+  assert.equal(moveBlocker(level, s, "s"), "far");
+  s = go(level, s, "a");
+  assert.equal(moveBlocker(level, s, "G"), null, "the arm still points at a");
+  s = go(level, s, "b");
+  assert.equal(moveBlocker(level, s, "G"), "far", "the arm points at a, not b");
+  s = go(level, s, "a", "G");
+  assert.deepEqual(neighbours(level, s, "G"), ["b"]);
+  s = go(level, s, "b", "G", "W");
+  assert.ok(s.won);
+  // A full turn leaves no mark, so the state matches the start.
+  const two = board({ G: { at: [1, 1], kind: "gear", spokes: ["s", "W"], arms: [0, 1] } }, "");
+  let t = go(two, createState(two), "G");
+  assert.deepEqual(neighbours(two, t, "G").sort(), ["W", "s"]);
+  t = go(two, t, "s", "G");
+  assert.equal(t.marks.G, undefined);
+  assert.throws(() => board({ G: { at: [1, 1], kind: "gear", spokes: ["s"] } }, "s-W"), /spokes/);
+  assert.throws(() => board({ G: { at: [1, 1], kind: "gear", spokes: ["s", "W"], arms: [2] } }, ""), /arms/);
+  assert.throws(() => board({ G: { at: [1, 1], kind: "gear", spokes: ["s", "W"] } }, "s-G"), /repeats/);
+});
+
+test("patrols take a step for each of yours; meeting one on a node or an edge is a fight", () => {
+  const nodes = {
+    a: { at: [1, 0], kind: "empty" },
+    b: { at: [2, 0], kind: "empty" },
+    c: { at: [1, 1], kind: "empty" },
+  };
+  const level = board(nodes, "s-a a-b b-W s-c c-a", {
+    patrols: [{ id: "p", name: "P", hp: 4, atk: 3, loot: 2, route: "b a" }],
+  });
+  assert.equal(level.clock, 2);
+  const p = level.patrols[0];
+  assert.equal(patrolAt(p, 0), "b");
+  assert.equal(patrolAt(p, 1), "a");
+  // Step 1 ends with it on a: stepping to a then is a fight (2 blows, one hit of 3).
+  let s = createState(level);
+  assert.deepEqual(arrival(level, s, "a").fights.map((f) => f.foe.id), ["p"]);
+  s = go(level, s, "a");
+  assert.equal(s.hp, 7);
+  assert.equal(s.marks.p, "down");
+  assert.equal(s.shards, 2);
+  // Beaten, it walks no more.
+  s = go(level, s, "b");
+  assert.deepEqual(arrival(level, s, "W").fights.map((f) => f.foe.id), ["W"]);
+  // Going round by c, you reach a at step 2, when it's back on b: no fight...
+  const t = go(level, createState(level), "c", "a");
+  assert.equal(t.hp, 10);
+  assert.equal(t.marks.p, undefined);
+  // ...but stepping a to b while it walks b to a passes it on the edge.
+  assert.deepEqual(arrival(level, t, "b").fights.map((f) => f.foe.id), ["p"]);
+  // A patrol you can't beat blocks those steps, and only those.
+  const strong = board(nodes, "s-a a-b b-W s-c c-a", { patrols: [{ id: "p", name: "P", hp: 20, atk: 9, route: "b a" }] });
+  assert.equal(moveBlocker(strong, createState(strong), "a"), "fight");
+  assert.equal(moveBlocker(strong, createState(strong), "c"), null);
+  const u = go(strong, createState(strong), "c", "a");
+  assert.equal(moveBlocker(strong, u, "b"), "fight");
+  assert.equal(moveBlocker(strong, u, "s"), null);
+  assert.throws(() => board(nodes, "s-a a-b b-W", { patrols: [{ id: "p", hp: 1, route: "s b" }] }), /jumps/);
+  assert.throws(() => board(nodes, "s-a a-b b-W", { patrols: [{ id: "p", hp: 1, route: "b W" }] }), /walk/);
+  assert.throws(() => board(nodes, "s-a a-b b-W", { patrols: [{ id: "a", hp: 1, route: "a b" }] }), /new word/);
+});
+
+test("a foe's guard depends on the side you strike it from", () => {
+  const level = board(
+    {
+      a: { at: [1, 0], kind: "empty" },
+      b: { at: [1, 1], kind: "empty" },
+      f: { at: [2, 0], kind: "foe", name: "F", hp: 4, atk: 1, def: 1, sides: { a: 3, b: -1 } },
+    },
+    "s-a s-b a-f b-f f-W",
+    { startStats: { hp: 10, atk: 3 } },
+  );
+  const n = level.nodes.f;
+  assert.equal(foeGuard(n, "a"), 4);
+  assert.equal(foeGuard(n, "b"), 0);
+  assert.equal(foeGuard(n, "W"), 1);
+  // From a its shield faces you: 1 damage a blow, 4 blows, 3 hits back.
+  assert.equal(go(level, createState(level), "a", "f").hp, 7);
+  // From b you strike its soft side: 3 a blow, 2 blows, 1 hit back.
+  assert.equal(go(level, createState(level), "b", "f").hp, 9);
+  assert.throws(() => board({ f: { at: [2, 0], kind: "foe", hp: 1, sides: { W: 2 } } }, "s-f"), /side/);
+  assert.throws(() => board({ e: { at: [2, 0], kind: "empty", sides: { s: 2 } } }, "s-e e-W"), /only foes/);
+});
+
+test("thorny edges cost HP to cross, either way, and can't take your last", () => {
+  const level = board({ a: { at: [1, 0], kind: "empty" } }, "s^a a-W", { startStats: { hp: 5, atk: 2 } });
+  let s = go(level, createState(level), "a");
+  assert.equal(s.hp, 3);
+  s = go(level, s, "s");
+  assert.equal(s.hp, 1);
+  assert.equal(moveBlocker(level, s, "a"), "thorns");
+  const sharp = board({ a: { at: [1, 0], kind: "empty" } }, "s^a a-W", { thorns: 4 });
+  assert.equal(go(sharp, createState(sharp), "a").hp, 6);
+  // Thorns come before the fight at the end of the step.
+  const fight = board({ f: { at: [1, 0], kind: "foe", name: "F", hp: 4, atk: 3 } }, "s^f f-W", { startStats: { hp: 6, atk: 2 } });
+  assert.equal(arrival(fight, createState(fight), "f").hp, 1);
+  assert.equal(moveBlocker(fight, createState(fight), "f"), null);
+});
+
 test("beating the Warden wins; nothing happens after", () => {
   const level = board({ r: { at: [1, 0], kind: "relic" } }, "s-r r-W");
   const s = go(level, createState(level), "r", "W");
@@ -348,6 +462,7 @@ test("levels are checked when parsed", () => {
   assert.throws(() => parseLevel({ ...base, edges: "s-W W>s" }), /repeats/);
   assert.doesNotThrow(() => parseLevel({ ...base, edges: "s>W" }));
   assert.doesNotThrow(() => parseLevel({ ...base, edges: "s~W" }));
+  assert.doesNotThrow(() => parseLevel({ ...base, edges: "s^W" }));
   assert.throws(() => parseLevel({ ...base, links: "s-W" }), /socket/);
   assert.throws(() => parseLevel({ ...base, nodes: { ...base.nodes, "2x": { at: [2, 0], kind: "empty" } } }), /word/);
   assert.throws(() => parseLevel({ ...base, nodes: { ...base.nodes, q: { at: [2, 0], kind: "dragon" } } }), /kind/);
@@ -406,10 +521,15 @@ test("Masterworks is optional: chapter 4 opens alongside it, and the main path s
   assert.equal(latticePrereq("4-1"), "2-4");
   assert.equal(latticePrereq("5-1"), "4-4");
   assert.equal(latticePrereq("1-1"), null);
-  // The rest of the tutorial never waits on Masterworks.
-  p = done(...through24, "4-1", "4-2", "4-3", "4-4", "5-1", "5-2", "5-3", "5-4", "6-1", "6-2", "6-3", "6-4", "7-1", "7-2", "7-3");
-  for (const l of LEVELS.filter((l) => !l.id.startsWith("3-"))) assert.ok(isLatticeUnlocked(p, l.id), l.id);
+  // The rest of the tutorial never waits on either Masterworks chapter.
+  const main = LEVELS.filter((l) => !["3", "8"].includes(l.id.split("-")[0]));
+  p = done(...main.slice(0, -1).map((l) => l.id));
+  for (const l of main) assert.ok(isLatticeUnlocked(p, l.id), l.id);
   assert.ok(!isLatticeUnlocked(p, "3-2"));
+  assert.ok(isLatticeUnlocked(p, "8-1"), "Masterworks II opens with 7-4, like chapter 9");
+  assert.ok(!isLatticeUnlocked(p, "8-2"));
+  assert.equal(latticePrereq("8-1"), "7-4");
+  assert.equal(latticePrereq("9-1"), "7-4");
   // Every stage is still reachable, each from exactly one earlier stage.
   for (const [i, l] of LEVELS.entries()) {
     const before = latticePrereq(l.id);
@@ -424,6 +544,8 @@ test("Next stage follows the main path, and leaves Masterworks back onto it", ()
   assert.equal(latticeNext("3-1"), "3-2");
   assert.equal(latticeNext("3-4"), "4-1");
   assert.equal(latticeNext("4-4"), "5-1");
+  assert.equal(latticeNext("7-4"), "9-1");
+  assert.equal(latticeNext("8-4"), "9-1");
   assert.equal(latticeNext(LEVELS.at(-1).id), null);
   // Wherever Next leads is open once the stage you just won is.
   for (const l of LEVELS.slice(0, -1)) {
