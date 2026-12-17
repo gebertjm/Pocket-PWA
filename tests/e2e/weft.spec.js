@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { LOOM_MAP as L } from "../../app/lattice/loom-save.js";
 import {
-  sanitizeLoom, chooseDoctrine, weave, goToTrial, recordTrial, skirmishBlocker, drifterAt,
+  sanitizeLoom, chooseDoctrine, weave, goToTrial, recordTrial, skirmishBlocker, drifterAt, walkRoute,
 } from "../../app/lattice/loom.js";
 import { WEFT_SOLUTIONS } from "../unit/weft-solutions.js";
 import { WEFT_PARS } from "../../app/lattice/weft-pars.js";
@@ -267,4 +267,17 @@ test("the Gate of the Pattern is shut until era III", async ({ page }) => {
   await loomNode(page, "hP").tap({ force: true });
   await expect(sheet(page)).toContainText("stays shut until era III");
   await expect(sheet(page).getByRole("button", { name: "Shut until era III" })).toBeDisabled();
+});
+
+test("walk back onto a cleared Weft trial, paying its Beats, without playing it", async ({ page }) => {
+  const st = { ...inTheReaches(), at: "rh" };
+  const r = walkRoute(L, st, "r1");
+  expect(r.beats).toBeGreaterThan(0);
+  await setUp(page, st);
+  await page.goto("./#/loom");
+  await loomNode(page, "r1").tap({ force: true });
+  await sheet(page).getByRole("button", { name: `Walk here · ${r.beats === 1 ? "1 Beat" : `${r.beats} Beats`}` }).click();
+  await expect(page.locator('#loom-board [data-id="r1"]')).toHaveClass(/is-here/);
+  await expect(page.locator("#loom-sub")).toContainText(`Beat ${st.beat + r.beats}`);
+  expect((await saved(page)).at).toBe("r1");
 });

@@ -155,3 +155,16 @@ test("backups carry the Loom; version 3 backups leave it alone", async ({ page }
   await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
   expect(await page.evaluate(() => localStorage.getItem("pocket-loom-v1"))).toBeNull();
 });
+
+test("walk back onto a cleared trial without playing it again", async ({ page }) => {
+  // Tidepool won by its "on" exit, standing on the tides lore beyond it.
+  const loom = { at: "tL", beat: 2, spent: 0, woven: { tL: true }, trials: { t1: { done: true, relic: false, par: false, pure: false, best: 12, exits: { on: true } } } };
+  await setUp(page, 7, loom);
+  await page.goto("./#/loom");
+  await loomNode(page, "t1").tap({ force: true });
+  await expect(page.locator("#loom-sheet").getByRole("button", { name: /^Play again/ })).toBeVisible();
+  await page.locator("#loom-sheet").getByRole("button", { name: "Walk here" }).click();
+  await expect(page.locator('#loom-board [data-id="t1"]')).toHaveClass(/is-here/);
+  await expect(page).toHaveURL(/#\/loom$/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")).at)).toBe("t1");
+});
