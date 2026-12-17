@@ -2,7 +2,7 @@
 // Charm par has a replay that proves it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TRIALS, trialById } from "../../app/lattice/trials.js";
+import { TRIALS, ERA_ONE_TRIALS, trialById } from "../../app/lattice/trials.js";
 import { LOOM } from "../../app/lattice/loom-map.js";
 import { parseLevel, runScript, starsFor, parFor, CHARMS } from "../../app/lattice/sim.js";
 import { TRIAL_SOLUTIONS } from "./trial-solutions.js";
@@ -27,13 +27,13 @@ test("each trial's warden exits are the exits its Loom node opens", () => {
       assert.deepEqual(exits, [], `${id} is a Warden trial: one Warden, no named exit`);
       assert.equal(level.warden.exit ?? null, null);
     } else {
-      assert.deepEqual(exits, [...node.exits].sort(), id);
+      assert.deepEqual(exits, [...(node.exits || [])].sort(), id);
     }
   }
 });
 
 test("Charm pars name real Charms and are lower than the plain par", () => {
-  for (const t of TRIALS) {
+  for (const t of ERA_ONE_TRIALS) {
     for (const [c, p] of Object.entries(t.pars || {})) {
       assert.ok(CHARMS.includes(c), `${t.id}: ${c}`);
       assert.ok(p < t.par, `${t.id}: ${c} par ${p} is not below ${t.par}`);
@@ -41,8 +41,8 @@ test("Charm pars name real Charms and are lower than the plain par", () => {
   }
 });
 
-test("every trial has a replay that wins in par, and a longer one that takes the relic", () => {
-  for (const t of TRIALS) {
+test("every era I trial has a replay that wins in par, and a longer one that takes the relic", () => {
+  for (const t of ERA_ONE_TRIALS) {
     const level = parseLevel(t);
     const sol = TRIAL_SOLUTIONS[t.id];
     assert.ok(sol, `${t.id} has no replays`);
@@ -56,8 +56,8 @@ test("every trial has a replay that wins in par, and a longer one that takes the
   }
 });
 
-test("every exit of every trial can be taken", () => {
-  for (const t of TRIALS) {
+test("every exit of every era I trial can be taken", () => {
+  for (const t of ERA_ONE_TRIALS) {
     const level = parseLevel(t);
     for (const { exit } of level.exits) {
       const s = runScript(level, TRIAL_SOLUTIONS[t.id].exits[exit]);
@@ -67,8 +67,8 @@ test("every exit of every trial can be taken", () => {
   }
 });
 
-test("every Charm par has a replay that wins with that Charm, in that par", () => {
-  for (const t of TRIALS) {
+test("every era I Charm par has a replay that wins with that Charm, in that par", () => {
+  for (const t of ERA_ONE_TRIALS) {
     const level = parseLevel(t);
     for (const [charm, p] of Object.entries(t.pars || {})) {
       const s = runScript(level, TRIAL_SOLUTIONS[t.id].charms[charm], { charm });

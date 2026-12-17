@@ -189,12 +189,12 @@ test("backup exports and imports settings", async ({ page }) => {
   const backup = JSON.parse(await readFile(path, "utf8"));
   expect(backup).toMatchObject({
     format: "pocket-backup",
-    version: 4,
+    version: 5,
     data: {
       preferences: { appName: "Backed Up", theme: "dark" },
       game: { levels: {}, sound: true, vibrate: true },
       lattice: { levels: {} },
-      loom: { at: "hub", beat: 0, spent: 0, woven: {}, trials: {} },
+      loom: { at: "hub", beat: 0, spent: 0, woven: {}, trials: {}, gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {} },
     },
   });
 

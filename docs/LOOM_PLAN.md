@@ -119,3 +119,68 @@ switching each mechanic off and re-solving while designing).
 3. `node scripts/lattice-solve.mjs --trials --write` regenerates
    `tests/unit/trial-solutions.js`; `npm test` checks every replay, exit and
    charm par.
+
+## Era II: the Weft
+
+Past the Gate (3 of 4 Warden seals) lies the Weft. 0.8.0 builds its north:
+**Gatefield** (a waystone, a Spring, the Doctrine node, The First Weave and a
+vault behind a Knot), and two reaches up the Warden stairs: **the Ramparts**
+above the Bulwarden (Knots and approaches; charm Vanguard, root Locksmith)
+and **the Shoals** above the Tidewarden (Drifters and deep tides; charm
+Undertow, root Stride). The south stairs, the Gleaner and the ring road come
+in 0.9.0.
+
+- **Beats.** Each step along a Weft thread takes a Beat; a Warden stair takes
+  3. Era I stays free to walk.
+- **The Fray** rises one level every 10 Beats after the Gate is woven, to 4.
+  Each level gives Weft wardens +1 might. Each Spring woven and each Ordeal
+  cleared lowers it by 1 for good.
+- **Doctrines**, one at a time; the first is free at the Gate, changing costs
+  4✦ at the Doctrine node.
+
+  | Doctrine | Gain | Cost |
+  | --- | --- | --- |
+  | The Swift Hand | A Beat only every second Weft step | Holding costs 1 more |
+  | The Patient Hand | The Fray rises every 14 Beats | Springs don't lower the Fray |
+  | The Thrifty Hand | Weft caches and vaults give 1 more | Weft charms and roots cost 1 more |
+
+- **Knots** tie 5 threads shut; untie one with a Key, standing at its woven
+  end. Keys: each Weft Warden's relic, The First Weave and Locksmith (4 in
+  the north).
+- **Drifters** (Wrack and Brine, in the Shoals) walk a loop one node a Beat.
+  You can't enter their node or their next step. Fight one from beside it
+  (a short skirmish, no par) to remove it for good, for 3✦.
+- **Approaches.** Some trials can be entered from different neighbours, and
+  each side starts the trial differently (a door already open, a guard
+  already down, a different start).
+- **Ordeals** have no par: The First Weave starts you with 8 HP and 2 more per
+  root, and its third star is a win with no charm.
+
+### Weft pars by Fray (0·1·2·3·4)
+
+| Trial | Par | With a charm |
+| --- | --- | --- |
+| The First Weave | Ordeal: no par | — |
+| Sally port | 11·11·11·16·17 | Second wind 11·11·11·15·17, Vanguard 6·11·11·12·17 |
+| Barbican | 8·8·8·10·14 | Vanguard 6·8·8·8·12 |
+| The bailey (from the yard) | 7·9·10·11·12 | Vanguard 6·8·10·11·11 |
+| The bailey (from the wall walk) | 8·9·9·9·11 | Vanguard 7·9·9·9·10 |
+| Sapper's breach (from the yard) | 10·14·14·18·18 | Second wind 10·12·12·16·16, Vanguard 8·12·12·16·16 |
+| Sapper's breach (through the breach) | 12·14·14·16·16 | — |
+| The Wallwarden (by the gate) | 17·17·19·20·23 | Second wind 17·17·17·17·21, Vanguard 15·15·17·18·21 |
+| The Wallwarden (from the vault) | 14·14·14·16·18 | Second wind 12·14·14·16·16 |
+| Tidepool | 9·9·13·13·13 | Ferryman 7·9·11·11·11, Undertow 7·9·11·11·11 |
+| Breakwater | 5·5·5·7·9 | Ferryman 5·5·5·7·7, Undertow 5·5·5·7·7 |
+| Riptide | 9·9·13·15·15 | Ferryman 5·7·13·15·15, Undertow 5·7·13·15·15 |
+| The wreck | 9·9·13·13·13 | Ferryman 9·9·9·9·9, Undertow 9·9·9·9·9 |
+| The Shoalwarden | 13·13·15·17·17 | Second wind 11·13·13·17·17, Ferryman 9·11·13·15·15, Undertow 9·13·13·15·15 |
+
+### Adding or changing a Weft trial
+
+1. Edit it in `app/lattice/weft-trials.js` (stage format, plus
+   `approaches`, `exit` on wardens, `ordeal`).
+2. `node scripts/lattice-solve.mjs --weft --write` proves every par at every
+   Fray level, approach and charm, and writes `app/lattice/weft-pars.js` and
+   `tests/unit/weft-solutions.js`.
+3. `npm test` checks every replay, that the Fray matters, that approaches
+   differ, and that the reach's charm helps.

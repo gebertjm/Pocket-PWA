@@ -8,7 +8,7 @@ import "./lattice/loom-ui.js";
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 4;
+  const BACKUP_VERSION = 5;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -328,7 +328,8 @@ import "./lattice/loom-ui.js";
   }
 
   // Version 1 backups hold preferences only, version 2 adds Stash & Dash,
-  // 3 adds Lattice and 4 the Loom; whatever an older backup lacks is left as
+  // 3 adds Lattice, 4 the Loom and 5 the Loom's era II (the Weft; a version 4
+  // Loom is migrated by cleanLoom). Whatever an older backup lacks is left as
   // it is on this device.
   function parseBackup(text) {
     let parsed;

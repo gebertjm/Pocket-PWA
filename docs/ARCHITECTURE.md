@@ -149,6 +149,53 @@ Design: [LOOM_PLAN.md](LOOM_PLAN.md).
 - Backups are version 4 and add `loom`; versions 1–3 still import and leave
   the Loom alone. **Reset app** clears it.
 
+## Game: Lattice, the Loom era II, the Weft (0.8.0)
+
+Design: [LOOM_PLAN.md](LOOM_PLAN.md#era-ii-the-weft) and the "The Loom: Era
+II, the Weft" design doc. 0.8.0 builds the north of the Weft: Gatefield, the
+Ramparts and the Shoals, joined to era I by the Gate and two Warden stairs.
+
+| Path | Role |
+| --- | --- |
+| `app/lattice/loom-map.js` | Adds Gatefield and the reaches, built from one reach template (`REACH_NODES`, `REACH_THREADS`) placed by `REACHES` (the Shoals mirrored); long threads (`>` tide, `*` knot, `^` stair); Drifters; Doctrines and Weft costs. |
+| `app/lattice/loom.js` | Adds Beats per Weft step, the Fray, Springs, Doctrines, Knots and Keys, Drifters and skirmishes, approaches, and a time-aware route search (`walkStates`). |
+| `app/lattice/weft-trials.js` | The 11 Weft trials (10 and The First Weave, an Ordeal) and the 2 Drifter skirmishes. |
+| `app/lattice/weft-pars.js` | Generated: each Weft trial's par for every approach, charm and Fray level. |
+
+- **Walking in the Weft takes Beats**, so routes are found by a search over
+  (node, Beat): tides, shuttles and Drifters move while you walk. States that
+  repeat a whole `period` (the lcm of every cycle, 40) later are pruned, and
+  results are cached per state object. The sheet previews each route's Beats
+  and the Fray on arrival, and the map lights it.
+- **The Fray is derived**, like Thread: `floor((beat − gateBeat) / 10)` (14
+  with the Patient Hand), less one per Spring woven and per Ordeal cleared,
+  clamped to 0–4. It adds to Weft wardens' might only (`createState(level,
+  { fray })`), so the same trial gets harder the longer you take.
+- **Pars are a table**, `parTable[approach][charm][fray]`, proven by the
+  solver (`--weft --write`) at every Fray level and approach. A charm row is
+  kept only where it beats the plain par. An Ordeal has no par: its third
+  star is a win with no charm.
+- **Approaches** are trial terms (`at`, `open`, `down` in the trial's
+  `approaches`), chosen by the side you enter from. `goToTrial` walks there
+  and pays the Beats before the board opens.
+- **Two new charms are sim rules**: Undertow flips a one-way edge (`.f:a>b`
+  in replays) and Vanguard fights the weakest guard first.
+- **Keys are derived**: each Weft Warden's relic, each Ordeal and the
+  Locksmith root give one; each Knot untied spends one. The save stores only
+  `untied`.
+- **Drifters** walk fixed loops (functions of the Beat, like tides). You
+  can't enter the node a Drifter stands on or its next step; beating its
+  skirmish removes it for good (`drifters` in the save).
+- **0.8.0 choices against the design doc**: only the two north stairs and
+  their reaches are built (the south stairs, the Gleaner and the ring road
+  come in 0.9.0); one charm slot until 0.9.0; Doctrines' costs use 0.8.0
+  mechanics (Swift: holding costs 1 more; Patient: Springs don't lower the
+  Fray; Thrifty: Weft charms and roots cost 1 more); 5 Knots and 4 Keys in
+  the north.
+- **Saves migrate**: a 0.7.0 save gains `gateBeat` (the Beat it loads at, if
+  the Gate is already woven), `doctrine`, `paces`, `untied` and `drifters`.
+  Backups are version 5; version 4 Looms import and migrate the same way.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -166,7 +213,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 4, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 5, exportedAt, data: {
   preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
