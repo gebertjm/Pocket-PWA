@@ -22,7 +22,10 @@ folder is the whole site.
   and the Hollow, where each step takes a Beat, the Fray makes wardens
   stronger the longer you take, trials open from several approaches, Knots
   need Keys, Drifters roam, Snags trade Thread for time, frayed threads snap
-  and two charms come into each trial. See [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
+  and two charms come into each trial. Past the Weft lies era III, **the
+  Pattern**: a dark labyrinth you see only round where you've been, walked a
+  thread at a time on a Spool's line that runs back to the last Anchor. See
+  [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
   progress in both games).

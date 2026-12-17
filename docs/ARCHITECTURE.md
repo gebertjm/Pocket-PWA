@@ -226,8 +226,8 @@ two in the Hollow and The Long Count) and 3 skirmishes (the Gleaner is new).
   start of every Weft trial (`createState(level, { bonus })`); they're
   derived from `woven`, like Thread.
 - **The Long Count** is an Ordeal (`ordeal: "count"`) whose third star is a
-  win at Fray 1 or lower (`thirdStar`). **The Gate of the Pattern** is built
-  but `weaveBlocker` answers "shut" until era III.
+  win at Fray 1 or lower (`thirdStar`). **The Gate of the Pattern** was
+  built but shut until era III (0.10.0 opens it).
 - **Doctrine costs are the design doc's own** now that their mechanics
   exist: Swift, holding costs 1 more; Patient, Snags cost 2; Thrifty, one
   charm slot in Weft trials. Springs lower the Fray for every Doctrine (by 2
@@ -239,6 +239,61 @@ two in the Hollow and The Long Count) and 3 skirmishes (the Gleaner is new).
   only for stars, other exits and a better best.
 - **Saves migrate**: a 0.8.0 save gains `worn: {}`. Backups are version 6;
   versions 4 and 5 import and migrate the same way.
+
+## Game: Lattice, the Loom era III, the Pattern (0.10.0)
+
+0.10.0 opens the Gate of the Pattern (3 reach seals) and builds the first
+two regions of era III: **the Threshold**, a small maze just past the Gate,
+and **the Selvage**, a ring of floats round the edge of the cloth with the
+Selvagewarden in its south yard: 73 nodes, most of them bare passages. The
+map is drawn as text (`PATTERN_FACE` in `loom-map.js`, parsed by
+`parseMaze`): each character cell is a node, a link or a float bead, so the
+labyrinth can grow to the planned 240 nodes without hand-placing each one.
+
+- **The Dark is derived, never stored.** `seenSet` is everything within
+  sight (1 thread, 2 with Lamplighter, 3 round a woven Beacon) of what you've
+  woven in the Pattern or its Gate. The screen hides unseen nodes and any
+  thread with an unseen end; nothing in the save says what was seen.
+- **The Spool and the line.** The state holds `line` (the path from the last
+  Anchor to the Needle) and `cut`. `lineStep` is the one rule for what a step
+  does: onto the line winds it back, off an Anchor starts a new line, onto an
+  Anchor is always allowed, anything else pays out a length and is refused
+  past `spoolLength` (12, +6 Bobbin, +2 per Pattern Warden relic, +2 for the
+  Selvage motif, −2 per Fray level above 1; at least `SPOOL_MIN`, which the
+  map is checked against: no node is further from an Anchor). Reel in is
+  free; tie off stores a laid line (`laid[pair] = path`) that runs Anchor to
+  Anchor in 1 Beat.
+- **The search carries the line.** Walk states are keyed by node, Beat in
+  the period, swift parity, line and cut, so a route never plans a step the
+  Spool won't allow and may reel in (0 Beats) or run a laid line (1 Beat) on
+  the way. That multiplies states, so the search is lazy (`walkIter` grows it
+  one Beat at a time and `approach`/`walkRoute` stop at the first hit), and
+  the period only counts Drifters still walking. A greedy weave of the whole
+  Pattern takes about a second and a half.
+- **Waiting is free anywhere in the Pattern**, and there is no Recall. Both
+  follow from the line: without Recall you must never be stranded waiting for
+  a tidal float or a Drifter, and an early test map did strand the Needle
+  in a dead end beside the Unpicker's road. The Gate of the Pattern counts as
+  a waystone, so you can travel there and back.
+- **Beats in the Pattern count half toward the Fray** (`deep` counts them;
+  `fray` subtracts half). The Fray also shortens the Spool, so a slow walk
+  still costs reach.
+- **The Unpicker** is a Drifter with `cuts`: standing on your line, it cuts
+  it there; you keep the part to you, which reaches no Anchor until you step
+  onto one. Its skirmish removes it like any Drifter.
+- **The step pad** (`stepBlocker`/`step`) takes one thread at a time and
+  weaves what it steps onto. The screen sets neighbours out by compass (a
+  float by the way it leaves) round a Wait button, and the view follows the
+  Needle; the map button zooms out to all you've seen. Tapping a seen node
+  still offers Weave or Walk by the quickest route.
+- **The Selvagewarden** sits in `weft-trials.js` with the Weft's trials, so
+  `lattice-solve.mjs --weft --write` proves its 4 approaches × charms × Fray
+  levels too. Its first relic gives a Key and 2 Spool lengths.
+- **Saves migrate**: a 0.9 save gains `deep: 0, line: [], cut: false,
+  laid: {}`. `sanitizeLoom` drops Pattern progress without its Gate, laid
+  lines that don't run Anchor to Anchor along threads, and a line that isn't
+  a path ending where you stand. Backups are version 7; 4–6 import and
+  migrate the same way.
 
 ## Why no build step
 
@@ -257,7 +312,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 5, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 7, exportedAt, data: {
   preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
