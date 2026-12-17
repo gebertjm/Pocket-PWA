@@ -122,65 +122,92 @@ switching each mechanic off and re-solving while designing).
 
 ## Era II: the Weft
 
-Past the Gate (3 of 4 Warden seals) lies the Weft. 0.8.0 builds its north:
+Past the Gate (3 of 4 Warden seals) lies the Weft. 0.8.0 built its north:
 **Gatefield** (a waystone, a Spring, the Doctrine node, The First Weave and a
 vault behind a Knot), and two reaches up the Warden stairs: **the Ramparts**
 above the Bulwarden (Knots and approaches; charm Vanguard, root Locksmith)
 and **the Shoals** above the Tidewarden (Drifters and deep tides; charm
-Undertow, root Stride). The south stairs, the Gleaner and the ring road come
-in 0.9.0.
+Undertow, root Stride). 0.9.0 builds the south: **the Foundry** above the
+Clockwarden (Snags; charm Escapement, root Tinker) and **the Tangle** above
+the Wildwarden (frayed threads; charm Briarwalk, root Mender), the ring road
+down both sides of the map, and **the Hollow** between them, entered by the
+south reaches' X trials: two trials, The Long Count and the Gate of the
+Pattern (built, but shut until era III). The Gleaner walks the Hollow road.
 
 - **Beats.** Each step along a Weft thread takes a Beat; a Warden stair takes
   3. Era I stays free to walk.
 - **The Fray** rises one level every 10 Beats after the Gate is woven, to 4.
-  Each level gives Weft wardens +1 might. Each Spring woven and each Ordeal
-  cleared lowers it by 1 for good.
+  Each level gives Weft wardens +1 might. Each Spring woven (2 with Mender)
+  and each Ordeal cleared lowers it by 1 for good.
+- **Snags** are shortcuts that cost 1✦ instead of a Beat. You choose them:
+  the sheet offers "by the Snag" next to the free way.
+- **Frayed threads** hold for 2 crossings, then snap. Mend one from either
+  end for 2✦ (free with Mender).
+- **Motifs.** Each reach has four motif nodes (a small diamond). Weave all
+  four for a bonus in every Weft trial: the Ramparts +1 Might, the Shoals +2
+  max HP, the Foundry 2 shards, the Tangle +1 Guard.
+- **Two charm slots** in Weft trials (one with the Thrifty Hand). Some trials
+  have a lower par for a pair of charms.
 - **Doctrines**, one at a time; the first is free at the Gate, changing costs
   4✦ at the Doctrine node.
 
   | Doctrine | Gain | Cost |
   | --- | --- | --- |
   | The Swift Hand | A Beat only every second Weft step | Holding costs 1 more |
-  | The Patient Hand | The Fray rises every 14 Beats | Springs don't lower the Fray |
-  | The Thrifty Hand | Weft caches and vaults give 1 more | Weft charms and roots cost 1 more |
+  | The Patient Hand | The Fray rises every 14 Beats | Snags cost 2 Thread |
+  | The Thrifty Hand | Weft caches and vaults give 1 more | One charm slot in Weft trials |
 
-- **Knots** tie 5 threads shut; untie one with a Key, standing at its woven
-  end. Keys: each Weft Warden's relic, The First Weave and Locksmith (4 in
-  the north).
-- **Drifters** (Wrack and Brine, in the Shoals) walk a loop one node a Beat.
+- **Knots** tie 10 threads shut; untie one with a Key, standing at its woven
+  end. Keys: each Weft Warden's relic, each Ordeal and Locksmith.
+- **Drifters** (Wrack and Brine in the Shoals, the Gleaner in the Hollow)
+  walk a loop one node a Beat.
   You can't enter their node or their next step. Fight one from beside it
   (a short skirmish, no par) to remove it for good, for 3✦.
 - **Approaches.** Some trials can be entered from different neighbours, and
   each side starts the trial differently (a door already open, a guard
   already down, a different start).
-- **Ordeals** have no par: The First Weave starts you with 8 HP and 2 more per
-  root, and its third star is a win with no charm.
+- **Ordeals** have no par: they start you with 8 HP and 2 more per root. The
+  First Weave's third star is a win with no charm; The Long Count's is a win
+  at Fray 1 or lower.
 
 ### Weft pars by Fray (0·1·2·3·4)
 
-| Trial | Par | With a charm |
+| Trial | Par | With a charm (or a pair) |
 | --- | --- | --- |
 | The First Weave | Ordeal: no par | — |
 | Sally port | 11·11·11·16·17 | Second wind 11·11·11·15·17, Vanguard 6·11·11·12·17 |
 | Barbican | 8·8·8·10·14 | Vanguard 6·8·8·8·12 |
-| The bailey (from the yard) | 7·9·10·11·12 | Vanguard 6·8·10·11·11 |
+| The bailey (from the yard) | 7·9·10·11·12 | Vanguard 6·8·10·11·11, Second wind + Vanguard 6·8·9·9·11 |
 | The bailey (from the wall walk) | 8·9·9·9·11 | Vanguard 7·9·9·9·10 |
 | Sapper's breach (from the yard) | 10·14·14·18·18 | Second wind 10·12·12·16·16, Vanguard 8·12·12·16·16 |
 | Sapper's breach (through the breach) | 12·14·14·16·16 | — |
-| The Wallwarden (by the gate) | 17·17·19·20·23 | Second wind 17·17·17·17·21, Vanguard 15·15·17·18·21 |
+| The Wallwarden (by the gate) | 17·17·19·20·23 | Second wind 17·17·17·17·21, Vanguard 15·15·17·18·21, Second wind + Vanguard 15·15·15·15·19 |
 | The Wallwarden (from the vault) | 14·14·14·16·18 | Second wind 12·14·14·16·16 |
 | Tidepool | 9·9·13·13·13 | Ferryman 7·9·11·11·11, Undertow 7·9·11·11·11 |
 | Breakwater | 5·5·5·7·9 | Ferryman 5·5·5·7·7, Undertow 5·5·5·7·7 |
-| Riptide | 9·9·13·15·15 | Ferryman 5·7·13·15·15, Undertow 5·7·13·15·15 |
+| Riptide | 9·9·13·15·15 | Ferryman 5·7·13·15·15, Undertow 5·7·13·15·15, Escapement 9·9·12·14·14, Ferryman + Second wind 5·7·11·15·15, Second wind + Undertow 5·7·11·15·15, Ferryman + Undertow 5·7·9·9·15 |
 | The wreck | 9·9·13·13·13 | Ferryman 9·9·9·9·9, Undertow 9·9·9·9·9 |
-| The Shoalwarden | 13·13·15·17·17 | Second wind 11·13·13·17·17, Ferryman 9·11·13·15·15, Undertow 9·13·13·15·15 |
+| The Shoalwarden | 13·13·15·17·17 | Second wind 11·13·13·17·17, Ferryman 9·11·13·15·15, Undertow 9·13·13·15·15, Ferryman + Second wind 9·9·11·11·15, Second wind + Undertow 9·9·13·15·15, Ferryman + Undertow 9·11·11·13·13 |
+| Slag stair | 7·8·9·10·13 | Second wind 7·8·9·9·13, Linchpin 7·8·9·10·11, Escapement 7·8·9·10·12 |
+| Bellows | 7·9·10·11·13 | Second wind 7·9·10·11·11, Linchpin 7·9·10·11·12, Escapement 6·9·10·11·12 |
+| The crucible | 9·11·12·13·15 | Second wind 7·9·11·13·15, Linchpin 9·10·12·13·14, Escapement 7·10·12·13·14 |
+| Cogwork | 12·14·16·16·18 | Second wind 12·12·16·16·18, Linchpin 10·12·14·14·16, Escapement 11·13·15·15·15, Linchpin + Second wind 10·10·14·14·16, Second wind + Escapement 11·11·15·15·15, Linchpin + Escapement 9·11·13·13·15 |
+| The Forgewarden | 11·13·14·15·16 | Second wind 11·13·13·15·15, Escapement 9·12·13·14·15, Second wind + Escapement 9·12·12·14·14 |
+| Bramble gate | 7·7·9·11·13 | Second wind 5·7·9·9·13, Briarwalk 5·7·7·9·11, Second wind + Briarwalk 5·7·7·9·9 |
+| Thornfield | 7·7·7·11·12 | Second wind 7·7·7·8·8, Briarwalk 7·7·7·8·8, Second wind + Briarwalk 6·7·7·8·8 |
+| The snarl | 10·10·10·12·14 | Mason 10·10·10·12·13, Briarwalk 8·8·8·9·11 |
+| Rotten bridge | 11·11·13·15·17 | Second wind 11·11·11·15·17, Briarwalk 9·11·11·13·15 |
+| The Briarwarden | 12·14·14·16·18 | Second wind 12·12·14·16·16, Briarwalk 10·12·14·14·16, Mason + Second wind 10·12·14·14·16, Second wind + Briarwalk 10·10·12·14·14 |
+| The hollow way | 9·9·11·12·13 | Second wind 9·9·10·10·12, Briarwalk 9·9·10·10·10, Linchpin + Second wind 9·9·10·10·11 |
+| Last light | 9·11·12·12·13 | Second wind 8·9·12·12·13, Escapement 8·10·12·12·12, Briarwalk 8·10·12·12·12, Second wind + Escapement 7·8·12·12·12, Second wind + Briarwalk 8·8·12·12·12, Escapement + Briarwalk 7·10·12·12·12 |
+| The Long Count | Ordeal: no par | — |
 
 ### Adding or changing a Weft trial
 
 1. Edit it in `app/lattice/weft-trials.js` (stage format, plus
    `approaches`, `exit` on wardens, `ordeal`).
 2. `node scripts/lattice-solve.mjs --weft --write` proves every par at every
-   Fray level, approach and charm, and writes `app/lattice/weft-pars.js` and
+   Fray level, approach, charm and pair of charms, and writes `app/lattice/weft-pars.js` and
    `tests/unit/weft-solutions.js`.
 3. `npm test` checks every replay, that the Fray matters, that approaches
    differ, and that the reach's charm helps.

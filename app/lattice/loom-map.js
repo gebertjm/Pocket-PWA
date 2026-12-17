@@ -19,12 +19,16 @@
 //   vault     free to weave, and gives more Thread than a cache
 //   ordeal    (a trial with `ordeal`) no par; clearing it gives a Key and
 //             lowers the Fray by 1
+//   pattern   the Gate of the Pattern, the way to era III: shut for now
+// A node with `motif` is one of its reach's four pattern nodes.
 //
 // Threads: "a-b" plain; "a>b" a tide, flowing a to b while the tide is out
 // and b to a while it is in; "a:exit-b" opens once trial a is cleared by that
 // exit. A shuttle's spokes are threads too. In the Weft: "a*b" is tied shut
 // by a Knot until a Key unties it, and "a^b" is a Warden stair (from an era I
 // Warden trial), open once you hold that lane's seal and the Gate is woven.
+// The south adds "a=b", a Snag (crossing costs Thread instead of a Beat), and
+// "a~b", a frayed thread (it snaps after FRAY_HOLDS crossings until mended).
 
 export const TIDE = 4; // the tide turns every 4 Beats
 export const ERA_ONE_SLOTS = 1; // charms you can bring into one trial
@@ -33,6 +37,8 @@ export const FRAY_EVERY = 10; // Beats in the Weft for each level of the Fray
 export const FRAY_PATIENT = 14; // ...with the Patient Hand
 export const DOCTRINE_CHANGE = 4; // Thread to change your Doctrine later
 export const DRIFTER_THREAD = 3; // Thread for beating a Drifter
+export const FRAY_HOLDS = 2; // crossings a frayed thread holds for
+export const MEND_THREAD = 2; // Thread to mend a frayed thread
 
 export const CHARM_INFO = {
   ferryman: { name: "Ferryman", text: "Cross one current against its flow." },
@@ -41,6 +47,8 @@ export const CHARM_INFO = {
   wind: { name: "Second wind", text: "Regain 4 HP anywhere, once." },
   undertow: { name: "Undertow", text: "Once, turn a current next to you around for the rest of the trial." },
   vanguard: { name: "Vanguard", text: "Your first fight strikes the foe's weakest side." },
+  escapement: { name: "Escapement", text: "Once, stand still for a step while patrols walk and gears turn." },
+  briarwalk: { name: "Briarwalk", text: "Thorns cost you no HP." },
 };
 
 export const ROOT_INFO = {
@@ -50,16 +58,27 @@ export const ROOT_INFO = {
   tithe: { name: "Tithe", text: "+2 Thread for each Warden seal." },
   locksmith: { name: "Locksmith", text: "+1 Key." },
   stride: { name: "Stride", text: "In the Weft, a step with the tide costs no Beat." },
+  tinker: { name: "Tinker", text: "Snags cost no Thread." },
+  mender: { name: "Mender", text: "Mending is free, and Springs lower the Fray by 2." },
+};
+
+// Each reach's pattern: weave all four of its motif nodes and the bonus
+// applies at the start of every Weft trial. Pars assume no Motif.
+export const MOTIFS = {
+  ramparts: { name: "Ramparts motif", bonus: { atk: 1 }, text: "+1 Might in every Weft trial." },
+  shoals: { name: "Shoals motif", bonus: { hp: 2 }, text: "+2 max HP in every Weft trial." },
+  foundry: { name: "Foundry motif", bonus: { shards: 2 }, text: "Start every Weft trial with 2 shards." },
+  tangle: { name: "Tangle motif", bonus: { def: 1 }, text: "+1 Guard in every Weft trial." },
 };
 
 // A rule for the whole of era II, chosen when you weave the Gate.
 export const DOCTRINES = {
   swift: { name: "The Swift Hand", gain: "Walking in the Weft costs a Beat only on every second step.", cost: "Holding costs 1 more Thread." },
-  patient: { name: "The Patient Hand", gain: `The Fray rises every ${FRAY_PATIENT} Beats instead of ${FRAY_EVERY}.`, cost: "Springs don't lower the Fray." },
-  thrifty: { name: "The Thrifty Hand", gain: "Caches and vaults in the Weft give 1 more Thread.", cost: "Charms and roots in the Weft cost 1 more Thread." },
+  patient: { name: "The Patient Hand", gain: `The Fray rises every ${FRAY_PATIENT} Beats instead of ${FRAY_EVERY}.`, cost: "Snags cost 2 Thread." },
+  thrifty: { name: "The Thrifty Hand", gain: "Caches and vaults in the Weft give 1 more Thread.", cost: "One charm slot in Weft trials, not two." },
 };
 
-export const COSTS = { lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0 };
+export const COSTS = { lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0, pattern: 0 };
 // The Weft's nodes cost more.
 export const WEFT_COSTS = { lore: 2, charm: 4, root: 4, waystone: 3 };
 export const CACHE_THREAD = 2;
@@ -156,7 +175,7 @@ function build() {
   return { nodes, threads: threads.join(" "), drifters };
 }
 
-// ---------- Era II, the Weft (the north half, 0.8.0) ----------
+// ---------- Era II, the Weft ----------
 
 // Gatefield lies past the Gate; a reach lies past each era I Warden.
 const GATEFIELD = {
@@ -190,7 +209,63 @@ export const REACHES = [
       { id: "dBrine", name: "Brine", route: "b 3 e g 2" },
     ],
   },
+  {
+    key: "foundry", p: "f", name: "Foundry", lane: "clockwork", flip: true, flipY: true, south: true, charm: "escapement", root: "tinker",
+    teaches: "Snags",
+    lore: "Past the Clockwarden the old weavers forged their needles. The hooks they left in the threads still catch.",
+    trials: { 1: "Slag stair", X: "Bellows", 2: "The crucible", 3: "Cogwork", W: "The Forgewarden" },
+    // Shortcuts across the reach that cost Thread instead of a Beat.
+    snags: "a=h b=g",
+  },
+  {
+    key: "tangle", p: "n", name: "Tangle", lane: "wilds", flip: false, flipY: true, south: true, charm: "briarwalk", root: "mender",
+    teaches: "Frayed threads",
+    lore: "Past the Wildwarden the Weft has grown back over itself. Its threads hold, for a while.",
+    trials: { 1: "Bramble gate", X: "Thornfield", 2: "The snarl", 3: "Rotten bridge", W: "The Briarwarden" },
+    // Threads that hold for two crossings, then snap until mended.
+    frays: "b-2 2-g f-h",
+  },
 ];
+
+// The ring road: down the west side from the Ramparts to the Tangle, and the
+// east side from the Shoals (past a Knot) to the Foundry.
+const RING = {
+  west1: { kind: "cache", at: [-12.6, -3.6], name: "West road cache" },
+  west2: { kind: "waystone", at: [-13.2, 0], name: "West road waystone" },
+  west3: {
+    kind: "lore", at: [-12.6, 3.6], name: "West road lore",
+    text: "The ring road was the weavers' own: they walked it every season, mending as they went.",
+  },
+  east1: {
+    kind: "lore", at: [12.6, -3.6], name: "East road lore",
+    text: "Someone tied the east road shut, and never came back to untie it.",
+  },
+  east2: { kind: "waystone", at: [13.2, 0], name: "East road waystone" },
+  east3: { kind: "cache", at: [12.6, 3.6], name: "East road cache" },
+};
+const RING_THREADS = "r3-west1 west1-west2 west2-west3 west3-n3 s3*east1 east1-east2 east2-east3 east3-f3";
+
+// The Hollow, between the Tangle and the Foundry: the south road through it,
+// two trials, The Long Count and the Gate of the Pattern.
+const HOLLOW = {
+  hL: {
+    kind: "lore", at: [-3.4, 10.2], name: "Hollow lore",
+    text: "Every thread of the Weft runs down to the Hollow. The weavers counted them here, one by one.",
+  },
+  hW: { kind: "waystone", at: [0, 10.0], name: "Hollow waystone" },
+  hR: { kind: "cache", at: [3.4, 10.2], name: "Hollow cache" },
+  hA: { kind: "trial", at: [-1.9, 11.6], name: "The hollow way" },
+  hB: { kind: "trial", at: [1.9, 11.6], name: "Last light" },
+  hO: {
+    kind: "trial", at: [0, 12.9], name: "The Long Count", ordeal: "count",
+    text: "An Ordeal: no par. Its wardens' might is 4 and the Fray; its third star is a win at Fray 1 or lower.",
+  },
+  hP: { kind: "pattern", at: [0, 14.4], name: "Gate of the Pattern", seals: 3 },
+};
+// The south reaches' X trials open onto the Hollow road by their "on" exit.
+const HOLLOW_THREADS = "nX:on-hL hL-hW hW-hR fX:on-hR hW-hA hW-hB hA-hO hB-hO hO-hP";
+// The Gleaner walks the south road, back and forth past the waystone.
+const GLEANER = { id: "dGleaner", name: "Gleaner", route: ["hL", "hW", "hR", "hW"], phase: 0 };
 
 // One reach's layout, from the diagram: the Warden in the far corner, trial 1
 // where the stair lands, trial X where Gatefield's road comes in, trial 3
@@ -200,10 +275,20 @@ const REACH_AT = {
   a: [150, 214], b: [96, 196], c: [160, 112], d: [104, 88], e: [30, 150], f: [168, 168], g: [74, 128], h: [214, 150],
 };
 const REACH_NODES = { a: "cache", b: "waystone", c: "charm", d: "vault", e: "root", f: "spring", g: "lore", h: "cache" };
+// Each reach's four pattern nodes (its Motif).
+const MOTIF_AT = ["a", "c", "g", "h"];
 const REACH_THREADS = "1:on-f 1:side-a X:on-h X:side-c a-b b-3 b-2 2-f f-h c-2 c*d d-W 2-g g-W g-e e*3";
+// In the south there is no road from Gatefield: trial X is entered from the
+// reach's road cache, and its "on" exit leads down to the Hollow instead.
+const SOUTH_SWAP = { "X:on-h": "h-X" };
 
 function buildWeft(nodes, threads) {
-  for (const [id, n] of Object.entries(GATEFIELD)) nodes[id] = { era: 2, region: "gatefield", ...n };
+  // A Weft node may never take an era I node's id.
+  const place = (id, n) => {
+    if (nodes[id]) throw new Error(`loom: node ${id} is placed twice`);
+    nodes[id] = n;
+  };
+  for (const [id, n] of Object.entries(GATEFIELD)) place(id, { era: 2, region: "gatefield", ...n });
   threads.push("gate-gW gW-gO gW-gD gW-gS gD-gO gS-gO gO*gV");
   const drifters = [];
   for (const r of REACHES) {
@@ -212,7 +297,8 @@ function buildWeft(nodes, threads) {
     const at = (k) => {
       const [x, y] = REACH_AT[k];
       const mx = round(-12.9 + x / 32);
-      return [r.flip ? -mx : mx, round(-13.6 + y / 32)];
+      const my = round(-13.6 + y / 32);
+      return [r.flip ? -mx : mx, r.flipY ? -my : my];
     };
     const base = { era: 2, region: r.key };
     for (const k of ["1", "X", "2", "3", "W"]) {
@@ -221,7 +307,7 @@ function buildWeft(nodes, threads) {
       if (k === "W") n.seal = r.key;
       const ways = r.approaches?.[k];
       if (ways) n.approaches = Object.fromEntries(Object.entries(ways).map(([w, list]) => [w, list.split(" ").map(id)]));
-      nodes[id(k)] = n;
+      place(id(k), n);
     }
     const kinds = REACH_NODES;
     for (const k of Object.keys(kinds)) {
@@ -230,14 +316,22 @@ function buildWeft(nodes, threads) {
       if (kinds[k] === "root") n.root = r.root;
       if (kinds[k] === "lore") n.text = r.lore;
       if (k === "h") n.name = `${r.name} cache by the road`;
-      nodes[id(k)] = n;
+      if (MOTIF_AT.includes(k)) n.motif = r.key;
+      place(id(k), n);
     }
     const tidal = new Set((r.tides || "").split(" ").filter(Boolean).map((t) => t.split(">").sort().join("-")));
-    for (const t of REACH_THREADS.split(" ")) {
+    const frayed = new Set((r.frays || "").split(" ").filter(Boolean).map((t) => t.split("-").sort().join("-")));
+    for (const t0 of REACH_THREADS.split(" ")) {
+      const t = (r.south && SOUTH_SWAP[t0]) || t0;
       const m = t.match(/^(\w)(:\w+)?([-*])(\w)$/);
       const [, a, exit, sym, b] = m;
-      if (tidal.has([a, b].sort().join("-"))) continue;
-      threads.push(`${id(a)}${exit || ""}${sym}${id(b)}`);
+      const pair = [a, b].sort().join("-");
+      if (tidal.has(pair)) continue;
+      threads.push(`${id(a)}${exit || ""}${frayed.has(pair) ? "~" : sym}${id(b)}`);
+    }
+    for (const t of (r.snags || "").split(" ").filter(Boolean)) {
+      const [a, b] = t.split("=");
+      threads.push(`${id(a)}=${id(b)}`);
     }
     for (const t of (r.tides || "").split(" ").filter(Boolean)) {
       const [a, b] = t.split(">");
@@ -248,6 +342,10 @@ function buildWeft(nodes, threads) {
     for (const d of r.drifters || []) drifters.push({ id: d.id, name: d.name, route: d.route.split(" ").map(id), phase: d.phase || 0 });
   }
   threads.push("gD-rX gS-sX");
+  for (const [id, n] of Object.entries(RING)) place(id, { era: 2, region: "ring", ...n });
+  for (const [id, n] of Object.entries(HOLLOW)) place(id, { era: 2, region: "hollow", ...n });
+  threads.push(RING_THREADS, HOLLOW_THREADS);
+  drifters.push(GLEANER);
   return drifters;
 }
 

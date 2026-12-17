@@ -3,14 +3,15 @@
 // page. The rules live in loom.js; this file only draws them and calls them.
 //
 // Era II, the Weft, adds Beats to walking, so the sheet previews each route
-// (its Beats and the Fray you'd arrive at) and the map lights the path.
+// (its Beats and the Fray you'd arrive at) and the map lights the path. Snags
+// are never crossed unless you pick the button that pays for them.
 import { CHAPTERS } from "./levels.js";
 import { TRIALS, SKIRMISHES } from "./trials.js";
 import { parseLevel, parFor, CHARMS } from "./sim.js";
 import { loadLattice } from "./save.js";
 import {
   LANES, REACHES, CHARM_INFO, ROOT_INFO, DOCTRINES, DOCTRINE_CHANGE, TIDE, CACHE_THREAD, VAULT_THREAD,
-  DRIFTER_THREAD, STAIR_BEATS,
+  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS,
 } from "./loom-map.js";
 import {
   isWoven, ownedCharms, ownedRoots, seals, thread, threadEarned, nodeCost, trialStars,
@@ -18,6 +19,7 @@ import {
   trialBlocker, missingChapters, walk, holdBlocker, holdCost, hold, waystones, travel, recall,
   fray, frayRisesIn, keys, untie, untieBlocker, knotsAt, chooseDoctrine, doctrineBlocker, doctrineCost,
   drifterAt, drifterActive, skirmishBlocker, approach, walkRoute, goToTrial, gateWoven, pairKey, FRAY_MAX,
+  charmSlots, motifNodes, motifsWoven, motifBonus, snagToll, crossingsLeft, mendCost, mend, mendBlocker,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -25,7 +27,7 @@ import { unlockAudio, play, buzz } from "../game/audio.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const UNIT = 84; // pixels per map unit
-const R = { hub: 30, trial: 27, gate: 30 };
+const R = { hub: 30, trial: 27, gate: 30, pattern: 30 };
 const NODE_R = 21;
 const radius = (n) => R[n.kind] ?? NODE_R;
 // Zoomed out past this many map units across, region names show.
@@ -49,7 +51,13 @@ const SKIRMISH_DEFS = new Map(SKIRMISHES.map((t) => [t.id, t]));
 const LANE = Object.fromEntries(LANES.map((l) => [l.key, l]));
 const REACH = Object.fromEntries(REACHES.map((r) => [r.key, r]));
 const CHAPTER_NAME = Object.fromEntries(CHAPTERS.map((c) => [c.id, c.name]));
-const REGION_NAME = { gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals" };
+const REGION_NAME = {
+  gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals", foundry: "The Foundry", tangle: "The Tangle",
+  hollow: "The Hollow", ring: "The ring road",
+};
+// The ring road runs down both sides of the map, so it gets no panel.
+const PANELS = Object.keys(REGION_NAME).filter((k) => k !== "ring");
+const REGION_SUB = { hollow: "The Long Count" };
 const ERA_ONE_TRIALS = TRIALS.filter((t) => L.nodes[t.id].era === 1);
 const WEFT_TRIAL_IDS = TRIALS.filter((t) => L.nodes[t.id].era === 2).map((t) => t.id);
 
@@ -74,18 +82,19 @@ const ICONS = {
   star: "M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z",
   key: "M14.5 3a6.5 6.5 0 1 1-5.6 9.8L3 18.7V21h3v-2h2v-2h2l1.4-1.4A6.5 6.5 0 0 1 14.5 3zm2 3a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z",
   fray: "M12 2c1 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.4-4.4 2.6-5.8.2 2 1.1 3.3 2.4 3.8C11 8 11 5 12 2zm0 12.5c-1.2 1-1.8 2-1.8 3a1.8 1.8 0 0 0 3.6 0c0-1-.6-2-1.8-3z",
+  pattern: "M12 1.5 22.5 12 12 22.5 1.5 12zm0 4L5.5 12l6.5 6.5 6.5-6.5zm0 3.5 3 3-3 3-3-3z",
   drifter: "M12 3a7 7 0 0 1 7 7v10l-2.3-1.7L14.3 20 12 18.3 9.7 20l-2.4-1.7L5 20V10a7 7 0 0 1 7-7zm-2.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
 };
 const KIND_NAME = {
   hub: "The Hub", lore: "Lore stone", cache: "Cache", charm: "Charm", root: "Root",
   waystone: "Waystone", shuttle: "Shuttle", gate: "Gate", trial: "Trial", spring: "Spring",
-  doctrine: "Doctrine", vault: "Vault",
+  doctrine: "Doctrine", vault: "Vault", pattern: "Gate",
 };
 
 let st = null; // the Loom state while the screen is open
 let ui = null; // { view, size, nodeEls, threadEls, drifterEls, needle, selected }
 let lastSize = "";
-let pickedCharm = null; // the charm to bring, kept while you move around
+let pickedCharms = []; // the charms to bring, kept while you move around
 
 const make = (tag, attrs = {}, parent = null) => {
   const node = document.createElementNS(SVG, tag);
@@ -172,17 +181,17 @@ function buildBoard() {
   for (const r of [2, 3.6, 4.75, 6.9]) make("circle", { cx: hub.x, cy: hub.y, r: r * UNIT, class: "lm-ring" }, back);
   for (const l of LANES) {
     const a = (l.angle * Math.PI) / 180;
-    // North lanes' names sit beside their Warden, clear of the stairs.
-    const north = Math.sin(a) < 0;
+    // Each lane's name sits beside its Warden, clear of the Warden stair.
     const side = Math.cos(a) < 0 ? -1 : 1;
-    const x = hub.x + Math.cos(a) * (north ? 6.9 : 8.1) * UNIT + (north ? side * 0.55 * UNIT : 0);
-    const y = hub.y + Math.sin(a) * (north ? 6.9 : 8.1) * UNIT + 5;
-    const anchor = north ? (side < 0 ? "end" : "start") : "middle";
+    const x = hub.x + Math.cos(a) * 6.9 * UNIT + side * 0.55 * UNIT;
+    const y = hub.y + Math.sin(a) * 6.9 * UNIT + 5;
+    const anchor = side < 0 ? "end" : "start";
     const t = make("text", { x, y, class: `lm-lane lm-lane--${l.key}`, "text-anchor": anchor }, back);
     t.textContent = l.name.toUpperCase();
   }
   // The Weft's regions: a panel behind each, and its name (big when zoomed out).
-  for (const [key, name] of Object.entries(REGION_NAME)) {
+  for (const key of PANELS) {
+    const name = REGION_NAME[key];
     const mine = Object.values(L.nodes).filter((n) => n.region === key).map(pos);
     if (!mine.length) continue;
     const pad = 0.75 * UNIT;
@@ -193,7 +202,7 @@ function buildBoard() {
     make("rect", { x, y, width: w, height: h, rx: 0.5 * UNIT, class: `lm-panel lm-panel--${key}` }, back);
     const label = make("text", { x: x + w / 2, y: y - 14, class: `lm-region lm-region--${key}`, "text-anchor": "middle" }, back);
     label.textContent = name.toUpperCase();
-    const teach = REACH[key]?.teaches;
+    const teach = REACH[key]?.teaches ?? REGION_SUB[key];
     if (teach) {
       const sub = make("text", { x: x + w / 2, y: y + h + 26, class: `lm-region-sub lm-region--${key}`, "text-anchor": "middle" }, back);
       sub.textContent = teach;
@@ -206,6 +215,8 @@ function buildBoard() {
     const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}` }, threadsG);
     let arrow = null;
     let knot = null;
+    let mark = null;
+    const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
     const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
     if (t.kind === "tide") {
       arrow = make("g", { class: "lt-arrow" }, threadsG);
@@ -224,7 +235,19 @@ function buildBoard() {
       const label = make("text", { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 - 10, class: "lt-stair-label", "text-anchor": "middle", transform: `rotate(${angle > 90 || angle < -90 ? angle + 180 : angle} ${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
       label.textContent = `Warden stair · ${STAIR_BEATS} Beats`;
     }
-    return { t, line, arrow, knot };
+    if (t.kind === "snag") {
+      // A hook: crossing it costs Thread, not Beats.
+      mark = make("g", { class: "lt-snag", transform: `translate(${mid.x} ${mid.y})` }, threadsG);
+      make("circle", { r: 13 }, mark);
+      make("path", { d: "M-2 -7 V3 a3.5 3.5 0 0 0 7 0 M-2 -7 h4" }, mark);
+    }
+    if (t.kind === "frayed") {
+      // One pip for each crossing it still holds.
+      mark = make("g", { class: "lt-frayed", transform: `translate(${mid.x} ${mid.y}) rotate(${angle})` }, threadsG);
+      make("rect", { x: -8 - 7 * FRAY_HOLDS, y: -9, width: 16 + 14 * (FRAY_HOLDS - 1), height: 18, rx: 9 }, mark);
+      for (let k = 0; k < FRAY_HOLDS; k++) make("circle", { cx: -7 * (FRAY_HOLDS - 1) + 14 * k, cy: 0, r: 4.5, class: "lt-pip" }, mark);
+    }
+    return { t, line, arrow, knot, mark };
   });
   const nodesG = make("g", { class: "lm-nodes" }, svg);
   ui.nodeEls = new Map();
@@ -237,6 +260,7 @@ function buildBoard() {
     make("circle", { r: r + 6, class: "lm__halo" }, g);
     make("circle", { r, class: "lm__ring" }, g);
     make("path", { d: ICONS[iconOf(n)], class: "lm__icon", transform: `translate(${-r * 0.5} ${-r * 0.5}) scale(${r / 24})`, "fill-rule": "evenodd" }, g);
+    if (n.motif) make("path", { d: "M0 -6 6 0 0 6 -6 0z", class: "lm__motif", transform: `translate(${r * 0.78} ${-r * 0.78})` }, g);
     const label = make("text", { y: r + 17, class: "lm__label", "text-anchor": "middle" }, g);
     const sub = make("text", { y: r + 33, class: "lm__sub", "text-anchor": "middle" }, g);
     ui.nodeEls.set(n.id, { g, label, sub });
@@ -390,11 +414,11 @@ function commit(next, { moved = null, text = null } = {}) {
   render();
 }
 
-function doWeave(id) {
+function doWeave(id, snags = false) {
   const n = L.nodes[id];
   let next;
   try {
-    next = weave(L, st, id, ctx());
+    next = weave(L, st, id, ctx(), { snags });
   } catch {
     feedback(["denied"]);
     return;
@@ -406,9 +430,20 @@ function doWeave(id) {
   if (firstGate) showHint("The Weft lies beyond. Choose a Doctrine: a rule for the whole of era II.");
 }
 
-function doWalk(id) {
-  commit(walk(L, st, id), { moved: true });
+function doWalk(id, snags = false) {
+  const before = st.spent;
+  const next = walk(L, st, id, ctx(), { snags });
+  commit(next, { moved: true, text: next.spent > before ? `−${next.spent - before}✦` : null });
   feedback(["land"]);
+}
+
+// Mend the frayed thread between `a` and `b` (you stand at one end).
+function doMend(a, b) {
+  const keep = ui.selected;
+  commit(mend(L, st, a, b, ctx()), { moved: true, text: "Mended" });
+  ui.selected = keep;
+  render();
+  feedback(["place"]);
 }
 
 function doHold() {
@@ -451,11 +486,18 @@ function doDoctrine(key) {
   feedback(["gem"]);
 }
 
-// Walk to the side the trial is entered from (paying the Beats), then play.
-function enterTrial(id, way = null) {
-  const charm = pickedCharm && ownedCharms(L, st).includes(pickedCharm) ? pickedCharm : null;
-  st = saveLoom(goToTrial(L, st, id, way));
-  location.replace(`#/loom/${id}${charm ? `/${charm}` : ""}`);
+// The charms picked for trial node `n`: owned ones, no more than its slots.
+function charmsFor(n) {
+  const owned = ownedCharms(L, st);
+  return CHARMS.filter((ch) => pickedCharms.includes(ch) && owned.includes(ch)).slice(0, charmSlots(L, st, n.era));
+}
+
+// Walk to the side the trial is entered from (paying the Beats, and the
+// Snags if you chose them), then play.
+function enterTrial(id, way = null, snags = false) {
+  const charms = charmsFor(L.nodes[id]);
+  st = saveLoom(goToTrial(L, st, id, way, { snags }));
+  location.replace(`#/loom/${id}${charms.length ? `/${charms.join("+")}` : ""}`);
 }
 
 function select(id) {
@@ -467,19 +509,30 @@ function select(id) {
 
 // The nodes the Needle would pass to reach `id` (to stand on it, weave it or
 // enter it), with the Beats and the Fray on arrival. Null if there's no way.
-function routeTo(id, way = null) {
+// `snags`: a route that may cross Snags (its `toll` is the Thread they cost).
+function routeTo(id, way = null, snags = false) {
   if (!id || id.startsWith("drifter:") || (id === st.at && !way)) return null;
   const n = L.nodes[id];
   if (isWoven(L, st, id) && n.kind !== "trial") {
-    const r = walkRoute(L, st, id);
-    return r && { path: [st.at, ...r.path], beats: r.beats };
+    const r = walkRoute(L, st, id, { snags });
+    return r && { path: [st.at, ...r.path], beats: r.beats, toll: r.toll };
   }
   const from = way ? n.approaches?.[way] ?? null : null;
-  const r = approach(L, st, id, { from });
+  const r = approach(L, st, id, { from, snags });
   if (!r) return null;
   // Weaving takes one more Beat; a trial takes its Beat when you win it.
-  return { path: [st.at, ...r.path, id], beats: r.beats + (n.kind === "trial" ? 0 : 1), from: r.from };
+  return { path: [st.at, ...r.path, id], beats: r.beats + (n.kind === "trial" ? 0 : 1), from: r.from, toll: r.toll };
 }
+
+// The way by a Snag, when it beats the free way (or there is no free way).
+function snagRoute(id, way = null) {
+  if (!gateWoven(L, st)) return null;
+  const paid = routeTo(id, way, true);
+  if (!paid || !paid.toll) return null;
+  const free = routeTo(id, way);
+  return !free || paid.beats < free.beats ? paid : null;
+}
+const snagWords = (r) => `by the Snag · ${r.toll}✦ · ${beatsWord(r.beats)}`;
 
 function routeWords(route) {
   if (!route || !gateWoven(L, st)) return "";
@@ -514,7 +567,8 @@ function describe(n) {
     case "vault": return `Free to weave, and worth ${VAULT_THREAD + (st.doctrine === "thrifty" ? 1 : 0)}✦ Thread. Vaults sit behind Knots or Wardens.`;
     case "charm": {
       const info = CHARM_INFO[n.charm];
-      return `${info.text} Bring one charm into a trial; trials have a lower par for some charms.`;
+      const two = gateWoven(L, st) ? (charmSlots(L, st, 2) > 1 ? " (two into a Weft trial)" : " (one in the Weft too, with the Thrifty Hand)") : "";
+      return `${info.text} Bring one charm into a trial${two}; trials have a lower par for some charms.`;
     }
     case "root": return `${ROOT_INFO[n.root].text} Lasts for good.`;
     case "waystone": {
@@ -527,9 +581,13 @@ function describe(n) {
       return `Turns one notch every Beat; only its arms connect. Now: ${now}. Next Beat: ${then}.`;
     }
     case "spring":
-      return st.doctrine === "patient"
-        ? "A Spring. The Patient Hand gets nothing from it: Springs don't lower the Fray."
+      return ownedRoots(L, st).has("mender")
+        ? "Weaving a Spring lowers the Fray by 2 (the Mender root), for good."
         : "Weaving a Spring lowers the Fray by 1, for good. The earlier, the more trials it eases.";
+    case "pattern": {
+      const have = seals(L, st, 2).length;
+      return `The way to era III, the Pattern. It needs ${n.seals} reach seals (you have ${have}), and it stays shut until era III comes.`;
+    }
     case "doctrine": {
       const now = st.doctrine ? `Your Doctrine: ${DOCTRINES[st.doctrine].name}.` : "You have no Doctrine yet.";
       return `${now} Stand here to change it, for ${DOCTRINE_CHANGE}✦.`;
@@ -552,7 +610,39 @@ const WEAVE_WHY = {
   thread: "Not enough Thread. Win trial stars, weave caches, or earn stars in the tutorial stages (12 stars give 1✦).",
   drifter: "A Drifter is in the way, and you can't walk round it from here. Hold at a waystone to let it pass, or fight it.",
   knot: "Tied shut by a Knot. Untie it with a Key.",
+  shut: "Built, but shut: the Gate of the Pattern opens with era III.",
 };
+
+// A node's Motif: which reach, how many of its four are woven, the bonus.
+function motifLine(n) {
+  if (!n.motif) return null;
+  const ids = motifNodes(L, n.motif);
+  const have = ids.filter((id) => isWoven(L, st, id)).length;
+  const m = MOTIFS[n.motif];
+  const done = motifsWoven(L, st).includes(n.motif);
+  return para(`${m.name}: ${have} / ${ids.length} woven. ${done ? "Complete: " : "Weave all four: "}${m.text}`, "lsheet__edge");
+}
+
+// The Snags and frayed threads at `id`: what a Snag costs, how long each
+// frayed thread holds, and a Mend button where you stand.
+function threadNotes(id, parts, row) {
+  for (const t of L.at[id]) {
+    if (t.kind === "snag") {
+      const toll = snagToll(L, st);
+      const other = t.a === id ? t.b : t.a;
+      parts.push(para(`A Snag to ${nodeName(L.nodes[other])}: crossing it takes no Beat, but costs ${toll ? `${toll}✦` : "nothing (Tinker)"}. Routes only cross it when you choose.`, "lsheet__edge"));
+    }
+    if (t.kind !== "frayed") continue;
+    const other = t.a === id ? t.b : t.a;
+    const left = crossingsLeft(st, t);
+    const words = left ? `holds for ${left} more crossing${left === 1 ? "" : "s"}` : "has snapped";
+    parts.push(para(`The thread to ${nodeName(L.nodes[other])} is frayed: it ${words}.`, "lsheet__edge"));
+    if (id !== st.at || !st.worn?.[t.pair]) continue;
+    const why = mendBlocker(L, st, t.a, t.b, ctx());
+    const cost = mendCost(L, st);
+    row.append(button(`Mend the thread to ${nodeName(L.nodes[other])} · ${cost ? `${cost}✦` : "free"}`, () => doMend(t.a, t.b), { disabled: Boolean(why), primary: !left }));
+  }
+}
 
 // Buttons to untie the Knots that shut `id` off.
 function knotButtons(id, parts, row) {
@@ -578,12 +668,17 @@ function doctrineButtons(row, parts, cost) {
   }
 }
 
-function parsAt(def, level, way, f) {
+function parsAt(def, level, way, f, picked = []) {
   if (def.ordeal) return null;
-  const words = [`par ${parFor(level, null, way, f)}`];
+  const plain = parFor(level, null, way, f);
+  const words = [`par ${plain}`];
   for (const ch of ownedCharms(L, st)) {
     const p = parFor(level, ch, way, f);
-    if (p < parFor(level, null, way, f)) words.push(`${CHARM_INFO[ch].name} ${p}`);
+    if (p < plain) words.push(`${CHARM_INFO[ch].name} ${p}`);
+  }
+  if (picked.length > 1) {
+    const p = parFor(level, picked, way, f);
+    if (picked.every((ch) => p < parFor(level, ch, way, f))) words.push(`both picked ${p}`);
   }
   return words.join(", ");
 }
@@ -603,12 +698,13 @@ function trialSheet(n, parts, row, after, c) {
     const pars = Object.entries(def.pars || {}).map(([ch, p]) => `${CHARM_INFO[ch].name} ${p}`);
     parts.push(para(`Par ${def.par}${pars.length ? ` (${pars.join(", ")})` : ""}${stars}`, "lsheet__fight"));
   } else if (n.ordeal) {
-    const hp = def.startStats.hp + 2 * ownedRoots(L, st).size;
-    parts.push(para(`Ordeal · no par · you'd start with ${hp} HP${stars}`, "lsheet__fight"));
+    const hp = def.startStats.hp + 2 * ownedRoots(L, st).size + (motifBonus(L, st).hp || 0);
+    const count = n.ordeal === "count" ? ` · third star at Fray 1 or lower (now ${fray(L, st)})` : "";
+    parts.push(para(`Ordeal · no par · you'd start with ${hp} HP${count}${stars}`, "lsheet__fight"));
   } else {
     const route = routeTo(n.id);
     const f = route ? fray(L, st, st.beat + route.beats) : fray(L, st);
-    const ways = level.approaches ? "" : ` · ${parsAt(def, level, null, f)}`;
+    const ways = level.approaches ? "" : ` · ${parsAt(def, level, null, f, charmsFor(n))}`;
     parts.push(para(`Fray ${f}${f ? `: wardens +${f} might` : ""}${ways}${stars}`, "lsheet__fight"));
   }
   after.push(para(`${where}. ${def.hint}`));
@@ -627,6 +723,7 @@ function trialSheet(n, parts, row, after, c) {
     after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
   if (n.ordeal) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
+  if (weft) threadNotes(n.id, after, row);
   const why = trialBlocker(L, st, n.id, c);
   if (why === "chapters") {
     row.append(button(`Win ${chapterList(missingChapters(L, n.id, c))} first`, () => {}, { disabled: true }));
@@ -644,29 +741,37 @@ function trialSheet(n, parts, row, after, c) {
     else row.append(button(why === "drifter" ? "A Drifter is in the way" : "No open thread now", () => {}, { disabled: true }));
     return;
   }
-  // Pick a charm to bring (one slot).
+  // Pick the charms to bring: one slot in era I, two in the Weft (one with
+  // the Thrifty Hand). With one slot the chips are radios; with two, each
+  // toggles, and a third pick replaces the first.
   const owned = ownedCharms(L, st);
   if (owned.length) {
+    const slots = charmSlots(L, st, n.era);
+    const picked = charmsFor(n);
     const chips = document.createElement("div");
     chips.className = "loom-charms";
-    chips.setAttribute("role", "radiogroup");
-    chips.setAttribute("aria-label", "Charm to bring");
+    chips.setAttribute("role", slots > 1 ? "group" : "radiogroup");
+    chips.setAttribute("aria-label", slots > 1 ? `Charms to bring, up to ${slots}` : "Charm to bring");
     for (const ch of [null, ...CHARMS.filter((x) => owned.includes(x))]) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", String(pickedCharm === ch));
+      b.setAttribute("role", slots > 1 && ch ? "checkbox" : "radio");
+      b.setAttribute("aria-checked", String(ch ? picked.includes(ch) : picked.length === 0));
       const p = !weft && ch && def.pars?.[ch] ? ` · par ${def.pars[ch]}` : "";
       b.textContent = ch ? `${CHARM_INFO[ch].name}${p}` : "No charm";
       b.dataset.charm = ch ?? "";
       b.addEventListener("click", () => {
-        pickedCharm = ch;
+        if (!ch) pickedCharms = [];
+        else if (slots < 2) pickedCharms = [ch];
+        else if (picked.includes(ch)) pickedCharms = picked.filter((x) => x !== ch);
+        else pickedCharms = [...picked, ch].slice(-slots);
         render();
       });
       chips.append(b);
     }
     parts.push(chips);
+    if (weft && slots > 1) parts.push(para("Bring up to two charms. Some pairs have a lower par of their own.", "lsheet__edge"));
   }
   const verb = rec?.done ? "Play again" : "Enter trial";
   if (weft && level.approaches) {
@@ -679,14 +784,20 @@ function trialSheet(n, parts, row, after, c) {
       const cost = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
       row.append(button(`${verb}: ${a.name.toLowerCase()}${cost}`, () => enterTrial(n.id, key), { disabled: Boolean(blocked) }));
       const sideWhy = blocked === "knot" ? " (behind a Knot)" : blocked === "closed" ? " (no way round to it now)" : blocked === "drifter" ? " (a Drifter is in the way)" : "";
-      ways.push(para(`${a.name}: ${a.text} At Fray ${f}: ${parsAt(def, level, key, f)}.${sideWhy}`, "lsheet__edge"));
+      ways.push(para(`${a.name}: ${a.text} At Fray ${f}: ${parsAt(def, level, key, f, charmsFor(n))}.${sideWhy}`, "lsheet__edge"));
+      const paid = snagRoute(n.id, key);
+      if (paid) row.append(button(`${verb}: ${a.name.toLowerCase()} ${snagWords(paid)}`, () => enterTrial(n.id, key, true), { primary: false, disabled: Boolean(trialBlocker(L, st, n.id, c, key, { snags: true })) }));
     }
     after.unshift(...ways);
     return;
   }
   const route = routeTo(n.id);
   const cost = weft && route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
-  row.append(button(`${verb}${cost}`, () => enterTrial(n.id)));
+  const paid = snagRoute(n.id);
+  // Only a Snag reaches it: the free button would have nowhere to walk.
+  const snagOnly = paid && !route && st.at !== n.id;
+  if (!snagOnly) row.append(button(`${verb}${cost}`, () => enterTrial(n.id)));
+  if (paid) row.append(button(`${verb} ${snagWords(paid)}`, () => enterTrial(n.id, null, true), { primary: snagOnly, disabled: Boolean(trialBlocker(L, st, n.id, c, null, { snags: true })) }));
   if (weft && route && route.beats) parts.push(para(`Walk there: ${routeWords(route)}.`, "lsheet__edge"));
 }
 
@@ -745,15 +856,22 @@ function renderSheet() {
     trialSheet(n, parts, row, after, c);
   } else {
     parts.push(para(describe(n)));
+    const motif = motifLine(n);
+    if (motif) parts.push(motif);
+    if (n.era === 2) threadNotes(id, after, row);
     if (!woven) {
       const why = weaveBlocker(L, st, id, c);
       const cost = nodeCost(L, st, n);
-      if (why && WEAVE_WHY[why]) parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
-      if (why === "knot") knotButtons(id, parts, row);
+      const paid = why === "shut" ? null : snagRoute(id);
+      const paidWhy = paid && weaveBlocker(L, st, id, c, { snags: true });
+      if (why && WEAVE_WHY[why] && !(paid && !paidWhy)) parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
+      if (why === "knot" && !paid) knotButtons(id, parts, row);
+      else if (why === "shut") row.append(button("Shut until era III", () => {}, { disabled: true }));
       else {
         const route = routeTo(id);
         const beats = n.era === 2 && route ? ` · ${beatsWord(route.beats)}` : "";
-        row.append(button(`${cost ? `Weave · ${cost}✦` : "Weave · free"}${beats}`, () => doWeave(id), { disabled: Boolean(why) }));
+        if (route || !paid) row.append(button(`${cost ? `Weave · ${cost}✦` : "Weave · free"}${beats}`, () => doWeave(id), { disabled: Boolean(why) }));
+        if (paid) row.append(button(`Weave ${snagWords(paid)}${cost ? ` + ${cost}✦` : ""}`, () => doWeave(id, true), { disabled: Boolean(paidWhy), primary: !route }));
         if (!why && route && gateWoven(L, st) && (n.era === 2 || route.beats > 1)) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
       }
     } else if (id === st.at) {
@@ -772,10 +890,12 @@ function renderSheet() {
           if (w !== id) row.append(button(`Travel to ${nodeName(L.nodes[w]).replace(" waystone", "")}`, () => doTravel(w), { primary: false }));
         }
       }
-    } else if (walkable(L, st).has(id)) {
-      const route = routeTo(id);
+    } else if (walkable(L, st).has(id) || snagRoute(id)) {
+      const route = walkable(L, st).has(id) ? routeTo(id) : null;
+      const paid = snagRoute(id);
       const beats = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
-      row.append(button(`Walk here${beats}`, () => doWalk(id)));
+      if (route) row.append(button(`Walk here${beats}`, () => doWalk(id)));
+      if (paid) row.append(button(`Walk ${snagWords(paid)}`, () => doWalk(id, true), { primary: !route, disabled: paid.toll > thread(L, st, c) }));
       if (route && route.beats) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
       if (n.kind === "gate" && !st.doctrine) parts.push(para("Walk here to choose a Doctrine.", "lsheet__edge"));
     } else {
@@ -818,15 +938,17 @@ function render() {
     g.classList.toggle("is-here", id === st.at);
     g.classList.toggle("is-walk", woven && id !== st.at && paths.has(id));
     g.classList.toggle("is-selected", id === ui.selected && id !== st.at);
-    label.textContent = n.kind in KIND_NAME && !["trial", "hub", "gate", "charm", "root"].includes(n.kind) ? KIND_NAME[n.kind].replace(" stone", "") : nodeName(n);
+    label.textContent = n.kind in KIND_NAME && !["trial", "hub", "gate", "charm", "root", "pattern"].includes(n.kind) ? KIND_NAME[n.kind].replace(" stone", "") : nodeName(n);
     if (n.kind === "trial") {
       const s = trialStars(st.trials[id]);
       sub.textContent = st.trials[id]?.done ? "★".repeat(s) + "☆".repeat(3 - s) : n.era === 2 && f && !n.ordeal ? `+${f} might` : "";
     } else {
-      sub.textContent = !woven && front ? (nodeCost(L, st, n) ? `${nodeCost(L, st, n)}✦` : "free") : "";
+      sub.textContent = n.kind === "pattern" ? "era III" : !woven && front ? (nodeCost(L, st, n) ? `${nodeCost(L, st, n)}✦` : "free") : "";
     }
   }
-  for (const { t, line, arrow, knot } of ui.threadEls) {
+  const motifs = new Set(motifsWoven(L, st));
+  for (const [id, { g }] of ui.nodeEls) if (L.nodes[id].motif) g.classList.toggle("is-motif", motifs.has(L.nodes[id].motif));
+  for (const { t, line, arrow, knot, mark } of ui.threadEls) {
     const open = threadOpen(L, st, t);
     const lit = open && isWoven(L, st, t.a) && isWoven(L, st, t.b);
     line.classList.toggle("is-open", open);
@@ -837,6 +959,11 @@ function render() {
     line.classList.toggle("is-route", onRoute.has(t.pair));
     if (arrow) arrow.classList.toggle("is-in", !out);
     if (knot) knot.classList.toggle("is-untied", open);
+    if (t.kind === "frayed") {
+      const left = crossingsLeft(st, t);
+      line.classList.toggle("is-snapped", !left);
+      mark.querySelectorAll(".lt-pip").forEach((pip, k) => pip.classList.toggle("is-spent", k >= left));
+    }
   }
   for (const { d, g, next } of ui.drifterEls) {
     const active = drifterActive(st, d) && gateWoven(L, st);

@@ -1883,14 +1883,26 @@ body.in-game {
   --region-gatefield: var(--l-glow);
   --region-ramparts: var(--lane-bulwark);
   --region-shoals: var(--lane-tides);
+  --region-foundry: var(--lane-clockwork);
+  --region-tangle: var(--k-thorn);
+  --region-hollow: var(--k-rune);
+  --region-ring: var(--k-plain);
 }
 
 .lm--gatefield { --k: var(--region-gatefield); }
 .lm--ramparts { --k: var(--region-ramparts); }
 .lm--shoals { --k: var(--region-shoals); }
+.lm--foundry { --k: var(--region-foundry); }
+.lm--tangle { --k: var(--region-tangle); }
+.lm--hollow { --k: var(--region-hollow); }
+.lm--ring { --k: var(--region-ring); }
 .lsheet__icon.lm--gatefield { fill: var(--region-gatefield); }
 .lsheet__icon.lm--ramparts { fill: var(--region-ramparts); }
 .lsheet__icon.lm--shoals { fill: var(--region-shoals); }
+.lsheet__icon.lm--foundry { fill: var(--region-foundry); }
+.lsheet__icon.lm--tangle { fill: var(--region-tangle); }
+.lsheet__icon.lm--hollow { fill: var(--region-hollow); }
+.lsheet__icon.lm--ring { fill: var(--region-ring); }
 .lsheet__icon--drifter { fill: var(--k-foe); }
 
 /* An Ordeal: a double ring. */
@@ -1914,6 +1926,9 @@ body.in-game {
 .lm-panel--gatefield { fill: color-mix(in srgb, var(--region-gatefield) 7%, transparent); stroke: var(--region-gatefield); }
 .lm-panel--ramparts { fill: color-mix(in srgb, var(--region-ramparts) 7%, transparent); stroke: var(--region-ramparts); }
 .lm-panel--shoals { fill: color-mix(in srgb, var(--region-shoals) 7%, transparent); stroke: var(--region-shoals); }
+.lm-panel--foundry { fill: color-mix(in srgb, var(--region-foundry) 7%, transparent); stroke: var(--region-foundry); }
+.lm-panel--tangle { fill: color-mix(in srgb, var(--region-tangle) 7%, transparent); stroke: var(--region-tangle); }
+.lm-panel--hollow { fill: color-mix(in srgb, var(--region-hollow) 7%, transparent); stroke: var(--region-hollow); }
 
 .lm-region,
 .lm-region-sub {
@@ -1937,6 +1952,9 @@ body.in-game {
 .lm-region--gatefield { fill: var(--region-gatefield); }
 .lm-region--ramparts { fill: var(--region-ramparts); }
 .lm-region--shoals { fill: var(--region-shoals); }
+.lm-region--foundry { fill: var(--region-foundry); }
+.lm-region--tangle { fill: var(--region-tangle); }
+.lm-region--hollow { fill: var(--region-hollow); }
 
 .is-far .lm-region {
   font-size: 34px;
@@ -1999,6 +2017,72 @@ body.in-game {
 
 .lt-knot.is-untied {
   opacity: 0;
+}
+
+/* Snags: a hook on the thread; crossing costs Thread, not a Beat. */
+.lt--snag {
+  stroke-dasharray: 14 5 2 5;
+}
+
+.lt-snag,
+.lt-frayed {
+  pointer-events: none;
+}
+
+.lt-snag circle {
+  fill: var(--l-node);
+  stroke: var(--k-cache);
+  stroke-width: 3;
+}
+
+.lt-snag path {
+  fill: none;
+  stroke: var(--k-cache);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+/* Frayed threads: a pip for each crossing left; snapped, they fade. */
+.lt--frayed {
+  stroke-dasharray: 6 3;
+}
+
+.lt--frayed.is-snapped {
+  stroke-dasharray: 2 9;
+  opacity: 0.6;
+}
+
+.lt-frayed rect {
+  fill: var(--l-node);
+  stroke: var(--k-thorn);
+  stroke-width: 2.5;
+}
+
+.lt-pip {
+  fill: var(--k-thorn);
+}
+
+.lt-pip.is-spent {
+  fill: none;
+  stroke: var(--k-thorn);
+  stroke-width: 1.5;
+}
+
+/* A Motif node: a small diamond, filled once its reach's Motif is complete. */
+.lm__motif {
+  fill: var(--l-node);
+  stroke: var(--k);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.lm.is-motif .lm__motif {
+  fill: var(--k);
+}
+
+/* The Gate of the Pattern: built, but shut until era III. */
+.lm--pattern .lm__ring {
+  stroke-dasharray: 4 5;
 }
 
 /* The route the Needle would take to the node you picked. */

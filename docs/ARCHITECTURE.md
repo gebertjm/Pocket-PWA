@@ -196,6 +196,47 @@ Ramparts and the Shoals, joined to era I by the Gate and two Warden stairs.
   the Gate is already woven), `doctrine`, `paces`, `untied` and `drifters`.
   Backups are version 5; version 4 Looms import and migrate the same way.
 
+## Game: Lattice, the Loom era II, the south of the Weft (0.9.0)
+
+0.9.0 finishes the Weft: the Foundry above the Clockwarden and the Tangle
+above the Wildwarden (two more Warden stairs), the ring road down both sides,
+and the Hollow between the south reaches, with The Long Count and the Gate of
+the Pattern. `weft-trials.js` now holds 24 trials (13 new: 5 per south reach,
+two in the Hollow and The Long Count) and 3 skirmishes (the Gleaner is new).
+
+- **Two charm slots in the Weft.** The sim's state holds `charms` (in
+  `CHARMS` order) and `used`, replacing `charm`/`charmUsed`. `parFor` takes a
+  charm, a list or null and returns the lowest of the plain row, each
+  charm's row and the pair's row (`charmKey`, "a+b"). The solver writes a
+  pair row only where it beats both singles; routes are `#/loom/<id>/a+b`.
+  Era I trials keep one slot; the Thrifty Hand keeps one in the Weft too
+  (`charmSlots`).
+- **Escapement and Briarwalk** are sim rules: Escapement is a `wait` action
+  (`.e` in replays) that lets patrols step and every gear turn a notch;
+  Briarwalk makes thorns free.
+- **Snags** (`a=b` in the map) cost Thread instead of a Beat. Route searches
+  skip them unless asked (`{ snags: true }`), so the screen never spends
+  Thread on its own: it offers "by the Snag" as a second button wherever it
+  is quicker than the free way. `walkRoute` and `approach` report the toll.
+- **Frayed threads** hold for 2 crossings, then snap until mended (2✦, free
+  with the Mender root). The save stores only `worn` (crossings per thread);
+  the route search counts crossings along each path, so a route never plans
+  to cross a thread more often than it still holds.
+- **Motifs**: weaving all four of a reach's motif nodes gives a bonus at the
+  start of every Weft trial (`createState(level, { bonus })`); they're
+  derived from `woven`, like Thread.
+- **The Long Count** is an Ordeal (`ordeal: "count"`) whose third star is a
+  win at Fray 1 or lower (`thirdStar`). **The Gate of the Pattern** is built
+  but `weaveBlocker` answers "shut" until era III.
+- **Doctrine costs are the design doc's own** now that their mechanics
+  exist: Swift, holding costs 1 more; Patient, Snags cost 2; Thrifty, one
+  charm slot in Weft trials. Springs lower the Fray for every Doctrine (by 2
+  with Mender).
+- **The south X trials** have no road from Gatefield: they're entered from
+  their reach's road cache, and their "on" exit leads down to the Hollow.
+- **Saves migrate**: a 0.8.0 save gains `worn: {}`. Backups are version 6;
+  versions 4 and 5 import and migrate the same way.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

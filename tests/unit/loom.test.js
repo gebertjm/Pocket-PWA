@@ -46,7 +46,7 @@ test("bad maps are refused", () => {
   assert.throws(() => parseLoom({ ...base, threads: "hub-b" }), /missing/);
   assert.throws(() => parseLoom({ ...base, threads: "hub-a a-hub" }), /repeats/);
   assert.throws(() => parseLoom({ ...base, threads: "hub:x-a" }), /exit/);
-  assert.throws(() => parseLoom({ ...base, threads: "hub=a" }), /bad thread/);
+  assert.throws(() => parseLoom({ ...base, threads: "hub%a" }), /bad thread/);
   assert.throws(() => parseLoom({ nodes: { a: { kind: "lore", at: [0, 0] } }, threads: "" }), /hub/);
 });
 
