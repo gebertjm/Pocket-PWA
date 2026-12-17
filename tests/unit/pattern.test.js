@@ -8,7 +8,7 @@ import {
   parseLoom, createLoom, isWoven, weave, weaveBlocker, walk, walkRoute, hold, holdBlocker, holdCost, recall, recallBlocker,
   travel, waystones, sanitizeLoom, fray, spoolLength, lineLength, isAnchor, seenSet, isSeen, reelIn, reelBlocker, tieOff,
   tieBlocker, cutLaid, laidAt, step, stepBlocker, recordTrial, trialBlocker, drifterAt, patternOpen, canCross, recordSkirmish,
-  keysEarned, threadEarned,
+  keysEarned, threadEarned, raisedSet,
 } from "../../app/lattice/loom.js";
 
 const L = parseLoom(LOOM);
@@ -42,21 +42,23 @@ function wovenPattern(at, line = [at], extra = {}) {
   return sanitizeLoom(L, { ...st, woven, at, line, ...extra });
 }
 
-test("the Pattern so far: the Threshold and the Selvage, 73 nodes", () => {
-  assert.equal(PATTERN.length, 73);
+test("the Pattern so far: the Threshold, the Selvage, the Heddles and the Floats, 133 nodes", () => {
+  assert.equal(PATTERN.length, 133);
   const kinds = {};
   for (const n of PATTERN) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
-  assert.deepEqual(kinds, { passage: 48, anchor: 9, beacon: 3, cache: 3, catch: 4, lore: 2, root: 2, spring: 1, trial: 1 });
+  assert.deepEqual(kinds, {
+    passage: 81, anchor: 14, beacon: 4, cache: 7, catch: 5, lore: 4, root: 4, spring: 2, trial: 3, treadle: 3, eddy: 4, charm: 2,
+  });
   const regions = {};
   for (const n of PATTERN) regions[n.region] = (regions[n.region] || 0) + 1;
-  assert.deepEqual(regions, { threshold: 27, selvage: 46 });
-  assert.deepEqual(PATTERN.filter((n) => n.kind === "root").map((n) => n.root).sort(), ["bobbin", "lamplighter"]);
+  assert.deepEqual(regions, { threshold: 27, selvage: 46, heddles: 32, floats: 28 });
+  assert.deepEqual(PATTERN.filter((n) => n.kind === "root").map((n) => n.root).sort(), ["bobbin", "grip", "heddlehook", "lamplighter"]);
   assert.equal(L.nodes.p10_18.seal, "selvage");
   assert.deepEqual(Object.keys(L.nodes.p10_18.approaches).sort(), ["east", "north", "south", "west"]);
-  // Floats: 11, two of them tidal.
+  // Floats: 21, six of them tidal.
   const floats = L.threads.filter((t) => t.kind === "float");
-  assert.equal(floats.length, 11);
-  assert.equal(floats.filter((t) => t.flow).length, 2);
+  assert.equal(floats.length, 21);
+  assert.equal(floats.filter((t) => t.flow).length, 6);
   for (const t of floats) assert.ok(t.beads.length > 0, `${t.pair} carries you past beads`);
   // The only way in is the Gate of the Pattern.
   const ins = L.threads.filter((t) => (L.nodes[t.a].era === 3) !== (L.nodes[t.b].era === 3));
@@ -275,20 +277,45 @@ test("saved Pattern state is checked", () => {
 
 // Weave the whole Pattern greedily (its trial aside) at Fray 0 and at Fray 4
 // (the shortest Spool): nothing may be out of reach, and you can always wait.
+// Weaves everything it can, tying off at each Anchor; when it can weave
+// nothing more, it goes to look at a thread its map may have wrong, then
+// works the treadle that opens most, and only then holds.
+function weaveAll(st) {
+  const done = () => PATTERN.every((n) => n.kind === "trial" || isWoven(L, st, n.id));
+  const clean = (s) => {
+    const { wrong, ...rest } = s;
+    return rest;
+  };
+  for (let round = 0; round < 600 && !done(); round++) {
+    let moved = false;
+    for (const n of PATTERN) {
+      if (n.kind === "trial" || isWoven(L, st, n.id) || weaveBlocker(L, st, n.id, ALL)) continue;
+      st = clean(weave(L, st, n.id, ALL));
+      if (!tieBlocker(L, st)) st = tieOff(L, st);
+      moved = true;
+    }
+    if (moved) continue;
+    const stale = Object.keys(st.memo).map((pair) => pair.split("-").find((id) => id !== st.at && isWoven(L, st, id) && walkRoute(L, st, id))).find(Boolean);
+    if (stale) {
+      st = clean(walk(L, st, stale, ALL));
+      continue;
+    }
+    let best = null;
+    for (const n of PATTERN) {
+      if (n.kind !== "treadle" || !isWoven(L, st, n.id) || raisedSet(L, st, n.region) === n.treadle || !walkRoute(L, st, n.id)) continue;
+      const s2 = clean(walk(L, st, n.id, ALL));
+      const k = PATTERN.filter((m) => m.kind !== "trial" && !isWoven(L, s2, m.id) && !weaveBlocker(L, s2, m.id, ALL)).length;
+      if (!best || k > best.k) best = { s: s2, k };
+    }
+    st = best ? best.s : hold(L, st, ALL);
+  }
+  return st;
+}
+
 test("all of the Pattern can be woven, even at Fray 4", () => {
   for (const early of [0, 400]) {
     let st = atPattern();
-    st = { ...st, gateBeat: st.gateBeat - early };
-    for (let round = 0; round < 600; round++) {
-      let moved = false;
-      for (const n of PATTERN) {
-        if (n.kind === "trial" || isWoven(L, st, n.id) || weaveBlocker(L, st, n.id, ALL)) continue;
-        st = weave(L, st, n.id, ALL);
-        moved = true;
-      }
-      if (PATTERN.every((n) => n.kind === "trial" || isWoven(L, st, n.id))) break;
-      if (!moved) st = hold(L, st, ALL);
-    }
+    st = weaveAll({ ...st, gateBeat: st.gateBeat - early });
     assert.deepEqual(PATTERN.filter((n) => n.kind !== "trial" && !isWoven(L, st, n.id)).map((n) => n.id), [], `Fray ${fray(L, st)}`);
     if (early) assert.equal(fray(L, st), 4);
   }

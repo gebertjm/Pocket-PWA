@@ -24,7 +24,9 @@ folder is the whole site.
   need Keys, Drifters roam, Snags trade Thread for time, frayed threads snap
   and two charms come into each trial. Past the Weft lies era III, **the
   Pattern**: a dark labyrinth you see only round where you've been, walked a
-  thread at a time on a Spool's line that runs back to the last Anchor. See
+  thread at a time on a Spool's line that runs back to the last Anchor, where
+treadles raise and lower whole sets of threads and floats carry you past
+their eddies. See
   [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

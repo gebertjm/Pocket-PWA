@@ -183,14 +183,14 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 | Sapper's breach (through the breach) | 12·14·14·16·16 | — |
 | The Wallwarden (by the gate) | 17·17·19·20·23 | Second wind 17·17·17·17·21, Vanguard 15·15·17·18·21, Second wind + Vanguard 15·15·15·15·19 |
 | The Wallwarden (from the vault) | 14·14·14·16·18 | Second wind 12·14·14·16·16 |
-| Tidepool | 9·9·13·13·13 | Ferryman 7·9·11·11·11, Undertow 7·9·11·11·11 |
-| Breakwater | 5·5·5·7·9 | Ferryman 5·5·5·7·7, Undertow 5·5·5·7·7 |
-| Riptide | 9·9·13·15·15 | Ferryman 5·7·13·15·15, Undertow 5·7·13·15·15, Escapement 9·9·12·14·14, Ferryman + Second wind 5·7·11·15·15, Second wind + Undertow 5·7·11·15·15, Ferryman + Undertow 5·7·9·9·15 |
-| The wreck | 9·9·13·13·13 | Ferryman 9·9·9·9·9, Undertow 9·9·9·9·9 |
-| The Shoalwarden | 13·13·15·17·17 | Second wind 11·13·13·17·17, Ferryman 9·11·13·15·15, Undertow 9·13·13·15·15, Ferryman + Second wind 9·9·11·11·15, Second wind + Undertow 9·9·13·15·15, Ferryman + Undertow 9·11·11·13·13 |
-| Slag stair | 7·8·9·10·13 | Second wind 7·8·9·9·13, Linchpin 7·8·9·10·11, Escapement 7·8·9·10·12 |
+| Tidepool | 9·9·13·13·13 | Ferryman 7·9·11·11·11, Undertow 7·9·11·11·11, Oar 7·9·11·11·11 |
+| Breakwater | 5·5·5·7·9 | Ferryman 5·5·5·7·7, Undertow 5·5·5·7·7, Second wind + Oar 5·5·5·7·7 |
+| Riptide | 9·9·13·15·15 | Ferryman 5·7·13·15·15, Undertow 5·7·13·15·15, Escapement 9·9·12·14·14, Oar 7·7·9·9·15, Ferryman + Second wind 5·7·11·15·15, Second wind + Undertow 5·7·11·15·15, Second wind + Oar 5·7·9·9·15, Ferryman + Undertow 5·7·9·9·15 |
+| The wreck | 9·9·13·13·13 | Ferryman 9·9·9·9·9, Undertow 9·9·9·9·9, Oar 9·9·9·9·9 |
+| The Shoalwarden | 13·13·15·17·17 | Second wind 11·13·13·17·17, Ferryman 9·11·13·15·15, Undertow 9·13·13·15·15, Oar 11·11·11·13·13, Ferryman + Second wind 9·9·11·11·15, Second wind + Undertow 9·9·13·15·15, Second wind + Oar 9·11·11·11·13, Ferryman + Undertow 9·11·11·13·13, Undertow + Oar 9·11·11·11·13 |
+| Slag stair | 7·8·9·10·13 | Second wind 7·8·9·9·13, Linchpin 7·8·9·10·11, Escapement 7·8·9·10·12, Unwind 7·8·9·10·11 |
 | Bellows | 7·9·10·11·13 | Second wind 7·9·10·11·11, Linchpin 7·9·10·11·12, Escapement 6·9·10·11·12 |
-| The crucible | 9·11·12·13·15 | Second wind 7·9·11·13·15, Linchpin 9·10·12·13·14, Escapement 7·10·12·13·14 |
+| The crucible | 9·11·12·13·15 | Second wind 7·9·11·13·15, Linchpin 9·10·12·13·14, Escapement 7·10·12·13·14, Unwind 9·10·12·13·14 |
 | Cogwork | 12·14·16·16·18 | Second wind 12·12·16·16·18, Linchpin 10·12·14·14·16, Escapement 11·13·15·15·15, Linchpin + Second wind 10·10·14·14·16, Second wind + Escapement 11·11·15·15·15, Linchpin + Escapement 9·11·13·13·15 |
 | The Forgewarden | 11·13·14·15·16 | Second wind 11·13·13·15·15, Escapement 9·12·13·14·15, Second wind + Escapement 9·12·12·14·14 |
 | Bramble gate | 7·7·9·11·13 | Second wind 5·7·9·9·13, Briarwalk 5·7·7·9·11, Second wind + Briarwalk 5·7·7·9·9 |
@@ -198,7 +198,7 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 | The snarl | 10·10·10·12·14 | Mason 10·10·10·12·13, Briarwalk 8·8·8·9·11 |
 | Rotten bridge | 11·11·13·15·17 | Second wind 11·11·11·15·17, Briarwalk 9·11·11·13·15 |
 | The Briarwarden | 12·14·14·16·18 | Second wind 12·12·14·16·16, Briarwalk 10·12·14·14·16, Mason + Second wind 10·12·14·14·16, Second wind + Briarwalk 10·10·12·14·14 |
-| The hollow way | 9·9·11·12·13 | Second wind 9·9·10·10·12, Briarwalk 9·9·10·10·10, Linchpin + Second wind 9·9·10·10·11 |
+| The hollow way | 9·9·11·12·13 | Second wind 9·9·10·10·12, Briarwalk 9·9·10·10·10, Linchpin + Second wind 9·9·10·10·11, Second wind + Unwind 9·9·10·10·11 |
 | Last light | 9·11·12·12·13 | Second wind 8·9·12·12·13, Escapement 8·10·12·12·12, Briarwalk 8·10·12·12·12, Second wind + Escapement 7·8·12·12·12, Second wind + Briarwalk 8·8·12·12·12, Escapement + Briarwalk 7·10·12·12·12 |
 | The Long Count | Ordeal: no par | — |
 
@@ -220,8 +220,11 @@ regions (73 nodes): **the Threshold**, a tight maze just past the Gate (the
 root Lamplighter, a Beacon, lore), and **the Selvage**, a ring of floats
 round the edge of the cloth (the root Bobbin, three caches, a Spring, two
 Beacons) with **the Selvagewarden** in its south yard and **the Unpicker**
-walking the road beneath it. Three more regions (the Heddles, the Floats and
-the Heart) and the Reverse below them are planned for 0.11.0 and 0.12.0.
+walking the road beneath it. 0.11.0 adds two regions inside the ring (60
+nodes, 133 in all): **the Heddles** to the west, threads raised and lowered
+by treadles, with **the Heddlewarden**, and **the Floats** to the east, one-way
+water with eddies partway along, with **the Floatwarden**. The Heart and the
+Reverse below it are planned for 0.12.0.
 
 - **The Dark.** You see only what lies within 1 thread of what you've woven
   there (2 with Lamplighter; a woven Beacon lights 3 round it, for good).
@@ -246,6 +249,24 @@ the Heart) and the Reverse below them are planned for 0.11.0 and 0.12.0.
   it in a skirmish to stop it for good.
 - **The step pad** moves one thread at a time (and the view follows you);
   the map button shows all you've seen.
+- **Treadles (the Heddles).** Some threads belong to a set (solid, dashed
+  or dotted). Stepping onto a treadle raises its set and lowers the others;
+  only the raised set's threads are open, except where a laid line runs
+  along one: that holds it open whatever the treadles do. Three treadles,
+  one per set, each at the end of its own thread.
+- **The map as last seen.** A thread that changes out of your sight stays
+  on your map as you last saw it, faded, until you see it again. A route
+  planned on an old map stops where you find the way shut. The Heddles motif
+  keeps your map true.
+- **Heddle-hook** (root): work a treadle next to you without stepping onto
+  it, for 1 Beat.
+- **Eddies (the Floats).** An eddy is still water partway along a float. A
+  float carries you past its eddies to the far end in one Beat; with
+  **Grip** (root) you can stop at an eddy, step off its side, or ride on.
+  The Floats motif makes every float free.
+- **Charms**: *Unwind* (once, turn a gear you stand on back a notch) and
+  *Oar* (row against any current for 1 HP each time; the Ferryman goes
+  first).
 
 ### Pattern pars by Fray (0·1·2·3·4)
 
@@ -255,6 +276,12 @@ the Heart) and the Reverse below them are planned for 0.11.0 and 0.12.0.
 | The Selvagewarden (from the west lane) | 14·16·18·19·22 | Second wind 13·13·17·19·19, Vanguard 12·12·16·18·18, Briarwalk 13·13·15·19·19, Second wind + Vanguard 10·12·14·16·16, Second wind + Briarwalk 12·13·15·18·19, Vanguard + Briarwalk 10·12·14·16·16 |
 | The Selvagewarden (from the east lane) | 12·14·17·19·21 | Second wind 11·13·17·19·19, Briarwalk 11·13·17·19·19, Second wind + Vanguard 11·13·16·19·19, Vanguard + Briarwalk 11·13·16·19·19 |
 | The Selvagewarden (from the road) | 13·16·17·18·21 | Second wind 13·16·16·18·18, Vanguard 13·15·16·17·17, Briarwalk 13·16·16·18·18, Second wind + Vanguard 9·13·13·15·15, Second wind + Briarwalk 13·16·16·17·18, Vanguard + Briarwalk 9·13·13·15·15 |
+| The Heddlewarden (from the north lane) | 10·12·16·16·17 | Second wind 10·12·15·16·16, Linchpin 10·12·16·16·16 |
+| The Heddlewarden (from the treadles) | 8·10·12·13·14 | Second wind 8·10·11·13·13 |
+| The Heddlewarden (from the south lane) | 9·11·13·14·20 | Second wind 9·11·13·14·19, Linchpin 9·11·12·14·18, Escapement 8·11·13·14·19, Linchpin + Escapement 8·11·12·14·17 |
+| The Floatwarden (from the north lane) | 8·9·12·13·17 | Second wind 8·9·11·12·16, Ferryman 8·9·10·10·12, Undertow 8·9·11·11·13, Oar 8·9·10·10·12, Ferryman + Second wind 8·9·9·9·11, Second wind + Undertow 8·9·10·10·12, Second wind + Oar 8·9·9·9·11, Ferryman + Undertow 8·9·10·10·11, Ferryman + Oar 8·9·10·10·11, Undertow + Oar 8·9·10·10·11 |
+| The Floatwarden (from the eddy) | 11·13·15·15·16 | Second wind 11·13·15·15·15, Ferryman 9·10·11·11·13, Undertow 9·11·12·12·13, Oar 9·10·10·11·13, Ferryman + Second wind 9·10·10·10·13, Second wind + Undertow 9·11·11·11·13, Second wind + Oar 9·9·9·10·12, Ferryman + Undertow 9·9·10·10·13, Ferryman + Oar 9·9·10·10·13, Undertow + Oar 9·9·10·10·12 |
+| The Floatwarden (from the south lane) | 11·12·13·14·18 | Second wind 10·11·12·13·17, Ferryman 10·11·11·12·13, Undertow 11·12·12·12·14, Oar 9·10·10·12·13, Ferryman + Second wind 10·10·10·11·12, Second wind + Undertow 10·11·11·12·13, Second wind + Oar 9·9·9·10·12, Ferryman + Undertow 9·10·11·11·12, Ferryman + Oar 9·10·10·11·12, Undertow + Oar 9·10·10·11·12 |
 
 ### Changing the Pattern's map
 

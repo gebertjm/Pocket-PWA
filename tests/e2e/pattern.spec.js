@@ -133,3 +133,68 @@ test("the map button shows all you've seen, and back", async ({ page }) => {
   await expect(page.locator("#loom-map")).toHaveAttribute("aria-pressed", "false");
   expect(await box()).toBe(near);
 });
+
+// All of the Pattern woven but its trials and `except`, standing at `at`
+// (an Anchor), then along `ids`.
+function wovenPattern(at, except = [], ids = []) {
+  const st = inPattern();
+  const woven = { ...st.woven };
+  for (const n of Object.values(L.nodes)) if (n.era === 3 && n.kind !== "trial" && !except.includes(n.id)) woven[n.id] = true;
+  return ids.reduce((s, id) => step(L, s, id, CTX), sanitizeLoom(L, { ...st, woven, at, line: [at] }));
+}
+const thread = (page, pair) => page.locator(`#loom-board .lt[data-pair="${pair}"]`);
+
+test("a treadle raises its set; a thread that changed out of sight stays as you saw it, faded", async ({ page }) => {
+  // No Lamplighter and no Heddles motif: you see one thread round you, and
+  // your map can be out of date.
+  await setUp(page, wovenPattern("p3_11", ["p13_2", "p3_6"], ["p3_10"]));
+  await page.goto("./#/loom");
+  await expect(page.locator("#loom-stats .lstat--treadle")).toHaveClass(/lstat--set1/);
+  await expect(sheet(page)).toContainText("The Heddles: set 1 (solid) is raised.");
+  await expect(thread(page, "p3_9-p4_9")).toHaveClass(/is-open/);
+  await pad(page).locator('[data-step="p2_10"]').click();
+  await expect(page.locator("#loom-hint")).toContainText("A treadle raises its set of threads and lowers the others");
+  const st = await saved(page);
+  expect(st.treadles).toEqual({ heddles: "2" });
+  expect(st.memo["p3_9-p4_9"]).toBe(true);
+  await expect(page.locator("#loom-stats .lstat--treadle")).toHaveClass(/lstat--set2/);
+  // Out of sight, the set 1 thread still looks open on your map, faded.
+  await expect(thread(page, "p3_9-p4_9")).toHaveClass(/is-stale/);
+  await expect(thread(page, "p3_9-p4_9")).toHaveClass(/is-open/);
+  await expect(sheet(page)).toContainText(`${Object.keys(st.memo).length} threads may have changed since you saw them`);
+});
+
+test("a float carries you past an eddy; with the Grip you can stop there and ride on", async ({ page }) => {
+  await setUp(page, wovenPattern("p17_7", ["p13_15", "p14_16"]));
+  await page.goto("./#/loom");
+  // Without Grip the pad's float move goes to the float's end.
+  const ride = pad(page).locator('[data-step="p17_11"]');
+  await expect(ride).toHaveAttribute("aria-label", /float · 1 Beat/);
+  await expect(pad(page).locator('[data-step="p17_9"]')).toHaveCount(0);
+  await ride.click();
+  let st = await saved(page);
+  expect(st.at).toBe("p17_11");
+  expect(st.line).toEqual(["p17_7", "p17_11"]);
+});
+
+test("with the Grip, stop at an eddy and ride on from there", async ({ page }) => {
+  await setUp(page, wovenPattern("p17_7", ["p14_16"]));
+  await page.goto("./#/loom");
+  // The pad stops at the eddy; riding on to the float's end is a button.
+  await expect(sheet(page).getByRole("button", { name: /^Ride on to .* · 1 Beat$/ })).toBeVisible();
+  await pad(page).locator('[data-step="p17_9"]').click();
+  expect((await saved(page)).at).toBe("p17_9");
+  await expect(sheet(page)).toContainText("An eddy: still water partway along a float.");
+  await pad(page).locator('[data-step="p17_11"]').click();
+  const st = await saved(page);
+  expect(st.at).toBe("p17_11");
+  expect(st.line).toEqual(["p17_7", "p17_9", "p17_11"]);
+});
+
+test("a Warden's sheet names its region's seal once (no \"the The\")", async ({ page }) => {
+  await setUp(page, wovenPattern("p6_10"));
+  await page.goto("./#/loom");
+  await node(page, "p6_9").locator(".lm__ring").tap({ force: true });
+  await expect(sheet(page)).toContainText("Beat it for the Heddles seal.");
+  await expect(sheet(page)).not.toContainText("the The");
+});

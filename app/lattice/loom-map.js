@@ -27,6 +27,10 @@
 //   anchor    where your Spool's line starts, and where it is tied off
 //   catch     a stop partway along a float
 //   beacon    weaving it lights the map 3 threads round it, for good
+//   treadle   stepping on it raises its set of threads (`treadle`) in its
+//             region and lowers the others
+//   eddy      a still spot partway along a float: you stop there only with
+//             the Grip root; without it the float carries you past
 //
 // Threads: "a-b" plain; "a>b" a tide, flowing a to b while the tide is out
 // and b to a while it is in; "a:exit-b" opens once trial a is cleared by that
@@ -36,7 +40,9 @@
 // The south adds "a=b", a Snag (crossing costs Thread instead of a Beat), and
 // "a~b", a frayed thread (it snaps after FRAY_HOLDS crossings until mended).
 // The Pattern adds floats (LOOM.floats): one thread from stop to stop that
-// carries you past the beads between, some of them tidal.
+// carries you past the beads between, some of them tidal; and "a#2b", a
+// thread of treadle set 2, open while that set is raised in its region (or
+// while a laid line runs along it).
 
 export const TIDE = 4; // the tide turns every 4 Beats
 export const ERA_ONE_SLOTS = 1; // charms you can bring into one trial
@@ -66,6 +72,8 @@ export const CHARM_INFO = {
   vanguard: { name: "Vanguard", text: "Your first fight strikes the foe's weakest side." },
   escapement: { name: "Escapement", text: "Once, stand still for a step while patrols walk and gears turn." },
   briarwalk: { name: "Briarwalk", text: "Thorns cost you no HP." },
+  unwind: { name: "Unwind", text: "Once, turn a gear you stand on back a notch." },
+  oar: { name: "Oar", text: "Row against any current, for 1 HP each time (the Ferryman goes first)." },
 };
 
 export const ROOT_INFO = {
@@ -79,6 +87,8 @@ export const ROOT_INFO = {
   mender: { name: "Mender", text: "Mending is free, and Springs lower the Fray by 2." },
   lamplighter: { name: "Lamplighter", text: "In the Pattern you see 2 threads round you, not 1." },
   bobbin: { name: "Bobbin", text: `Your Spool holds ${BOBBIN_SPOOL} more lengths.` },
+  heddlehook: { name: "Heddle-hook", text: "Work a treadle from a node next to it, for 1 Beat." },
+  grip: { name: "Grip", text: "Stop at an eddy partway along a float, or ride on past it." },
 };
 
 // Each reach's pattern: weave all four of its motif nodes and the bonus
@@ -90,6 +100,8 @@ export const MOTIFS = {
   tangle: { name: "Tangle motif", bonus: { def: 1 }, text: "+1 Guard in every Weft trial." },
   // The Pattern's motifs help you move, not fight.
   selvage: { name: "Selvage motif", bonus: {}, spool: 2, text: "Your Spool holds 2 more lengths." },
+  heddles: { name: "Heddles motif", bonus: {}, text: "Your map shows every treadle set as it is: it is never out of date." },
+  floats: { name: "Floats motif", bonus: {}, text: "Floats cost no Beats." },
 };
 
 // A rule for the whole of era II, chosen when you weave the Gate.
@@ -101,7 +113,7 @@ export const DOCTRINES = {
 
 export const COSTS = {
   lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0, pattern: 0,
-  passage: 0, anchor: 0, catch: 0, beacon: 2,
+  passage: 0, anchor: 0, catch: 0, beacon: 2, treadle: 0, eddy: 0,
 };
 // The Weft's nodes cost more (and the Pattern's).
 export const WEFT_COSTS = { lore: 2, charm: 4, root: 4, waystone: 3 };
@@ -383,11 +395,15 @@ function buildWeft(nodes, threads) {
 //   o passage   A anchor   E the anchor by the Gate   C catch   B beacon
 //   K cache     L lore     S spring    R root         W trial
 //   m a passage that is one of its region's motif nodes
+//   T treadle   e eddy      Q charm
 //   * a bead: a float passes over it (not a node)
 // Links: - | plain; = ! a float; > < v ^ a tidal float, flowing that way
-// while the tide is out and back while it is in.
-// 0.10.0 builds the Threshold (under the Gate) and the Selvage, the ring road
-// round the whole cloth; the regions inside it come later.
+// while the tide is out and back while it is in; 1 2 3 a thread of that
+// treadle set.
+// 0.10.0 built the Threshold (under the Gate) and the Selvage, the ring road
+// round the whole cloth. 0.11.0 adds the Heddles (west, inside the Selvage:
+// three treadle sets) and the Floats (east: eddies and tidal floats). The
+// middle is left for the Heart.
 export const PATTERN_FACE = `
 B=*=*=*=*=A-m-o           o-m-A=*=*=*=*=o
 !             |           |             !
@@ -399,29 +415,29 @@ B=*=*=*=*=A-m-o           o-m-A=*=*=*=*=o
 !               |     | | |             !
 *             o-o-o-o-o B-o             *
 !                                       !
-*                                       *
-!                                       !
-C-K                                     *
-v                                       !
-*                                     R-C
-v                                       ^
-*                                       *
-v                                       ^
-*                                       *
-v                                       ^
-*                                       *
-v                                       ^
-A-L-m                                   *
-!                                       ^
-*                                       *
-!                                       ^
-*                                   m-K-A
-!                                       !
-*                                       *
-!                                       !
-*                                       *
-!                                       !
-C-S                                     *
+*                           L=*=e=*=m   *
+!                                   |   !
+C-K   m-K-R                         o   *
+v       2                           |   !
+*       A                       o-A-o-R-C
+v       |                       | !     ^
+*       o-o-o               S-o-o *     *
+v       | 3 |                 |   !     ^
+*     o1o o-W                 W-o-e     *
+v     |   | |                 |   !     ^
+*   T-o   m o             o-o-o   *     *
+v     |   2 |             |   |   !     ^
+A-L-m-A-o-o o-T           o<*<e<*<C-K   *
+!     |   1 |             |       !     ^
+*     L   o-K             m       *     *
+!     |   |               !       !     ^
+*   T-o   m               *       o-m-K-A
+!     3   |               !       |     !
+*   m2o-o-A               *       A     *
+!     | 1                 !       |     !
+*     B Q                 R>*>e>*>K     *
+!                             |         !
+C-S                         m-Q         *
 !                                       !
 *               o-o-A-o-o               *
 !               |   |   |               !
@@ -434,6 +450,7 @@ o=*=*=*=*=A-o-o-o-o-o-o-o-o-o-C=*=*=*=*=B`;
 const FACE_KIND = {
   o: "passage", m: "passage", A: "anchor", E: "anchor", C: "catch", B: "beacon",
   K: "cache", L: "lore", S: "spring", R: "root", W: "trial",
+  T: "treadle", e: "eddy", Q: "charm",
 };
 // What the drawing can't say: names, lore, roots and the trial.
 const FACE_SPECIAL = {
@@ -453,11 +470,46 @@ const FACE_SPECIAL = {
     // Which neighbour each approach comes in from.
     approaches: { north: ["p10_17"], west: ["p9_18"], east: ["p11_18"], south: ["p10_19"] },
   },
+  // The Heddles.
+  "3_12": {
+    name: "Heddles lore",
+    text: "A heddle lifts its threads all at once, so the shuttle can pass. Lift one set and the others fall. Lay a line along a thread and it stays where you left it.",
+  },
+  "7_11": { treadle: "1" },
+  "2_10": { treadle: "2" },
+  "2_13": { treadle: "3" },
+  "5_6": { root: "heddlehook" },
+  "4_15": { charm: "unwind" },
+  "6_9": {
+    name: "The Heddlewarden", seal: "heddles",
+    approaches: { north: ["p6_8"], west: ["p5_9"], south: ["p6_10"] },
+  },
+  // The Floats.
+  "14_5": {
+    name: "Floats lore",
+    text: "A float is a thread that skips the weave below it. Step on and it carries you to its end. Where the water is still you might stop, if you can find a grip.",
+  },
+  "16_5": { motif: "floats" },
+  "13_15": { root: "grip" },
+  "15_16": { charm: "oar" },
+  "15_9": {
+    name: "The Floatwarden", seal: "floats",
+    approaches: { north: ["p15_8"], east: ["p16_9"], south: ["p15_10"] },
+  },
 };
 // Each node's region, by where it is: the Threshold under the Gate, the
-// Selvage everywhere else (for now).
-const faceRegion = (c, r) => (c >= 7 && c <= 13 && r >= 1 && r <= 4 ? "threshold" : "selvage");
-const REGION_WORD = { threshold: "Threshold", selvage: "Selvage" };
+// Heddles to the west and the Floats to the east inside the Selvage ring,
+// the Selvage everywhere else.
+const SELVAGE_INSIDE = new Set(["2_11", "19_7", "18_13", "19_13"]);
+function faceRegion(c, r) {
+  if (c >= 7 && c <= 13 && r >= 1 && r <= 4) return "threshold";
+  if (r >= 5 && r <= 16 && !SELVAGE_INSIDE.has(`${c}_${r}`)) {
+    if (c >= 2 && c <= 7) return "heddles";
+    if (c >= 13 && c <= 19) return "floats";
+  }
+  return "selvage";
+}
+const REGION_WORD = { threshold: "Threshold", selvage: "Selvage", heddles: "Heddles", floats: "Floats" };
 // Where cell c, r sits on the map: under the Hollow, centred on the Gate.
 const FACE_AT = (c, r) => [round(-13 + c * 1.3), round(16.4 + r * 1.3)];
 // The Unpicker walks the Selvage road under the Warden's yard, there and back.
@@ -488,12 +540,18 @@ export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at,
     }
   }
   const PLAIN = { "-": true, "|": true };
+  const SET = { 1: "1", 2: "2", 3: "3" };
   const FLOAT = { "=": 0, "!": 0, ">": [1, 0], "<": [-1, 0], v: [0, 1], "^": [0, -1] };
   for (let y = 0; y < lines.length; y += 2) {
     for (let x = 0; x < lines[y].length; x += 2) {
       if (!isStop(cell(x, y))) continue;
       for (const [dx, dy] of [[1, 0], [0, 1]]) {
         const link = cell(x + dx, y + dy);
+        if (SET[link]) {
+          if (!isStop(cell(x + 2 * dx, y + 2 * dy))) throw new Error(`maze: link at ${x},${y} leads nowhere`);
+          threads.push(`${id(x / 2, y / 2)}#${SET[link]}${id((x + 2 * dx) / 2, (y + 2 * dy) / 2)}`);
+          continue;
+        }
         if (PLAIN[link]) {
           if (!isStop(cell(x + 2 * dx, y + 2 * dy))) throw new Error(`maze: link at ${x},${y} leads nowhere`);
           threads.push(`${id(x / 2, y / 2)}-${id((x + 2 * dx) / 2, (y + 2 * dy) / 2)}`);
@@ -533,6 +591,8 @@ function buildPattern(nodes, threads, drifters) {
   for (const [id, n] of Object.entries(face.nodes)) {
     if (nodes[id]) throw new Error(`loom: node ${id} is placed twice`);
     if (n.kind === "root") n.name = "Root";
+    if (n.kind === "charm") n.name = "Charm";
+    if (n.kind === "treadle") n.name = `Treadle ${n.treadle}`;
     nodes[id] = n;
   }
   const entry = Object.keys(face.nodes).find((id) => face.nodes[id].entry);

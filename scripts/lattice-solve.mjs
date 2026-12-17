@@ -123,6 +123,8 @@ export function relevantCharms(level) {
   if (Object.values(level.nodes).some((n) => n.sides)) out.push("vanguard");
   if (level.patrols.length || kinds.has("spoke")) out.push("escapement");
   if (kinds.has("thorn")) out.push("briarwalk");
+  if (kinds.has("spoke")) out.push("unwind");
+  if (kinds.has("one")) out.push("oar");
   return out;
 }
 if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes("--weft")) {

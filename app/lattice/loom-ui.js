@@ -10,6 +10,9 @@
 // the step pad (one thread at a time) or by tapping a seen node; the view
 // follows the Needle, and the map button zooms out to all you've seen. Your
 // line is drawn from its Anchor to you, and laid lines Anchor to Anchor.
+// Treadle sets each have a colour and a dash; a thread that changed out of
+// sight is drawn faded, as you last saw it. The pad shows a float by where
+// it takes you.
 import { CHAPTERS } from "./levels.js";
 import { TRIALS, SKIRMISHES } from "./trials.js";
 import { parseLevel, parFor, CHARMS } from "./sim.js";
@@ -27,6 +30,7 @@ import {
   charmSlots, motifNodes, motifsWoven, motifBonus, snagToll, crossingsLeft, mendCost, mend, mendBlocker,
   inPattern, patternOpen, isSeen, seenSet, spoolLength, lineLength, isAnchor, laidAt, reelBlocker, reelIn,
   tieBlocker, tieOff, cutLaid, stepBlocker, step, recallBlocker, approachFrom,
+  raisedSet, believedOpen, isStale, isHeld, hook, hookBlocker, exitsOf, exitTo, passedOn, perks,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -61,10 +65,11 @@ const CHAPTER_NAME = Object.fromEntries(CHAPTERS.map((c) => [c.id, c.name]));
 const REGION_NAME = {
   gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals", foundry: "The Foundry", tangle: "The Tangle",
   hollow: "The Hollow", ring: "The ring road", threshold: "The Threshold", selvage: "The Selvage",
+  heddles: "The Heddles", floats: "The Floats",
 };
 // The ring road runs down both sides of the map, so it gets no panel; nor
 // does the Pattern, whose shape is hidden in the dark.
-const PANELS = Object.keys(REGION_NAME).filter((k) => !["ring", "threshold", "selvage"].includes(k));
+const PANELS = Object.keys(REGION_NAME).filter((k) => !["ring", "threshold", "selvage", "heddles", "floats"].includes(k));
 const REGION_SUB = { hollow: "The Long Count" };
 const ERA_ONE_TRIALS = TRIALS.filter((t) => L.nodes[t.id].era === 1);
 const WEFT_TRIAL_IDS = TRIALS.filter((t) => L.nodes[t.id].era === 2).map((t) => t.id);
@@ -97,14 +102,19 @@ const ICONS = {
   catch: "M14 2h2v12a6 6 0 0 1-12 0v-3l4 3H6a4 4 0 0 0 8 0z",
   beacon: "M9 2h6l1 3H8zM7 6h10l-2 9H9zm2 10h6v2H9zm-1 3h8v3H8z",
   spool: "M5 3h14v3h-2v12h2v3H5v-3h2V6H5zm4 3v12h6V6zm1 2h4v2h-4zm0 4h4v2h-4z",
+  treadle: "M3 16h18v3H3zm2-4h4v3H5zm5-6h4v9h-4zm5 3h4v6h-4z",
+  eddy: "M12 4a8 8 0 0 1 8 8h-2a6 6 0 1 0-6 6v2a8 8 0 0 1 0-16zm0 4a4 4 0 0 1 4 4h-2a2 2 0 1 0-2 2v2a4 4 0 0 1 0-8z",
   drifter: "M12 3a7 7 0 0 1 7 7v10l-2.3-1.7L14.3 20 12 18.3 9.7 20l-2.4-1.7L5 20V10a7 7 0 0 1 7-7zm-2.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
 };
 const KIND_NAME = {
   hub: "The Hub", lore: "Lore stone", cache: "Cache", charm: "Charm", root: "Root",
   waystone: "Waystone", shuttle: "Shuttle", gate: "Gate", trial: "Trial", spring: "Spring",
   doctrine: "Doctrine", vault: "Vault", pattern: "Gate", passage: "Passage", anchor: "Anchor", catch: "Catch",
-  beacon: "Beacon",
+  beacon: "Beacon", treadle: "Treadle", eddy: "Eddy",
 };
+// Treadle sets: how each is told apart without colour.
+const SET_LOOK = { 1: "solid", 2: "dashed", 3: "dotted" };
+const setWords = (set) => `set ${set} (${SET_LOOK[set] ?? "marked"})`;
 
 let st = null; // the Loom state while the screen is open
 let ui = null; // { view, size, nodeEls, threadEls, drifterEls, needle, selected }
@@ -236,8 +246,8 @@ function buildBoard() {
     const pb = pos(L.nodes[t.b]);
     const deep = L.nodes[t.a].era === 3 || L.nodes[t.b].era === 3;
     const line = t.kind === "float"
-      ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: "lt lt--float lt--weft" }, threadsG)
-      : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}` }, threadsG);
+      ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: "lt lt--float lt--weft", "data-pair": t.pair }, threadsG)
+      : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}${t.set ? ` lt--set${t.set}` : ""}`, "data-pair": t.pair }, threadsG);
     let arrow = null;
     let knot = null;
     let mark = null;
@@ -474,7 +484,12 @@ function onPointerUp(e) {
 function commit(next, { moved = null, text = null } = {}) {
   showHint("");
   const wasCut = (st.line?.length || 0) > 1 && !st.cut && next.cut;
+  const raised = treadleText(st, next);
+  // A route planned on a map that was out of date stops short.
+  const wrong = next.wrong;
   st = saveLoom(next);
+  if (wrong) text = "Stopped";
+  else if (raised) text = raised;
   if (moved) {
     placeNeedle(st.at);
     if (text) floatText(st.at, text);
@@ -483,6 +498,27 @@ function commit(next, { moved = null, text = null } = {}) {
   ui.selected = st.at;
   render();
   if (wasCut) showHint("The Unpicker cut your line: it no longer runs back to an Anchor. Reach an Anchor to start a new one.");
+  if (wrong) showHint(wrongWords(wrong));
+  else if (raised && !ui.treadleTold) {
+    ui.treadleTold = true;
+    showHint(perks(L, st).heddles
+      ? "A treadle raises its set of threads and lowers the others. Your map shows every change."
+      : "A treadle raises its set of threads and lowers the others. Threads that changed out of sight stay on your map as you last saw them, faded, until you see them again.");
+  }
+}
+
+// "Set 2 raised" when a move worked a treadle, or null.
+function treadleText(before, after) {
+  for (const [region, set] of Object.entries(after.treadles || {})) {
+    if (raisedSet(L, before, region) !== set) return `Set ${set} raised`;
+  }
+  return null;
+}
+
+function wrongWords(pair) {
+  const [a, b] = pair.split("-").map((id) => L.nodes[id]);
+  const far = a.id === st.at ? b : a;
+  return `Your map was out of date: the thread to ${nodeName(far)} has closed since you last saw it (a treadle lowered it). You stopped here.`;
 }
 
 function doWeave(id, snags = false) {
@@ -491,6 +527,11 @@ function doWeave(id, snags = false) {
   try {
     next = weave(L, st, id, ctx(), { snags });
   } catch {
+    feedback(["denied"]);
+    return;
+  }
+  if (next.wrong) {
+    commit(next, { moved: true });
     feedback(["denied"]);
     return;
   }
@@ -554,7 +595,13 @@ function doWalk(id, snags = false) {
   const before = st.spent;
   const next = walk(L, st, id, ctx(), { snags });
   commit(next, { moved: true, text: next.spent > before ? `−${next.spent - before}✦` : null });
-  feedback(["land"]);
+  feedback([next.wrong ? "denied" : "land"]);
+}
+
+// Work a treadle from the node next to it (the Heddle-hook).
+function doHook(id) {
+  commit(hook(L, st, id), { moved: true });
+  feedback(["place"]);
 }
 
 // Mend the frayed thread between `a` and `b` (you stand at one end).
@@ -616,7 +663,13 @@ function charmsFor(n) {
 // Snags if you chose them), then play.
 function enterTrial(id, way = null, snags = false) {
   const charms = charmsFor(L.nodes[id]);
-  st = saveLoom(goToTrial(L, st, id, way, { snags }));
+  const next = goToTrial(L, st, id, way, { snags });
+  if (next.wrong) {
+    commit(next, { moved: true });
+    feedback(["denied"]);
+    return;
+  }
+  st = saveLoom(next);
   location.replace(`#/loom/${id}${charms.length ? `/${charms.join("+")}` : ""}`);
 }
 
@@ -712,6 +765,15 @@ function describe(n) {
     case "passage": return "A passage. Stepping onto it weaves it, free. Each step from an Anchor pays out a length of your line.";
     case "anchor": return "An Anchor. Your line starts again from here. Tie off on an Anchor to lay a line back to the one your line came from: a laid line runs Anchor to Anchor in 1 Beat.";
     case "catch": return "A Catch: a stop partway along a float. A float carries you past its beads in one step.";
+    case "treadle": {
+      const now = raisedSet(L, st, n.region);
+      const hookable = perks(L, st).hook ? " With the Heddle-hook you can work it from a node next to it." : "";
+      return `A treadle. Stepping onto it raises ${setWords(n.treadle)} in the ${REGION_NAME[n.region].replace("The ", "")} and lowers the others. ${now === n.treadle ? "Its set is raised now." : `Now ${setWords(now)} is raised.`} A laid line holds open the threads it runs along, whatever the treadles say.${hookable}`;
+    }
+    case "eddy":
+      return perks(L, st).grip
+        ? "An eddy: still water partway along a float. With Grip you can stop here, or ride on past it."
+        : "An eddy: still water partway along a float. Without the Grip root the float carries you straight past it.";
     case "beacon":
       return isWoven(L, st, n.id)
         ? `A Beacon, lit: you see ${BEACON_SIGHT} threads round it.`
@@ -739,6 +801,7 @@ const WEAVE_WHY = {
   drifter: "A Drifter is in the way, and you can't walk round it from here. Hold at a waystone to let it pass, or fight it.",
   knot: "Tied shut by a Knot. Untie it with a Key.",
   spool: "Your line won't reach: it can't pay out more than your Spool holds from the last Anchor. Reel in, or find an Anchor nearer.",
+  grip: "A float carries you past an eddy: only the Grip root lets you stop here.",
 };
 
 // A node's Motif: which reach, how many of its four are woven, the bonus.
@@ -846,7 +909,8 @@ function trialSheet(n, parts, row, after, c) {
     });
     after.push(para(`Ways out: ${words.join("; ")}.`, "lsheet__edge"));
   } else if (n.seal) {
-    const whose = weft ? `${REGION_NAME[n.seal]} seal` : `${LANE[n.seal].name} seal`;
+    // "the Heddles seal", not "the The Heddles seal".
+    const whose = weft ? `${REGION_NAME[n.seal].replace(/^The /, "")} seal` : `${LANE[n.seal].name} seal`;
     const key = n.era === 3 ? ` Its first relic gives a Key and ${WARDEN_SPOOL} more lengths on your Spool.` : weft ? " Its first relic gives a Key." : "";
     after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
@@ -1041,6 +1105,7 @@ const PAD_CELLS = [5, 8, 7, 6, 3, 0, 1, 2];
 const PAD_DIR = ["north-west", "north", "north-east", "west", "", "east", "south-west", "south", "south-east"];
 const STEP_WHY = {
   closed: "closed now", drifter: "Drifter", spool: "line won't reach", thread: "Thread", seals: "seals", knot: "Knot", snag: "Snag",
+  grip: "needs Grip",
 };
 
 function stepPad(c) {
@@ -1050,12 +1115,11 @@ function stepPad(c) {
   pad.setAttribute("aria-label", "Step pad");
   const here = pos(L.nodes[st.at]);
   const cells = new Array(9).fill(null);
-  for (const t of L.at[st.at]) {
-    const to = t.a === st.at ? t.b : t.a;
+  for (const { to, t } of padMoves()) {
     if (!isSeen(L, st, to) || L.nodes[to].kind === "hub") continue;
     // A float points the way it leaves: to its first bead.
     const bead = t.kind === "float" && t.beads.length ? (t.a === st.at ? t.beads[0] : t.beads.at(-1)) : null;
-    const q = bead ? pos({ at: bead }) : pos(L.nodes[to]);
+    const q = bead ? pos({ at: bead }) : pos(L.nodes[t.a === st.at ? t.b : t.a]);
     const k = Math.round(Math.atan2(q.y - here.y, q.x - here.x) / (Math.PI / 4));
     for (const d of [0, 1, -1, 2, -2, 3, -3, 4]) {
       const cell = PAD_CELLS[(((k + d) % 8) + 8) % 8];
@@ -1086,6 +1150,9 @@ function stepPad(c) {
     const why = stepBlocker(L, st, to, c);
     const name = n.kind === "trial" || n.kind === "root" || n.kind === "pattern" || !KIND_NAME[n.kind] ? nodeName(n) : KIND_NAME[n.kind];
     const cost = woven ? 0 : nodeCost(L, st, n);
+    const move = exitTo(L, st, st.at, to);
+    const ride = move?.t.kind === "float" ? `float · ${perks(L, st).floats ? "free" : "1 Beat"}` : "";
+    const press = n.kind === "treadle" && raisedSet(L, st, n.region) !== n.treadle ? `raises set ${n.treadle}` : "";
     const b = button("", () => (why === "trial" ? select(to) : doStep(to)), { primary: !why && !woven, disabled: Boolean(why) && why !== "trial" });
     b.classList.add("lpad__step");
     b.dataset.step = to;
@@ -1098,12 +1165,41 @@ function stepPad(c) {
     label.textContent = name;
     const note = document.createElement("span");
     note.className = "lpad__note";
-    note.textContent = why && why !== "trial" ? STEP_WHY[why] ?? "" : !woven && n.kind !== "trial" ? (cost ? `new · ${cost}✦` : "new") : "";
+    note.textContent = why && why !== "trial" ? STEP_WHY[why] ?? ""
+      : !woven && n.kind !== "trial" ? (cost ? `new · ${cost}✦` : "new")
+      : press || ride;
     b.append(arrow, label, note);
     b.setAttribute("aria-label", `${PAD_DIR[i]}: ${name}${note.textContent ? `, ${note.textContent}` : ""}`);
     pad.append(b);
   });
   return pad;
+}
+
+// The moves the pad shows from where you stand: one per way out. Along a
+// float with Grip, the nearest stop (riding on further is a button in the
+// sheet); an eddy you can't stop at is shown, closed.
+function padMoves() {
+  const out = [];
+  const firsts = new Set();
+  for (const e of exitsOf(L, st, st.at)) {
+    if (e.t.kind === "float") {
+      if (firsts.has(e.t.pair)) continue;
+      const first = exitsOf(L, st, st.at).filter((x) => x.t === e.t).sort((a, b) => a.threads.length - b.threads.length)[0];
+      firsts.add(e.t.pair);
+      out.push(first);
+    } else out.push(e);
+  }
+  for (const t of L.at[st.at]) {
+    const to = t.a === st.at ? t.b : t.a;
+    if (t.kind !== "float" && L.nodes[to].kind === "eddy" && !out.some((e) => e.to === to)) out.push({ to, t, threads: [t] });
+  }
+  return out;
+}
+
+// Floats you can ride on past the nearest stop (with Grip): { to, via }.
+function rideOns() {
+  const nearest = new Set(padMoves().map((e) => e.to));
+  return exitsOf(L, st, st.at).filter((e) => e.t.kind === "float" && !nearest.has(e.to) && isSeen(L, st, e.to));
 }
 
 // Standing in the Pattern: the step pad, your line, and what you can do
@@ -1123,6 +1219,24 @@ function patternHere(parts, row, after, c) {
     const other = nodeName(L.nodes[w.to]);
     row.append(button(`Run the laid line to ${other} · 1 Beat`, () => doWalk(w.to), { primary: false, disabled: !walkable(L, st).has(w.to) }));
     row.append(button(`Cut the laid line to ${other}`, () => doCutLaid(w.pair), { primary: false }));
+  }
+  for (const e of rideOns()) {
+    const why = stepBlocker(L, st, e.to, c);
+    const name = nodeName(L.nodes[e.to]);
+    row.append(button(`Ride on to ${name} · ${perks(L, st).floats ? "free" : "1 Beat"}`, () => doStep(e.to), { primary: false, disabled: Boolean(why) }));
+  }
+  // The Heddle-hook: work a treadle next to you.
+  for (const t of L.at[st.at]) {
+    const to = t.a === st.at ? t.b : t.a;
+    if (L.nodes[to].kind !== "treadle" || !perks(L, st).hook || !isWoven(L, st, to)) continue;
+    const why = hookBlocker(L, st, to);
+    if (why === "raised") continue;
+    row.append(button(`Work ${nodeName(L.nodes[to])} from here · 1 Beat`, () => doHook(to), { primary: false, disabled: Boolean(why) }));
+  }
+  const region = L.nodes[st.at].region;
+  if (L.sets[region]) {
+    const stale = Object.keys(st.memo || {}).length;
+    notes.push(para(`${REGION_NAME[region]}: ${setWords(raisedSet(L, st, region))} is raised.${stale ? ` ${stale === 1 ? "One thread" : `${stale} threads`} may have changed since you saw ${stale === 1 ? "it" : "them"} (faded on the map).` : ""}`, "lsheet__edge"));
   }
   if (recallBlocker(L, st)) notes.push(para("There's no Recall in the Pattern: walk back to its Gate, reel in, or run a laid line.", "lsheet__edge"));
   after.unshift(...notes);
@@ -1166,7 +1280,12 @@ function render() {
   const seen = seenSet(L, st);
   const dark = (id) => L.nodes[id].era === 3 && !seen.has(id);
   const onRoute = new Set();
-  if (route) for (let i = 1; i < route.path.length; i++) onRoute.add(pairKey(route.path[i - 1], route.path[i]));
+  if (route) {
+    for (let i = 1; i < route.path.length; i++) {
+      const e = exitTo(L, st, route.path[i - 1], route.path[i]);
+      for (const t of e ? e.threads : [{ pair: pairKey(route.path[i - 1], route.path[i]) }]) onRoute.add(t.pair);
+    }
+  }
   for (const [id, { g, label, sub }] of ui.nodeEls) {
     const n = L.nodes[id];
     const woven = isWoven(L, st, id);
@@ -1193,7 +1312,13 @@ function render() {
   for (const { t, line, arrow, knot, mark, deep } of ui.threadEls) {
     const hidden = deep && (dark(t.a) || dark(t.b));
     for (const x of [line, arrow, knot, mark]) x?.classList.toggle("is-dark", hidden);
-    const open = threadOpen(L, st, t);
+    // A treadle set's thread shows as your map has it: faded where it may
+    // have changed since you saw it.
+    const open = t.kind === "set" ? believedOpen(L, st, t) : threadOpen(L, st, t);
+    if (t.kind === "set") {
+      line.classList.toggle("is-stale", isStale(st, t));
+      line.classList.toggle("is-held", isHeld(st, t));
+    }
     const lit = open && isWoven(L, st, t.a) && isWoven(L, st, t.b);
     line.classList.toggle("is-open", open);
     line.classList.toggle("is-lit", lit);
@@ -1245,10 +1370,15 @@ function render() {
     ? `Beat ${st.beat} · tide turns in ${tideIn(st.beat)} · ${rises ? `Fray rises in ${rises}` : f >= FRAY_MAX ? "Fray at most" : "Fray held"}`
     : `Beat ${st.beat} · ${tide}`;
   const items = [statItem("thread", `${thread(L, st, c)}✦`, `${thread(L, st, c)} Thread to spend, of ${threadEarned(L, st, c)} earned`)];
+  // In a region with treadles, its raised set takes the Key chip's place.
+  const region = L.nodes[st.at].region;
+  const set = deepHere && L.sets[region] ? raisedSet(L, st, region) : null;
   if (weft) {
     items.push(
       statItem("fray", `${f}`, `Fray ${f} of ${FRAY_MAX}${rises ? `, rises in ${rises} Beats` : ""}`, f >= 3 ? " is-low" : ""),
-      statItem("key", `${keys(L, st)}`, `${keys(L, st)} Keys`),
+      set
+        ? statItem("treadle", `${set}`, `Treadle ${setWords(set)} raised in ${REGION_NAME[region]}`, ` lstat--set${set}`)
+        : statItem("key", `${keys(L, st)}`, `${keys(L, st)} Keys`),
     );
   }
   // In the Weft the seal chip counts the reaches' seals (era I's are done

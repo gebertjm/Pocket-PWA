@@ -295,6 +295,69 @@ labyrinth can grow to the planned 240 nodes without hand-placing each one.
   a path ending where you stand. Backups are version 7; 4–6 import and
   migrate the same way.
 
+## Game: Lattice, the Loom era III, the Heddles and the Floats (0.11.0)
+
+0.11.0 adds two regions inside the Selvage ring: **the Heddles** (32 nodes,
+west) and **the Floats** (28 nodes, east), each joined only to the Selvage.
+The Pattern is now 133 nodes. The proposal planned 53 for this phase; the
+two regions needed the extra room to hold their mechanics without dead
+ends, and later phases shrink to keep the total near 240. The proposal's
+root "Catch" is named **Grip** here, because a catch is already a kind of
+node, and the gear charm is **Unwind**, because the Weft already has a
+patrol called the Ratchet.
+
+- **Treadle sets.** A link digit in `PATTERN_FACE` (`1`–`3`) makes a set
+  thread (`kind: "set"`); `L.sets` lists each region's sets. A set thread is
+  open while its set is raised (`raisedSet`, from `st.treadles`; the first
+  set by default) or while a laid line runs along it (`heldPairs`), so tying
+  off is how you keep a way open. Stepping or weaving onto a treadle
+  presses it (`press`). The Heddle-hook root works a treadle next to you
+  from where you stand for 1 Beat (`hookBlocker`/`hook`).
+- **Treadles are leaves.** Every treadle hangs off one thread. The planner
+  never routes *through* a treadle that isn't raised (pressing it would
+  change the map mid-route), so a treadle on a corridor made some routes
+  impossible to plan. A unit test checks the leaf rule, and a search over
+  (node, raised set) checks that no setting can shut you in.
+- **The map as last seen.** `st.memo` holds only the set threads your map
+  has wrong: `{pair: what you believe}`. After a press, tie-off or cut,
+  `remap` clears anything in view (`inView`: your sight round where you
+  stand plus lit Beacons) or unseen, and records the rest that changed.
+  Every walk passes through `look`, which clears what comes into view. Plans
+  use belief (`canCross(..., believe)`); `follow` runs a plan for real and
+  stops before a thread that turns out closed, returning `wrong: pair` so
+  the screen can say why (`wrong` is never saved). Storing only the wrong
+  beliefs keeps saves small and means an empty memo is a true map. The
+  Heddles motif keeps it empty.
+- **Rides and eddies.** `buildExits` turns each float into exits: a `ride`
+  carries you from one end to the other past any eddies, and with Grip a
+  `grip` exit stops at each eddy too. Each exit is `{to, t, threads}`, and
+  the search, the pad, lines and laid lines all move by exits, so a ride is
+  one length of line and one Beat (none with the Floats motif). Eddies sit on
+  straight one-way floats (checked when parsing) so a ride never turns back
+  on itself.
+- **Search cost.** The walk search no longer keys states by the whole line:
+  the key is node, phase, parity, line start and cut, and a state is kept
+  only if its line is shorter than any seen with that key. Pattern nodes
+  use the Pattern's own tide period (8) rather than the whole Loom's. With
+  the bigger map this took a full search from about 18,000 states and 600
+  ms to about 7,000 and 150 ms.
+- **Charms never hurt.** *Unwind* turns a gear you stand on back a notch,
+  once (Linchpin's opposite, script token `.b`). A first draft made every
+  gear you stepped onto turn back instead; that could make a trial worse
+  and even unwinnable, which breaks the par table's rule that a charm's par
+  is never above the plain one (where a charm doesn't beat the plain par
+  the solver proves the row with the plain replay, which then failed). So
+  it became a choice, like every other charm. *Oar* lets you go against a
+  current for 1 HP when the Ferryman isn't ready (the Ferryman goes first).
+  The solver tries Unwind wherever a trial has spokes and Oar wherever it
+  has one-way edges.
+- **The Heddlewarden and the Floatwarden** join `weft-trials.js`, three
+  approaches each, tuned with the same hill climb as the Weft's trials.
+- **Saves migrate**: a 0.10 save gains `treadles: {}` and `memo: {}`.
+  `sanitizeLoom` drops unknown sets and any memo entry that isn't a set
+  thread, isn't a boolean, or matches what is true. Backups are version 8;
+  4–7 import and migrate the same way.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
