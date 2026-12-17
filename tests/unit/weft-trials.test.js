@@ -5,12 +5,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { WEFT_TRIALS, SKIRMISHES } from "../../app/lattice/trials.js";
 import { LOOM } from "../../app/lattice/loom-map.js";
-import { parseLevel, runScript, starsFor, parFor, CHARMS, FRAY_MAX } from "../../app/lattice/sim.js";
+import { parseLevel, runScript, starsFor, parFor, thirdStar, charmKey, CHARMS, FRAY_MAX } from "../../app/lattice/sim.js";
 import { WEFT_SOLUTIONS } from "./weft-solutions.js";
 
 const FRAYS = [0, 1, 2, 3, 4];
+// A par table row is "" (no charm), one charm, or a pair "a+b".
 const optsFor = (w, fray, charm, def) => ({
-  approach: w === "_" ? null : w, fray, charm: charm || null, hp: def.ordeal ? def.startStats.hp : null,
+  approach: w === "_" ? null : w, fray, charm: charm ? charm.split("+") : null, hp: def.ordeal ? def.startStats.hp : null,
 });
 
 test("every Weft trial node on the Loom has a Weft trial, and only those", () => {
@@ -43,7 +44,9 @@ test("every par in every par table is proven by a replay, at every Fray level", 
     assert.deepEqual(Object.keys(t.parTable).sort(), [...ways].sort(), `${t.id} has a row for each approach`);
     for (const w of ways) {
       for (const [charm, pars] of Object.entries(t.parTable[w])) {
-        assert.ok(charm === "" || CHARMS.includes(charm), `${t.id}: ${charm}`);
+        const pair = charm.split("+");
+        assert.ok(charm === "" || (pair.length <= 2 && pair.every((c) => CHARMS.includes(c))), `${t.id}: ${charm}`);
+        if (pair.length === 2) assert.equal(charmKey(pair), charm, `${t.id}: pair keys are in CHARMS order`);
         assert.equal(pars.length, FRAY_MAX + 1);
         for (const fray of FRAYS) {
           const o = optsFor(w, fray, charm, t);
@@ -53,6 +56,9 @@ test("every par in every par table is proven by a replay, at every Fray level", 
           assert.equal(parFor(level, o.charm, o.approach, fray), pars[fray]);
           assert.ok(starsFor(level, s) >= 2);
           if (charm) assert.ok(pars[fray] <= t.parTable[w][""][fray], `${t.id}: a charm par is never above the plain one`);
+          for (const one of pair.length === 2 ? pair : []) {
+            assert.ok(pars[fray] <= parFor(level, one, o.approach, fray), `${t.id}: a pair par is never above either charm's`);
+          }
         }
         // The Fray only ever makes a trial harder.
         for (const fray of FRAYS.slice(1)) assert.ok(pars[fray] >= pars[fray - 1], `${t.id} ${w} ${charm}: par falls with the Fray`);
@@ -77,12 +83,12 @@ test("approaches matter: a trial's two approaches have different pars", () => {
 });
 
 test("each reach's charm helps in that reach's trials", () => {
-  const charmOf = { ramparts: "vanguard", shoals: "undertow" };
+  const charmOf = { ramparts: "vanguard", shoals: "undertow", foundry: "escapement", tangle: "briarwalk" };
   for (const t of WEFT_TRIALS) {
     const region = LOOM.nodes[t.id].region;
     if (!charmOf[region]) continue;
     const rows = Object.values(t.parTable);
-    assert.ok(rows.some((row) => row[charmOf[region]]), `${t.id}: ${charmOf[region]} never lowers its par`);
+    assert.ok(rows.some((row) => Object.keys(row).some((k) => k.split("+").includes(charmOf[region]))), `${t.id}: ${charmOf[region]} never lowers its par`);
   }
 });
 
@@ -104,7 +110,7 @@ test("the relic is off the par route, and every exit can be taken", () => {
 });
 
 test("The First Weave can be won at 8 HP at every Fray level, and has no par", () => {
-  const t = WEFT_TRIALS.find((x) => x.ordeal);
+  const t = WEFT_TRIALS.find((x) => x.id === "gO");
   assert.equal(t.startStats.hp, 8);
   const level = parseLevel(t);
   for (const fray of FRAYS) {
@@ -112,6 +118,25 @@ test("The First Weave can be won at 8 HP at every Fray level, and has no par", (
     assert.ok(s.won, `Fray ${fray}`);
     assert.equal(starsFor(level, s), 2, "a win with no charm: the third star (no relic on this route)");
   }
+});
+
+test("The Long Count can be won at 8 HP at every Fray level; its third star is Fray 1 or lower", () => {
+  const t = WEFT_TRIALS.find((x) => x.id === "hO");
+  assert.equal(t.ordeal, "count");
+  assert.equal(t.startStats.hp, 8);
+  const level = parseLevel(t);
+  assert.equal(level.nodes[level.warden].atk, 4, "its warden's might is 4, before the Fray");
+  for (const fray of FRAYS) {
+    const s = runScript(level, WEFT_SOLUTIONS[t.id].pars._[""][fray], optsFor("_", fray, null, t));
+    assert.ok(s.won, `Fray ${fray}`);
+    assert.equal(thirdStar(level, s), fray <= 1, `Fray ${fray}`);
+    assert.equal(starsFor(level, s), 1 + (s.relic ? 1 : 0) + (fray <= 1 ? 1 : 0));
+  }
+});
+
+test("some Weft trials have a lower par for a pair of charms", () => {
+  const pairs = WEFT_TRIALS.flatMap((t) => Object.values(t.parTable || {}).flatMap((row) => Object.keys(row).filter((k) => k.includes("+"))));
+  assert.ok(pairs.length >= 3, `only ${pairs.length} pair rows`);
 });
 
 test("every Drifter has a skirmish that can be won", () => {

@@ -48,7 +48,7 @@ test("a lone warden without an exit still wins, with no exit name", () => {
 test("unknown charms are refused", () => {
   const level = board({ W: W("x") }, "s-W");
   assert.throws(() => createState(level, { charm: "luck" }), /charm/);
-  assert.deepEqual(CHARMS, ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard"]);
+  assert.deepEqual(CHARMS, ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard", "escapement", "briarwalk"]);
 });
 
 test("ferryman: one step against a current, then the current holds again", () => {
@@ -58,17 +58,17 @@ test("ferryman: one step against a current, then the current holds again", () =>
   let s = createState(level, { charm: "ferryman" });
   assert.ok(neighbours(level, s, "s").includes("a"));
   s = go(level, s, "a");
-  assert.equal(s.charmUsed, true);
+  assert.equal(s.used.ferryman === true, true);
   assert.equal(moveBlocker(level, s, "b"), "far", "only one crossing against the flow");
   // Going with a current doesn't use the charm.
   const with_ = go(level, createState(level, { charm: "ferryman" }), "W");
-  assert.equal(with_.charmUsed, false);
+  assert.equal(with_.used.ferryman === true, false);
 });
 
 test("mason: the first crumbling bridge holds, the second falls", () => {
   const level = board({ a: { at: [1, 0], kind: "empty" }, b: { at: [2, 0], kind: "empty" }, W: W("x") }, "s~a a~b b-W");
   let s = go(level, createState(level, { charm: "mason" }), "a");
-  assert.equal(s.charmUsed, true);
+  assert.equal(s.used.mason === true, true);
   assert.equal(s.marks["s~a"], undefined);
   s = go(level, s, "b");
   assert.equal(s.marks["a~b"], "gone", "the second bridge falls as usual");
@@ -89,7 +89,7 @@ test("linchpin: once, turn the gear you stand on by a notch", () => {
   assert.ok(nodeActions(level, s).some((x) => x.type === "turn"));
   s = go(level, s, ".t");
   assert.equal(s.marks.g, undefined, "a second notch brings it round to s");
-  assert.equal(s.charmUsed, true);
+  assert.equal(s.used.linchpin === true, true);
   assert.equal(s.steps, 1, "turning takes no step");
   assert.ok(!nodeActions(level, s).some((x) => x.type === "turn"));
   const off = createState(level, { charm: "linchpin" });
@@ -105,7 +105,7 @@ test("second wind: regain up to 4 HP anywhere, once, only when hurt", () => {
   assert.ok(nodeActions(level, s).some((a) => a.type === "wind"));
   s = go(level, s, ".w");
   assert.equal(s.hp, 10, "3 HP lost, 3 regained");
-  assert.equal(s.charmUsed, true);
+  assert.equal(s.used.wind === true, true);
   assert.ok(!nodeActions(level, s).some((a) => a.type === "wind"));
   assert.throws(() => go(level, s, ".w"));
   let deep = go(level, createState(level, { charm: "wind" }), "f", "g");

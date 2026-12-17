@@ -1,4 +1,4 @@
-// Era II, the Weft (north half): its map and the rules it adds to the Loom.
+// Era II, the Weft: its map and the rules it adds to the Loom.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LOOM, REACHES, LANES, STAIR_BEATS, FRAY_EVERY, FRAY_PATIENT, DOCTRINE_CHANGE, DRIFTER_THREAD, VAULT_THREAD, CACHE_THREAD } from "../../app/lattice/loom-map.js";
@@ -7,6 +7,7 @@ import {
   thread, threadEarned, hold, holdCost, recall, travel, sanitizeLoom, ownedRoots, seals, nodeCost, fray, frayRisesIn,
   keys, keysEarned, untie, untieBlocker, chooseDoctrine, doctrineBlocker, drifterAt, drifterBlocks, skirmishBlocker,
   recordSkirmish, approachFrom, goToTrial, trialTerms, gateWoven, threadOpen, pairKey, knotsAt,
+  charmSlots, motifNodes, motifsWoven, motifBonus, snagToll, crossingsLeft, mendCost, mend, mendBlocker,
 } from "../../app/lattice/loom.js";
 
 const L = parseLoom(LOOM);
@@ -33,27 +34,33 @@ function throughGate(beat = 0) {
   return weave(L, st, "gate", ALL);
 }
 
-test("the north of the Weft: Gatefield, the Ramparts and the Shoals", () => {
+test("the Weft: Gatefield, four reaches, the ring road and the Hollow", () => {
   const kinds = {};
   for (const n of WEFT) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
-  assert.equal(kinds.trial, 11, "10 trials and The First Weave");
-  assert.equal(WEFT.filter((n) => n.ordeal).length, 1);
-  assert.equal(kinds.spring, 3);
-  assert.equal(kinds.charm, 2);
-  assert.equal(kinds.root, 2);
-  assert.equal(kinds.vault, 3);
+  assert.equal(kinds.trial, 24, "20 reach trials, two in the Hollow, and two Ordeals");
+  assert.deepEqual(WEFT.filter((n) => n.ordeal).map((n) => n.id).sort(), ["gO", "hO"]);
+  assert.equal(L.nodes.hO.ordeal, "count", "The Long Count");
+  assert.equal(kinds.spring, 5);
+  assert.equal(kinds.charm, 4);
+  assert.equal(kinds.root, 4);
+  assert.equal(kinds.vault, 5);
   assert.equal(kinds.doctrine, 1);
-  assert.deepEqual(new Set(WEFT.map((n) => n.region)), new Set(["gatefield", "ramparts", "shoals"]));
-  assert.equal(L.threads.filter((t) => t.kind === "knot").length, 5);
-  assert.equal(L.threads.filter((t) => t.kind === "stair").length, 2);
-  assert.equal(L.drifters.length, 2);
+  assert.equal(kinds.pattern, 1);
+  assert.deepEqual(new Set(WEFT.map((n) => n.region)), new Set(["gatefield", "ramparts", "shoals", "foundry", "tangle", "ring", "hollow"]));
+  assert.equal(L.threads.filter((t) => t.kind === "knot").length, 10);
+  assert.equal(L.threads.filter((t) => t.kind === "stair").length, 4);
+  assert.equal(L.threads.filter((t) => t.kind === "snag").length, 2);
+  assert.equal(L.threads.filter((t) => t.kind === "frayed").length, 3);
+  assert.equal(L.drifters.length, 3);
   for (const n of WEFT) assert.ok(L.at[n.id].length > 0, `${n.id} has no thread`);
   const spots = new Set(Object.values(L.nodes).map((n) => n.at.join(",")));
   assert.equal(spots.size, Object.keys(L.nodes).length, "no two nodes share a spot");
   // The Weft lies outside era I.
   const far = Math.max(...Object.values(L.nodes).filter((n) => n.era === 1).map((n) => Math.hypot(...n.at)));
   for (const n of WEFT) assert.ok(Math.hypot(...n.at) > far, `${n.id} sits inside era I`);
-  // Each reach: 5 trials, a Warden with the reach's seal, and a stair from its lane's Warden.
+  // Each reach: 5 trials, a Warden with the reach's seal, a stair from its
+  // lane's Warden, and a Motif of four nodes.
+  assert.equal(REACHES.length, 4);
   for (const r of REACHES) {
     const mine = WEFT.filter((n) => n.region === r.key);
     assert.equal(mine.filter((n) => n.kind === "trial").length, 5, r.key);
@@ -61,6 +68,8 @@ test("the north of the Weft: Gatefield, the Ramparts and the Shoals", () => {
     const lane = LANES.find((l) => l.key === r.lane);
     const stair = L.threads.find((t) => t.kind === "stair" && t.b === `${r.p}1`);
     assert.equal(stair.a, `${lane.p}W`, `${r.key} stair starts at the ${lane.key} Warden`);
+    assert.equal(motifNodes(L, r.key).length, 4, `${r.key} Motif`);
+    assert.ok(motifNodes(L, r.key).every((id) => L.nodes[id].region === r.key));
   }
 });
 
@@ -150,12 +159,15 @@ test("Doctrines: the first is free once the Gate is woven; changing it costs Thr
   assert.equal(doctrineBlocker(L, st, "swift", ALL), "same");
 });
 
-test("the Patient Hand: the Fray rises every 14 Beats, and Springs don't lower it", () => {
+test("the Patient Hand: the Fray rises every 14 Beats, but Snags cost 2 Thread", () => {
   let st = chooseDoctrine(L, throughGate(), "patient", ALL);
-  st = weave(L, weave(L, st, "gW", ALL), "gS", ALL);
   const g = st.gateBeat;
   assert.equal(fray(L, { ...st, beat: g + FRAY_EVERY }), 0);
-  assert.equal(fray(L, { ...st, beat: g + FRAY_PATIENT }), 1, "the Spring doesn't help");
+  assert.equal(fray(L, { ...st, beat: g + FRAY_PATIENT }), 1);
+  st = weave(L, weave(L, st, "gW", ALL), "gS", ALL);
+  assert.equal(fray(L, { ...st, beat: g + FRAY_PATIENT }), 0, "Springs still help");
+  assert.equal(snagToll(L, st), 2);
+  assert.equal(snagToll(L, throughGate()), 1);
 });
 
 test("the Swift Hand: a Beat only every second Weft step, but holding costs more", () => {
@@ -170,13 +182,15 @@ test("the Swift Hand: a Beat only every second Weft step, but holding costs more
   assert.equal(hold(L, atStone, ALL).spent, atStone.spent + holdCost(L, atStone));
 });
 
-test("the Thrifty Hand: Weft caches and vaults give 1 more, Weft charms and roots cost 1 more", () => {
+test("the Thrifty Hand: Weft caches and vaults give 1 more, but Weft trials take one charm", () => {
   const st = throughGate();
   const thrifty = chooseDoctrine(L, st, "thrifty", ALL);
-  assert.equal(nodeCost(L, thrifty, L.nodes.rc), nodeCost(L, st, L.nodes.rc) + 1);
-  assert.equal(nodeCost(L, thrifty, L.nodes.tH), nodeCost(L, st, L.nodes.tH), "era I is untouched");
+  assert.equal(nodeCost(L, thrifty, L.nodes.rc), nodeCost(L, st, L.nodes.rc), "charms cost the same");
   const withVault = (s) => ({ ...s, woven: { ...s.woven, gV: true, ra: true } });
   assert.equal(threadEarned(L, withVault(thrifty), ALL) - threadEarned(L, thrifty, ALL), VAULT_THREAD + CACHE_THREAD + 2);
+  assert.equal(charmSlots(L, st, 2), 2);
+  assert.equal(charmSlots(L, thrifty, 2), 1);
+  assert.equal(charmSlots(L, thrifty, 1), 1, "era I always takes one");
 });
 
 test("Knots: tied shut until a Key unties them; Keys come from relics, Ordeals and the Locksmith", () => {
@@ -261,7 +275,8 @@ test("approaches: the thread you come in by picks the trial's start, and walking
 // Play the north of the Weft greedily from a finished era I: weave what can
 // be woven, clear trials, untie Knots with the Keys there are, fight Drifters
 // that stand in the way, and hold when stuck. Every node must be reachable.
-test("all of the north of the Weft can be woven", () => {
+const OPEN = WEFT.filter((n) => n.kind !== "pattern");
+test("all of the Weft can be woven, but the Gate of the Pattern stays shut", () => {
   let st = chooseDoctrine(L, throughGate(), "thrifty", ALL);
   for (let round = 0; round < 300; round++) {
     let moved = false;
@@ -295,15 +310,28 @@ test("all of the north of the Weft can be woven", () => {
         moved = true;
       }
     }
-    if (WEFT.every((n) => isWoven(L, st, n.id))) break;
+    if (OPEN.every((n) => isWoven(L, st, n.id))) break;
+    // A frayed thread that has snapped: mend it from whichever end you can reach.
+    for (const t of L.threads) {
+      if (t.kind !== "frayed" || crossingsLeft(st, t) > 0) continue;
+      const end = [t.a, t.b].find((x) => isWoven(L, st, x) && (x === st.at || walkRoute(L, st, x)));
+      if (!end || thread(L, st, ALL) < mendCost(L, st)) continue;
+      if (end !== st.at) st = walk(L, st, end);
+      st = mend(L, st, t.a, t.b, ALL);
+      moved = true;
+    }
     if (!moved) {
       if (st.at !== "gW") st = walkRoute(L, st, "gW") ? walk(L, st, "gW") : travel(L, walk(L, recall(st), "gate"), "gW");
       st = hold(L, st, ALL);
     }
   }
-  const missing = WEFT.filter((n) => !isWoven(L, st, n.id)).map((n) => n.id);
+  const missing = OPEN.filter((n) => !isWoven(L, st, n.id)).map((n) => n.id);
   assert.deepEqual(missing, []);
-  assert.deepEqual(seals(L, st, 2).sort(), ["ramparts", "shoals"]);
+  assert.deepEqual(seals(L, st, 2).sort(), ["foundry", "ramparts", "shoals", "tangle"]);
+  assert.deepEqual(motifsWoven(L, st).sort(), ["foundry", "ramparts", "shoals", "tangle"]);
+  assert.deepEqual(motifBonus(L, st), { atk: 1, hp: 2, shards: 2, def: 1 });
+  assert.equal(isWoven(L, st, "hP"), false);
+  assert.equal(weaveBlocker(L, st, "hP", ALL), "shut", "the Gate of the Pattern opens with era III");
 });
 
 test("saved era II state is checked: Fray start, Doctrine, Knots and Drifters", () => {

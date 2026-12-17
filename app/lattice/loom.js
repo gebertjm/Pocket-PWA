@@ -11,7 +11,9 @@
 // since the Gate was woven raise the Fray, which makes Weft wardens
 // stronger; Springs and Ordeals lower it. Knots tie threads shut until a Key
 // unties them, and Drifters walk fixed loops, blocking where they stand and
-// where they step next.
+// where they step next. In the south of the Weft, a Snag is a shortcut that
+// costs Thread instead of a Beat, and a frayed thread holds for FRAY_HOLDS
+// crossings, then snaps until mended.
 //
 // Thread and Keys are earned, never stored as balances: trial stars (first
 // time), a share of the tutorial stars, caches, vaults, beaten Drifters and
@@ -20,7 +22,7 @@
 // be re-checked.
 import {
   TIDE, COSTS, WEFT_COSTS, CACHE_THREAD, VAULT_THREAD, ERA_ONE_SLOTS, STAIR_BEATS, FRAY_EVERY, FRAY_PATIENT,
-  DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD,
+  DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD, FRAY_HOLDS, MEND_THREAD, MOTIFS,
 } from "./loom-map.js";
 import { FRAY_MAX } from "./sim.js";
 
@@ -39,8 +41,12 @@ export function parseLoom(def) {
     nodes[id] = { era: 1, id, ...n };
   }
   if (nodes.hub?.kind !== "hub") throw new Error("loom: no hub");
+  for (const n of Object.values(nodes)) {
+    if (n.motif && !MOTIFS[n.motif]) throw new Error(`loom: node ${n.id} has unknown motif ${n.motif}`);
+  }
   // Each thread: { a, b, kind: "plain" | "tide" | "exit" | "spoke" | "knot" |
-  // "stair", trial, exit, shuttle, k, weft (a step along it takes Beats) }.
+  // "stair" | "snag" | "frayed", trial, exit, shuttle, k, weft (a step along
+  // it takes Beats) }.
   const threads = [];
   const seen = new Set();
   const add = (t) => {
@@ -62,9 +68,9 @@ export function parseLoom(def) {
       add({ a, b, kind: "exit", trial: a, exit });
       continue;
     }
-    m = token.match(/^(\w+)([->*^])(\w+)$/);
+    m = token.match(/^(\w+)([->*^=~])(\w+)$/);
     if (!m) throw new Error(`loom: bad thread "${token}"`);
-    const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair" }[m[2]];
+    const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair", "=": "snag", "~": "frayed" }[m[2]];
     if (kind === "stair" && !(nodes[m[1]]?.kind === "trial" && nodes[m[1]].seal)) {
       throw new Error(`loom: stair ${token} must start at a Warden trial`);
     }
@@ -111,8 +117,9 @@ export function createLoom() {
   return {
     at: "hub", beat: 0, spent: 0, woven: {}, trials: {},
     // Era II: the Beat the Gate was woven (null before), the Doctrine, Weft
-    // steps walked (the Swift Hand counts them), Knots untied, Drifters beaten.
-    gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {},
+    // steps walked (the Swift Hand counts them), Knots untied, Drifters
+    // beaten, and crossings made on each frayed thread since it was mended.
+    gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {}, worn: {},
   };
 }
 
@@ -132,7 +139,28 @@ export const ownedRoots = (L, st) => new Set(wovenOf(L, st, "root").map((n) => n
 // Seals held: era I's Warden seals (the default), or era II's reach seals.
 export const seals = (L, st, era = 1) =>
   Object.values(L.nodes).filter((n) => n.seal && n.era === era && isWoven(L, st, n.id)).map((n) => n.seal);
-export const charmSlots = () => ERA_ONE_SLOTS;
+// Charms you can bring into one trial: one in era I; two in the Weft, or
+// one with the Thrifty Hand.
+export const charmSlots = (L, st, era = 1) => (era === 2 ? (st?.doctrine === "thrifty" ? 1 : 2) : ERA_ONE_SLOTS);
+
+// Motifs: a reach's pattern nodes. Weave all of one and its bonus applies at
+// the start of every Weft trial.
+export function motifNodes(L, key) {
+  return Object.values(L.nodes).filter((n) => n.motif === key).map((n) => n.id);
+}
+export function motifsWoven(L, st) {
+  return Object.keys(MOTIFS).filter((k) => {
+    const ids = motifNodes(L, k);
+    return ids.length > 0 && ids.every((id) => isWoven(L, st, id));
+  });
+}
+export function motifBonus(L, st) {
+  const out = {};
+  for (const k of motifsWoven(L, st)) {
+    for (const [stat, v] of Object.entries(MOTIFS[k].bonus)) out[stat] = (out[stat] || 0) + v;
+  }
+  return out;
+}
 export const inWeft = (L, id) => L.nodes[id]?.era === 2;
 export const gateWoven = (L, st) => Object.values(L.nodes).some((n) => n.kind === "gate" && n.era === 1 && isWoven(L, st, n.id));
 export const doctrine = (st) => st.doctrine;
@@ -174,8 +202,7 @@ export function keysEarned(L, st) {
 export const keys = (L, st) => Math.max(0, keysEarned(L, st) - Object.keys(st.untied || {}).length);
 
 export function nodeCost(L, st, n) {
-  let base = n.era === 2 ? WEFT_COSTS[n.kind] ?? COSTS[n.kind] ?? 0 : COSTS[n.kind] ?? 0;
-  if (n.era === 2 && st.doctrine === "thrifty" && (n.kind === "charm" || n.kind === "root")) base += 1;
+  const base = n.era === 2 ? WEFT_COSTS[n.kind] ?? COSTS[n.kind] ?? 0 : COSTS[n.kind] ?? 0;
   if (base > 1 && ownedRoots(L, st).has("thrift")) return base - 1;
   return base;
 }
@@ -184,12 +211,13 @@ export function nodeCost(L, st, n) {
 
 const frayEvery = (st) => (st.doctrine === "patient" ? FRAY_PATIENT : FRAY_EVERY);
 
-// What lowers the Fray: each Spring woven (not with the Patient Hand) and
-// each Ordeal cleared.
+// What lowers the Fray: each Spring woven (2 with the Mender root) and each
+// Ordeal cleared.
 export function frayRelief(L, st) {
   let n = 0;
+  const spring = ownedRoots(L, st).has("mender") ? 2 : 1;
   for (const node of Object.values(L.nodes)) {
-    if (node.kind === "spring" && st.doctrine !== "patient" && isWoven(L, st, node.id)) n += 1;
+    if (node.kind === "spring" && isWoven(L, st, node.id)) n += spring;
     if (node.kind === "trial" && node.ordeal && st.trials[node.id]?.done) n += 1;
   }
   return n;
@@ -238,7 +266,61 @@ export function threadOpen(L, st, t, extra = 0) {
   if (t.kind === "spoke") return shuttleArms(L, st, t.shuttle, extra).includes(t.b);
   if (t.kind === "knot") return Boolean(st.untied?.[t.pair]);
   if (t.kind === "stair") return stairOpen(L, st, t);
+  if (t.kind === "frayed") return crossingsLeft(st, t) > 0;
   return true;
+}
+
+// ---------- Snags and frayed threads ----------
+
+// Thread to cross a Snag: 1, 2 with the Patient Hand, none with Tinker.
+export const snagToll = (L, st) => (ownedRoots(L, st).has("tinker") ? 0 : st.doctrine === "patient" ? 2 : 1);
+// Crossings left on a frayed thread before it snaps.
+export const crossingsLeft = (st, t) => Math.max(0, FRAY_HOLDS - (st.worn?.[t.pair] || 0));
+// Thread to mend a frayed thread: MEND_THREAD, or none with Mender.
+export const mendCost = (L, st) => (ownedRoots(L, st).has("mender") ? 0 : MEND_THREAD);
+
+// The threads a path crosses, from `from` through each node of `path`.
+export function threadsOf(L, from, path) {
+  const out = [];
+  let at = from;
+  for (const id of path) {
+    out.push(L.between(at, id));
+    at = id;
+  }
+  return out;
+}
+
+// What crossing these threads does to a state: Snags take their toll,
+// frayed threads wear.
+function wear(L, st, crossed) {
+  let spent = st.spent;
+  let worn = st.worn || {};
+  for (const t of crossed) {
+    if (t.kind === "snag") spent += snagToll(L, st);
+    if (t.kind === "frayed") worn = { ...worn, [t.pair]: (worn[t.pair] || 0) + 1 };
+  }
+  return { ...st, spent, worn };
+}
+const tollOf = (L, st, crossed) => crossed.filter((t) => t.kind === "snag").length * snagToll(L, st);
+
+// Why the frayed thread between `a` and `b` can't be mended now (null if it
+// can): stand at either end; it must have been crossed at least once.
+export function mendBlocker(L, st, a, b, ctx = {}) {
+  const t = L.between(a, b);
+  if (t?.kind !== "frayed") return "kind";
+  if (!st.worn?.[t.pair]) return "whole";
+  if (st.at !== a && st.at !== b) return "far";
+  if (thread(L, st, ctx) < mendCost(L, st)) return "thread";
+  return null;
+}
+
+// Mend it: it holds for FRAY_HOLDS crossings again. Takes no Beat.
+export function mend(L, st, a, b, ctx = {}) {
+  const why = mendBlocker(L, st, a, b, ctx);
+  if (why) throw new Error(`can't mend ${a}-${b}: ${why}`);
+  const worn = { ...st.worn };
+  delete worn[pairKey(a, b)];
+  return { ...st, worn, spent: st.spent + mendCost(L, st) };
 }
 
 // Whether you can go along `t` starting from node `from` now.
@@ -271,10 +353,11 @@ export function drifterBlocks(L, st, id, beat = st.beat) {
 
 // ---------- Routes ----------
 
-// What one step along `t` from `from` costs: { beats, paces }.
+// What one step along `t` from `from` costs: { beats, paces }. A Snag
+// costs Thread instead (see snagToll).
 function stepCost(L, st, t, from, paces) {
   if (t.kind === "stair") return { beats: STAIR_BEATS, paces };
-  if (!t.weft) return { beats: 0, paces };
+  if (!t.weft || t.kind === "snag") return { beats: 0, paces };
   if (t.kind === "tide" && ownedRoots(L, st).has("stride")) return { beats: 0, paces };
   if (st.doctrine === "swift") return { beats: (paces + 1) % 2 === 0 ? 1 : 0, paces: paces + 1 };
   return { beats: 1, paces: paces + 1 };
@@ -293,11 +376,22 @@ export function pathOf(s) {
 // takes a Beat, so tides, shuttles and Drifters move as you go. A state that
 // repeats an earlier one a whole `period` later is never better, so the
 // search ends. Cached per state object (states are never changed in place).
+// `snags`: whether routes may cross Snags (paying Thread); off by default,
+// so the free way is the default and paying is a choice.
 const walkCache = new WeakMap();
-export function walkStates(L, st) {
+// How many times the path to walk state `s` crossed the thread `pair`.
+function usedOnPath(s, pair) {
+  let n = 0;
+  for (let x = s; x.prev; x = x.prev) if (pairKey(x.prev.id, x.id) === pair) n += 1;
+  return n;
+}
+export function walkStates(L, st, { snags = false } = {}) {
   let byState = walkCache.get(L);
   if (!byState) walkCache.set(L, (byState = new WeakMap()));
-  if (byState.has(st)) return byState.get(st);
+  let cached = byState.get(st);
+  if (!cached) byState.set(st, (cached = {}));
+  const which = snags ? "snags" : "free";
+  if (cached[which]) return cached[which];
   const swift = st.doctrine === "swift";
   const out = [];
   const seen = new Set();
@@ -317,6 +411,8 @@ export function walkStates(L, st) {
       for (const t of L.at[cur.id]) {
         const to = otherEnd(t, cur.id);
         if (!isWoven(L, st, to) || !canCross(L, st, t, cur.id, b - st.beat)) continue;
+        if (t.kind === "snag" && !snags) continue;
+        if (t.kind === "frayed" && usedOnPath(cur, t.pair) >= crossingsLeft(st, t)) continue;
         if (L.drifters.length && drifterBlocks(L, st, to, b).length) continue;
         const cost = stepCost(L, st, t, cur.id, cur.paces);
         const nb = b + cost.beats;
@@ -331,36 +427,44 @@ export function walkStates(L, st) {
       }
     }
   }
-  byState.set(st, out);
+  cached[which] = out;
   return out;
 }
 
 // Woven nodes the Needle can walk to now, each with its path (excluding the
 // start), the quickest way.
-export function walkable(L, st) {
+export function walkable(L, st, opts = {}) {
   const paths = new Map();
-  for (const s of walkStates(L, st)) if (!paths.has(s.id)) paths.set(s.id, pathOf(s));
+  for (const s of walkStates(L, st, opts)) if (!paths.has(s.id)) paths.set(s.id, pathOf(s));
   return paths;
 }
 
-// The quickest walk to woven node `id`: { path, beats, paces }, or null.
-export function walkRoute(L, st, id) {
-  const s = walkStates(L, st).find((x) => x.id === id);
-  return s ? { path: pathOf(s), beats: s.beat - st.beat, paces: s.paces } : null;
+// The quickest walk to woven node `id`: { path, beats, paces, toll (Thread
+// for Snags) }, or null. `opts.snags`: may cross Snags.
+export function walkRoute(L, st, id, opts = {}) {
+  const s = walkStates(L, st, opts).find((x) => x.id === id);
+  if (!s) return null;
+  const path = pathOf(s);
+  return { path, beats: s.beat - st.beat, paces: s.paces, toll: tollOf(L, st, threadsOf(L, st.at, path)) };
 }
 
 // Where you'd stand to weave or enter node `id`, the quickest way: the node
 // you walk to that has an open way into it at the Beat you get there.
 // `from`: only these neighbours count (a trial's approach). `drifters`:
 // false to ignore them (to tell "closed" from "a Drifter is in the way").
-// { from, path, beats, paces, thread } or null.
-export function approach(L, st, id, { from = null, drifters = true } = {}) {
-  for (const s of walkStates(L, st)) {
+// `snags`: may cross Snags. { from, path, beats, paces, thread, toll (Thread
+// for the Snags on the way, the last thread included) } or null.
+export function approach(L, st, id, { from = null, drifters = true, snags = false } = {}) {
+  for (const s of walkStates(L, st, { snags })) {
     if (s.id === id || (from && !from.includes(s.id))) continue;
     const t = L.between(s.id, id);
     if (!t || !canCross(L, st, t, s.id, s.beat - st.beat)) continue;
+    if (t.kind === "snag" && !snags) continue;
+    if (t.kind === "frayed" && usedOnPath(s, t.pair) >= crossingsLeft(st, t)) continue;
     if (drifters && drifterBlocks(L, st, id, s.beat).length) continue;
-    return { from: s.id, path: pathOf(s), beats: s.beat - st.beat, paces: s.paces, thread: t };
+    const path = pathOf(s);
+    const toll = tollOf(L, st, [...threadsOf(L, st.at, path), t]);
+    return { from: s.id, path, beats: s.beat - st.beat, paces: s.paces, thread: t, toll };
   }
   return null;
 }
@@ -392,33 +496,37 @@ function reachBlocker(L, st, id, opts = {}) {
 }
 
 // Why node `id` can't be woven now (null if it can). Trials are woven by
-// clearing them: use trialBlocker for those.
-export function weaveBlocker(L, st, id, ctx = {}) {
+// clearing them: use trialBlocker for those. `opts.snags`: by a route that
+// may cross Snags. The Gate of the Pattern stays "shut" until era III.
+export function weaveBlocker(L, st, id, ctx = {}, opts = {}) {
   const n = L.nodes[id];
   if (!n || n.kind === "trial" || n.kind === "hub") return "kind";
   if (isWoven(L, st, id)) return "woven";
   if (!onFrontier(L, st, id)) return "far";
   if (n.kind === "gate" && seals(L, st).length < n.seals) return "seals";
-  const why = reachBlocker(L, st, id);
+  if (n.kind === "pattern") return "shut";
+  const why = reachBlocker(L, st, id, { snags: opts.snags });
   if (why) return why;
-  if (thread(L, st, ctx) < nodeCost(L, st, n)) return "thread";
+  const way = approach(L, st, id, { snags: opts.snags });
+  if (thread(L, st, ctx) < nodeCost(L, st, n) + way.toll) return "thread";
   return null;
 }
 
 // Weave `id`: walk to where you can reach it (Beats in the Weft), then one
 // Beat to weave it. Weaving the Gate starts the Fray.
-export function weave(L, st, id, ctx = {}) {
-  const why = weaveBlocker(L, st, id, ctx);
+export function weave(L, st, id, ctx = {}, opts = {}) {
+  const why = weaveBlocker(L, st, id, ctx, opts);
   if (why) throw new Error(`can't weave ${id}: ${why}`);
   const n = L.nodes[id];
-  const way = approach(L, st, id);
+  const way = approach(L, st, id, { snags: opts.snags });
   const beat = st.beat + way.beats + 1;
+  const worn = wear(L, st, [...threadsOf(L, st.at, way.path), way.thread]);
   const next = {
-    ...st,
+    ...worn,
     at: id,
     beat,
     paces: way.paces,
-    spent: st.spent + nodeCost(L, st, n),
+    spent: worn.spent + nodeCost(L, st, n),
     woven: { ...st.woven, [id]: true },
   };
   if (n.kind === "gate" && n.era === 1) next.gateBeat = beat;
@@ -435,8 +543,9 @@ export function approachFrom(L, id, from) {
 }
 
 // Why trial `id` can't be entered now (null if it can). `way`: a key of its
-// approaches, to ask about entering from that side only.
-export function trialBlocker(L, st, id, ctx = {}, way = null) {
+// approaches, to ask about entering from that side only. `opts.snags`: by a
+// route that may cross Snags.
+export function trialBlocker(L, st, id, ctx = {}, way = null, opts = {}) {
   const n = L.nodes[id];
   if (n?.kind !== "trial") return "kind";
   if (chaptersMissing(n, ctx).length) return "chapters";
@@ -446,19 +555,23 @@ export function trialBlocker(L, st, id, ctx = {}, way = null) {
   // with approaches is entered from a side).
   if (st.at === id && isWoven(L, st, id) && !from) return null;
   if (!isWoven(L, st, id) && !onFrontier(L, st, id)) return "far";
-  return reachBlocker(L, st, id, { from });
+  const why = reachBlocker(L, st, id, { from, snags: opts.snags });
+  if (why) return why;
+  if (thread(L, st, ctx) < approach(L, st, id, { from, snags: opts.snags }).toll) return "thread";
+  return null;
 }
 export const missingChapters = (L, id, ctx) => chaptersMissing(L.nodes[id], ctx);
 
 // Walk to where trial `id` is entered from (by approach `way`, if given),
-// paying the Beats. The trial itself is played on its own screen.
-export function goToTrial(L, st, id, way = null) {
+// paying the Beats (and any Snags: the last thread's toll is paid on the
+// win). The trial itself is played on its own screen.
+export function goToTrial(L, st, id, way = null, opts = {}) {
   const n = L.nodes[id];
   const from = way ? n.approaches?.[way] ?? null : null;
   if (st.at === id && isWoven(L, st, id) && !from) return st;
-  const r = approach(L, st, id, { from });
+  const r = approach(L, st, id, { from, snags: opts.snags });
   if (!r) throw new Error(`can't reach ${id}`);
-  return { ...st, at: r.from, beat: st.beat + r.beats, paces: r.paces };
+  return { ...wear(L, st, threadsOf(L, st.at, r.path)), at: r.from, beat: st.beat + r.beats, paces: r.paces };
 }
 
 // What a trial entered now would be: its approach (from where the Needle
@@ -485,15 +598,21 @@ export function recordTrial(L, st, id, result) {
     best: Math.min(old.best ?? 9999, result.steps ?? 9999),
     exits,
   };
-  return { ...st, at: id, beat: st.beat + 1, trials: { ...st.trials, [id]: rec } };
+  // The thread into the trial is crossed now: a frayed one wears.
+  const into = st.at !== id ? L.between(st.at, id) : null;
+  const after = into ? wear(L, st, [into]) : st;
+  return { ...after, at: id, beat: st.beat + 1, trials: { ...st.trials, [id]: rec } };
 }
 
 // ---------- Moving ----------
 
-export function walk(L, st, to) {
-  const r = walkRoute(L, st, to);
+// Walk to woven node `to`, the quickest way. `opts.snags`: may cross Snags,
+// if `ctx` shows the Thread for them.
+export function walk(L, st, to, ctx = {}, opts = {}) {
+  const r = walkRoute(L, st, to, opts);
   if (!r || to === st.at) throw new Error(`can't walk to ${to}`);
-  return { ...st, at: to, beat: st.beat + r.beats, paces: r.paces };
+  if (r.toll > thread(L, st, ctx)) throw new Error(`can't pay the Snags to ${to}`);
+  return { ...wear(L, st, threadsOf(L, st.at, r.path)), at: to, beat: st.beat + r.beats, paces: r.paces };
 }
 
 export const holdCost = (L, st) => (ownedRoots(L, st).has("stillness") ? 0 : 1) + (st.doctrine === "swift" ? 1 : 0);
@@ -621,12 +740,17 @@ export function sanitizeLoom(L, raw) {
   }
   const drifters = input.drifters && typeof input.drifters === "object" ? input.drifters : {};
   for (const d of L.drifters) if (drifters[d.id] === true) st.drifters[d.id] = true;
+  const worn = input.worn && typeof input.worn === "object" ? input.worn : {};
+  for (const [pair, v] of Object.entries(worn)) {
+    if (Number.isInteger(v) && v >= 1 && v <= FRAY_HOLDS && L.threads.some((t) => t.kind === "frayed" && t.pair === pair)) st.worn[pair] = v;
+  }
   // Nothing woven in the Weft is reachable without the Gate.
   if (st.gateBeat === null) {
     for (const id of Object.keys(st.woven)) if (L.nodes[id].era === 2) delete st.woven[id];
     for (const id of Object.keys(st.trials)) if (L.nodes[id].era === 2) delete st.trials[id];
     st.untied = {};
     st.drifters = {};
+    st.worn = {};
   }
   st.at = typeof input.at === "string" && isWoven(L, st, input.at) ? input.at : "hub";
   return st;

@@ -77,7 +77,7 @@ test("undertow: turn one current next to you around, for good, once", () => {
   const flips = nodeActions(level, s).filter((x) => x.type === "flip").map((x) => x.edge);
   assert.deepEqual(flips, ["a>s"]);
   s = go(level, s, ".f:a>s");
-  assert.equal(s.charmUsed, true);
+  assert.equal(s.used.undertow === true, true);
   assert.deepEqual(neighbours(level, s, "s").sort(), ["W", "a"]);
   s = go(level, s, "a");
   assert.equal(neighbours(level, s, "a").includes("s"), false, "the turned current now runs a→s only from s");
@@ -107,7 +107,7 @@ test("vanguard: the first fight strikes the weakest side, later fights don't", (
   const van = go(level, createState(level, { charm: "vanguard" }), "a");
   assert.equal(fightPreview(van, level.nodes.f).dealt, 3, "strikes as if from the soft side");
   const after = go(level, van, "f");
-  assert.equal(after.charmUsed, true);
+  assert.equal(after.used.vanguard === true, true);
   assert.equal(fightPreview(after, level.nodes.g).dealt, 1, "the next fight is plain");
 });
 

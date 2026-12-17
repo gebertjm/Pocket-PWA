@@ -18,10 +18,11 @@ folder is the whole site.
   opens: a map woven out from a hub across four lanes and four crossroads,
   with 16 trials whose exits open different threads, charms to bring into
   trials, lasting roots, tides and shuttles that turn with each Beat. Past
-  its Gate lies era II, **the Weft**: Gatefield, the Ramparts and the Shoals,
-  where each step takes a Beat, the Fray makes wardens stronger the longer
-  you take, trials open from several approaches, Knots need Keys and Drifters
-  roam. See [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
+  its Gate lies era II, **the Weft**: Gatefield, four reaches, the ring road
+  and the Hollow, where each step takes a Beat, the Fray makes wardens
+  stronger the longer you take, trials open from several approaches, Knots
+  need Keys, Drifters roam, Snags trade Thread for time, frayed threads snap
+  and two charms come into each trial. See [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
   progress in both games).

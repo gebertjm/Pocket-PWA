@@ -113,6 +113,8 @@ test("a Weft trial is entered from an approach, after the walk round", async ({ 
   await expect(page.locator("#lattice-steps")).toHaveText(`Steps 0 · par ${WEFT_PARS.r2.high[""][0]}`);
   await play(page, WEFT_SOLUTIONS.r2.pars.high[""][0]);
   await expect(page.locator("#lattice-win")).toBeVisible();
+  // A trial with one warden names it.
+  await expect(page.locator("#lattice-win-list li").first()).toHaveText("Beat Bailey captain");
   await page.getByRole("button", { name: "Back to the Loom" }).click();
   await expect(page.locator("#loom-sub")).toContainText(`Beat ${st.beat + 2}`);
   expect((await saved(page)).trials.r2.done).toBe(true);
@@ -161,4 +163,108 @@ test("fight a Drifter standing next to you, and it drifts no more", async ({ pag
   await page.getByRole("button", { name: "Back to the Loom" }).click();
   await expect(page.locator('#loom-board [data-drifter="dBrine"]')).toHaveClass(/is-gone/);
   expect((await saved(page)).drifters).toEqual({ dBrine: true });
+});
+
+// Regression (0.8.0): Undertow could be brought into a trial, but the trial
+// screen had no button to turn a current with it.
+test("Undertow turns a current from the trial screen", async ({ page }) => {
+  const base = inTheReaches();
+  // A Beat later the tide lets you into Riptide.
+  let st = win({ ...base, beat: base.beat + 1 }, "s2");
+  st = weave(L, st, "sc", CTX);
+  st = { ...st, at: "s2" };
+  await setUp(page, st);
+  await page.goto("./#/loom/s2/undertow");
+  await expect(page.locator("#lattice-name")).toHaveText("Riptide · Undertow");
+  await play(page, "a A");
+  await page.locator("#lattice-sheet").getByRole("button", { name: /^Undertow: turn the current/ }).first().click();
+  await expect(page.locator("#lattice-stats")).toContainText("Undertow · used");
+});
+
+// ---------- The south (0.9.0) ----------
+
+// All of the Weft woven and won but the south roots (so Snags and mending
+// cost Thread), standing at `at`. `skip` leaves more nodes unwoven.
+function southOpen(at, { skip = [], ...extra } = {}) {
+  const st = atTheGate();
+  const woven = { ...st.woven };
+  const trials = { ...st.trials };
+  for (const n of Object.values(L.nodes)) {
+    if (n.era !== 2 || n.kind === "pattern" || ["fe", "ne", ...skip].includes(n.id)) continue;
+    if (n.kind === "trial") {
+      trials[n.id] = { done: true, relic: true, par: true, pure: true, best: 10, exits: Object.fromEntries((n.exits || []).map((x) => [x, true])) };
+    } else woven[n.id] = true;
+  }
+  return sanitizeLoom(L, { ...st, doctrine: "swift", woven, trials, at, ...extra });
+}
+
+test("a Snag is crossed only when you choose to pay for it", async ({ page }) => {
+  await setUp(page, southOpen("fa"));
+  await page.goto("./#/loom");
+  const before = Number.parseInt(await page.locator("#loom-stats .lstat--thread").textContent(), 10);
+  await loomNode(page, "fh").tap({ force: true });
+  await expect(sheet(page).getByRole("button", { name: /^Walk here · \d+ Beats?$/ })).toBeVisible();
+  await sheet(page).getByRole("button", { name: "Walk by the Snag · 1✦ · 0 Beats" }).click();
+  await expect(page.locator('#loom-board [data-id="fh"]')).toHaveClass(/is-here/);
+  await expect(page.locator("#loom-stats .lstat--thread")).toHaveText(`${before - 1}✦`);
+  await expect(page.locator("#loom-sub")).toContainText("Beat 40");
+  await expect(sheet(page)).toContainText("A Snag to");
+});
+
+test("a frayed thread snaps after two crossings and can be mended", async ({ page }) => {
+  await setUp(page, southOpen("nb", { worn: { "n2-nb": 2 } }));
+  await page.goto("./#/loom");
+  await expect(page.locator("#loom-board .lt--frayed.is-snapped")).toHaveCount(1);
+  await expect(sheet(page)).toContainText("is frayed: it has snapped");
+  const before = Number.parseInt(await page.locator("#loom-stats .lstat--thread").textContent(), 10);
+  await sheet(page).getByRole("button", { name: "Mend the thread to The snarl · 2✦" }).click();
+  await expect(page.locator("#loom-board .lt--frayed.is-snapped")).toHaveCount(0);
+  await expect(page.locator("#loom-stats .lstat--thread")).toHaveText(`${before - 2}✦`);
+  await expect(sheet(page)).toContainText("holds for 2 more crossings");
+  expect((await saved(page)).worn).toEqual({});
+});
+
+test("two charms come into a Weft trial", async ({ page }) => {
+  await setUp(page, southOpen("f1"));
+  await page.goto("./#/loom");
+  await loomNode(page, "f1").tap({ force: true });
+  await sheet(page).getByRole("checkbox", { name: "Second wind" }).click();
+  await sheet(page).getByRole("checkbox", { name: "Escapement" }).click();
+  await expect(sheet(page).getByRole("checkbox", { name: "Escapement" })).toHaveAttribute("aria-checked", "true");
+  // A third pick replaces the first.
+  await sheet(page).getByRole("checkbox", { name: "Linchpin" }).click();
+  await expect(sheet(page).getByRole("checkbox", { name: "Second wind" })).toHaveAttribute("aria-checked", "false");
+  await sheet(page).getByRole("checkbox", { name: "Second wind" }).click();
+  await sheet(page).getByRole("button", { name: /^Play again/ }).click();
+  await expect(page).toHaveURL(/#\/loom\/f1\/wind\+escapement$/);
+  await expect(page.locator("#lattice-name")).toHaveText("Slag stair · Second wind and Escapement");
+  await expect(page.locator("#lattice-stats")).toContainText("Escapement");
+  await page.locator("#lattice-sheet").getByRole("button", { name: /^Escapement: wait a step/ }).click();
+  await expect(page.locator("#lattice-stats")).toContainText("Escapement · used");
+});
+
+test("the Thrifty Hand brings one charm into a Weft trial", async ({ page }) => {
+  await setUp(page, { ...southOpen("f1"), doctrine: "thrifty" });
+  await page.goto("./#/loom");
+  await loomNode(page, "f1").tap({ force: true });
+  await expect(sheet(page).getByRole("radio", { name: "Escapement" })).toBeVisible();
+  await expect(sheet(page).getByRole("checkbox")).toHaveCount(0);
+});
+
+test("weaving a reach's fourth motif node completes its Motif", async ({ page }) => {
+  await setUp(page, southOpen("ra", { skip: ["rh"] }));
+  await page.goto("./#/loom");
+  await loomNode(page, "rh").tap({ force: true });
+  await expect(sheet(page)).toContainText("Ramparts motif: 3 / 4 woven. Weave all four: +1 Might in every Weft trial.");
+  await sheet(page).getByRole("button", { name: /^Weave/ }).first().click();
+  await expect(page.locator('#loom-board [data-id="ra"]')).toHaveClass(/is-motif/);
+  await expect(sheet(page)).toContainText("Ramparts motif: 4 / 4 woven. Complete:");
+});
+
+test("the Gate of the Pattern is shut until era III", async ({ page }) => {
+  await setUp(page, southOpen("hO"));
+  await page.goto("./#/loom");
+  await loomNode(page, "hP").tap({ force: true });
+  await expect(sheet(page)).toContainText("stays shut until era III");
+  await expect(sheet(page).getByRole("button", { name: "Shut until era III" })).toBeDisabled();
 });
