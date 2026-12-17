@@ -2179,3 +2179,141 @@ body.in-game {
 .lattice__stats.is-weft .lstat:last-child {
   margin-right: auto;
 }
+
+/* ---------- The Pattern (era III) ---------- */
+
+.loom {
+  --region-threshold: var(--l-glow);
+  --region-selvage: var(--k-relic);
+}
+
+/* In the Pattern the sheet is taller: the step pad lives there. */
+.loom.is-deep .lattice__sheet {
+  height: 252px;
+}
+
+.lm--threshold { --k: var(--region-threshold); }
+.lm--selvage { --k: var(--region-selvage); }
+.lsheet__icon.lm--threshold { fill: var(--region-threshold); }
+.lsheet__icon.lm--selvage { fill: var(--region-selvage); }
+
+/* The Dark: what you haven't seen isn't drawn. */
+.lm.is-dark,
+.lt.is-dark,
+.lt-arrow.is-dark,
+.lt-beads.is-dark,
+.drifter.is-dark,
+.drifter-next.is-dark {
+  display: none;
+}
+
+/* A float: a long thread over beads you can't stop on. */
+.lt--float {
+  fill: none;
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke: color-mix(in srgb, var(--k-relic) 40%, var(--l-edge));
+}
+
+.lt--float.is-lit {
+  stroke: var(--k-relic);
+}
+
+.lt-beads circle {
+  fill: var(--l-node);
+  stroke: var(--k-relic);
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.lm--passage .lm__ring {
+  stroke-width: 3;
+}
+
+.lm--anchor .lm__ring {
+  stroke-width: 5;
+}
+
+/* Your line: from its Anchor to the Needle. Laid lines run Anchor to
+   Anchor. */
+.lm-line,
+.lm-laid__line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.lm-line {
+  stroke: var(--l-glow);
+  stroke-width: 3;
+  stroke-dasharray: 9 6;
+}
+
+.lm-line.is-cut {
+  stroke: var(--k-warden);
+  stroke-dasharray: 3 7;
+}
+
+.lm-laid__line {
+  stroke: var(--k-relic);
+  stroke-width: 3;
+  opacity: 0.85;
+}
+
+#loom-map[aria-pressed="true"] {
+  background: var(--l-glow);
+  color: var(--l-node);
+}
+
+.lstat--spool { --k: var(--k-relic); }
+
+/* The step pad: neighbours by compass, Wait in the middle. */
+.lpad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.lpad > span:empty {
+  min-height: 44px;
+}
+
+.lpad .button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 6px;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  line-height: 1.15;
+  font-size: 14px;
+}
+
+.lpad__arrow {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.lpad__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lpad__note {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.lpad__note:empty {
+  display: none;
+}
+
+/* Six chips across a phone in the Pattern. */
+.loom.is-deep .lstat {
+  padding: 0 8px;
+}

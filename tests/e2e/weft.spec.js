@@ -261,14 +261,6 @@ test("weaving a reach's fourth motif node completes its Motif", async ({ page })
   await expect(sheet(page)).toContainText("Ramparts motif: 4 / 4 woven. Complete:");
 });
 
-test("the Gate of the Pattern is shut until era III", async ({ page }) => {
-  await setUp(page, southOpen("hO"));
-  await page.goto("./#/loom");
-  await loomNode(page, "hP").tap({ force: true });
-  await expect(sheet(page)).toContainText("stays shut until era III");
-  await expect(sheet(page).getByRole("button", { name: "Shut until era III" })).toBeDisabled();
-});
-
 test("walk back onto a cleared Weft trial, paying its Beats, without playing it", async ({ page }) => {
   const st = { ...inTheReaches(), at: "rh" };
   const r = walkRoute(L, st, "r1");

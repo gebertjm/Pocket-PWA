@@ -19,8 +19,14 @@
 //   vault     free to weave, and gives more Thread than a cache
 //   ordeal    (a trial with `ordeal`) no par; clearing it gives a Key and
 //             lowers the Fray by 1
-//   pattern   the Gate of the Pattern, the way to era III: shut for now
+//   pattern   the Gate of the Pattern, the way to era III; needs reach seals
 // A node with `motif` is one of its reach's four pattern nodes.
+//
+// Era III, the Pattern, adds (see PATTERN_FACE below):
+//   passage   nothing: free to weave, and woven by stepping on it
+//   anchor    where your Spool's line starts, and where it is tied off
+//   catch     a stop partway along a float
+//   beacon    weaving it lights the map 3 threads round it, for good
 //
 // Threads: "a-b" plain; "a>b" a tide, flowing a to b while the tide is out
 // and b to a while it is in; "a:exit-b" opens once trial a is cleared by that
@@ -29,6 +35,8 @@
 // Warden trial), open once you hold that lane's seal and the Gate is woven.
 // The south adds "a=b", a Snag (crossing costs Thread instead of a Beat), and
 // "a~b", a frayed thread (it snaps after FRAY_HOLDS crossings until mended).
+// The Pattern adds floats (LOOM.floats): one thread from stop to stop that
+// carries you past the beads between, some of them tidal.
 
 export const TIDE = 4; // the tide turns every 4 Beats
 export const ERA_ONE_SLOTS = 1; // charms you can bring into one trial
@@ -39,6 +47,15 @@ export const DOCTRINE_CHANGE = 4; // Thread to change your Doctrine later
 export const DRIFTER_THREAD = 3; // Thread for beating a Drifter
 export const FRAY_HOLDS = 2; // crossings a frayed thread holds for
 export const MEND_THREAD = 2; // Thread to mend a frayed thread
+// Era III, the Pattern.
+export const SPOOL = 12; // lengths of line you carry into the Pattern
+export const BOBBIN_SPOOL = 6; // more with the Bobbin root
+export const WARDEN_SPOOL = 2; // more for each Pattern Warden's first relic
+export const SPOOL_FRAY = 2; // fewer for each level of the Fray above 1
+export const SPOOL_MIN = SPOOL - SPOOL_FRAY * 3; // at Fray 4 with nothing to help
+export const SIGHT = 1; // threads you can see along in the Pattern
+export const BEACON_SIGHT = 3; // ...round a woven beacon
+export const PATTERN_SLOW = 2; // a Beat in the Pattern counts 1/2 toward the Fray
 
 export const CHARM_INFO = {
   ferryman: { name: "Ferryman", text: "Cross one current against its flow." },
@@ -60,6 +77,8 @@ export const ROOT_INFO = {
   stride: { name: "Stride", text: "In the Weft, a step with the tide costs no Beat." },
   tinker: { name: "Tinker", text: "Snags cost no Thread." },
   mender: { name: "Mender", text: "Mending is free, and Springs lower the Fray by 2." },
+  lamplighter: { name: "Lamplighter", text: "In the Pattern you see 2 threads round you, not 1." },
+  bobbin: { name: "Bobbin", text: `Your Spool holds ${BOBBIN_SPOOL} more lengths.` },
 };
 
 // Each reach's pattern: weave all four of its motif nodes and the bonus
@@ -69,6 +88,8 @@ export const MOTIFS = {
   shoals: { name: "Shoals motif", bonus: { hp: 2 }, text: "+2 max HP in every Weft trial." },
   foundry: { name: "Foundry motif", bonus: { shards: 2 }, text: "Start every Weft trial with 2 shards." },
   tangle: { name: "Tangle motif", bonus: { def: 1 }, text: "+1 Guard in every Weft trial." },
+  // The Pattern's motifs help you move, not fight.
+  selvage: { name: "Selvage motif", bonus: {}, spool: 2, text: "Your Spool holds 2 more lengths." },
 };
 
 // A rule for the whole of era II, chosen when you weave the Gate.
@@ -78,8 +99,11 @@ export const DOCTRINES = {
   thrifty: { name: "The Thrifty Hand", gain: "Caches and vaults in the Weft give 1 more Thread.", cost: "One charm slot in Weft trials, not two." },
 };
 
-export const COSTS = { lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0, pattern: 0 };
-// The Weft's nodes cost more.
+export const COSTS = {
+  lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0, pattern: 0,
+  passage: 0, anchor: 0, catch: 0, beacon: 2,
+};
+// The Weft's nodes cost more (and the Pattern's).
 export const WEFT_COSTS = { lore: 2, charm: 4, root: 4, waystone: 3 };
 export const CACHE_THREAD = 2;
 export const VAULT_THREAD = 4;
@@ -172,7 +196,8 @@ function build() {
   nodes.gate = { kind: "gate", at: polar(270, 7.6), name: "Gate of the Weft", seals: 2 };
   threads.push("xN-gate");
   const drifters = buildWeft(nodes, threads);
-  return { nodes, threads: threads.join(" "), drifters };
+  const floats = buildPattern(nodes, threads, drifters);
+  return { nodes, threads: threads.join(" "), drifters, floats };
 }
 
 // ---------- Era II, the Weft ----------
@@ -347,6 +372,173 @@ function buildWeft(nodes, threads) {
   threads.push(RING_THREADS, HOLLOW_THREADS);
   drifters.push(GLEANER);
   return drifters;
+}
+
+// ---------- Era III, the Pattern ----------
+
+// The Pattern's Face, drawn as a maze: a node every second character of every
+// second line (cell c, r is at column 2c of line 2r), the links between them
+// in the characters between. Node ids come from the cell (p<c>_<r>), so a
+// node keeps its id however the drawing around it changes.
+//   o passage   A anchor   E the anchor by the Gate   C catch   B beacon
+//   K cache     L lore     S spring    R root         W trial
+//   m a passage that is one of its region's motif nodes
+//   * a bead: a float passes over it (not a node)
+// Links: - | plain; = ! a float; > < v ^ a tidal float, flowing that way
+// while the tide is out and back while it is in.
+// 0.10.0 builds the Threshold (under the Gate) and the Selvage, the ring road
+// round the whole cloth; the regions inside it come later.
+export const PATTERN_FACE = `
+B=*=*=*=*=A-m-o           o-m-A=*=*=*=*=o
+!             |           |             !
+*             o-o o-E o-o-o             *
+!             | | |   |   |             !
+*             o K o-o-o   R             *
+!             |   | |     |             !
+*             A-o-o L A-o o             *
+!               |     | | |             !
+*             o-o-o-o-o B-o             *
+!                                       !
+*                                       *
+!                                       !
+C-K                                     *
+v                                       !
+*                                     R-C
+v                                       ^
+*                                       *
+v                                       ^
+*                                       *
+v                                       ^
+*                                       *
+v                                       ^
+A-L-m                                   *
+!                                       ^
+*                                       *
+!                                       ^
+*                                   m-K-A
+!                                       !
+*                                       *
+!                                       !
+*                                       *
+!                                       !
+C-S                                     *
+!                                       !
+*               o-o-A-o-o               *
+!               |   |   |               !
+*               o-o-W-o-o               *
+!               |   |   |               !
+*               o   o   o               *
+!               |   |   |               !
+o=*=*=*=*=A-o-o-o-o-o-o-o-o-o-C=*=*=*=*=B`;
+
+const FACE_KIND = {
+  o: "passage", m: "passage", A: "anchor", E: "anchor", C: "catch", B: "beacon",
+  K: "cache", L: "lore", S: "spring", R: "root", W: "trial",
+};
+// What the drawing can't say: names, lore, roots and the trial.
+const FACE_SPECIAL = {
+  "10_1": { name: "Anchor by the Gate" },
+  "10_3": {
+    name: "Threshold lore",
+    text: "Past the Gate there is no light but what you carry. The weavers came in on a line, and tied it off wherever they meant to come back.",
+  },
+  "13_2": { root: "lamplighter" },
+  "1_11": {
+    name: "Selvage lore",
+    text: "The selvage is the cloth's own edge, woven tight so the rest won't fray. Whatever unpicks it has been at work a long time.",
+  },
+  "19_7": { root: "bobbin" },
+  "10_18": {
+    name: "The Selvagewarden", seal: "selvage",
+    // Which neighbour each approach comes in from.
+    approaches: { north: ["p10_17"], west: ["p9_18"], east: ["p11_18"], south: ["p10_19"] },
+  },
+};
+// Each node's region, by where it is: the Threshold under the Gate, the
+// Selvage everywhere else (for now).
+const faceRegion = (c, r) => (c >= 7 && c <= 13 && r >= 1 && r <= 4 ? "threshold" : "selvage");
+const REGION_WORD = { threshold: "Threshold", selvage: "Selvage" };
+// Where cell c, r sits on the map: under the Hollow, centred on the Gate.
+const FACE_AT = (c, r) => [round(-13 + c * 1.3), round(16.4 + r * 1.3)];
+// The Unpicker walks the Selvage road under the Warden's yard, there and back.
+const UNPICKER_ROAD = [8, 9, 10, 11, 12, 11, 10, 9].map((c) => `p${c}_20`);
+
+// Parse a maze drawing into nodes, threads and floats.
+export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at, era = 3 }) {
+  const lines = text.replace(/^\n/, "").split("\n");
+  const cell = (x, y) => lines[y]?.[x] ?? " ";
+  const id = (c, r) => `${prefix}${c}_${r}`;
+  const nodes = {};
+  const threads = [];
+  const floats = [];
+  const isStop = (ch) => Boolean(kinds[ch]);
+  for (let y = 0; y < lines.length; y += 2) {
+    for (let x = 0; x < lines[y].length; x += 2) {
+      const ch = cell(x, y);
+      if (ch === " " || ch === "*") continue;
+      if (!kinds[ch]) throw new Error(`maze: unknown node "${ch}" at ${x / 2},${y / 2}`);
+      const c = x / 2;
+      const r = y / 2;
+      const where = region(c, r);
+      const kind = kinds[ch];
+      const n = { era, region: where, kind, at: at(c, r), name: `${REGION_WORD[where] ?? where} ${kind}` };
+      if (ch === "m") n.motif = where;
+      if (ch === "E") n.entry = true;
+      nodes[id(c, r)] = { ...n, ...special[`${c}_${r}`] };
+    }
+  }
+  const PLAIN = { "-": true, "|": true };
+  const FLOAT = { "=": 0, "!": 0, ">": [1, 0], "<": [-1, 0], v: [0, 1], "^": [0, -1] };
+  for (let y = 0; y < lines.length; y += 2) {
+    for (let x = 0; x < lines[y].length; x += 2) {
+      if (!isStop(cell(x, y))) continue;
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        const link = cell(x + dx, y + dy);
+        if (PLAIN[link]) {
+          if (!isStop(cell(x + 2 * dx, y + 2 * dy))) throw new Error(`maze: link at ${x},${y} leads nowhere`);
+          threads.push(`${id(x / 2, y / 2)}-${id((x + 2 * dx) / 2, (y + 2 * dy) / 2)}`);
+          continue;
+        }
+        if (!(link in FLOAT)) continue;
+        // Follow the float over its beads to the next stop.
+        const beads = [];
+        let flow = null;
+        let [cx, cy] = [x, y];
+        for (;;) {
+          const l = cell(cx + dx, cy + dy);
+          if (!(l in FLOAT)) throw new Error(`maze: float from ${x},${y} breaks off`);
+          if (FLOAT[l]) {
+            const f = FLOAT[l][0] + FLOAT[l][1] > 0 ? 1 : -1;
+            if (flow !== null && flow !== f) throw new Error(`maze: float from ${x},${y} flows both ways`);
+            flow = f;
+          }
+          cx += 2 * dx;
+          cy += 2 * dy;
+          if (cell(cx, cy) !== "*") break;
+          beads.push(at(cx / 2, cy / 2));
+        }
+        if (!isStop(cell(cx, cy))) throw new Error(`maze: float from ${x},${y} ends on nothing`);
+        const a = id(x / 2, y / 2);
+        const b = id(cx / 2, cy / 2);
+        // A tidal float flows a to b while the tide is out.
+        floats.push(flow === -1 ? { a: b, b: a, beads: beads.reverse(), flow: true } : { a, b, beads, flow: flow === 1 });
+      }
+    }
+  }
+  return { nodes, threads, floats };
+}
+
+function buildPattern(nodes, threads, drifters) {
+  const face = parseMaze(PATTERN_FACE, { kinds: FACE_KIND, special: FACE_SPECIAL, region: faceRegion, at: FACE_AT });
+  for (const [id, n] of Object.entries(face.nodes)) {
+    if (nodes[id]) throw new Error(`loom: node ${id} is placed twice`);
+    if (n.kind === "root") n.name = "Root";
+    nodes[id] = n;
+  }
+  const entry = Object.keys(face.nodes).find((id) => face.nodes[id].entry);
+  threads.push(`hP-${entry}`, ...face.threads);
+  drifters.push({ id: "dUnpicker", name: "Unpicker", route: UNPICKER_ROAD, phase: 0, cuts: true });
+  return face.floats;
 }
 
 export const LOOM = build();

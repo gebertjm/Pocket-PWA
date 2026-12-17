@@ -1,5 +1,6 @@
-// Weft trials (era II): one stage for each trial node in the Weft (same ids
-// as app/lattice/loom-map.js), and a skirmish for each Drifter. They use the
+// Weft trials (era II) and the Pattern's (era III): one stage for each trial
+// node past the Gate of the Weft (same ids as app/lattice/loom-map.js), and a
+// skirmish for each Drifter. They use the
 // Loom trial format (see trials.js), plus:
 //   approaches  how the thread you came in by changes the start (see sim.js);
 //               the keys match the trial node's approaches on the Loom
@@ -607,6 +608,41 @@ const DEFS = [
       { id: "p", name: "Counter", hp: 4, atk: 3, def: 1, loot: 3, route: "j R" },
     ],
   },
+  // ---------- Era III, the Pattern ----------
+  {
+    id: "p10_18",
+    name: "The Selvagewarden",
+    hint: "The cloth's own edge, sewn tight. Every lane into the yard starts you somewhere else.",
+    startStats: { hp: 11, atk: 3 },
+    thorns: 2,
+    eras: ["Hem", "Seam", "Selvage", "Warden"],
+    approaches: {
+      north: { name: "From the anchor", text: "The front of the yard, and the whole way to walk." },
+      west: { name: "From the west lane", text: "Start by the key, past the first thorns.", at: "j" },
+      east: { name: "From the east lane", text: "The Hem guard is already down.", down: ["g"] },
+      south: { name: "From the road", text: "Start by the far cache, with the relic at hand.", at: "m" },
+    },
+    nodes: {
+      s: { at: [0, 2], kind: "start" },
+      a: { at: [1, 1], kind: "cache", shards: 4 },
+      b: { at: [1, 3], kind: "foe", name: "Picker", hp: 4, atk: 4, def: 2, loot: 3, sides: { s: 2 } },
+      A: { at: [2, 0], kind: "atk", gain: [1, 1], cost: [2, 5] },
+      j: { at: [2, 2], kind: "empty" },
+      H: { at: [2, 4], kind: "hp", gain: [4, 6], cost: [1, 5] },
+      K: { at: [3, 1], kind: "key" },
+      g: { at: [3, 3], kind: "foe", name: "Hem guard", hp: 8, atk: 5, def: 2, loot: 4, sides: { R: 2, H: -2 } },
+      D: { at: [4, 0], kind: "def", gain: [2, 1], cost: [4, 5] },
+      R: { at: [4, 2], kind: "rest" },
+      m: { at: [4, 4], kind: "cache", shards: 5 },
+      L: { at: [5, 1], kind: "lock" },
+      n: { at: [5, 3], kind: "empty" },
+      r: { at: [6, 4], kind: "relic" },
+      y: { at: [6, 1], kind: "empty" },
+      z: { at: [6, 3], kind: "empty" },
+      W: { at: [7, 2], kind: "warden", name: "Selvagewarden", hp: 15, atk: 5, def: 2, sides: { y: 1, z: -2 } },
+    },
+    edges: "s-a s-b a^A a-j b-j b-H A-K j^K j-R H^g g-R K-D K-L R-L R-n g-n D^y L-y n-z m-n g-m m-r r^z y-W z-W",
+  },
 ];
 
 export const WEFT_TRIALS = DEFS.map((d) => (WEFT_PARS[d.id] ? { ...d, parTable: WEFT_PARS[d.id] } : d));
@@ -662,5 +698,22 @@ export const SKIRMISHES = [
       W: { at: [3, 1], kind: "warden", name: "Gleaner", hp: 8, atk: 3, def: 1, wax: 4 },
     },
     edges: "s-a s-j a^j a-A j-R A-W R-W",
+  },
+  {
+    id: "dUnpicker",
+    name: "Unpicker",
+    skirmish: true,
+    hint: "The Unpicker walks the Selvage road and cuts any line it crosses. Sharpen up before you face it.",
+    startStats: { hp: 11, atk: 2 },
+    eras: ["Snip", "Clash"],
+    nodes: {
+      s: { at: [0, 1], kind: "start" },
+      a: { at: [1, 0], kind: "cache", shards: 3 },
+      H: { at: [1, 2], kind: "hp", gain: [3, 2], cost: [2, 3] },
+      A: { at: [2, 0], kind: "atk", gain: [1, 1], cost: [2, 3] },
+      j: { at: [2, 2], kind: "empty" },
+      W: { at: [3, 1], kind: "warden", name: "Unpicker", hp: 7, atk: 3, def: 1 },
+    },
+    edges: "s-a s-H a-A H-j a^j A-W j-W",
   },
 ];

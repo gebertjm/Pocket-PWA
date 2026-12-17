@@ -14,8 +14,8 @@ const optsFor = (w, fray, charm, def) => ({
   approach: w === "_" ? null : w, fray, charm: charm ? charm.split("+") : null, hp: def.ordeal ? def.startStats.hp : null,
 });
 
-test("every Weft trial node on the Loom has a Weft trial, and only those", () => {
-  const ids = Object.entries(LOOM.nodes).filter(([, n]) => n.kind === "trial" && n.era === 2).map(([id]) => id).sort();
+test("every Weft and Pattern trial node on the Loom has a trial, and only those", () => {
+  const ids = Object.entries(LOOM.nodes).filter(([, n]) => n.kind === "trial" && n.era >= 2).map(([id]) => id).sort();
   assert.deepEqual(WEFT_TRIALS.map((t) => t.id).sort(), ids);
   for (const t of WEFT_TRIALS) {
     const node = LOOM.nodes[t.id];

@@ -51,7 +51,7 @@ test("the Weft: Gatefield, four reaches, the ring road and the Hollow", () => {
   assert.equal(L.threads.filter((t) => t.kind === "stair").length, 4);
   assert.equal(L.threads.filter((t) => t.kind === "snag").length, 2);
   assert.equal(L.threads.filter((t) => t.kind === "frayed").length, 3);
-  assert.equal(L.drifters.length, 3);
+  assert.equal(L.drifters.filter((d) => L.nodes[d.route[0]].era === 2).length, 3);
   for (const n of WEFT) assert.ok(L.at[n.id].length > 0, `${n.id} has no thread`);
   const spots = new Set(Object.values(L.nodes).map((n) => n.at.join(",")));
   assert.equal(spots.size, Object.keys(L.nodes).length, "no two nodes share a spot");
@@ -275,8 +275,7 @@ test("approaches: the thread you come in by picks the trial's start, and walking
 // Play the north of the Weft greedily from a finished era I: weave what can
 // be woven, clear trials, untie Knots with the Keys there are, fight Drifters
 // that stand in the way, and hold when stuck. Every node must be reachable.
-const OPEN = WEFT.filter((n) => n.kind !== "pattern");
-test("all of the Weft can be woven, but the Gate of the Pattern stays shut", () => {
+test("all of the Weft can be woven, and then the Gate of the Pattern opens", () => {
   let st = chooseDoctrine(L, throughGate(), "thrifty", ALL);
   for (let round = 0; round < 300; round++) {
     let moved = false;
@@ -310,7 +309,7 @@ test("all of the Weft can be woven, but the Gate of the Pattern stays shut", () 
         moved = true;
       }
     }
-    if (OPEN.every((n) => isWoven(L, st, n.id))) break;
+    if (WEFT.every((n) => isWoven(L, st, n.id))) break;
     // A frayed thread that has snapped: mend it from whichever end you can reach.
     for (const t of L.threads) {
       if (t.kind !== "frayed" || crossingsLeft(st, t) > 0) continue;
@@ -325,13 +324,12 @@ test("all of the Weft can be woven, but the Gate of the Pattern stays shut", () 
       st = hold(L, st, ALL);
     }
   }
-  const missing = OPEN.filter((n) => !isWoven(L, st, n.id)).map((n) => n.id);
+  const missing = WEFT.filter((n) => !isWoven(L, st, n.id)).map((n) => n.id);
   assert.deepEqual(missing, []);
   assert.deepEqual(seals(L, st, 2).sort(), ["foundry", "ramparts", "shoals", "tangle"]);
   assert.deepEqual(motifsWoven(L, st).sort(), ["foundry", "ramparts", "shoals", "tangle"]);
   assert.deepEqual(motifBonus(L, st), { atk: 1, hp: 2, shards: 2, def: 1 });
-  assert.equal(isWoven(L, st, "hP"), false);
-  assert.equal(weaveBlocker(L, st, "hP", ALL), "shut", "the Gate of the Pattern opens with era III");
+  assert.equal(isWoven(L, st, "hP"), true, "the Gate of the Pattern opens with three reach seals");
 });
 
 test("saved era II state is checked: Fray start, Doctrine, Knots and Drifters", () => {

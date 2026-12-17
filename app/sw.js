@@ -2,7 +2,7 @@
 
 // Bump VERSION on every release that changes any file in PRECACHE.
 // A changed sw.js is what tells installed copies an update exists.
-const VERSION = "0.9.1";
+const VERSION = "0.10.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only.

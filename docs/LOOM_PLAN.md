@@ -132,7 +132,7 @@ Clockwarden (Snags; charm Escapement, root Tinker) and **the Tangle** above
 the Wildwarden (frayed threads; charm Briarwalk, root Mender), the ring road
 down both sides of the map, and **the Hollow** between them, entered by the
 south reaches' X trials: two trials, The Long Count and the Gate of the
-Pattern (built, but shut until era III). The Gleaner walks the Hollow road.
+Pattern (the way to era III). The Gleaner walks the Hollow road.
 
 - **Beats.** Each step along a Weft thread takes a Beat; a Warden stair takes
   3. Era I stays free to walk.
@@ -211,3 +211,55 @@ Pattern (built, but shut until era III). The Gleaner walks the Hollow road.
    `tests/unit/weft-solutions.js`.
 3. `npm test` checks every replay, that the Fray matters, that approaches
    differ, and that the reach's charm helps.
+
+## Era III: the Pattern
+
+The Gate of the Pattern opens with 3 reach seals. The Pattern is a labyrinth:
+less about trials, more about finding your way. 0.10.0 builds its first two
+regions (73 nodes): **the Threshold**, a tight maze just past the Gate (the
+root Lamplighter, a Beacon, lore), and **the Selvage**, a ring of floats
+round the edge of the cloth (the root Bobbin, three caches, a Spring, two
+Beacons) with **the Selvagewarden** in its south yard and **the Unpicker**
+walking the road beneath it. Three more regions (the Heddles, the Floats and
+the Heart) and the Reverse below them are planned for 0.11.0 and 0.12.0.
+
+- **The Dark.** You see only what lies within 1 thread of what you've woven
+  there (2 with Lamplighter; a woven Beacon lights 3 round it, for good).
+- **Passages** are bare: stepping onto one weaves it, free.
+- **The Spool.** Your line runs from the last Anchor you left to where you
+  stand, and it can't pay out more lengths than your Spool holds: 12, +6
+  with Bobbin, +2 for each Pattern Warden's first relic, +2 for the Selvage
+  motif, and 2 fewer for each level of the Fray above 1. Stepping back onto
+  your line winds it in; stepping onto an Anchor is always allowed.
+- **Reel in** to your line's Anchor for no Beats. **Tie off** on another
+  Anchor to lay a line between them: it runs Anchor to Anchor in 1 Beat.
+  Cut a laid line from either end.
+- **Floats** carry you past their beads in one step; you can't stop on a
+  bead. A tidal float runs one way while the tide is out and the other while
+  it's in. Catches are stops partway along.
+- **No Recall** in the Pattern; walk back to its Gate (a waystone), reel in,
+  or run a laid line. **Waiting is free** anywhere there, so you can always
+  let a tide or a Drifter pass.
+- **Beats in the Pattern count half toward the Fray.**
+- **The Unpicker** cuts your line where it stands on it: you keep the part
+  from the cut to you, which reaches no Anchor until you step onto one. Beat
+  it in a skirmish to stop it for good.
+- **The step pad** moves one thread at a time (and the view follows you);
+  the map button shows all you've seen.
+
+### Pattern pars by Fray (0·1·2·3·4)
+
+| Trial | Par | With a charm (or a pair) |
+| --- | --- | --- |
+| The Selvagewarden (from the anchor) | 14·16·19·21·23 | Second wind 13·13·17·20·20, Vanguard 12·12·16·19·19, Briarwalk 13·13·15·20·20, Second wind + Vanguard 10·12·16·18·18, Second wind + Briarwalk 12·13·15·20·20, Vanguard + Briarwalk 10·12·15·18·18 |
+| The Selvagewarden (from the west lane) | 14·16·18·19·22 | Second wind 13·13·17·19·19, Vanguard 12·12·16·18·18, Briarwalk 13·13·15·19·19, Second wind + Vanguard 10·12·14·16·16, Second wind + Briarwalk 12·13·15·18·19, Vanguard + Briarwalk 10·12·14·16·16 |
+| The Selvagewarden (from the east lane) | 12·14·17·19·21 | Second wind 11·13·17·19·19, Briarwalk 11·13·17·19·19, Second wind + Vanguard 11·13·16·19·19, Vanguard + Briarwalk 11·13·16·19·19 |
+| The Selvagewarden (from the road) | 13·16·17·18·21 | Second wind 13·16·16·18·18, Vanguard 13·15·16·17·17, Briarwalk 13·16·16·18·18, Second wind + Vanguard 9·13·13·15·15, Second wind + Briarwalk 13·16·16·17·18, Vanguard + Briarwalk 9·13·13·15·15 |
+
+### Changing the Pattern's map
+
+1. Edit `PATTERN_FACE` in `app/lattice/loom-map.js` (the legend is beside
+   it) and `FACE_SPECIAL` for named nodes, roots and trials.
+2. `npm test` checks that no node is further from an Anchor than the
+   shortest Spool, that the only way in is the Gate, and that the whole
+   Pattern can be woven greedily at Fray 0 and Fray 4.

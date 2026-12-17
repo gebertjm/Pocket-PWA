@@ -8,7 +8,7 @@ import {
   gearTurn, patrolAt, parFor, CHARMS, thirdStar, charmKey,
 } from "./sim.js";
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
-import { CHARM_INFO, DRIFTER_THREAD } from "./loom-map.js";
+import { CHARM_INFO, DRIFTER_THREAD, WARDEN_SPOOL } from "./loom-map.js";
 import {
   recordTrial, trialBlocker, trialStars, ownedCharms, ownedRoots, trialTerms, approach, keysEarned,
   recordSkirmish, skirmishBlocker, charmSlots, motifBonus,
@@ -942,7 +942,8 @@ function showTrialWin() {
       lines.push([opened ? `New thread: to the ${current.exitTo[s.exit]}` : `Left toward the ${current.exitTo[s.exit]}`, true]);
     }
     const node = LOOM_MAP.nodes[def.id];
-    if (node.seal && !before.trials[def.id]?.done) lines.push([node.era === 2 ? "Earned the reach's seal" : "Earned the Warden's seal", true]);
+    if (node.seal && !before.trials[def.id]?.done) lines.push([node.era === 3 ? "Earned the region's seal" : node.era === 2 ? "Earned the reach's seal" : "Earned the Warden's seal", true]);
+    if (node.era === 3 && node.seal && s.relic && !before.trials[def.id]?.relic) lines.push([`Your Spool holds ${WARDEN_SPOOL} more lengths`, true]);
     const newKeys = keysEarned(LOOM_MAP, after) - keysEarned(LOOM_MAP, before);
     if (newKeys > 0) lines.push([newKeys > 1 ? `Earned ${newKeys} Keys` : "Earned a Key", true]);
     if (node.ordeal && !before.trials[def.id]?.done) lines.push(["The Fray eases by one", true]);
@@ -1028,7 +1029,7 @@ function trialOpts(def, level, charms) {
   const opts = { charms };
   if (def.skirmish) return opts;
   const st = loadLoom();
-  if (LOOM_MAP.nodes[def.id].era === 2) {
+  if (LOOM_MAP.nodes[def.id].era >= 2) {
     const bonus = motifBonus(LOOM_MAP, st);
     if (Object.keys(bonus).length) opts.bonus = bonus;
   }
@@ -1082,7 +1083,7 @@ function trialOpen(id, charms) {
   if (TRIAL_DEFS.get(id).skirmish) return !charms.length && !skirmishBlocker(LOOM_MAP, st, id);
   if (trialBlocker(LOOM_MAP, st, id, loomContext(progress))) return false;
   const node = LOOM_MAP.nodes[id];
-  if (node.era === 2 && st.at !== id && approach(LOOM_MAP, st, id, { from: [st.at] })?.beats !== 0) return false;
+  if (node.era >= 2 && st.at !== id && approach(LOOM_MAP, st, id, { from: [st.at] })?.beats !== 0) return false;
   const owned = ownedCharms(LOOM_MAP, st);
   return charms.length <= charmSlots(LOOM_MAP, st, node.era) && new Set(charms).size === charms.length
     && charms.every((c) => CHARMS.includes(c) && owned.includes(c));

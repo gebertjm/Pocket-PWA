@@ -5,13 +5,18 @@
 // Era II, the Weft, adds Beats to walking, so the sheet previews each route
 // (its Beats and the Fray you'd arrive at) and the map lights the path. Snags
 // are never crossed unless you pick the button that pays for them.
+//
+// Era III, the Pattern, is dark: only nodes within sight show. You move by
+// the step pad (one thread at a time) or by tapping a seen node; the view
+// follows the Needle, and the map button zooms out to all you've seen. Your
+// line is drawn from its Anchor to you, and laid lines Anchor to Anchor.
 import { CHAPTERS } from "./levels.js";
 import { TRIALS, SKIRMISHES } from "./trials.js";
 import { parseLevel, parFor, CHARMS } from "./sim.js";
 import { loadLattice } from "./save.js";
 import {
   LANES, REACHES, CHARM_INFO, ROOT_INFO, DOCTRINES, DOCTRINE_CHANGE, TIDE, CACHE_THREAD, VAULT_THREAD,
-  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS,
+  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS, BEACON_SIGHT, WARDEN_SPOOL,
 } from "./loom-map.js";
 import {
   isWoven, ownedCharms, ownedRoots, seals, thread, threadEarned, nodeCost, trialStars,
@@ -20,6 +25,8 @@ import {
   fray, frayRisesIn, keys, untie, untieBlocker, knotsAt, chooseDoctrine, doctrineBlocker, doctrineCost,
   drifterAt, drifterActive, skirmishBlocker, approach, walkRoute, goToTrial, gateWoven, pairKey, FRAY_MAX,
   charmSlots, motifNodes, motifsWoven, motifBonus, snagToll, crossingsLeft, mendCost, mend, mendBlocker,
+  inPattern, patternOpen, isSeen, seenSet, spoolLength, lineLength, isAnchor, laidAt, reelBlocker, reelIn,
+  tieBlocker, tieOff, cutLaid, stepBlocker, step, recallBlocker, approachFrom,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -27,7 +34,7 @@ import { unlockAudio, play, buzz } from "../game/audio.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const UNIT = 84; // pixels per map unit
-const R = { hub: 30, trial: 27, gate: 30, pattern: 30 };
+const R = { hub: 30, trial: 27, gate: 30, pattern: 30, passage: 13, anchor: 22 };
 const NODE_R = 21;
 const radius = (n) => R[n.kind] ?? NODE_R;
 // Zoomed out past this many map units across, region names show.
@@ -53,13 +60,15 @@ const REACH = Object.fromEntries(REACHES.map((r) => [r.key, r]));
 const CHAPTER_NAME = Object.fromEntries(CHAPTERS.map((c) => [c.id, c.name]));
 const REGION_NAME = {
   gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals", foundry: "The Foundry", tangle: "The Tangle",
-  hollow: "The Hollow", ring: "The ring road",
+  hollow: "The Hollow", ring: "The ring road", threshold: "The Threshold", selvage: "The Selvage",
 };
-// The ring road runs down both sides of the map, so it gets no panel.
-const PANELS = Object.keys(REGION_NAME).filter((k) => k !== "ring");
+// The ring road runs down both sides of the map, so it gets no panel; nor
+// does the Pattern, whose shape is hidden in the dark.
+const PANELS = Object.keys(REGION_NAME).filter((k) => !["ring", "threshold", "selvage"].includes(k));
 const REGION_SUB = { hollow: "The Long Count" };
 const ERA_ONE_TRIALS = TRIALS.filter((t) => L.nodes[t.id].era === 1);
 const WEFT_TRIAL_IDS = TRIALS.filter((t) => L.nodes[t.id].era === 2).map((t) => t.id);
+const PATTERN_IDS = Object.values(L.nodes).filter((n) => n.era === 3).map((n) => n.id);
 
 const ICONS = {
   hub: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
@@ -83,12 +92,18 @@ const ICONS = {
   key: "M14.5 3a6.5 6.5 0 1 1-5.6 9.8L3 18.7V21h3v-2h2v-2h2l1.4-1.4A6.5 6.5 0 0 1 14.5 3zm2 3a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z",
   fray: "M12 2c1 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.4-4.4 2.6-5.8.2 2 1.1 3.3 2.4 3.8C11 8 11 5 12 2zm0 12.5c-1.2 1-1.8 2-1.8 3a1.8 1.8 0 0 0 3.6 0c0-1-.6-2-1.8-3z",
   pattern: "M12 1.5 22.5 12 12 22.5 1.5 12zm0 4L5.5 12l6.5 6.5 6.5-6.5zm0 3.5 3 3-3 3-3-3z",
+  passage: "M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z",
+  anchor: "M12 2a3 3 0 0 1 1 5.8V10h4v2h-4v7.9a7 7 0 0 0 5.9-5.9H17l3-4 3 4h-2.1A9 9 0 0 1 3.1 14H1l3-4 3 4H5.1a7 7 0 0 0 5.9 5.9V12H7v-2h4V7.8A3 3 0 0 1 12 2zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  catch: "M14 2h2v12a6 6 0 0 1-12 0v-3l4 3H6a4 4 0 0 0 8 0z",
+  beacon: "M9 2h6l1 3H8zM7 6h10l-2 9H9zm2 10h6v2H9zm-1 3h8v3H8z",
+  spool: "M5 3h14v3h-2v12h2v3H5v-3h2V6H5zm4 3v12h6V6zm1 2h4v2h-4zm0 4h4v2h-4z",
   drifter: "M12 3a7 7 0 0 1 7 7v10l-2.3-1.7L14.3 20 12 18.3 9.7 20l-2.4-1.7L5 20V10a7 7 0 0 1 7-7zm-2.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
 };
 const KIND_NAME = {
   hub: "The Hub", lore: "Lore stone", cache: "Cache", charm: "Charm", root: "Root",
   waystone: "Waystone", shuttle: "Shuttle", gate: "Gate", trial: "Trial", spring: "Spring",
-  doctrine: "Doctrine", vault: "Vault", pattern: "Gate",
+  doctrine: "Doctrine", vault: "Vault", pattern: "Gate", passage: "Passage", anchor: "Anchor", catch: "Catch",
+  beacon: "Beacon",
 };
 
 let st = null; // the Loom state while the screen is open
@@ -112,6 +127,10 @@ const iconOf = (n) => (n.kind === "trial" && n.ordeal ? "ordeal" : n.kind === "t
 const chapterList = (ids) => ids.map((c) => `chapter ${c} · ${CHAPTER_NAME[c]}`).join(" and ");
 const beatsWord = (n) => (n === 1 ? "1 Beat" : `${n} Beats`);
 const drifterById = (id) => L.drifters.find((d) => d.id === id);
+const PATTERN_GATE = Object.values(L.nodes).find((n) => n.kind === "pattern")?.id;
+// Whether the Needle is in the Pattern, or on its Gate: the step pad and the
+// follow view are for there.
+const deepNow = () => inPattern(L, st.at) || st.at === PATTERN_GATE;
 
 function feedback(events) {
   const prefs = loadProgress();
@@ -139,7 +158,8 @@ function renderEntry() {
     const weft = gateWoven(L, s)
       ? ` The Weft: trials ${done(TRIALS.filter((t) => L.nodes[t.id].era === 2))} / ${WEFT_TRIAL_IDS.length} · reach seals ${seals(L, s, 2).length} / ${REACHES.length}.`
       : "";
-    p.textContent = `Weave a path out from the hub. Trials open new threads, charms and roots last, and every Beat turns the tides and shuttles. Trials ${done(ERA_ONE_TRIALS)} / ${ERA_ONE_TRIALS.length} · seals ${seals(L, s).length} / ${LANES.length}.${weft}`;
+    const deep = patternOpen(L, s) ? ` The Pattern: ${PATTERN_IDS.filter((id) => isWoven(L, s, id)).length} woven.` : "";
+    p.textContent = `Weave a path out from the hub. Trials open new threads, charms and roots last, and every Beat turns the tides and shuttles. Trials ${done(ERA_ONE_TRIALS)} / ${ERA_ONE_TRIALS.length} · seals ${seals(L, s).length} / ${LANES.length}.${weft}${deep}`;
     const a = document.createElement("a");
     a.className = "button";
     a.href = "#/loom";
@@ -155,9 +175,11 @@ function renderEntry() {
 
 // ---------- Board ----------
 
+// The Pattern is left off the board until its Gate is woven.
 function boardSize() {
-  const xs = Object.values(L.nodes).map((n) => n.at[0]);
-  const ys = Object.values(L.nodes).map((n) => n.at[1]);
+  const shown = Object.values(L.nodes).filter((n) => n.era !== 3 || patternOpen(L, st));
+  const xs = shown.map((n) => n.at[0]);
+  const ys = shown.map((n) => n.at[1]);
   const pad = 1.4;
   const x0 = Math.min(...xs) - pad;
   const y0 = Math.min(...ys) - pad - 0.6; // room for region names
@@ -212,13 +234,24 @@ function buildBoard() {
   ui.threadEls = L.threads.map((t) => {
     const pa = pos(L.nodes[t.a]);
     const pb = pos(L.nodes[t.b]);
-    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}` }, threadsG);
+    const deep = L.nodes[t.a].era === 3 || L.nodes[t.b].era === 3;
+    const line = t.kind === "float"
+      ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: "lt lt--float lt--weft" }, threadsG)
+      : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}` }, threadsG);
     let arrow = null;
     let knot = null;
     let mark = null;
     const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
     const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
-    if (t.kind === "tide") {
+    if (t.kind === "float") {
+      // The beads it carries you past: you can't stop on them.
+      mark = make("g", { class: "lt-beads" }, threadsG);
+      for (const b of t.beads) {
+        const q = pos({ at: b });
+        make("circle", { cx: q.x, cy: q.y, r: 6 }, mark);
+      }
+    }
+    if (t.kind === "tide" || t.flow) {
       arrow = make("g", { class: "lt-arrow" }, threadsG);
       for (const k of [0.42, 0.58]) {
         const x = pa.x + (pb.x - pa.x) * k;
@@ -247,8 +280,11 @@ function buildBoard() {
       make("rect", { x: -8 - 7 * FRAY_HOLDS, y: -9, width: 16 + 14 * (FRAY_HOLDS - 1), height: 18, rx: 9 }, mark);
       for (let k = 0; k < FRAY_HOLDS; k++) make("circle", { cx: -7 * (FRAY_HOLDS - 1) + 14 * k, cy: 0, r: 4.5, class: "lt-pip" }, mark);
     }
-    return { t, line, arrow, knot, mark };
+    return { t, line, arrow, knot, mark, deep };
   });
+  // Your line (Anchor to Needle) and the laid lines (Anchor to Anchor).
+  ui.laidG = make("g", { class: "lm-laid" }, svg);
+  ui.lineEl = make("polyline", { class: "lm-line", points: "" }, svg);
   const nodesG = make("g", { class: "lm-nodes" }, svg);
   ui.nodeEls = new Map();
   for (const n of Object.values(L.nodes)) {
@@ -263,7 +299,7 @@ function buildBoard() {
     if (n.motif) make("path", { d: "M0 -6 6 0 0 6 -6 0z", class: "lm__motif", transform: `translate(${r * 0.78} ${-r * 0.78})` }, g);
     const label = make("text", { y: r + 17, class: "lm__label", "text-anchor": "middle" }, g);
     const sub = make("text", { y: r + 33, class: "lm__sub", "text-anchor": "middle" }, g);
-    ui.nodeEls.set(n.id, { g, label, sub });
+    ui.nodeEls.set(n.id, { g, label, sub, deep: n.era === 3 });
   }
   // Drifters: a token on the node it stands on, and a ring on its next step.
   const driftG = make("g", { class: "lm-drifters" }, svg);
@@ -325,6 +361,38 @@ function fitView() {
   const vw = Math.min(ui.maxW, Math.max(6.5 * UNIT, rect.width * 1.3));
   ui.view = { x: 0, y: 0, w: vw, h: vw / aspect };
   centreOn(st.at);
+}
+
+// The map button: zoom out to all of the map (in the Pattern, all you've
+// seen of it), or back to following the Needle.
+function showMap(on) {
+  ui.mapped = on;
+  $("#loom-map").setAttribute("aria-pressed", String(on));
+  if (!on) {
+    fitView();
+    return;
+  }
+  const ids = deepNow() ? [PATTERN_GATE, ...seenSet(L, st)] : Object.keys(L.nodes).filter((id) => L.nodes[id].era !== 3);
+  const ps = ids.map((id) => pos(L.nodes[id]));
+  const pad = 1.1 * UNIT;
+  const x0 = Math.min(...ps.map((q) => q.x)) - pad;
+  const x1 = Math.max(...ps.map((q) => q.x)) + pad;
+  const y0 = Math.min(...ps.map((q) => q.y)) - pad;
+  const y1 = Math.max(...ps.map((q) => q.y)) + pad;
+  const rect = sizeBoard();
+  const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1;
+  let w = Math.max(x1 - x0, (y1 - y0) * aspect, 6.5 * UNIT);
+  w = Math.min(w, ui.maxW);
+  const h = w / aspect;
+  ui.view = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h };
+  clampView();
+  applyView();
+}
+
+// After a move: the view follows the Needle in the Pattern.
+function follow() {
+  if (ui.mapped) showMap(true);
+  else if (deepNow()) centreOn(st.at);
 }
 
 function centreOn(id) {
@@ -405,13 +473,16 @@ function onPointerUp(e) {
 
 function commit(next, { moved = null, text = null } = {}) {
   showHint("");
+  const wasCut = (st.line?.length || 0) > 1 && !st.cut && next.cut;
   st = saveLoom(next);
   if (moved) {
     placeNeedle(st.at);
     if (text) floatText(st.at, text);
+    follow();
   }
   ui.selected = st.at;
   render();
+  if (wasCut) showHint("The Unpicker cut your line: it no longer runs back to an Anchor. Reach an Anchor to start a new one.");
 }
 
 function doWeave(id, snags = false) {
@@ -426,8 +497,57 @@ function doWeave(id, snags = false) {
   const gain = n.kind === "cache" || n.kind === "vault" ? `+${threadEarned(L, next, ctx()) - threadEarned(L, st, ctx())}✦` : "Woven";
   const firstGate = n.kind === "gate" && !next.doctrine;
   feedback([n.kind === "cache" || n.kind === "vault" ? "gem" : "place"]);
-  commit(next, { moved: true, text: gain });
+  if (n.kind === "pattern") {
+    // The Pattern joins the board.
+    st = saveLoom(next);
+    ui.selected = st.at;
+    buildBoard();
+    render();
+  } else commit(next, { moved: true, text: gain });
   if (firstGate) showHint("The Weft lies beyond. Choose a Doctrine: a rule for the whole of era II.");
+  wovenHint(n);
+}
+
+// A word on what weaving a new kind of node did.
+function wovenHint(n) {
+  if (n.kind === "pattern") showHint(`Past the Gate the Pattern is dark. Step with the pad below; your line pays out from the last Anchor, and your Spool holds ${spoolLength(L, st)} lengths.`);
+  if (n.kind === "beacon") showHint(`The Beacon is lit: you see ${BEACON_SIGHT} threads round it, for good.`);
+  if (n.kind === "anchor" && Object.values(L.nodes).filter((x) => x.kind === "anchor" && isWoven(L, st, x.id)).length <= 2) {
+    showHint("An Anchor: your line starts again from here. Tie off on an Anchor to lay a line back to the last one.");
+  }
+}
+
+// One step along a thread from where you stand (the step pad).
+function doStep(to) {
+  const n = L.nodes[to];
+  const was = isWoven(L, st, to);
+  const earned = threadEarned(L, st, ctx());
+  let next;
+  try {
+    next = step(L, st, to, ctx());
+  } catch {
+    feedback(["denied"]);
+    return;
+  }
+  const gain = threadEarned(L, next, ctx()) - earned;
+  commit(next, { moved: true, text: gain > 0 ? `+${gain}✦` : null });
+  feedback([gain > 0 ? "gem" : was ? "land" : "place"]);
+  if (!was) wovenHint(n);
+}
+
+function doReel() {
+  commit(reelIn(L, st), { moved: true, text: "Reeled in" });
+  feedback(["land"]);
+}
+
+function doTie() {
+  commit(tieOff(L, st), { moved: true, text: "Tied off" });
+  feedback(["gem"]);
+}
+
+function doCutLaid(pair) {
+  commit(cutLaid(L, st, pair), { moved: true, text: "Cut" });
+  feedback(["place"]);
 }
 
 function doWalk(id, snags = false) {
@@ -458,7 +578,7 @@ function doTravel(id) {
 }
 
 function doRecall() {
-  if (!ui || st.at === "hub") return;
+  if (!ui || st.at === "hub" || recallBlocker(L, st)) return;
   commit(recall(st), { moved: true });
   centreOn("hub");
   feedback(["land"]);
@@ -562,8 +682,8 @@ function para(text, cls = "lsheet__text") {
 function describe(n) {
   switch (n.kind) {
     case "hub": return "Where every thread begins. Recall brings you back here from anywhere, free.";
-    case "lore": return isWoven(L, st, n.id) ? n.text : n.era === 2 ? "A story stone." : "A story stone, and the way into this lane's heart.";
-    case "cache": return `Free to weave, and worth ${CACHE_THREAD + (n.era === 2 && st.doctrine === "thrifty" ? 1 : 0)}✦ Thread.`;
+    case "lore": return isWoven(L, st, n.id) ? n.text : n.era >= 2 ? "A story stone." : "A story stone, and the way into this lane's heart.";
+    case "cache": return `Free to weave, and worth ${CACHE_THREAD + (n.era >= 2 && st.doctrine === "thrifty" ? 1 : 0)}✦ Thread.`;
     case "vault": return `Free to weave, and worth ${VAULT_THREAD + (st.doctrine === "thrifty" ? 1 : 0)}✦ Thread. Vaults sit behind Knots or Wardens.`;
     case "charm": {
       const info = CHARM_INFO[n.charm];
@@ -586,8 +706,16 @@ function describe(n) {
         : "Weaving a Spring lowers the Fray by 1, for good. The earlier, the more trials it eases.";
     case "pattern": {
       const have = seals(L, st, 2).length;
-      return `The way to era III, the Pattern. It needs ${n.seals} reach seals (you have ${have}), and it stays shut until era III comes.`;
+      if (!isWoven(L, st, n.id)) return `The way to era III, the Pattern. It needs ${n.seals} reach seals; you have ${have}.`;
+      return "The Gate of the Pattern, and its first Anchor. Past it the map is dark, there is no Recall, and Beats there count half toward the Fray. Hold here, or travel to any waystone.";
     }
+    case "passage": return "A passage. Stepping onto it weaves it, free. Each step from an Anchor pays out a length of your line.";
+    case "anchor": return "An Anchor. Your line starts again from here. Tie off on an Anchor to lay a line back to the one your line came from: a laid line runs Anchor to Anchor in 1 Beat.";
+    case "catch": return "A Catch: a stop partway along a float. A float carries you past its beads in one step.";
+    case "beacon":
+      return isWoven(L, st, n.id)
+        ? `A Beacon, lit: you see ${BEACON_SIGHT} threads round it.`
+        : `A Beacon. Weave it to light the map ${BEACON_SIGHT} threads round it, for good.`;
     case "doctrine": {
       const now = st.doctrine ? `Your Doctrine: ${DOCTRINES[st.doctrine].name}.` : "You have no Doctrine yet.";
       return `${now} Stand here to change it, for ${DOCTRINE_CHANGE}✦.`;
@@ -610,7 +738,7 @@ const WEAVE_WHY = {
   thread: "Not enough Thread. Win trial stars, weave caches, or earn stars in the tutorial stages (12 stars give 1✦).",
   drifter: "A Drifter is in the way, and you can't walk round it from here. Hold at a waystone to let it pass, or fight it.",
   knot: "Tied shut by a Knot. Untie it with a Key.",
-  shut: "Built, but shut: the Gate of the Pattern opens with era III.",
+  spool: "Your line won't reach: it can't pay out more than your Spool holds from the last Anchor. Reel in, or find an Anchor nearer.",
 };
 
 // A node's Motif: which reach, how many of its four are woven, the bonus.
@@ -687,7 +815,7 @@ function trialSheet(n, parts, row, after, c) {
   const def = TRIAL_DEFS.get(n.id);
   const level = TRIAL_LEVELS.get(n.id);
   const rec = st.trials[n.id];
-  const weft = n.era === 2;
+  const weft = n.era >= 2;
   const lane = n.lane ? LANE[n.lane] : null;
   const where = weft
     ? `${REGION_NAME[n.region]} · ${n.ordeal ? "Ordeal" : n.seal ? "Warden trial" : "trial"}`
@@ -719,7 +847,7 @@ function trialSheet(n, parts, row, after, c) {
     after.push(para(`Ways out: ${words.join("; ")}.`, "lsheet__edge"));
   } else if (n.seal) {
     const whose = weft ? `${REGION_NAME[n.seal]} seal` : `${LANE[n.seal].name} seal`;
-    const key = weft ? " Its first relic gives a Key." : "";
+    const key = n.era === 3 ? ` Its first relic gives a Key and ${WARDEN_SPOOL} more lengths on your Spool.` : weft ? " Its first relic gives a Key." : "";
     after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
   if (n.ordeal) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
@@ -735,10 +863,10 @@ function trialSheet(n, parts, row, after, c) {
     row.append(button("Weave a path to it first", () => {}, { disabled: true }));
     return;
   }
-  if (why === "knot" || why === "closed" || why === "drifter") {
+  if (why === "knot" || why === "closed" || why === "drifter" || why === "spool") {
     parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
     if (why === "knot") knotButtons(n.id, parts, row);
-    else row.append(button(why === "drifter" ? "A Drifter is in the way" : "No open thread now", () => {}, { disabled: true }));
+    else row.append(button(why === "drifter" ? "A Drifter is in the way" : why === "spool" ? "Your line won't reach" : "No open thread now", () => {}, { disabled: true }));
     return;
   }
   // Pick the charms to bring: one slot in era I, two in the Weft (one with
@@ -783,7 +911,7 @@ function trialSheet(n, parts, row, after, c) {
       const f = route ? fray(L, st, st.beat + route.beats) : fray(L, st);
       const cost = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
       row.append(button(`${verb}: ${a.name.toLowerCase()}${cost}`, () => enterTrial(n.id, key), { disabled: Boolean(blocked) }));
-      const sideWhy = blocked === "knot" ? " (behind a Knot)" : blocked === "closed" ? " (no way round to it now)" : blocked === "drifter" ? " (a Drifter is in the way)" : "";
+      const sideWhy = blocked === "knot" ? " (behind a Knot)" : blocked === "closed" ? " (no way round to it now)" : blocked === "drifter" ? " (a Drifter is in the way)" : blocked === "spool" ? " (your line won't reach)" : "";
       ways.push(para(`${a.name}: ${a.text} At Fray ${f}: ${parsAt(def, level, key, f, charmsFor(n))}.${sideWhy}`, "lsheet__edge"));
       const paid = snagRoute(n.id, key);
       if (paid) row.append(button(`${verb}: ${a.name.toLowerCase()} ${snagWords(paid)}`, () => enterTrial(n.id, key, true), { primary: false, disabled: Boolean(trialBlocker(L, st, n.id, c, key, { snags: true })) }));
@@ -856,25 +984,27 @@ function renderSheet() {
     trialSheet(n, parts, row, after, c);
     // A cleared trial is woven: you can walk back onto it without playing.
     if (woven && id !== st.at) walkButtons(id, n, parts, row, c, false);
+    if (id === st.at && deepNow()) patternHere(parts, row, after, c);
   } else {
-    parts.push(para(describe(n)));
+    // Standing in the Pattern, the step pad comes first and the words after.
+    const words = id === st.at && woven && deepNow() ? after : parts;
+    words.push(para(describe(n)));
     const motif = motifLine(n);
-    if (motif) parts.push(motif);
-    if (n.era === 2) threadNotes(id, after, row);
+    if (motif) words.push(motif);
+    if (n.era >= 2) threadNotes(id, after, row);
     if (!woven) {
       const why = weaveBlocker(L, st, id, c);
       const cost = nodeCost(L, st, n);
-      const paid = why === "shut" ? null : snagRoute(id);
+      const paid = snagRoute(id);
       const paidWhy = paid && weaveBlocker(L, st, id, c, { snags: true });
       if (why && WEAVE_WHY[why] && !(paid && !paidWhy)) parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
       if (why === "knot" && !paid) knotButtons(id, parts, row);
-      else if (why === "shut") row.append(button("Shut until era III", () => {}, { disabled: true }));
       else {
         const route = routeTo(id);
-        const beats = n.era === 2 && route ? ` · ${beatsWord(route.beats)}` : "";
+        const beats = n.era >= 2 && route ? ` · ${beatsWord(route.beats)}` : "";
         if (route || !paid) row.append(button(`${cost ? `Weave · ${cost}✦` : "Weave · free"}${beats}`, () => doWeave(id), { disabled: Boolean(why) }));
         if (paid) row.append(button(`Weave ${snagWords(paid)}${cost ? ` + ${cost}✦` : ""}`, () => doWeave(id, true), { disabled: Boolean(paidWhy), primary: !route }));
-        if (!why && route && gateWoven(L, st) && (n.era === 2 || route.beats > 1)) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
+        if (!why && route && gateWoven(L, st) && (n.era >= 2 || route.beats > 1)) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
       }
     } else if (id === st.at) {
       if (n.kind === "gate" && !st.doctrine) {
@@ -883,11 +1013,12 @@ function renderSheet() {
       }
       if (n.kind === "doctrine" && st.doctrine) doctrineButtons(row, parts, doctrineCost(st));
       const hb = holdBlocker(L, st, c);
-      if (hb !== "place") {
+      if (deepNow()) patternHere(parts, row, after, c);
+      else if (hb !== "place") {
         const hc = holdCost(L, st);
         row.append(button(`Hold · let a Beat pass${hc ? ` (${hc}✦)` : ""}`, doHold, { disabled: Boolean(hb), primary: false }));
       }
-      if (n.kind === "waystone") {
+      if (n.kind === "waystone" || n.kind === "pattern") {
         for (const w of waystones(L, st)) {
           if (w !== id) row.append(button(`Travel to ${nodeName(L.nodes[w]).replace(" waystone", "")}`, () => doTravel(w), { primary: false }));
         }
@@ -899,6 +1030,102 @@ function renderSheet() {
     }
   }
   el.sheet.replaceChildren(...parts, row, ...after);
+}
+
+// The step pad: a button for each seen neighbour, set out by compass, and
+// Wait in the middle. A step weaves a node not yet woven; a trial opens its
+// sheet.
+const PAD_ARROWS = ["↖", "↑", "↗", "←", "", "→", "↙", "↓", "↘"];
+// Pad cells for screen angles E, SE, S, SW, W, NW, N, NE.
+const PAD_CELLS = [5, 8, 7, 6, 3, 0, 1, 2];
+const PAD_DIR = ["north-west", "north", "north-east", "west", "", "east", "south-west", "south", "south-east"];
+const STEP_WHY = {
+  closed: "closed now", drifter: "Drifter", spool: "line won't reach", thread: "Thread", seals: "seals", knot: "Knot", snag: "Snag",
+};
+
+function stepPad(c) {
+  const pad = document.createElement("div");
+  pad.className = "lpad";
+  pad.setAttribute("role", "group");
+  pad.setAttribute("aria-label", "Step pad");
+  const here = pos(L.nodes[st.at]);
+  const cells = new Array(9).fill(null);
+  for (const t of L.at[st.at]) {
+    const to = t.a === st.at ? t.b : t.a;
+    if (!isSeen(L, st, to) || L.nodes[to].kind === "hub") continue;
+    // A float points the way it leaves: to its first bead.
+    const bead = t.kind === "float" && t.beads.length ? (t.a === st.at ? t.beads[0] : t.beads.at(-1)) : null;
+    const q = bead ? pos({ at: bead }) : pos(L.nodes[to]);
+    const k = Math.round(Math.atan2(q.y - here.y, q.x - here.x) / (Math.PI / 4));
+    for (const d of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const cell = PAD_CELLS[(((k + d) % 8) + 8) % 8];
+      if (!cells[cell]) {
+        cells[cell] = to;
+        break;
+      }
+    }
+  }
+  // A row with nothing in it (north or south) is left out.
+  const empty = (r) => r !== 1 && !cells[r * 3] && !cells[r * 3 + 1] && !cells[r * 3 + 2];
+  cells.forEach((to, i) => {
+    if (empty(Math.floor(i / 3))) return;
+    if (i === 4) {
+      const hb = holdBlocker(L, st, c);
+      const b = button("Wait", doHold, { primary: false, disabled: Boolean(hb) });
+      b.classList.add("lpad__wait");
+      b.setAttribute("aria-label", "Wait a Beat");
+      pad.append(b);
+      return;
+    }
+    if (!to) {
+      pad.append(document.createElement("span"));
+      return;
+    }
+    const n = L.nodes[to];
+    const woven = isWoven(L, st, to);
+    const why = stepBlocker(L, st, to, c);
+    const name = n.kind === "trial" || n.kind === "root" || n.kind === "pattern" || !KIND_NAME[n.kind] ? nodeName(n) : KIND_NAME[n.kind];
+    const cost = woven ? 0 : nodeCost(L, st, n);
+    const b = button("", () => (why === "trial" ? select(to) : doStep(to)), { primary: !why && !woven, disabled: Boolean(why) && why !== "trial" });
+    b.classList.add("lpad__step");
+    b.dataset.step = to;
+    const arrow = document.createElement("span");
+    arrow.className = "lpad__arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = PAD_ARROWS[i];
+    const label = document.createElement("span");
+    label.className = "lpad__name";
+    label.textContent = name;
+    const note = document.createElement("span");
+    note.className = "lpad__note";
+    note.textContent = why && why !== "trial" ? STEP_WHY[why] ?? "" : !woven && n.kind !== "trial" ? (cost ? `new · ${cost}✦` : "new") : "";
+    b.append(arrow, label, note);
+    b.setAttribute("aria-label", `${PAD_DIR[i]}: ${name}${note.textContent ? `, ${note.textContent}` : ""}`);
+    pad.append(b);
+  });
+  return pad;
+}
+
+// Standing in the Pattern: the step pad, your line, and what you can do
+// with it here.
+function patternHere(parts, row, after, c) {
+  parts.push(stepPad(c));
+  const notes = [];
+  const len = lineLength(st);
+  const cap = spoolLength(L, st);
+  const start = st.line?.[0];
+  if (st.cut) notes.push(para(`Your line is cut: it runs ${len} back but reaches no Anchor. Reach an Anchor to start a new one.`, "lsheet__edge"));
+  else if (len) notes.push(para(`Your line: ${len} of ${cap} lengths out from ${nodeName(L.nodes[start])}.`, "lsheet__edge"));
+  else if (isAnchor(L.nodes[st.at])) notes.push(para(`You stand on an Anchor: a new line starts here. Your Spool holds ${cap} lengths.`, "lsheet__edge"));
+  if (!reelBlocker(L, st)) row.append(button(`Reel in to ${nodeName(L.nodes[start])} · no Beats`, doReel, { primary: false }));
+  if (!tieBlocker(L, st)) row.append(button(`Tie off · lay a line to ${nodeName(L.nodes[start])}`, doTie));
+  for (const w of laidAt(L, st, st.at)) {
+    const other = nodeName(L.nodes[w.to]);
+    row.append(button(`Run the laid line to ${other} · 1 Beat`, () => doWalk(w.to), { primary: false, disabled: !walkable(L, st).has(w.to) }));
+    row.append(button(`Cut the laid line to ${other}`, () => doCutLaid(w.pair), { primary: false }));
+  }
+  if (recallBlocker(L, st)) notes.push(para("There's no Recall in the Pattern: walk back to its Gate, reel in, or run a laid line.", "lsheet__edge"));
+  after.unshift(...notes);
 }
 
 // "Walk here" (and "Walk by the Snag" where that's quicker) to woven node
@@ -936,11 +1163,14 @@ function render() {
   const out = tideOut(st.beat);
   const f = fray(L, st);
   const route = routeTo(ui.selected);
+  const seen = seenSet(L, st);
+  const dark = (id) => L.nodes[id].era === 3 && !seen.has(id);
   const onRoute = new Set();
   if (route) for (let i = 1; i < route.path.length; i++) onRoute.add(pairKey(route.path[i - 1], route.path[i]));
   for (const [id, { g, label, sub }] of ui.nodeEls) {
     const n = L.nodes[id];
     const woven = isWoven(L, st, id);
+    g.classList.toggle("is-dark", dark(id));
     const front = !woven && onFrontier(L, st, id);
     const ready = n.kind === "trial" ? !trialBlocker(L, st, id, c) && !woven : front && !weaveBlocker(L, st, id, c);
     g.classList.toggle("is-woven", woven);
@@ -949,17 +1179,20 @@ function render() {
     g.classList.toggle("is-here", id === st.at);
     g.classList.toggle("is-walk", woven && id !== st.at && paths.has(id));
     g.classList.toggle("is-selected", id === ui.selected && id !== st.at);
-    label.textContent = n.kind in KIND_NAME && !["trial", "hub", "gate", "charm", "root", "pattern"].includes(n.kind) ? KIND_NAME[n.kind].replace(" stone", "") : nodeName(n);
+    label.textContent = n.kind === "passage" ? ""
+      : n.kind in KIND_NAME && !["trial", "hub", "gate", "charm", "root", "pattern"].includes(n.kind) ? KIND_NAME[n.kind].replace(" stone", "") : nodeName(n);
     if (n.kind === "trial") {
       const s = trialStars(st.trials[id]);
       sub.textContent = st.trials[id]?.done ? "★".repeat(s) + "☆".repeat(3 - s) : n.era === 2 && f && !n.ordeal ? `+${f} might` : "";
     } else {
-      sub.textContent = n.kind === "pattern" ? "era III" : !woven && front ? (nodeCost(L, st, n) ? `${nodeCost(L, st, n)}✦` : "free") : "";
+      sub.textContent = n.kind === "pattern" ? "era III" : !woven && front && n.kind !== "passage" ? (nodeCost(L, st, n) ? `${nodeCost(L, st, n)}✦` : "free") : "";
     }
   }
   const motifs = new Set(motifsWoven(L, st));
   for (const [id, { g }] of ui.nodeEls) if (L.nodes[id].motif) g.classList.toggle("is-motif", motifs.has(L.nodes[id].motif));
-  for (const { t, line, arrow, knot, mark } of ui.threadEls) {
+  for (const { t, line, arrow, knot, mark, deep } of ui.threadEls) {
+    const hidden = deep && (dark(t.a) || dark(t.b));
+    for (const x of [line, arrow, knot, mark]) x?.classList.toggle("is-dark", hidden);
     const open = threadOpen(L, st, t);
     const lit = open && isWoven(L, st, t.a) && isWoven(L, st, t.b);
     line.classList.toggle("is-open", open);
@@ -982,6 +1215,8 @@ function render() {
     next.classList.toggle("is-gone", !active);
     const at = L.nodes[drifterAt(d, st.beat)];
     const to = L.nodes[drifterAt(d, st.beat + 1)];
+    g.classList.toggle("is-dark", dark(at.id));
+    next.classList.toggle("is-dark", dark(to.id));
     const p = pos(at);
     const q = pos(to);
     g.setAttribute("transform", `translate(${p.x + radius(at) * 0.9} ${p.y - radius(at) * 0.9})`);
@@ -990,6 +1225,11 @@ function render() {
     g.classList.toggle("is-near", active && !skirmishBlocker(L, st, d.id));
     g.classList.toggle("is-selected", ui.selected === `drifter:${d.id}`);
   }
+  // Your line, and the laid lines.
+  const pts = (ids) => ids.map((x) => pos(L.nodes[x])).map((q) => `${q.x},${q.y}`).join(" ");
+  ui.lineEl.setAttribute("points", (st.line?.length || 0) > 1 ? pts(st.line) : "");
+  ui.lineEl.classList.toggle("is-cut", Boolean(st.cut));
+  ui.laidG.replaceChildren(...Object.values(st.laid || {}).map((path) => make("polyline", { points: pts(path), class: "lm-laid__line" })));
   const sealsHave = seals(L, st).length;
   const charms = ownedCharms(L, st);
   const roots = [...ownedRoots(L, st)];
@@ -998,7 +1238,10 @@ function render() {
   const tide = `tide ${out ? "out" : "in"}, turns in ${tideIn(st.beat)}`;
   const rises = frayRisesIn(L, st);
   // The Fray's level is on its chip; the sub line says when it next rises.
-  el.sub.textContent = weft
+  const deepHere = deepNow();
+  el.sub.textContent = deepHere
+    ? `Beat ${st.beat} · tide ${out ? "out" : "in"} · ${seen.size} seen · ${rises ? `Fray rises in ${rises}` : f >= FRAY_MAX ? "Fray at most" : "Fray held"}`
+    : weft
     ? `Beat ${st.beat} · tide turns in ${tideIn(st.beat)} · ${rises ? `Fray rises in ${rises}` : f >= FRAY_MAX ? "Fray at most" : "Fray held"}`
     : `Beat ${st.beat} · ${tide}`;
   const items = [statItem("thread", `${thread(L, st, c)}✦`, `${thread(L, st, c)} Thread to spend, of ${threadEarned(L, st, c)} earned`)];
@@ -1011,8 +1254,13 @@ function render() {
   // In the Weft the seal chip counts the reaches' seals (era I's are done
   // by then), and the stars chip gives way to the Fray and Keys.
   const reach = seals(L, st, 2).length;
+  // In the Pattern the Spool chip takes the seal chip's place.
+  const cap = spoolLength(L, st);
+  const len = lineLength(st);
   items.push(
-    weft
+    deepHere
+      ? statItem("spool", `${len}/${cap}`, `Line: ${len} of ${cap} lengths paid out${st.cut ? ", cut" : ""}`, len >= cap ? " is-low" : "")
+      : weft
       ? statItem("seal", `${reach}/${REACHES.length}`, `${reach} of ${REACHES.length} reach seals, and ${sealsHave} of ${LANES.length} Warden seals`)
       : statItem("seal", `${sealsHave}/${LANES.length}`, `${sealsHave} of ${LANES.length} Warden seals`),
   );
@@ -1023,7 +1271,8 @@ function render() {
   );
   el.stats.replaceChildren(...items);
   el.stats.classList.toggle("is-weft", weft);
-  $("#loom-recall").disabled = st.at === "hub";
+  el.root.classList.toggle("is-deep", deepHere);
+  $("#loom-recall").disabled = st.at === "hub" || Boolean(recallBlocker(L, st));
   renderSheet();
 }
 
@@ -1038,7 +1287,8 @@ function showHint(text) {
 
 function open() {
   st = loadLoom();
-  ui = { selected: st.at };
+  ui = { selected: st.at, mapped: false };
+  $("#loom-map").setAttribute("aria-pressed", "false");
   el.root.hidden = false;
   document.body.classList.add("in-game");
   buildBoard();
@@ -1100,11 +1350,13 @@ if (el.root) {
   el.root.addEventListener("selectstart", (e) => e.preventDefault());
   $("#loom-back").addEventListener("click", () => location.replace("#/lattice"));
   $("#loom-recall").addEventListener("click", doRecall);
+  $("#loom-map").addEventListener("click", () => ui && showMap(!ui.mapped));
   const refit = () => {
     if (!ui || el.root.hidden) return;
     const r = el.stage.getBoundingClientRect();
     if (`${Math.round(r.width)}x${Math.round(r.height)}` === lastSize) return;
     fitView();
+    if (ui.mapped) showMap(true);
   };
   window.addEventListener("resize", refit);
   if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(el.stage);

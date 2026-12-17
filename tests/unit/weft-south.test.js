@@ -16,7 +16,7 @@ const ALL = { chapters: new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]), tu
 function southOpen(at, extra = {}) {
   const st = createLoom();
   for (const n of Object.values(L.nodes)) {
-    if (n.kind === "hub" || n.kind === "pattern" || ["fe", "ne"].includes(n.id)) continue;
+    if (n.kind === "hub" || n.kind === "pattern" || n.era === 3 || ["fe", "ne"].includes(n.id)) continue;
     if (n.kind === "trial") {
       st.trials[n.id] = { done: true, relic: true, par: true, pure: true, best: 5, exits: Object.fromEntries((n.exits || []).map((x) => [x, true])) };
     } else st.woven[n.id] = true;
@@ -92,11 +92,17 @@ test("the Hollow: entered by the south X trials, walked by the Gleaner", () => {
   assert.ok(approach(L, southOpen("hW"), "hO"));
 });
 
-test("the Gate of the Pattern is built but shut until era III", () => {
+test("the Gate of the Pattern opens with three reach seals", () => {
   const st = southOpen("hO");
   assert.equal(L.nodes.hP.seals, 3);
-  assert.equal(weaveBlocker(L, st, "hP", ALL), "shut");
-  assert.throws(() => weave(L, st, "hP", ALL), /shut/);
+  assert.equal(weaveBlocker(L, st, "hP", ALL), null, "all four reach seals");
+  const trials = { ...st.trials };
+  for (const id of ["rW", "sW"]) delete trials[id];
+  const two = { ...st, trials };
+  assert.equal(weaveBlocker(L, two, "hP", ALL), "seals");
+  assert.throws(() => weave(L, two, "hP", ALL), /seals/);
+  const open = weave(L, st, "hP", ALL);
+  assert.equal(open.at, "hP");
 });
 
 test("saved frayed threads are checked", () => {
