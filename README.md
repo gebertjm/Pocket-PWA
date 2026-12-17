@@ -27,7 +27,8 @@ folder is the whole site.
   thread at a time on a Spool's line that runs back to the last Anchor, where
   treadles raise and lower whole sets of threads, floats carry you past
   their eddies, and stitches go through to the Reverse, a second layer
-  under the first with hidden trials of its own. See
+  under the first with hidden trials of its own, and the Heart waits in the
+  middle, reached only from below, with the era's last Ordeal. See
   [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

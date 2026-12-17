@@ -50,14 +50,14 @@ function faceOnly(at, also = []) {
 }
 const UNDERWEAVE_MOTIF = REVERSE.filter((n) => n.motif === "underweave").map((n) => n.id);
 
-test("the Reverse: the Underweave (65 nodes) and the Knotwork (26), under the Face", () => {
-  assert.equal(REVERSE.length, 91);
+test("the Reverse: the Underweave (65 nodes) and the Knotwork (29, with the way up into the Heart), under the Face", () => {
+  assert.equal(REVERSE.length, 94);
   const count = (r) => REVERSE.filter((n) => n.region === r).length;
   assert.equal(count("underweave"), 65);
-  assert.equal(count("knotwork"), 26);
+  assert.equal(count("knotwork"), 29);
   const kinds = {};
   for (const n of REVERSE) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
-  assert.deepEqual(kinds, { passage: 66, anchor: 7, beacon: 2, cache: 4, lore: 3, spring: 1, trial: 3, stitch: 5 });
+  assert.deepEqual(kinds, { passage: 68, anchor: 7, beacon: 2, cache: 4, lore: 3, spring: 1, trial: 3, stitch: 6 });
   // Four Underweave motif nodes; none in the Knotwork.
   assert.equal(UNDERWEAVE_MOTIF.length, 4);
   assert.ok(MOTIFS.underweave.text);
@@ -69,15 +69,17 @@ test("the Reverse: the Underweave (65 nodes) and the Knotwork (26), under the Fa
   assert.deepEqual(REVERSE.filter((n) => n.hidden).map((n) => [n.id, n.charm, n.eases ?? 0]).sort(), [["r11_13", "picklock", 1], ["r17_11", "signet", 0]]);
   assert.equal(L.nodes.r11_13.region, "knotwork");
   for (const id of ["r11_13", "r17_11"]) assert.equal(Object.keys(L.nodes[id].approaches).length, 2);
-  // Three Knots in the Knotwork, two frayed threads in the Underweave.
+  // Three Knots in the Knotwork (and three Heart Knots), two frayed threads
+  // in the Underweave.
   const mine = (t) => L.nodes[t.a].layer === "reverse";
-  assert.deepEqual(L.threads.filter((t) => mine(t) && t.kind === "knot").map((t) => L.nodes[t.a].region), ["knotwork", "knotwork", "knotwork"]);
+  assert.deepEqual(L.threads.filter((t) => mine(t) && t.kind === "knot" && !t.heart).map((t) => L.nodes[t.a].region), ["knotwork", "knotwork", "knotwork"]);
+  assert.deepEqual(L.threads.filter((t) => mine(t) && t.heart).map((t) => L.nodes[t.a].region), ["knotwork", "knotwork", "knotwork"]);
   assert.equal(L.threads.filter((t) => mine(t) && t.kind === "frayed").length, 2);
 });
 
-test("five stitches join the layers, each a node on both at one spot; nothing else does", () => {
+test("six stitches join the layers, each a node on both at one spot; nothing else does", () => {
   const stitches = L.threads.filter((t) => t.kind === "stitch");
-  assert.equal(stitches.length, 5);
+  assert.equal(stitches.length, 6);
   for (const t of stitches) {
     const [a, b] = [L.nodes[t.a], L.nodes[t.b]];
     assert.deepEqual(a.at, b.at, t.pair);
@@ -87,8 +89,12 @@ test("five stitches join the layers, each a node on both at one spot; nothing el
   }
   const across = L.threads.filter((t) => L.nodes[t.a].era === 3 && L.nodes[t.b].era === 3 && L.nodes[t.a].layer !== L.nodes[t.b].layer);
   assert.deepEqual(across, stitches);
-  // A stitch on the Face is a spur: one thread on, one through.
-  for (const t of stitches) assert.equal(L.at[t.a.startsWith("p") ? t.a : t.b].length, 2);
+  // A stitch on the Face is a spur, one thread on and one through, but for
+  // the Heart's, on its spiral.
+  for (const t of stitches) {
+    const up = t.a.startsWith("p") ? t.a : t.b;
+    assert.equal(L.at[up].length, L.nodes[up].region === "heart" ? 3 : 2, up);
+  }
   assert.throws(() => parseLoom({ ...LOOM, threads: `${LOOM.threads} p10_1/p10_3` }), /stitch/);
 });
 
@@ -174,7 +180,8 @@ test("the four Pattern Wardens' Keys untie the Knotwork's three Knots", () => {
   for (const id of wardens) trials[id] = { done: true, relic: true, par: false, pure: false, best: 20, exits: {} };
   let s = { ...st, trials };
   assert.equal(keys(L, s), 4);
-  const knots = L.threads.filter((t) => t.kind === "knot" && L.nodes[t.a].region === "knotwork");
+  const knots = L.threads.filter((t) => t.kind === "knot" && !t.heart && L.nodes[t.a].region === "knotwork");
+  assert.equal(knots.length, 3);
   for (const t of knots) {
     const end = isWoven(L, s, t.a) ? t.a : t.b;
     s = untie(L, { ...s, at: end }, t.a, t.b);

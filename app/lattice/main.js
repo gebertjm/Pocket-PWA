@@ -10,8 +10,8 @@ import {
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
 import { CHARM_INFO, DRIFTER_THREAD, WARDEN_SPOOL } from "./loom-map.js";
 import {
-  recordTrial, trialBlocker, trialStars, ownedCharms, ownedRoots, trialTerms, approach, keysEarned,
-  recordSkirmish, skirmishBlocker, charmSlots, motifBonus,
+  recordTrial, trialBlocker, trialStars, ownedCharms, trialTerms, approach, keysEarned,
+  recordSkirmish, skirmishBlocker, charmSlots, motifBonus, patternRecords, ordealHp,
 } from "./loom.js";
 import { LOOM_MAP, loadLoom, saveLoom, loomContext, isLoomOpen } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -955,8 +955,13 @@ function showTrialWin() {
     const newKeys = keysEarned(LOOM_MAP, after) - keysEarned(LOOM_MAP, before);
     if (newKeys > 0) lines.push([newKeys > 1 ? `Earned ${newKeys} Keys` : "Earned a Key", true]);
     if (node.ordeal && !before.trials[def.id]?.done) lines.push(["The Fray eases by one", true]);
+    if (node.heart && !before.trials[def.id]?.done) lines.push(["The whole Pattern lights up, and the Heart is a waystone now", true]);
     lines.push([s.relic ? "Took the relic" : "Relic not taken", s.relic]);
     if (level.ordeal === "count") lines.push([`Won at Fray ${fray}${third ? "" : " (the third star needs Fray 1 or lower)"}`, third]);
+    else if (level.ordeal === "cloth") {
+      const r = patternRecords(LOOM_MAP, after);
+      lines.push([`${r.motifs} of ${r.of} Pattern motifs found${third ? "" : ` (the third star needs all ${r.of})`}`, third]);
+    }
     else if (level.ordeal) lines.push([charms.length ? `Won with ${names}` : "Won with no charm", third]);
     else {
       const terms = [charms.length ? `with ${names}` : "", fray ? `at Fray ${fray}` : ""].filter(Boolean).join(", ");
@@ -1044,7 +1049,11 @@ function trialOpts(def, level, charms) {
   const terms = trialTerms(LOOM_MAP, st, def.id);
   if (level.approaches) opts.approach = terms.approach ?? Object.keys(level.approaches)[0];
   if (terms.fray) opts.fray = terms.fray;
-  if (def.ordeal) opts.hp = def.startStats.hp + 2 * ownedRoots(LOOM_MAP, st).size;
+  if (def.ordeal) opts.hp = ordealHp(LOOM_MAP, st, def);
+  if (def.ordeal === "cloth") {
+    const r = patternRecords(LOOM_MAP, st);
+    opts.whole = r.motifs === r.of;
+  }
   return opts;
 }
 

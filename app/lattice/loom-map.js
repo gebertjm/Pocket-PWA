@@ -35,7 +35,8 @@
 //             stitch thread between them ("a/b") is crossed for no Beat
 // A trial with `hidden` shows as a passage until you stand next to it; one
 // with `charm` gives that charm once cleared, and one with `eases` lowers
-// the Fray by that much.
+// the Fray by that much. The Heart's trial (`heart`), once cleared, lights
+// the whole Pattern and becomes a waystone.
 //
 // Threads: "a-b" plain; "a>b" a tide, flowing a to b while the tide is out
 // and b to a while it is in; "a:exit-b" opens once trial a is cleared by that
@@ -45,9 +46,10 @@
 // The south adds "a=b", a Snag (crossing costs Thread instead of a Beat), and
 // "a~b", a frayed thread (it snaps after FRAY_HOLDS crossings until mended).
 // The Pattern adds floats (LOOM.floats): one thread from stop to stop that
-// carries you past the beads between, some of them tidal; and "a#2b", a
+// carries you past the beads between, some of them tidal; "a#2b", a
 // thread of treadle set 2, open while that set is raised in its region (or
-// while a laid line runs along it).
+// while a laid line runs along it); and "a%b", a Heart Knot: a Knot that a
+// Pattern Warden's seal unties, not a Key.
 
 export const TIDE = 4; // the tide turns every 4 Beats
 export const ERA_ONE_SLOTS = 1; // charms you can bring into one trial
@@ -67,6 +69,7 @@ export const SPOOL_MIN = SPOOL - SPOOL_FRAY * 3; // at Fray 4 with nothing to he
 export const SIGHT = 1; // threads you can see along in the Pattern
 export const BEACON_SIGHT = 3; // ...round a woven beacon
 export const PATTERN_SLOW = 2; // a Beat in the Pattern counts 1/2 toward the Fray
+export const SEARCHING_SPOOL = 4; // fewer lengths with the Searching Hand
 
 export const CHARM_INFO = {
   ferryman: { name: "Ferryman", text: "Cross one current against its flow." },
@@ -112,11 +115,16 @@ export const MOTIFS = {
   underweave: { name: "Underweave motif", bonus: {}, text: "Your sight reaches through stitches to the other layer." },
 };
 
-// A rule for the whole of era II, chosen when you weave the Gate.
+// A rule for the whole of eras II and III, chosen when you weave the Gate.
 export const DOCTRINES = {
   swift: { name: "The Swift Hand", gain: "Walking in the Weft costs a Beat only on every second step.", cost: "Holding costs 1 more Thread." },
   patient: { name: "The Patient Hand", gain: `The Fray rises every ${FRAY_PATIENT} Beats instead of ${FRAY_EVERY}.`, cost: "Snags cost 2 Thread." },
   thrifty: { name: "The Thrifty Hand", gain: "Caches and vaults in the Weft give 1 more Thread.", cost: "One charm slot in Weft trials, not two." },
+  // Opens with the Gate of the Pattern, and can be taken there too.
+  searching: {
+    name: "The Searching Hand", pattern: true,
+    gain: "In the Pattern you see 1 thread further.", cost: `Your Spool holds ${SEARCHING_SPOOL} fewer lengths.`,
+  },
 };
 
 export const COSTS = {
@@ -407,11 +415,13 @@ function buildWeft(nodes, threads) {
 //   * a bead: a float passes over it (not a node)
 // Links: - | plain; = ! a float; > < v ^ a tidal float, flowing that way
 // while the tide is out and back while it is in; 1 2 3 a thread of that
-// treadle set. On the Reverse also: ~ a frayed thread, x a Knot.
+// treadle set. On the Reverse also: ~ a frayed thread, x a Knot, + a Heart
+// Knot (untied with a Pattern Warden's seal).
 // 0.10.0 built the Threshold (under the Gate) and the Selvage, the ring road
 // round the whole cloth. 0.11.0 adds the Heddles (west, inside the Selvage:
-// three treadle sets) and the Floats (east: eddies and tidal floats). The
-// middle is left for the Heart.
+// three treadle sets) and the Floats (east: eddies and tidal floats). 1.0.0
+// adds the Heart in the middle: walled in on the Face, a spiral round The
+// Whole Cloth, reached only by the stitch up from the Knotwork.
 export const PATTERN_FACE = `
 B=*=*=*=*=A-m-o           o-m-A=*=*=*=*=o
 !             |           |             !
@@ -429,19 +439,19 @@ C-K   m-K-R                       X o   *
 v       2                         | |   !
 *       A-X                     o-A-o-R-C
 v       |                       | !     ^
-*       o-o-o               S-o-o *     *
-v       | 3 |                 |   !     ^
-*     o1o o-W                 W-o-e     *
-v     |   | |                 |   !     ^
-*   T-o   m o             o-o-o   *     *
-v     |   2 |             |   |   !     ^
-A-L-m-A-o-o o-T           o<*<e<*<C-K   *
-!     |   1 |             |       !     ^
-*     L   o-K             m-X     *     *
-!     |   |               !       !     ^
-*   T-o   m               *       o-m-K-A
-!     3   |               !       |     !
-*   m2o-o-A-X             *       A     *
+*       o-o-o       L       S-o-o *     *
+v       | 3 |       |         |   !     ^
+*     o1o o-W       o-X-A     W-o-e     *
+v     |   | |   |   |   |     |   !     ^
+*   T-o   m o   K   o   o o-o-o   *     *
+v     |   2 |   |   |   | |   |   !     ^
+A-L-m-A-o-o o-T o-o-W-o-o o<*<e<*<C-K   *
+!     |   1 |   |   |   | |       !     ^
+*     L   o-K   o   o   o m-X     *     *
+!     |   |     |   |   | !       !     ^
+*   T-o   m     A-o-o-o-o *       o-m-K-A
+!     3   |         |     !       |     !
+*   m2o-o-A-X       B     *       A     *
 !     | 1                 !       |     !
 *     B Q                 R>*>e>*>K     *
 !                             |         !
@@ -504,13 +514,24 @@ const FACE_SPECIAL = {
     name: "The Floatwarden", seal: "floats",
     approaches: { north: ["p15_8"], east: ["p16_9"], south: ["p15_10"] },
   },
+  // The Heart.
+  "10_8": {
+    name: "Heart lore",
+    text: "Every thread of the cloth passes through here once. The weavers finished it last, from the inside, and walked out along the spiral.",
+  },
+  "10_11": {
+    name: "The Whole Cloth", ordeal: "cloth", heart: true,
+    text: "An Ordeal: no par. You start with 8 HP, and 2 more for every root you own in the Pattern. Its third star is a win with all 16 of the Pattern's motifs found.",
+    approaches: { north: ["p10_10"], east: ["p11_11"], south: ["p10_12"], west: ["p9_11"] },
+  },
 };
 // The Pattern's Reverse, the cloth's underside: a second layer under the
 // Face, drawn the same way (from row 6). A stitch (X) is a node on both
 // layers at the same cell, joined by a stitch thread: a step through costs
 // no Beat. The Reverse has its own walls. 0.12.0 builds the Underweave
 // (under the Heddles and the Floats, and round under the Selvagewarden's
-// yard) and the Knotwork (under the Heart: three Knots).
+// yard) and the Knotwork (under the Heart: three Knots, and the three Heart
+// Knots on the stitch up into the Heart).
 export const PATTERN_REVERSE = `
                     S           L X
                     |           | |
@@ -518,10 +539,10 @@ export const PATTERN_REVERSE = `
       |   |         x         |   |
       o   o     A-o-o-o-o-o-o-o   o
       |   |     |       |     |   |
-      m-o-o-o-o~o       A     o-o-o
-      |         |       |     |   |
-    L-o         o       o     B   o
-      |         |       |     |   |
+      m-o-o-o-o~o   o+X A     o-o-o
+      |         |   +   |     |   |
+    L-o         o   o   o     B   o
+      |         |   +   |     |   |
       o         o   L   o     o   W
       |         |   |   x     |   |
       A         o-o-o o-o   X o-m-o
@@ -554,7 +575,7 @@ const REVERSE_SPECIAL = {
   },
   "10_11": {
     name: "Knotwork lore",
-    text: "Under the Heart the threads are knotted tight, and a Key undoes a Knot. One stitch was dropped in here, by the south Knot, and never found.",
+    text: "Under the Heart the threads are knotted tight. A Key undoes most of them, but the three above this stone answer only to a Warden's seal. One stitch was dropped in here, by the south Knot, and never found.",
   },
   "10_18": {
     name: "The Underwarden", seal: "underweave",
@@ -577,11 +598,12 @@ function reverseRegion(c, r) {
 const MOTH_RING = ["13_13", "14_13", "15_13", "15_14", "15_15", "14_15", "13_15", "13_14"].map((c) => `r${c}`);
 
 // Each node's region, by where it is: the Threshold under the Gate, the
-// Heddles to the west and the Floats to the east inside the Selvage ring,
-// the Selvage everywhere else.
+// Heart in the middle, the Heddles to the west and the Floats to the east
+// inside the Selvage ring, the Selvage everywhere else.
 const SELVAGE_INSIDE = new Set(["2_11", "19_7", "18_13", "19_13"]);
 function faceRegion(c, r) {
   if (c >= 7 && c <= 13 && r >= 1 && r <= 4) return "threshold";
+  if (c >= 8 && c <= 12 && r >= 5 && r <= 16) return "heart";
   if (r >= 5 && r <= 16 && !SELVAGE_INSIDE.has(`${c}_${r}`)) {
     if (c >= 2 && c <= 7) return "heddles";
     if (c >= 13 && c <= 19) return "floats";
@@ -590,6 +612,7 @@ function faceRegion(c, r) {
 }
 const REGION_WORD = {
   threshold: "Threshold", selvage: "Selvage", heddles: "Heddles", floats: "Floats", underweave: "Underweave", knotwork: "Knotwork",
+  heart: "Heart",
 };
 // Where cell c, r sits on the map: under the Hollow, centred on the Gate.
 const FACE_AT = (c, r) => [round(-13 + c * 1.3), round(16.4 + r * 1.3)];
@@ -622,7 +645,7 @@ export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at,
       nodes[id(c, y / 2)] = { ...n, ...special[`${c}_${r}`] };
     }
   }
-  const PLAIN = { "-": "-", "|": "-", "~": "~", x: "*" };
+  const PLAIN = { "-": "-", "|": "-", "~": "~", x: "*", "+": "%" };
   const SET = { 1: "1", 2: "2", 3: "3" };
   const FLOAT = { "=": 0, "!": 0, ">": [1, 0], "<": [-1, 0], v: [0, 1], "^": [0, -1] };
   for (let y = 0; y < lines.length; y += 2) {

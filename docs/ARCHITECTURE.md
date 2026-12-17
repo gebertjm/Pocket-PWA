@@ -413,6 +413,57 @@ Spool of an Anchor without its own Anchor on every corner).
 - **No save change.** The new state is all derived (layers, reveals,
   rewards), so `BACKUP_VERSION` stays 8.
 
+## Game: Lattice, the Loom era III, the Heart (1.0.0)
+
+1.0.0 finishes era III with **the Heart**: 21 nodes in the middle of the
+Face round **The Whole Cloth**, and a 3-node spur up to it from the
+Knotwork lore on the Reverse. The Pattern is 253 nodes (162 on the Face,
+91 on the Reverse). The proposal's "24 for the Heart" counted the spur
+with the Face; the totals match.
+
+- **Walled in.** On the Face no thread crosses into the Heart: its only way
+  in is the stitch at p11_9, from the Reverse. A unit test checks this.
+- **Heart Knots.** A new link character, `+` in maze drawings (`"a%b"` in
+  thread lists), makes a Knot with `heart: true`. `untieBlocker` asks for a
+  Pattern Warden's seal (`heartSeals`: Pattern seals held, less Heart Knots
+  untied), not a Key; `keys` now counts only the other Knots against what
+  you've earned. There are four Pattern Wardens for three Heart Knots, so
+  any three will do. This is why 0.12.0's Key accounting left one over.
+- **The Whole Cloth** is an Ordeal (`ordeal: "cloth"`): no par, four
+  approaches (from the four ways into the middle of the spiral), and every
+  region's mechanics on one board: a gear, a lock and key, a seal, a
+  crumble, a patrol. It starts at 8 HP and 2 more per **Pattern** root
+  (`ordealHp`). The other Ordeals count every root, which would start this
+  one past 30 HP. The solver proves a win at 8 HP from every approach at
+  every Fray. The third star is a win with all 16 Pattern motifs found:
+  `createState` takes `whole`, which the screen sets from
+  `patternRecords`, and `thirdStar` reads it.
+- **The end of the era.** Once The Whole Cloth is cleared (`heartDone`),
+  `seenSet` returns every Pattern node, and the trial node counts as a
+  waystone (`isStone`: `heart: true`), linked to the Gate of the Pattern
+  and the other waystones. Travel into the Pattern starts your line at the
+  node you land on (cut unless it's an Anchor), and you may only travel
+  from a woven node.
+- **Records.** `crossing`: Beats in the Pattern (`deep`) the first time you
+  stand in the Heart, set by `reachHeart`, which wraps every step and
+  weave. `seenAtEnd`: how many Pattern nodes you'd seen when you first won
+  The Whole Cloth, recorded by `recordTrial`. Motifs found are derived.
+  `patternRecords` gathers them; the Gate's and the Heart's sheets show
+  them.
+- **The Searching Hand**, a fourth Doctrine (`pattern: true`), opens once
+  the Gate of the Pattern is woven: 1 more thread of sight in the Pattern
+  (`sightOf`), and a Spool 4 shorter. The Fray's cuts still stop at
+  `SPOOL_MIN`, so at Fray 4 it costs nothing more. Doctrines can now be
+  changed at the Gate of the Pattern as well as the Doctrine node, so
+  you needn't walk back through the Weft for it. When you give it up, every
+  woven Pattern node goes into `searched`, which keeps the sight it gave
+  there, so your map doesn't shrink.
+- **Saves.** `searched`, `crossing` and `seenAtEnd` are new, so
+  `BACKUP_VERSION` is 9. `sanitizeLoom` keeps `searched` only for woven
+  Pattern nodes (and the Gate), `crossing` only if it's no more than `deep`
+  and a Heart node is woven, and `seenAtEnd` only if The Whole Cloth is won
+  and it fits the Pattern. Older saves start with none.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -430,7 +481,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 7, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 9, exportedAt, data: {
   preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
