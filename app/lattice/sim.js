@@ -23,6 +23,12 @@
 //   exits   a level may have several wardens, each with an `exit` name;
 //           beating any one wins, and the state records which
 //   charms  one ability you bring in, used once per run (see CHARMS)
+//
+// Weft trials (era II) add three more:
+//   fray        the Loom's Fray level: each one gives every warden +1 might
+//   approaches  the thread you came in by changes the start: another start
+//               node, locks already open, or foes already beaten
+//   parTable    a proven par for each approach, Fray level and charm
 
 export const KINDS = [
   "start", "atk", "def", "hp", "cache", "foe", "warden", "rest",
@@ -40,7 +46,10 @@ export const STAT_KINDS = ["atk", "def", "hp"];
 //   mason     the first crumbling bridge you cross holds
 //   linchpin  turn a gear you stand on by one notch, once
 //   wind      regain WIND HP anywhere (second wind), once
-export const CHARMS = ["ferryman", "mason", "linchpin", "wind"];
+//   undertow  turn one current next to you around, for the rest of the run
+//   vanguard  your first fight strikes the foe's weakest side
+export const CHARMS = ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard"];
+export const FRAY_MAX = 4;
 export const WIND = 4;
 export const RUNES = ["might", "guard", "vigor", "link"];
 // What a rune gives in a socket, and which neighbouring stat nodes add to it.
@@ -182,22 +191,55 @@ export function parseLevel(def) {
       if (!CHARMS.includes(c) || !Number.isInteger(n) || n < 1) throw new Error(`${def.id}: bad par for ${c}`);
     }
   }
-  return { ...def, nodes, adj, moves, back, edges, links, start, warden, exits, patrols, clock, thorns };
+  // Approaches: { key: { name, text, at, open: [lock ids], down: [foe ids] } }.
+  const approaches = def.approaches || null;
+  for (const [k, a] of Object.entries(approaches || {})) {
+    if (!/^[a-z]\w*$/.test(k)) throw new Error(`${def.id}: approach "${k}" must be a word`);
+    if (a.at && (!nodes[a.at] || ["foe", "warden", "lock", "seal", "gear"].includes(nodes[a.at].kind))) {
+      throw new Error(`${def.id}: approach ${k} starts on a bad node`);
+    }
+    for (const id of a.open || []) if (nodes[id]?.kind !== "lock") throw new Error(`${def.id}: approach ${k} opens ${id}, not a lock`);
+    for (const id of a.down || []) if (nodes[id]?.kind !== "foe") throw new Error(`${def.id}: approach ${k} downs ${id}, not a foe`);
+  }
+  return { ...def, nodes, adj, moves, back, edges, links, start, warden, exits, patrols, clock, thorns, approaches };
 }
 
-// The step count for the third star, with the charm you brought (if any).
-export function parFor(level, charm = null) {
+// The step count for the third star, with the charm you brought (if any),
+// the approach you came in by and the Fray level (Weft trials).
+export function parFor(level, charm = null, approach = null, fray = 0) {
+  if (level.parTable) {
+    const row = level.parTable[approach ?? "_"] ?? level.parTable[Object.keys(level.parTable)[0]];
+    const f = Math.max(0, Math.min(FRAY_MAX, fray));
+    return (charm && row[charm]?.[f]) || row[""][f];
+  }
   return (charm && level.pars?.[charm]) || level.par;
 }
 
-export function createState(level, { charm = null } = {}) {
+// The approach key a run uses: the one asked for, else the first (or none).
+export function approachKey(level, approach = null) {
+  if (!level.approaches) return null;
+  if (approach && level.approaches[approach]) return approach;
+  return Object.keys(level.approaches)[0];
+}
+
+// Options: charm, fray (0-4, Weft trials), approach (a key of the level's
+// approaches) and hp (a start HP set by the Loom, for an Ordeal).
+export function createState(level, { charm = null, fray = 0, approach = null, hp: startHp = null } = {}) {
   if (charm !== null && !CHARMS.includes(charm)) throw new Error(`unknown charm ${charm}`);
+  if (!Number.isInteger(fray) || fray < 0 || fray > FRAY_MAX) throw new Error(`bad fray ${fray}`);
+  if (approach !== null && !level.approaches?.[approach]) throw new Error(`unknown approach ${approach}`);
   const st = level.startStats || {};
-  const hp = st.hp ?? 10;
+  const hp = startHp ?? st.hp ?? 10;
   const runes = Object.fromEntries(RUNES.map((r) => [r, 0]));
   for (const r of st.runes || []) runes[r] += 1;
+  const key = approachKey(level, approach);
+  const way = key ? level.approaches[key] : {};
+  const at = way.at || level.start;
+  const marks = {};
+  for (const id of way.open || []) marks[id] = "open";
+  for (const id of way.down || []) marks[id] = "down";
   return {
-    at: level.start,
+    at,
     hp,
     maxHp: hp,
     atk: st.atk ?? 1,
@@ -211,10 +253,13 @@ export function createState(level, { charm = null } = {}) {
     exit: null, // the exit name of the warden you beat, in a level with several
     charm,
     charmUsed: false,
+    fray,
+    approach: key,
     // Per node: stat tier (1, 2), "down" (foe), "taken", "used" (rest),
-    // "open" (lock) or a rune name (socket).
-    marks: {},
-    visited: { [level.start]: true },
+    // "open" (lock) or a rune name (socket). Per edge token: "gone" (a fallen
+    // bridge) or "flip" (a current turned by the undertow charm).
+    marks,
+    visited: { [at]: true },
   };
 }
 
@@ -244,23 +289,30 @@ export function isEdgeOpen(level, s, e) {
 }
 
 const canFerry = (s) => s.charm === "ferryman" && !s.charmUsed;
+const isFlipped = (s, e) => e[2] === "one" && s.marks[e[3]] === "flip";
 
 // The edge you'd use to step from `from` to `to`, if it's open. With the
-// ferryman charm unused, that can be a current taken against its flow.
+// ferryman charm unused, that can be a current taken against its flow. A
+// current turned by the undertow charm flows the other way.
 export function edgeBetween(level, s, from, to) {
   for (const [dest, i] of level.moves[from]) {
     if (dest !== to) continue;
     const e = level.edges[i];
-    if (isEdgeOpen(level, s, e)) return e;
+    if (!isFlipped(s, e) && isEdgeOpen(level, s, e)) return e;
+  }
+  for (const [dest, i] of level.back[from]) {
+    if (dest === to && isFlipped(s, level.edges[i])) return level.edges[i];
   }
   if (canFerry(s)) {
     for (const [dest, i] of level.back[from]) if (dest === to) return level.edges[i];
+    for (const [dest, i] of level.moves[from]) if (dest === to && isFlipped(s, level.edges[i])) return level.edges[i];
   }
   return null;
 }
 
 // Whether stepping from `from` along edge `e` goes against its current.
-export const isAgainst = (e, from) => e[2] === "one" && e[1] === from;
+export const isAgainst = (e, from, s = null) =>
+  e[2] === "one" && (s && isFlipped(s, e) ? e[0] === from : e[1] === from);
 
 // Where patrol `p` stands after `steps` steps.
 export function patrolAt(p, steps) {
@@ -279,8 +331,9 @@ export function patrolsMeeting(level, s, to) {
 
 export function neighbours(level, s, id) {
   const out = [];
-  for (const [to] of level.moves[id]) if (edgeBetween(level, s, id, to)) out.push(to);
-  if (canFerry(s)) for (const [to] of level.back[id]) out.push(to);
+  for (const [to] of [...level.moves[id], ...level.back[id]]) {
+    if (!out.includes(to) && edgeBetween(level, s, id, to)) out.push(to);
+  }
   for (const [sock, other] of level.links) {
     if (s.marks[sock] !== "link") continue;
     if (sock === id) out.push(other);
@@ -293,9 +346,10 @@ export function isLinkOpen(s, sock) {
   return s.marks[sock] === "link";
 }
 
-// A foe's might now. Waxing foes gain 1 for every `wax` steps you've taken.
+// A foe's might now. Waxing foes gain 1 for every `wax` steps you've taken,
+// and in a Weft trial every warden gains 1 for each level of the Fray.
 export function foeMight(s, n) {
-  return (n.atk || 0) + (n.wax ? Math.floor(s.steps / n.wax) : 0);
+  return (n.atk || 0) + (n.wax ? Math.floor(s.steps / n.wax) : 0) + (n.kind === "warden" ? s.fray || 0 : 0);
 }
 
 // The stat a seal checks (for vigor, your max HP).
@@ -308,10 +362,18 @@ export function foeGuard(n, from) {
   return Math.max(0, (n.def || 0) + (n.sides?.[from] || 0));
 }
 
+// A foe's guard on its weakest side (what the vanguard charm strikes).
+export function weakestGuard(n) {
+  return Math.max(0, (n.def || 0) + Math.min(0, ...Object.values(n.sides || {})));
+}
+
+const vanguardReady = (s) => s.charm === "vanguard" && !s.charmUsed;
+
 // The fight against foe `n` from state `s`, striking from node `from`
 // (where you stand): you strike first each round.
 export function fightPreview(s, n, from = s.at) {
-  const dealt = Math.max(1, s.atk - foeGuard(n, from));
+  const guard = vanguardReady(s) ? weakestGuard(n) : foeGuard(n, from);
+  const dealt = Math.max(1, s.atk - guard);
   const rounds = Math.ceil(n.hp / dealt);
   const hit = Math.max(0, foeMight(s, n) - s.def);
   const taken = (rounds - 1) * hit;
@@ -334,8 +396,9 @@ export function arrival(level, s, to) {
   const n = level.nodes[to];
   const foes = [...patrolsMeeting(level, s, to)];
   if (isFoe(n) && s.marks[to] !== "down") foes.push(n);
-  for (const foe of foes) {
-    const f = fightPreview({ ...s, hp: out.hp }, foe, s.at);
+  for (const [k, foe] of foes.entries()) {
+    // Only the first fight of a run gets the vanguard's strike.
+    const f = fightPreview({ ...s, hp: out.hp, charmUsed: s.charmUsed || (k > 0 && s.charm === "vanguard") }, foe, s.at);
     out.fights.push({ foe, ...f });
     out.hp -= f.taken;
     if (!f.survives) return { ...out, ok: false, why: "fight" };
@@ -415,6 +478,12 @@ export function nodeActions(level, s) {
     }
   }
   if (s.charm === "linchpin" && !s.charmUsed && n.kind === "gear") out.push({ type: "turn", ok: true });
+  // Undertow: turn around any current that touches this node.
+  if (s.charm === "undertow" && !s.charmUsed) {
+    for (const e of level.edges) {
+      if (e[2] === "one" && (e[0] === n.id || e[1] === n.id)) out.push({ type: "flip", edge: e[3], ok: true });
+    }
+  }
   // Second wind works on any node.
   if (s.charm === "wind" && !s.charmUsed && s.hp < s.maxHp) {
     out.push({ type: "wind", gain: Math.min(WIND, s.maxHp - s.hp), ok: true });
@@ -434,7 +503,8 @@ export function apply(level, state, action) {
     const n = level.nodes[action.to];
     const e = edgeBetween(level, s, s.at, action.to);
     const met = arrival(level, state, action.to);
-    if (e && isAgainst(e, s.at)) s.charmUsed = true;
+    if (e && isAgainst(e, s.at, s)) s.charmUsed = true;
+    if (met.fights.length && vanguardReady(s)) s.charmUsed = true;
     if (e && e[2] === "crumble") {
       if (s.charm === "mason" && !s.charmUsed) s.charmUsed = true;
       else s.marks[e[3]] = "gone";
@@ -475,7 +545,7 @@ export function apply(level, state, action) {
   }
   const n = level.nodes[s.at];
   const found = nodeActions(level, s).find(
-    (a) => a.type === action.type && (action.type !== "place" || a.rune === action.rune),
+    (a) => a.type === action.type && (action.type !== "place" || a.rune === action.rune) && (action.type !== "flip" || a.edge === action.edge),
   );
   if (!found || !found.ok) throw new Error(`can't ${action.type} at ${s.at}`);
   if (action.type === "attune" || action.type === "upgrade") {
@@ -491,6 +561,9 @@ export function apply(level, state, action) {
   } else if (action.type === "wind") {
     s.hp += found.gain;
     s.charmUsed = true;
+  } else if (action.type === "flip") {
+    s.marks[action.edge] = "flip";
+    s.charmUsed = true;
   } else if (action.type === "place") {
     s.runes[action.rune] -= 1;
     s.marks[n.id] = action.rune;
@@ -501,7 +574,7 @@ export function apply(level, state, action) {
 
 // Replay scripts: space-separated tokens. A node id moves there; ".a"
 // attunes, ".u" upgrades, ".r" rests, ".w" takes a second wind, ".t" turns
-// a gear (linchpin) and
+// a gear (linchpin), ".f:a>b" turns the current a>b (undertow) and
 // ".<rune>" places that rune.
 export function parseScript(text) {
   return text
@@ -515,6 +588,7 @@ export function parseScript(text) {
       if (w === "r") return { type: "rest" };
       if (w === "w") return { type: "wind" };
       if (w === "t") return { type: "turn" };
+      if (w.startsWith("f:")) return { type: "flip", edge: w.slice(2) };
       if (RUNES.includes(w)) return { type: "place", rune: w };
       throw new Error(`bad token ${t}`);
     });
@@ -527,6 +601,7 @@ export function actionToken(a) {
   if (a.type === "rest") return ".r";
   if (a.type === "wind") return ".w";
   if (a.type === "turn") return ".t";
+  if (a.type === "flip") return `.f:${a.edge}`;
   return `.${a.rune}`;
 }
 
@@ -537,7 +612,9 @@ export function runScript(level, text, opts = {}) {
 }
 
 // Stars: finished, relic found, and steps within par (for the charm used).
+// An Ordeal has no par: its third star is a win with no charm.
 export function starsFor(level, s) {
   if (!s.won) return 0;
-  return 1 + (s.relic ? 1 : 0) + (s.steps <= parFor(level, s.charm) ? 1 : 0);
+  const third = level.ordeal ? !s.charm : s.steps <= parFor(level, s.charm, s.approach, s.fray);
+  return 1 + (s.relic ? 1 : 0) + (third ? 1 : 0);
 }

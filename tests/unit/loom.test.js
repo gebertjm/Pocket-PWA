@@ -13,9 +13,11 @@ const ALL = { chapters: new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]), tu
 const win = (st, id, exit = null, extra = {}) =>
   recordTrial(L, st, id, { relic: true, steps: 5, exit, par: true, pure: true, ...extra });
 
+const ERA_ONE = Object.values(L.nodes).filter((n) => n.era === 1);
+
 test("the era I map parses: a hub, 16 trials, a gate, and no stray nodes", () => {
   const kinds = {};
-  for (const n of Object.values(L.nodes)) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
+  for (const n of ERA_ONE) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
   assert.equal(kinds.hub, 1);
   assert.equal(kinds.trial, 16);
   assert.equal(kinds.gate, 1);
@@ -180,7 +182,7 @@ test("all of era I can be woven, whatever the tide and the shuttles", () => {
   const rich = { ...ALL, tutorialStars: 0 };
   for (let round = 0; round < 400; round++) {
     let moved = false;
-    for (const n of Object.values(L.nodes)) {
+    for (const n of ERA_ONE) {
       if (n.kind === "trial") {
         for (const x of n.exits || [null]) {
           if (st.trials[n.id]?.done && (x === null || st.trials[n.id].exits[x])) continue;
@@ -194,10 +196,10 @@ test("all of era I can be woven, whatever the tide and the shuttles", () => {
         moved = true;
       }
     }
-    if (Object.values(L.nodes).every((n) => isWoven(L, st, n.id))) break;
+    if (ERA_ONE.every((n) => isWoven(L, st, n.id))) break;
     if (!moved) st = win(recall(st), "t1", "on"); // replaying a trial passes a Beat
   }
-  const missing = Object.values(L.nodes).filter((n) => !isWoven(L, st, n.id)).map((n) => n.id);
+  const missing = ERA_ONE.filter((n) => !isWoven(L, st, n.id)).map((n) => n.id);
   assert.deepEqual(missing, []);
   assert.ok(thread(L, st, rich) >= 0, "three stars everywhere pay for every node");
 });

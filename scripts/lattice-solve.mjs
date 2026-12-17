@@ -24,8 +24,9 @@ const keyOf = (level, s) =>
 // Breadth-first by steps. Each layer is first closed under the free actions
 // on a node (attune, upgrade, rest, place), then expanded by one move.
 // `needExit`: only a win by that exit counts (levels with several wardens).
-export function solve(level, { needRelic = false, max = MAX, charm = null, needExit = null } = {}) {
-  const start = createState(level, { charm });
+// `fray`, `approach`, `hp`: a Weft trial's terms (see createState).
+export function solve(level, { needRelic = false, max = MAX, charm = null, needExit = null, fray = 0, approach = null, hp = null } = {}) {
+  const start = createState(level, { charm, fray, approach, hp });
   const seen = new Set([keyOf(level, start)]);
   const parent = new Map();
   let layer = [start];
@@ -52,7 +53,7 @@ export function solve(level, { needRelic = false, max = MAX, charm = null, needE
       if (s.won) continue;
       for (const a of nodeActions(level, s)) {
         if (!a.ok) continue;
-        const action = a.type === "place" ? { type: "place", rune: a.rune } : { type: a.type };
+        const action = a.type === "place" ? { type: "place", rune: a.rune } : a.type === "flip" ? { type: "flip", edge: a.edge } : { type: a.type };
         add(s, apply(level, s, action), actionToken(action), layer);
       }
     }

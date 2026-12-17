@@ -13,18 +13,34 @@
 //   shuttle   turns one notch every Beat; only its arms connect
 //   gate      the way to era II; needs Warden seals
 //
+// Era II, the Weft, adds:
+//   spring    weaving it lowers the Fray by 1
+//   doctrine  where you change your Doctrine (4 Thread)
+//   vault     free to weave, and gives more Thread than a cache
+//   ordeal    (a trial with `ordeal`) no par; clearing it gives a Key and
+//             lowers the Fray by 1
+//
 // Threads: "a-b" plain; "a>b" a tide, flowing a to b while the tide is out
 // and b to a while it is in; "a:exit-b" opens once trial a is cleared by that
-// exit. A shuttle's spokes are threads too.
+// exit. A shuttle's spokes are threads too. In the Weft: "a*b" is tied shut
+// by a Knot until a Key unties it, and "a^b" is a Warden stair (from an era I
+// Warden trial), open once you hold that lane's seal and the Gate is woven.
 
 export const TIDE = 4; // the tide turns every 4 Beats
 export const ERA_ONE_SLOTS = 1; // charms you can bring into one trial
+export const STAIR_BEATS = 3; // climbing a Warden stair
+export const FRAY_EVERY = 10; // Beats in the Weft for each level of the Fray
+export const FRAY_PATIENT = 14; // ...with the Patient Hand
+export const DOCTRINE_CHANGE = 4; // Thread to change your Doctrine later
+export const DRIFTER_THREAD = 3; // Thread for beating a Drifter
 
 export const CHARM_INFO = {
   ferryman: { name: "Ferryman", text: "Cross one current against its flow." },
   mason: { name: "Mason", text: "The first crumbling bridge you cross holds." },
   linchpin: { name: "Linchpin", text: "Once, turn a gear you stand on by one notch." },
   wind: { name: "Second wind", text: "Regain 4 HP anywhere, once." },
+  undertow: { name: "Undertow", text: "Once, turn a current next to you around for the rest of the trial." },
+  vanguard: { name: "Vanguard", text: "Your first fight strikes the foe's weakest side." },
 };
 
 export const ROOT_INFO = {
@@ -32,10 +48,22 @@ export const ROOT_INFO = {
   wayfarer: { name: "Wayfarer", text: "Hold anywhere, not only at a waystone." },
   thrift: { name: "Thrift", text: "Weaving costs 1 less Thread (never below 1)." },
   tithe: { name: "Tithe", text: "+2 Thread for each Warden seal." },
+  locksmith: { name: "Locksmith", text: "+1 Key." },
+  stride: { name: "Stride", text: "In the Weft, a step with the tide costs no Beat." },
 };
 
-export const COSTS = { lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0 };
+// A rule for the whole of era II, chosen when you weave the Gate.
+export const DOCTRINES = {
+  swift: { name: "The Swift Hand", gain: "Walking in the Weft costs a Beat only on every second step.", cost: "Holding costs 1 more Thread." },
+  patient: { name: "The Patient Hand", gain: `The Fray rises every ${FRAY_PATIENT} Beats instead of ${FRAY_EVERY}.`, cost: "Springs don't lower the Fray." },
+  thrifty: { name: "The Thrifty Hand", gain: "Caches and vaults in the Weft give 1 more Thread.", cost: "Charms and roots in the Weft cost 1 more Thread." },
+};
+
+export const COSTS = { lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0 };
+// The Weft's nodes cost more.
+export const WEFT_COSTS = { lore: 2, charm: 4, root: 4, waystone: 3 };
 export const CACHE_THREAD = 2;
+export const VAULT_THREAD = 4;
 
 // Tutorial chapters a lane's trials ask you to have won first.
 export const LANES = [
@@ -124,7 +152,103 @@ function build() {
   }
   nodes.gate = { kind: "gate", at: polar(270, 7.6), name: "Gate of the Weft", seals: 2 };
   threads.push("xN-gate");
-  return { nodes, threads: threads.join(" ") };
+  const drifters = buildWeft(nodes, threads);
+  return { nodes, threads: threads.join(" "), drifters };
+}
+
+// ---------- Era II, the Weft (the north half, 0.8.0) ----------
+
+// Gatefield lies past the Gate; a reach lies past each era I Warden.
+const GATEFIELD = {
+  gW: { kind: "waystone", at: [0, -9.2], name: "Gatefield waystone" },
+  gD: { kind: "doctrine", at: [-1.9, -10.3], name: "Doctrine" },
+  gS: { kind: "spring", at: [1.9, -10.3], name: "Gatefield spring" },
+  gO: {
+    kind: "trial", at: [0, -11.4], name: "The First Weave", ordeal: "roots",
+    text: "An Ordeal: no par. You start with 8 HP, and 2 more for every root you own.",
+  },
+  gV: { kind: "vault", at: [0, -12.9], name: "Gatefield vault" },
+};
+
+export const REACHES = [
+  {
+    key: "ramparts", p: "r", name: "Ramparts", lane: "bulwark", flip: false, charm: "vanguard", root: "locksmith",
+    teaches: "Knots and approaches",
+    lore: "The old weavers walled the edge of the Warp. Every gate in the wall was tied shut, and every knot was tied by hand.",
+    trials: { 1: "Sally port", X: "Barbican", 2: "The bailey", 3: "Sapper's breach", W: "The Wallwarden" },
+    // The threads into a trial that each approach covers.
+    approaches: { 2: { low: "b g", high: "f c" }, 3: { yard: "b", breach: "e" }, W: { vault: "d", gate: "g" } },
+  },
+  {
+    key: "shoals", p: "s", name: "Shoals", lane: "tides", flip: true, charm: "undertow", root: "stride",
+    teaches: "Drifters and deep tides",
+    lore: "Past the Tidewarden the water never settles. Things drift here that were never woven.",
+    trials: { 1: "Tidepool", X: "Breakwater", 2: "Riptide", 3: "The wreck", W: "The Shoalwarden" },
+    tides: "b>2 2>f f>h",
+    drifters: [
+      { id: "dWrack", name: "Wrack", route: "c d W g 2" },
+      { id: "dBrine", name: "Brine", route: "b 3 e g 2" },
+    ],
+  },
+];
+
+// One reach's layout, from the diagram: the Warden in the far corner, trial 1
+// where the stair lands, trial X where Gatefield's road comes in, trial 3
+// toward the next reach round the ring. Positions in diagram units.
+const REACH_AT = {
+  1: [196, 206], X: [204, 96], 2: [118, 150], 3: [52, 206], W: [46, 84],
+  a: [150, 214], b: [96, 196], c: [160, 112], d: [104, 88], e: [30, 150], f: [168, 168], g: [74, 128], h: [214, 150],
+};
+const REACH_NODES = { a: "cache", b: "waystone", c: "charm", d: "vault", e: "root", f: "spring", g: "lore", h: "cache" };
+const REACH_THREADS = "1:on-f 1:side-a X:on-h X:side-c a-b b-3 b-2 2-f f-h c-2 c*d d-W 2-g g-W g-e e*3";
+
+function buildWeft(nodes, threads) {
+  for (const [id, n] of Object.entries(GATEFIELD)) nodes[id] = { era: 2, region: "gatefield", ...n };
+  threads.push("gate-gW gW-gO gW-gD gW-gS gD-gO gS-gO gO*gV");
+  const drifters = [];
+  for (const r of REACHES) {
+    const { p } = r;
+    const id = (k) => `${p}${k}`;
+    const at = (k) => {
+      const [x, y] = REACH_AT[k];
+      const mx = round(-12.9 + x / 32);
+      return [r.flip ? -mx : mx, round(-13.6 + y / 32)];
+    };
+    const base = { era: 2, region: r.key };
+    for (const k of ["1", "X", "2", "3", "W"]) {
+      const n = { ...base, kind: "trial", at: at(k), name: r.trials[k] };
+      if (k === "1" || k === "X") n.exits = ["on", "side"];
+      if (k === "W") n.seal = r.key;
+      const ways = r.approaches?.[k];
+      if (ways) n.approaches = Object.fromEntries(Object.entries(ways).map(([w, list]) => [w, list.split(" ").map(id)]));
+      nodes[id(k)] = n;
+    }
+    const kinds = REACH_NODES;
+    for (const k of Object.keys(kinds)) {
+      const n = { ...base, kind: kinds[k], at: at(k), name: `${r.name} ${kinds[k]}` };
+      if (kinds[k] === "charm") n.charm = r.charm;
+      if (kinds[k] === "root") n.root = r.root;
+      if (kinds[k] === "lore") n.text = r.lore;
+      if (k === "h") n.name = `${r.name} cache by the road`;
+      nodes[id(k)] = n;
+    }
+    const tidal = new Set((r.tides || "").split(" ").filter(Boolean).map((t) => t.split(">").sort().join("-")));
+    for (const t of REACH_THREADS.split(" ")) {
+      const m = t.match(/^(\w)(:\w+)?([-*])(\w)$/);
+      const [, a, exit, sym, b] = m;
+      if (tidal.has([a, b].sort().join("-"))) continue;
+      threads.push(`${id(a)}${exit || ""}${sym}${id(b)}`);
+    }
+    for (const t of (r.tides || "").split(" ").filter(Boolean)) {
+      const [a, b] = t.split(">");
+      threads.push(`${id(a)}>${id(b)}`);
+    }
+    const lane = LANES.find((l) => l.key === r.lane);
+    threads.push(`${lane.p}W^${id(1)}`);
+    for (const d of r.drifters || []) drifters.push({ id: d.id, name: d.name, route: d.route.split(" ").map(id), phase: d.phase || 0 });
+  }
+  threads.push("gD-rX gS-sX");
+  return drifters;
 }
 
 export const LOOM = build();

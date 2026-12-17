@@ -48,7 +48,7 @@ test("a lone warden without an exit still wins, with no exit name", () => {
 test("unknown charms are refused", () => {
   const level = board({ W: W("x") }, "s-W");
   assert.throws(() => createState(level, { charm: "luck" }), /charm/);
-  assert.deepEqual(CHARMS, ["ferryman", "mason", "linchpin", "wind"]);
+  assert.deepEqual(CHARMS, ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard"]);
 });
 
 test("ferryman: one step against a current, then the current holds again", () => {
