@@ -24,6 +24,10 @@ dependencies only for testing.
 - Rerun an intermittent failure to confirm it, then fix the test or the race.
   Never skip or weaken a test to get green.
 - Claude may merge its own routine PRs once CI passes on the current head.
+  The owner's standing approval (2026-12-17): for Claude's own PRs in this
+  repository, merge without asking once `npm run check` and CI pass on the
+  current head, then deploy `main` and check the live version. This never
+  covers anyone else's PR or code taken from one.
   Ask the owner first for anything that touches production settings, secrets,
   billing, external services, or that could lose data on their devices.
 
