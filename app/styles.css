@@ -1876,3 +1876,222 @@ body.in-game {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- The Loom, era II: the Weft ---------- */
+
+.loom {
+  --region-gatefield: var(--l-glow);
+  --region-ramparts: var(--lane-bulwark);
+  --region-shoals: var(--lane-tides);
+}
+
+.lm--gatefield { --k: var(--region-gatefield); }
+.lm--ramparts { --k: var(--region-ramparts); }
+.lm--shoals { --k: var(--region-shoals); }
+.lsheet__icon.lm--gatefield { fill: var(--region-gatefield); }
+.lsheet__icon.lm--ramparts { fill: var(--region-ramparts); }
+.lsheet__icon.lm--shoals { fill: var(--region-shoals); }
+.lsheet__icon--drifter { fill: var(--k-foe); }
+
+/* An Ordeal: a double ring. */
+.lm--ordeal .lm__ring {
+  stroke-width: 7;
+  stroke-dasharray: 3 4;
+}
+
+.lm--ordeal.is-woven .lm__ring {
+  stroke: var(--l-node);
+  stroke-dasharray: none;
+}
+
+/* Each region sits on a soft panel; its name grows when zoomed out. */
+.lm-panel {
+  stroke-width: 2;
+  stroke-dasharray: 3 8;
+  opacity: 0.55;
+}
+
+.lm-panel--gatefield { fill: color-mix(in srgb, var(--region-gatefield) 7%, transparent); stroke: var(--region-gatefield); }
+.lm-panel--ramparts { fill: color-mix(in srgb, var(--region-ramparts) 7%, transparent); stroke: var(--region-ramparts); }
+.lm-panel--shoals { fill: color-mix(in srgb, var(--region-shoals) 7%, transparent); stroke: var(--region-shoals); }
+
+.lm-region,
+.lm-region-sub {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  paint-order: stroke;
+  stroke: var(--l-halo);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.lm-region-sub {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0;
+}
+
+.lm-region--gatefield { fill: var(--region-gatefield); }
+.lm-region--ramparts { fill: var(--region-ramparts); }
+.lm-region--shoals { fill: var(--region-shoals); }
+
+.is-far .lm-region {
+  font-size: 34px;
+}
+
+.is-far .lm-region-sub {
+  font-size: 24px;
+  opacity: 0.85;
+}
+
+.is-far .lm__sub {
+  opacity: 0;
+}
+
+/* Weft threads are a little thinner: each step costs a Beat. */
+.lt--weft {
+  stroke-width: 4;
+}
+
+.lt--stair {
+  stroke-width: 7;
+  stroke-dasharray: 1 9;
+}
+
+.lt--stair.is-open {
+  stroke-dasharray: 12 6;
+}
+
+.lt-stair-label {
+  fill: var(--l-ink);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.7;
+  paint-order: stroke;
+  stroke: var(--l-halo);
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.lt--knot:not(.is-open) {
+  stroke-dasharray: 2 7;
+  opacity: 0.8;
+}
+
+.lt-knot {
+  pointer-events: none;
+}
+
+.lt-knot circle {
+  fill: var(--l-node);
+  stroke: var(--k-key);
+  stroke-width: 3;
+}
+
+.lt-knot path {
+  stroke: var(--k-key);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.lt-knot.is-untied {
+  opacity: 0;
+}
+
+/* The route the Needle would take to the node you picked. */
+.lt.is-route {
+  stroke: var(--l-glow);
+  stroke-width: 7;
+  stroke-dasharray: 10 6;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lt.is-route {
+    animation: loom-route 0.9s linear infinite;
+  }
+}
+
+@keyframes loom-route {
+  to { stroke-dashoffset: -16; }
+}
+
+/* Drifters: a token on the node, and a dashed ring where it steps next. */
+.drifter {
+  cursor: pointer;
+}
+
+.drifter__hit {
+  fill: transparent;
+}
+
+.drifter__body {
+  fill: var(--k-foe);
+  stroke: var(--l-node);
+  stroke-width: 2.5;
+}
+
+.drifter__icon {
+  fill: var(--l-node);
+}
+
+.drifter__label {
+  fill: var(--k-foe);
+  font-size: 12px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: var(--l-halo);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.drifter.is-near .drifter__body {
+  stroke: var(--l-glow);
+  stroke-width: 4;
+}
+
+.drifter.is-selected .drifter__body {
+  stroke: var(--l-ink);
+  stroke-width: 4;
+}
+
+.drifter-next {
+  fill: none;
+  stroke: var(--k-foe);
+  stroke-width: 3;
+  stroke-dasharray: 4 6;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.drifter.is-gone,
+.drifter-next.is-gone {
+  display: none;
+}
+
+.lstat--fray { --k: var(--k-foe); }
+
+/* In the Weft the Loom's stats stay on one line, and scroll if they must. */
+.lattice__stats.is-weft {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lattice__stats.is-weft .lstat {
+  flex: none;
+  padding: 0 9px;
+}
+
+.lattice__stats.is-weft .lstat:first-child {
+  margin-left: auto;
+}
+
+.lattice__stats.is-weft .lstat:last-child {
+  margin-right: auto;
+}

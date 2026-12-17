@@ -1,15 +1,18 @@
 // Lattice: level list, the board (SVG), node sheet, undo and results. Loom
-// trials (#/loom/<id>[/<charm>]) play on the same board.
+// trials and Drifter skirmishes (#/loom/<id>[/<charm>]) play on the same board.
 import { LEVELS, CHAPTERS } from "./levels.js";
-import { TRIALS } from "./trials.js";
+import { TRIALS, SKIRMISHES } from "./trials.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
   tierCost, STAT_KINDS, foeMight, sealValue, arrival, isEdgeOpen, edgeBetween,
   gearTurn, patrolAt, parFor, CHARMS,
 } from "./sim.js";
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
-import { CHARM_INFO } from "./loom-map.js";
-import { recordTrial, trialBlocker, trialStars, ownedCharms } from "./loom.js";
+import { CHARM_INFO, DRIFTER_THREAD } from "./loom-map.js";
+import {
+  recordTrial, trialBlocker, trialStars, ownedCharms, ownedRoots, trialTerms, approach, keysEarned,
+  recordSkirmish, skirmishBlocker,
+} from "./loom.js";
 import { LOOM_MAP, loadLoom, saveLoom, loomContext, isLoomOpen } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
@@ -27,7 +30,8 @@ const NODE_R = 30;
 
 const $ = (sel) => document.querySelector(sel);
 const parsed = new Map(LEVELS.map((l) => [l.id, parseLevel(l)]));
-const parsedTrials = new Map(TRIALS.map((t) => [t.id, parseLevel(t)]));
+const TRIAL_DEFS = new Map([...TRIALS, ...SKIRMISHES].map((t) => [t.id, t]));
+const parsedTrials = new Map([...TRIAL_DEFS].map(([id, t]) => [id, parseLevel(t)]));
 
 const el = {
   root: $("#lattice"),
@@ -631,7 +635,7 @@ function undo() {
 
 function restartLevel() {
   if (!current) return;
-  current.history = [createState(current.level, { charm: current.charm })];
+  current.history = [createState(current.level, current.opts)];
   current.selected = state().at;
   el.win.hidden = true;
   cancelAnimationFrame(tween);
@@ -896,7 +900,9 @@ function render() {
     next.setAttribute("cy", to.y - NODE_R * 0.8);
     next.classList.toggle("is-down", down || patrolAt(p, s.steps + 1) === patrolAt(p, s.steps));
   }
-  el.steps.textContent = `Steps ${s.steps} · par ${parFor(level, current.charm)}`;
+  const { approach: way, fray } = current.opts;
+  const noPar = level.ordeal || level.skirmish;
+  el.steps.textContent = `Steps ${s.steps} · ${noPar ? "no par" : `par ${parFor(level, current.charm, way, fray)}`}${fray ? ` · Fray ${fray}` : ""}`;
   renderStats(s);
   renderSheet(s);
   el.root.querySelector("#lattice-undo").disabled = current.history.length < 2;
@@ -905,21 +911,38 @@ function render() {
 function showTrialWin() {
   const s = state();
   const { def, level, charm } = current;
-  const par = parFor(level, charm);
+  const { approach: way, fray } = current.opts;
   const before = loadLoom();
-  const opened = s.exit && !before.trials[def.id]?.exits?.[s.exit];
-  const after = saveLoom(recordTrial(LOOM_MAP, before, def.id, {
-    relic: s.relic, steps: s.steps, exit: s.exit, par: s.steps <= par, pure: !charm && s.steps <= def.par,
-  }));
-  const stars = trialStars(after.trials[def.id]);
-  el.winStars.replaceChildren(starIcons(stars, `${stars} of 3 stars for this trial`));
-  const lines = [[`Beat ${level.nodes[level.exits.find((x) => x.exit === s.exit)?.id ?? level.warden.id]?.name ?? "the Warden"}`, true]];
-  if (s.exit && current.exitTo[s.exit]) {
-    lines.push([opened ? `New thread: to the ${current.exitTo[s.exit]}` : `Left toward the ${current.exitTo[s.exit]}`, true]);
+  const lines = [];
+  if (level.skirmish) {
+    saveLoom(recordSkirmish(LOOM_MAP, before, def.id));
+    el.winStars.replaceChildren();
+    lines.push([`Beat ${def.name}`, true], [`It drifts no more · +${DRIFTER_THREAD}✦ Thread`, true]);
+  } else {
+    // An Ordeal has no par: its third star is a win with no charm.
+    const par = level.ordeal ? null : parFor(level, charm, way, fray);
+    const third = level.ordeal ? !charm : s.steps <= par;
+    const pure = level.ordeal ? !charm : !charm && s.steps <= parFor(level, null, way, fray);
+    const opened = s.exit && !before.trials[def.id]?.exits?.[s.exit];
+    const after = saveLoom(recordTrial(LOOM_MAP, before, def.id, { relic: s.relic, steps: s.steps, exit: s.exit, par: third, pure }));
+    const stars = trialStars(after.trials[def.id]);
+    el.winStars.replaceChildren(starIcons(stars, `${stars} of 3 stars for this trial`));
+    lines.push([`Beat ${level.nodes[level.exits.find((x) => x.exit === s.exit)?.id ?? level.warden.id]?.name ?? "the Warden"}`, true]);
+    if (s.exit && current.exitTo[s.exit]) {
+      lines.push([opened ? `New thread: to the ${current.exitTo[s.exit]}` : `Left toward the ${current.exitTo[s.exit]}`, true]);
+    }
+    const node = LOOM_MAP.nodes[def.id];
+    if (node.seal && !before.trials[def.id]?.done) lines.push([node.era === 2 ? "Earned the reach's seal" : "Earned the Warden's seal", true]);
+    const newKeys = keysEarned(LOOM_MAP, after) - keysEarned(LOOM_MAP, before);
+    if (newKeys > 0) lines.push([newKeys > 1 ? `Earned ${newKeys} Keys` : "Earned a Key", true]);
+    if (node.ordeal && !before.trials[def.id]?.done) lines.push(["The Fray eases by one", true]);
+    lines.push([s.relic ? "Took the relic" : "Relic not taken", s.relic]);
+    if (level.ordeal) lines.push([charm ? `Won with ${CHARM_INFO[charm].name}` : "Won with no charm", !charm]);
+    else {
+      const terms = [charm ? `with ${CHARM_INFO[charm].name}` : "", fray ? `at Fray ${fray}` : ""].filter(Boolean).join(", ");
+      lines.push([`${s.steps} steps (par ${par}${terms ? ` ${terms}` : ""})`, third]);
+    }
   }
-  if (LOOM_MAP.nodes[def.id].seal && !before.trials[def.id]?.done) lines.push(["Earned the Warden's seal", true]);
-  lines.push([s.relic ? "Took the relic" : "Relic not taken", s.relic]);
-  lines.push([`${s.steps} steps (par ${par}${charm ? ` with ${CHARM_INFO[charm].name}` : ""})`, s.steps <= par]);
   el.winList.replaceChildren(
     ...lines.map(([t, ok]) => {
       const li = document.createElement("li");
@@ -987,11 +1010,25 @@ function exitsOf(id) {
   return to;
 }
 
+// The terms a Loom trial is played on: the approach (from where the Needle
+// stands), the Fray, and an Ordeal's start HP (8, and 2 more for each root).
+function trialOpts(def, level, charm) {
+  const opts = { charm };
+  if (def.skirmish) return opts;
+  const st = loadLoom();
+  const terms = trialTerms(LOOM_MAP, st, def.id);
+  if (level.approaches) opts.approach = terms.approach ?? Object.keys(level.approaches)[0];
+  if (terms.fray) opts.fray = terms.fray;
+  if (def.ordeal) opts.hp = def.startStats.hp + 2 * ownedRoots(LOOM_MAP, st).size;
+  return opts;
+}
+
 function start(id, charm = null) {
   const trial = parsedTrials.has(id);
-  const def = trial ? TRIALS.find((t) => t.id === id) : LEVELS.find((l) => l.id === id);
+  const def = trial ? TRIAL_DEFS.get(id) : LEVELS.find((l) => l.id === id);
   const level = trial ? parsedTrials.get(id) : parsed.get(id);
-  current = { def, level, trial, charm, exitTo: trial ? exitsOf(id) : {}, history: [createState(level, { charm })], selected: null };
+  const opts = trial ? trialOpts(def, level, charm) : { charm };
+  current = { def, level, trial, charm, opts, exitTo: trial ? exitsOf(id) : {}, history: [createState(level, opts)], selected: null };
   current.selected = state().at;
   el.name.textContent = trial ? `${def.name}${charm ? ` · ${CHARM_INFO[charm].name}` : ""}` : `${def.id} ${def.name}`;
   el.win.hidden = true;
@@ -1000,7 +1037,8 @@ function start(id, charm = null) {
   renderStats(state()); // fill the stats row first: the board gets the space left
   buildBoard();
   render();
-  showHint(def.hint);
+  const way = opts.approach && level.approaches[opts.approach];
+  showHint(way ? `${way.name}: ${way.text}` : def.hint);
 }
 
 function stop(list = true) {
@@ -1018,12 +1056,16 @@ function stop(list = true) {
 // Leave a stage for the list it came from: the Loom, or the stage list.
 const leave = () => location.replace(current?.trial ? "#/loom" : "#/lattice");
 
-// Whether trial `id` may be played now with `charm`.
+// Whether trial (or skirmish) `id` may be played now with `charm`. A Weft
+// trial is entered from where the Needle stands: next to it, or on it.
 function trialOpen(id, charm) {
   const progress = loadLattice();
   if (!isLoomOpen(progress)) return false;
   const st = loadLoom();
+  if (TRIAL_DEFS.get(id).skirmish) return !charm && !skirmishBlocker(LOOM_MAP, st, id);
   if (trialBlocker(LOOM_MAP, st, id, loomContext(progress))) return false;
+  const node = LOOM_MAP.nodes[id];
+  if (node.era === 2 && st.at !== id && approach(LOOM_MAP, st, id, { from: [st.at] })?.beats !== 0) return false;
   return !charm || (CHARMS.includes(charm) && ownedCharms(LOOM_MAP, st).includes(charm));
 }
 

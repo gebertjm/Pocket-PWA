@@ -138,7 +138,9 @@ test("backups carry the Loom; version 3 backups leave it alone", async ({ page }
     buffer: Buffer.from(JSON.stringify({ format: "pocket-backup", version: 4, data: { preferences: {}, loom } })),
   });
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")))).toEqual(loom);
+  // A version 4 Loom gains era II's fields, empty.
+  const migrated = { ...loom, gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {} };
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")))).toEqual(migrated);
 
   await page.locator("#import-file").setInputFiles({
     name: "v3.json",
@@ -146,7 +148,7 @@ test("backups carry the Loom; version 3 backups leave it alone", async ({ page }
     buffer: Buffer.from(JSON.stringify({ format: "pocket-backup", version: 3, data: { preferences: {}, lattice: { levels: {} } } })),
   });
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")))).toEqual(loom);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")))).toEqual(migrated);
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();

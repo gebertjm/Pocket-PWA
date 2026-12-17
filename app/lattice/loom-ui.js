@@ -1,15 +1,23 @@
-// The Loom screen (#/loom): the era I map as an SVG you can pan and zoom, the
+// The Loom screen (#/loom): the map as an SVG you can pan and zoom, the
 // Needle, a sheet for the node you tap, and the entry card on the Lattice
 // page. The rules live in loom.js; this file only draws them and calls them.
+//
+// Era II, the Weft, adds Beats to walking, so the sheet previews each route
+// (its Beats and the Fray you'd arrive at) and the map lights the path.
 import { CHAPTERS } from "./levels.js";
-import { TRIALS } from "./trials.js";
-import { parseLevel, CHARMS } from "./sim.js";
+import { TRIALS, SKIRMISHES } from "./trials.js";
+import { parseLevel, parFor, CHARMS } from "./sim.js";
 import { loadLattice } from "./save.js";
-import { LANES, CHARM_INFO, ROOT_INFO, TIDE, CACHE_THREAD } from "./loom-map.js";
+import {
+  LANES, REACHES, CHARM_INFO, ROOT_INFO, DOCTRINES, DOCTRINE_CHANGE, TIDE, CACHE_THREAD, VAULT_THREAD,
+  DRIFTER_THREAD, STAIR_BEATS,
+} from "./loom-map.js";
 import {
   isWoven, ownedCharms, ownedRoots, seals, thread, threadEarned, nodeCost, trialStars,
   tideOut, tideIn, shuttleArms, threadOpen, canCross, walkable, onFrontier, weaveBlocker, weave,
   trialBlocker, missingChapters, walk, holdBlocker, holdCost, hold, waystones, travel, recall,
+  fray, frayRisesIn, keys, untie, untieBlocker, knotsAt, chooseDoctrine, doctrineBlocker, doctrineCost,
+  drifterAt, drifterActive, skirmishBlocker, approach, walkRoute, goToTrial, gateWoven, pairKey, FRAY_MAX,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -20,6 +28,8 @@ const UNIT = 84; // pixels per map unit
 const R = { hub: 30, trial: 27, gate: 30 };
 const NODE_R = 21;
 const radius = (n) => R[n.kind] ?? NODE_R;
+// Zoomed out past this many map units across, region names show.
+const FAR = 11;
 
 const $ = (sel) => document.querySelector(sel);
 const el = {
@@ -35,32 +45,45 @@ const el = {
 
 const TRIAL_DEFS = new Map(TRIALS.map((t) => [t.id, t]));
 const TRIAL_LEVELS = new Map(TRIALS.map((t) => [t.id, parseLevel(t)]));
+const SKIRMISH_DEFS = new Map(SKIRMISHES.map((t) => [t.id, t]));
 const LANE = Object.fromEntries(LANES.map((l) => [l.key, l]));
+const REACH = Object.fromEntries(REACHES.map((r) => [r.key, r]));
 const CHAPTER_NAME = Object.fromEntries(CHAPTERS.map((c) => [c.id, c.name]));
+const REGION_NAME = { gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals" };
+const ERA_ONE_TRIALS = TRIALS.filter((t) => L.nodes[t.id].era === 1);
+const WEFT_TRIAL_IDS = TRIALS.filter((t) => L.nodes[t.id].era === 2).map((t) => t.id);
 
 const ICONS = {
   hub: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   trial: "M5 3h14v2h-2v5.5a5 5 0 0 1-3.5 4.8V19H17v2H7v-2h3.5v-3.7A5 5 0 0 1 7 10.5V5H5z",
   warden: "M2.5 18.5 4.5 6.5l4.7 5L12 4l2.8 7.5 4.7-5 2 12zM4 20h16v2H4z",
+  ordeal: "M6 2h12v2h-1v3a5 5 0 0 1-3 4.6v.8A5 5 0 0 1 17 17v3h1v2H6v-2h1v-3a5 5 0 0 1 3-4.6v-.8A5 5 0 0 1 7 7V4H6zm3 2v3a3 3 0 0 0 6 0V4zm0 16h6v-3a3 3 0 0 0-6 0z",
   lore: "M4 3h7a3 3 0 0 1 1 .2A3 3 0 0 1 13 3h7v16h-7a1 1 0 0 0-1 1 1 1 0 0 0-1-1H4zm2 2v12h5V6a1 1 0 0 0-1-1zm12 0h-4a1 1 0 0 0-1 1v11h5z",
   cache: "M12 2 20 10 12 22 4 10z",
+  vault: "M3 9a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v11H3zm2 3v6h14v-6h-6v2h-2v-2z",
   charm: "M12 2a5 5 0 0 1 3.6 8.5L21 20h-3.2L12 13.4 6.2 20H3l5.4-9.5A5 5 0 0 1 12 2zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   root: "M11 2h2v7.2l3.6-3.6 1.4 1.4L13 12v2.6l4.3-2.5 1 1.7L13 16.9V22h-2v-5.1l-5.3-3.1 1-1.7 4.3 2.5V12L6 7l1.4-1.4L11 9.2z",
   waystone: "M9 2h6l2 18h3v2H4v-2h3zm1.8 2-1.6 16h5.6l-1.6-16z",
   shuttle: "M10.3 1.5h3.4l.6 3a8 8 0 0 1 2.2 1.3l2.9-1 1.7 3-2.3 2a8 8 0 0 1 0 2.5l2.3 2-1.7 3-2.9-1a8 8 0 0 1-2.2 1.3l-.6 3h-3.4l-.6-3a8 8 0 0 1-2.2-1.3l-2.9 1-1.7-3 2.3-2a8 8 0 0 1 0-2.5l-2.3-2 1.7-3 2.9 1a8 8 0 0 1 2.2-1.3zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
   gate: "M4 22V10a8 8 0 0 1 16 0v12h-3V10a5 5 0 0 0-10 0v12z",
+  spring: "M12 2c3.5 5 6.5 8.6 6.5 12.4A6.5 6.5 0 0 1 5.5 14.4C5.5 10.6 8.5 7 12 2zm-3 12a3 3 0 0 0 3 3v-2a1 1 0 0 1-1-1z",
+  doctrine: "M6 3h11a3 3 0 0 1 3 3v13a2 2 0 0 1-2 2H7a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2zm1 2v13a1 1 0 0 0 1 1h10V6a1 1 0 0 0-1-1zm2 3h6v2H9zm0 4h6v2H9z",
   thread: "M4 18c4-10 12-2 16-12l1.8.8C17.5 18 9.6 9.6 5.8 18.8z",
   seal: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4-1.9 4.1-4.4.5 3.3 3-1 4.4L12 15.8l4 2.2-1-4.4 3.3-3-4.4-.5z",
   beat: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 4v7l5.5 3.3 1-1.7-4.5-2.7V6z",
   star: "M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z",
+  key: "M14.5 3a6.5 6.5 0 1 1-5.6 9.8L3 18.7V21h3v-2h2v-2h2l1.4-1.4A6.5 6.5 0 0 1 14.5 3zm2 3a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z",
+  fray: "M12 2c1 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.4-4.4 2.6-5.8.2 2 1.1 3.3 2.4 3.8C11 8 11 5 12 2zm0 12.5c-1.2 1-1.8 2-1.8 3a1.8 1.8 0 0 0 3.6 0c0-1-.6-2-1.8-3z",
+  drifter: "M12 3a7 7 0 0 1 7 7v10l-2.3-1.7L14.3 20 12 18.3 9.7 20l-2.4-1.7L5 20V10a7 7 0 0 1 7-7zm-2.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
 };
 const KIND_NAME = {
   hub: "The Hub", lore: "Lore stone", cache: "Cache", charm: "Charm", root: "Root",
-  waystone: "Waystone", shuttle: "Shuttle", gate: "Gate", trial: "Trial",
+  waystone: "Waystone", shuttle: "Shuttle", gate: "Gate", trial: "Trial", spring: "Spring",
+  doctrine: "Doctrine", vault: "Vault",
 };
 
 let st = null; // the Loom state while the screen is open
-let ui = null; // { view, size, nodeEls, threadEls, needle, selected, charm }
+let ui = null; // { view, size, nodeEls, threadEls, drifterEls, needle, selected }
 let lastSize = "";
 let pickedCharm = null; // the charm to bring, kept while you move around
 
@@ -76,7 +99,10 @@ const nodeName = (n) =>
   n.kind === "charm" ? CHARM_INFO[n.charm].name
   : n.kind === "root" ? ROOT_INFO[n.root].name
   : n.name;
+const iconOf = (n) => (n.kind === "trial" && n.ordeal ? "ordeal" : n.kind === "trial" && n.seal ? "warden" : n.kind);
 const chapterList = (ids) => ids.map((c) => `chapter ${c} · ${CHAPTER_NAME[c]}`).join(" and ");
+const beatsWord = (n) => (n === 1 ? "1 Beat" : `${n} Beats`);
+const drifterById = (id) => L.drifters.find((d) => d.id === id);
 
 function feedback(events) {
   const prefs = loadProgress();
@@ -100,13 +126,16 @@ function renderEntry() {
   card.append(h, p);
   if (open) {
     const s = loadLoom();
-    const done = TRIALS.filter((t) => s.trials[t.id]?.done).length;
-    p.textContent = `Weave a path out from the hub. Trials open new threads, charms and roots last, and every Beat turns the tides and shuttles. Trials ${done} / ${TRIALS.length} · seals ${seals(L, s).length} / ${LANES.length}.`;
+    const done = (list) => list.filter((t) => s.trials[t.id]?.done).length;
+    const weft = gateWoven(L, s)
+      ? ` The Weft: trials ${done(TRIALS.filter((t) => L.nodes[t.id].era === 2))} / ${WEFT_TRIAL_IDS.length} · reach seals ${seals(L, s, 2).length} / ${REACHES.length}.`
+      : "";
+    p.textContent = `Weave a path out from the hub. Trials open new threads, charms and roots last, and every Beat turns the tides and shuttles. Trials ${done(ERA_ONE_TRIALS)} / ${ERA_ONE_TRIALS.length} · seals ${seals(L, s).length} / ${LANES.length}.${weft}`;
     const a = document.createElement("a");
     a.className = "button";
     a.href = "#/loom";
     a.id = "loom-open";
-    a.textContent = done || Object.keys(s.woven).length ? "Return to the Loom" : "Open the Loom";
+    a.textContent = done(TRIALS) || Object.keys(s.woven).length ? "Return to the Loom" : "Open the Loom";
     card.append(a);
   } else {
     p.textContent = `A map of trials, charms and lasting upgrades, woven out from a hub. Win chapter ${LOOM_OPENS_AFTER} · ${CHAPTER_NAME[LOOM_OPENS_AFTER]} to open it.`;
@@ -122,7 +151,7 @@ function boardSize() {
   const ys = Object.values(L.nodes).map((n) => n.at[1]);
   const pad = 1.4;
   const x0 = Math.min(...xs) - pad;
-  const y0 = Math.min(...ys) - pad;
+  const y0 = Math.min(...ys) - pad - 0.6; // room for region names
   return { x0, y0, w: (Math.max(...xs) + pad - x0) * UNIT, h: (Math.max(...ys) + pad - y0) * UNIT };
 }
 
@@ -143,17 +172,42 @@ function buildBoard() {
   for (const r of [2, 3.6, 4.75, 6.9]) make("circle", { cx: hub.x, cy: hub.y, r: r * UNIT, class: "lm-ring" }, back);
   for (const l of LANES) {
     const a = (l.angle * Math.PI) / 180;
-    const t = make("text", { x: hub.x + Math.cos(a) * 8.1 * UNIT, y: hub.y + Math.sin(a) * 8.1 * UNIT + 5, class: `lm-lane lm-lane--${l.key}`, "text-anchor": "middle" }, back);
+    // North lanes' names sit beside their Warden, clear of the stairs.
+    const north = Math.sin(a) < 0;
+    const side = Math.cos(a) < 0 ? -1 : 1;
+    const x = hub.x + Math.cos(a) * (north ? 6.9 : 8.1) * UNIT + (north ? side * 0.55 * UNIT : 0);
+    const y = hub.y + Math.sin(a) * (north ? 6.9 : 8.1) * UNIT + 5;
+    const anchor = north ? (side < 0 ? "end" : "start") : "middle";
+    const t = make("text", { x, y, class: `lm-lane lm-lane--${l.key}`, "text-anchor": anchor }, back);
     t.textContent = l.name.toUpperCase();
+  }
+  // The Weft's regions: a panel behind each, and its name (big when zoomed out).
+  for (const [key, name] of Object.entries(REGION_NAME)) {
+    const mine = Object.values(L.nodes).filter((n) => n.region === key).map(pos);
+    if (!mine.length) continue;
+    const pad = 0.75 * UNIT;
+    const x = Math.min(...mine.map((p) => p.x)) - pad;
+    const y = Math.min(...mine.map((p) => p.y)) - pad;
+    const w = Math.max(...mine.map((p) => p.x)) + pad - x;
+    const h = Math.max(...mine.map((p) => p.y)) + pad - y;
+    make("rect", { x, y, width: w, height: h, rx: 0.5 * UNIT, class: `lm-panel lm-panel--${key}` }, back);
+    const label = make("text", { x: x + w / 2, y: y - 14, class: `lm-region lm-region--${key}`, "text-anchor": "middle" }, back);
+    label.textContent = name.toUpperCase();
+    const teach = REACH[key]?.teaches;
+    if (teach) {
+      const sub = make("text", { x: x + w / 2, y: y + h + 26, class: `lm-region-sub lm-region--${key}`, "text-anchor": "middle" }, back);
+      sub.textContent = teach;
+    }
   }
   const threadsG = make("g", { class: "lm-threads" }, svg);
   ui.threadEls = L.threads.map((t) => {
     const pa = pos(L.nodes[t.a]);
     const pb = pos(L.nodes[t.b]);
-    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}` }, threadsG);
+    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}` }, threadsG);
     let arrow = null;
+    let knot = null;
+    const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
     if (t.kind === "tide") {
-      const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
       arrow = make("g", { class: "lt-arrow" }, threadsG);
       for (const k of [0.42, 0.58]) {
         const x = pa.x + (pb.x - pa.x) * k;
@@ -161,24 +215,44 @@ function buildBoard() {
         make("path", { d: "M-5 -7 L4 0 L-5 7", transform: `translate(${x} ${y}) rotate(${angle})` }, arrow);
       }
     }
-    return { t, line, arrow };
+    if (t.kind === "knot") {
+      knot = make("g", { class: "lt-knot", transform: `translate(${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
+      make("circle", { r: 13 }, knot);
+      make("path", { d: "M-6 -6 L6 6 M-6 6 L6 -6" }, knot);
+    }
+    if (t.kind === "stair") {
+      const label = make("text", { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 - 10, class: "lt-stair-label", "text-anchor": "middle", transform: `rotate(${angle > 90 || angle < -90 ? angle + 180 : angle} ${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
+      label.textContent = `Warden stair · ${STAIR_BEATS} Beats`;
+    }
+    return { t, line, arrow, knot };
   });
   const nodesG = make("g", { class: "lm-nodes" }, svg);
   ui.nodeEls = new Map();
   for (const n of Object.values(L.nodes)) {
     const p = pos(n);
     const r = radius(n);
-    const lane = n.lane ?? (n.kind === "trial" ? "cross" : "none");
-    const g = make("g", { class: `lm lm--${n.kind} lm--${lane}`, transform: `translate(${p.x} ${p.y})`, "data-id": n.id }, nodesG);
+    const lane = n.lane ?? n.region ?? (n.kind === "trial" ? "cross" : "none");
+    const g = make("g", { class: `lm lm--${n.kind} lm--${lane}${n.ordeal ? " lm--ordeal" : ""}`, transform: `translate(${p.x} ${p.y})`, "data-id": n.id }, nodesG);
     make("circle", { r: r + 18, class: "lm__hit" }, g);
     make("circle", { r: r + 6, class: "lm__halo" }, g);
     make("circle", { r, class: "lm__ring" }, g);
-    const icon = n.kind === "trial" && n.seal ? "warden" : n.kind;
-    make("path", { d: ICONS[icon], class: "lm__icon", transform: `translate(${-r * 0.5} ${-r * 0.5}) scale(${r / 24})`, "fill-rule": "evenodd" }, g);
+    make("path", { d: ICONS[iconOf(n)], class: "lm__icon", transform: `translate(${-r * 0.5} ${-r * 0.5}) scale(${r / 24})`, "fill-rule": "evenodd" }, g);
     const label = make("text", { y: r + 17, class: "lm__label", "text-anchor": "middle" }, g);
     const sub = make("text", { y: r + 33, class: "lm__sub", "text-anchor": "middle" }, g);
     ui.nodeEls.set(n.id, { g, label, sub });
   }
+  // Drifters: a token on the node it stands on, and a ring on its next step.
+  const driftG = make("g", { class: "lm-drifters" }, svg);
+  ui.drifterEls = L.drifters.map((d) => {
+    const next = make("circle", { r: NODE_R + 9, class: "drifter-next" }, driftG);
+    const g = make("g", { class: "drifter", "data-drifter": d.id }, driftG);
+    make("circle", { r: 26, class: "drifter__hit" }, g);
+    make("circle", { r: 14, class: "drifter__body" }, g);
+    make("path", { d: ICONS.drifter, class: "drifter__icon", transform: "translate(-9 -9) scale(0.75)", "fill-rule": "evenodd" }, g);
+    const label = make("text", { y: -20, class: "drifter__label", "text-anchor": "middle" }, g);
+    label.textContent = d.name;
+    return { d, g, next };
+  });
   const needle = make("g", { class: "needle" }, svg);
   make("circle", { r: 13, class: "needle__glow" }, needle);
   make("path", { d: "M0 -12 L5 4 L0 1 L-5 4 Z", class: "needle__core" }, needle);
@@ -207,6 +281,7 @@ function floatText(id, text, cls = "lfx--gain") {
 function applyView() {
   const v = ui.view;
   el.board.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  el.board.classList.toggle("is-far", v.w > FAR * UNIT);
 }
 
 function clampView() {
@@ -294,8 +369,10 @@ function onPointerUp(e) {
   if (!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
   if (gesture?.kind === "pan" && gesture.moved < 8 && pointers.size === 0) {
+    const drifter = gesture.target?.closest?.("[data-drifter]");
     const hit = gesture.target?.closest?.("[data-id]");
-    if (hit) select(hit.dataset.id);
+    if (drifter) select(`drifter:${drifter.dataset.drifter}`);
+    else if (hit) select(hit.dataset.id);
   }
   if (pointers.size === 0) gesture = null;
 }
@@ -303,6 +380,7 @@ function onPointerUp(e) {
 // ---------- Acting ----------
 
 function commit(next, { moved = null, text = null } = {}) {
+  showHint("");
   st = saveLoom(next);
   if (moved) {
     placeNeedle(st.at);
@@ -321,9 +399,11 @@ function doWeave(id) {
     feedback(["denied"]);
     return;
   }
-  const gain = n.kind === "cache" ? `+${CACHE_THREAD}✦` : "Woven";
-  feedback([n.kind === "cache" ? "gem" : "place"]);
+  const gain = n.kind === "cache" || n.kind === "vault" ? `+${threadEarned(L, next, ctx()) - threadEarned(L, st, ctx())}✦` : "Woven";
+  const firstGate = n.kind === "gate" && !next.doctrine;
+  feedback([n.kind === "cache" || n.kind === "vault" ? "gem" : "place"]);
   commit(next, { moved: true, text: gain });
+  if (firstGate) showHint("The Weft lies beyond. Choose a Doctrine: a rule for the whole of era II.");
 }
 
 function doWalk(id) {
@@ -349,14 +429,62 @@ function doRecall() {
   feedback(["land"]);
 }
 
-function enterTrial(id) {
+// Untie the Knot between `a` and `b`: walk to its woven end, then spend a Key.
+function doUntie(a, b) {
+  let next = st;
+  const end = [a, b].find((x) => x === st.at) ?? [a, b].find((x) => isWoven(L, st, x) && walkRoute(L, st, x));
+  if (!end) return;
+  if (end !== st.at) next = walk(L, next, end);
+  next = untie(L, next, a, b);
+  const keep = ui.selected;
+  commit(next, { moved: true, text: "Untied" });
+  ui.selected = keep;
+  render();
+  feedback(["place"]);
+}
+
+function doDoctrine(key) {
+  const keep = ui.selected;
+  commit(chooseDoctrine(L, st, key, ctx()), { moved: true, text: DOCTRINES[key].name });
+  ui.selected = keep;
+  render();
+  feedback(["gem"]);
+}
+
+// Walk to the side the trial is entered from (paying the Beats), then play.
+function enterTrial(id, way = null) {
   const charm = pickedCharm && ownedCharms(L, st).includes(pickedCharm) ? pickedCharm : null;
+  st = saveLoom(goToTrial(L, st, id, way));
   location.replace(`#/loom/${id}${charm ? `/${charm}` : ""}`);
 }
 
 function select(id) {
   ui.selected = id;
   render();
+}
+
+// ---------- Routes ----------
+
+// The nodes the Needle would pass to reach `id` (to stand on it, weave it or
+// enter it), with the Beats and the Fray on arrival. Null if there's no way.
+function routeTo(id, way = null) {
+  if (!id || id.startsWith("drifter:") || (id === st.at && !way)) return null;
+  const n = L.nodes[id];
+  if (isWoven(L, st, id) && n.kind !== "trial") {
+    const r = walkRoute(L, st, id);
+    return r && { path: [st.at, ...r.path], beats: r.beats };
+  }
+  const from = way ? n.approaches?.[way] ?? null : null;
+  const r = approach(L, st, id, { from });
+  if (!r) return null;
+  // Weaving takes one more Beat; a trial takes its Beat when you win it.
+  return { path: [st.at, ...r.path, id], beats: r.beats + (n.kind === "trial" ? 0 : 1), from: r.from };
+}
+
+function routeWords(route) {
+  if (!route || !gateWoven(L, st)) return "";
+  const arrive = fray(L, st, st.beat + route.beats);
+  return `${beatsWord(route.beats)} · Fray ${arrive} on arrival`;
 }
 
 // ---------- Sheet ----------
@@ -381,8 +509,9 @@ function para(text, cls = "lsheet__text") {
 function describe(n) {
   switch (n.kind) {
     case "hub": return "Where every thread begins. Recall brings you back here from anywhere, free.";
-    case "lore": return isWoven(L, st, n.id) ? n.text : "A story stone, and the way into this lane's heart.";
-    case "cache": return `Free to weave, and worth ${CACHE_THREAD}✦ Thread.`;
+    case "lore": return isWoven(L, st, n.id) ? n.text : n.era === 2 ? "A story stone." : "A story stone, and the way into this lane's heart.";
+    case "cache": return `Free to weave, and worth ${CACHE_THREAD + (n.era === 2 && st.doctrine === "thrifty" ? 1 : 0)}✦ Thread.`;
+    case "vault": return `Free to weave, and worth ${VAULT_THREAD + (st.doctrine === "thrifty" ? 1 : 0)}✦ Thread. Vaults sit behind Knots or Wardens.`;
     case "charm": {
       const info = CHARM_INFO[n.charm];
       return `${info.text} Bring one charm into a trial; trials have a lower par for some charms.`;
@@ -397,15 +526,23 @@ function describe(n) {
       const then = shuttleArms(L, st, n.id, 1).map((x) => nodeName(L.nodes[x])).join(" and ");
       return `Turns one notch every Beat; only its arms connect. Now: ${now}. Next Beat: ${then}.`;
     }
+    case "spring":
+      return st.doctrine === "patient"
+        ? "A Spring. The Patient Hand gets nothing from it: Springs don't lower the Fray."
+        : "Weaving a Spring lowers the Fray by 1, for good. The earlier, the more trials it eases.";
+    case "doctrine": {
+      const now = st.doctrine ? `Your Doctrine: ${DOCTRINES[st.doctrine].name}.` : "You have no Doctrine yet.";
+      return `${now} Stand here to change it, for ${DOCTRINE_CHANGE}✦.`;
+    }
     case "gate": {
       const have = seals(L, st).length;
-      return isWoven(L, st, n.id)
-        ? "The Gate of the Weft is open. Era II lies beyond, in a later update."
-        : `The way to era II. Needs ${n.seals} Warden seals; you have ${have}.`;
+      if (!isWoven(L, st, n.id)) return `The way to era II, the Weft. Needs ${n.seals} Warden seals; you have ${have}.`;
+      return `The Gate of the Weft is open. In the Weft each step takes a Beat, and every ${frayEveryWords()} Beats raise the Fray: Weft wardens get stronger.`;
     }
     default: return "";
   }
 }
+const frayEveryWords = () => (st.doctrine === "patient" ? 14 : 10);
 
 // Why a node can't be woven, in words.
 const WEAVE_WHY = {
@@ -413,18 +550,67 @@ const WEAVE_WHY = {
   seals: "Needs more Warden seals.",
   closed: "No open thread reaches it right now. A tide or shuttle turns with each Beat: hold at a waystone, or weave elsewhere first.",
   thread: "Not enough Thread. Win trial stars, weave caches, or earn stars in the tutorial stages (12 stars give 1✦).",
+  drifter: "A Drifter is in the way, and you can't walk round it from here. Hold at a waystone to let it pass, or fight it.",
+  knot: "Tied shut by a Knot. Untie it with a Key.",
 };
+
+// Buttons to untie the Knots that shut `id` off.
+function knotButtons(id, parts, row) {
+  const tied = knotsAt(L, st, id);
+  if (!tied.length) return;
+  const have = keys(L, st);
+  for (const t of tied) {
+    const other = t.a === id ? t.b : t.a;
+    const reach = other === st.at || walkRoute(L, st, other);
+    const why = have < 1 ? "keys" : !reach ? "far" : null;
+    const label = why === "keys" ? "Untie · no Key yet" : `Untie from ${nodeName(L.nodes[other])} · 1 Key`;
+    row.append(button(label, () => doUntie(t.a, t.b), { disabled: Boolean(why), primary: !why }));
+  }
+  parts.push(para(`Keys: ${have}. Each Warden's first relic in the Weft, each Ordeal and the Locksmith root give one.`, "lsheet__edge"));
+}
+
+function doctrineButtons(row, parts, cost) {
+  for (const [key, d] of Object.entries(DOCTRINES)) {
+    if (st.doctrine === key) continue;
+    const why = doctrineBlocker(L, st, key, ctx());
+    row.append(button(`${d.name}${cost ? ` · ${cost}✦` : ""}`, () => doDoctrine(key), { disabled: Boolean(why), primary: !st.doctrine }));
+    parts.push(para(`${d.name}: ${d.gain} ${d.cost}`, "lsheet__edge"));
+  }
+}
+
+function parsAt(def, level, way, f) {
+  if (def.ordeal) return null;
+  const words = [`par ${parFor(level, null, way, f)}`];
+  for (const ch of ownedCharms(L, st)) {
+    const p = parFor(level, ch, way, f);
+    if (p < parFor(level, null, way, f)) words.push(`${CHARM_INFO[ch].name} ${p}`);
+  }
+  return words.join(", ");
+}
 
 function trialSheet(n, parts, row, after, c) {
   const def = TRIAL_DEFS.get(n.id);
   const level = TRIAL_LEVELS.get(n.id);
   const rec = st.trials[n.id];
+  const weft = n.era === 2;
   const lane = n.lane ? LANE[n.lane] : null;
-  const where = lane ? `${lane.name} · ${n.seal ? "Warden trial" : "trial"}` : `Crossroads of ${LANE[n.exits[0]].name} and ${LANE[n.exits[1]].name}`;
-  const pars = Object.entries(def.pars || {}).map(([ch, p]) => `${CHARM_INFO[ch].name} ${p}`);
+  const where = weft
+    ? `${REGION_NAME[n.region]} · ${n.ordeal ? "Ordeal" : n.seal ? "Warden trial" : "trial"}`
+    : lane ? `${lane.name} · ${n.seal ? "Warden trial" : "trial"}` : `Crossroads of ${LANE[n.exits[0]].name} and ${LANE[n.exits[1]].name}`;
   const best = rec?.best < 9999 ? ` · best ${rec.best}` : "";
   const stars = rec?.done ? ` · ${"★".repeat(trialStars(rec))}${"☆".repeat(3 - trialStars(rec))}${best}` : "";
-  parts.push(para(`Par ${def.par}${pars.length ? ` (${pars.join(", ")})` : ""}${stars}`, "lsheet__fight"));
+  if (!weft) {
+    const pars = Object.entries(def.pars || {}).map(([ch, p]) => `${CHARM_INFO[ch].name} ${p}`);
+    parts.push(para(`Par ${def.par}${pars.length ? ` (${pars.join(", ")})` : ""}${stars}`, "lsheet__fight"));
+  } else if (n.ordeal) {
+    const hp = def.startStats.hp + 2 * ownedRoots(L, st).size;
+    parts.push(para(`Ordeal · no par · you'd start with ${hp} HP${stars}`, "lsheet__fight"));
+  } else {
+    const route = routeTo(n.id);
+    const f = route ? fray(L, st, st.beat + route.beats) : fray(L, st);
+    const ways = level.approaches ? "" : ` · ${parsAt(def, level, null, f)}`;
+    parts.push(para(`Fray ${f}${f ? `: wardens +${f} might` : ""}${ways}${stars}`, "lsheet__fight"));
+  }
   after.push(para(`${where}. ${def.hint}`));
   // The ways out, and where each leads.
   const outs = L.threads.filter((t) => t.kind === "exit" && t.trial === n.id);
@@ -436,23 +622,29 @@ function trialSheet(n, parts, row, after, c) {
     });
     after.push(para(`Ways out: ${words.join("; ")}.`, "lsheet__edge"));
   } else if (n.seal) {
-    after.push(para(`Beat it for the ${LANE[n.seal].name} seal.${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
+    const whose = weft ? `${REGION_NAME[n.seal]} seal` : `${LANE[n.seal].name} seal`;
+    const key = weft ? " Its first relic gives a Key." : "";
+    after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
+  if (n.ordeal) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
   const why = trialBlocker(L, st, n.id, c);
   if (why === "chapters") {
     row.append(button(`Win ${chapterList(missingChapters(L, n.id, c))} first`, () => {}, { disabled: true }));
     return;
   }
   if (why === "far") {
+    const stair = L.threads.find((t) => t.kind === "stair" && t.b === n.id);
+    if (stair) parts.push(para(`A Warden stair climbs here from ${nodeName(L.nodes[stair.a])}. It opens once you hold that seal and the Gate of the Weft is woven.`, "lsheet__edge"));
     row.append(button("Weave a path to it first", () => {}, { disabled: true }));
     return;
   }
-  if (why === "closed") {
-    parts.push(para(WEAVE_WHY.closed, "lsheet__edge"));
-    row.append(button("No open thread now", () => {}, { disabled: true }));
+  if (why === "knot" || why === "closed" || why === "drifter") {
+    parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
+    if (why === "knot") knotButtons(n.id, parts, row);
+    else row.append(button(why === "drifter" ? "A Drifter is in the way" : "No open thread now", () => {}, { disabled: true }));
     return;
   }
-  // Pick a charm to bring (one slot in era I).
+  // Pick a charm to bring (one slot).
   const owned = ownedCharms(L, st);
   if (owned.length) {
     const chips = document.createElement("div");
@@ -465,7 +657,7 @@ function trialSheet(n, parts, row, after, c) {
       b.className = "chip";
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", String(pickedCharm === ch));
-      const p = ch && def.pars?.[ch] ? ` · par ${def.pars[ch]}` : "";
+      const p = !weft && ch && def.pars?.[ch] ? ` · par ${def.pars[ch]}` : "";
       b.textContent = ch ? `${CHARM_INFO[ch].name}${p}` : "No charm";
       b.dataset.charm = ch ?? "";
       b.addEventListener("click", () => {
@@ -476,21 +668,72 @@ function trialSheet(n, parts, row, after, c) {
     }
     parts.push(chips);
   }
-  row.append(button(rec?.done ? "Play again" : "Enter trial", () => enterTrial(n.id)));
+  const verb = rec?.done ? "Play again" : "Enter trial";
+  if (weft && level.approaches) {
+    // One button per approach: each walks round to its side first.
+    const ways = [];
+    for (const [key, a] of Object.entries(level.approaches)) {
+      const route = routeTo(n.id, key);
+      const blocked = trialBlocker(L, st, n.id, c, key);
+      const f = route ? fray(L, st, st.beat + route.beats) : fray(L, st);
+      const cost = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
+      row.append(button(`${verb}: ${a.name.toLowerCase()}${cost}`, () => enterTrial(n.id, key), { disabled: Boolean(blocked) }));
+      const sideWhy = blocked === "knot" ? " (behind a Knot)" : blocked === "closed" ? " (no way round to it now)" : blocked === "drifter" ? " (a Drifter is in the way)" : "";
+      ways.push(para(`${a.name}: ${a.text} At Fray ${f}: ${parsAt(def, level, key, f)}.${sideWhy}`, "lsheet__edge"));
+    }
+    after.unshift(...ways);
+    return;
+  }
+  const route = routeTo(n.id);
+  const cost = weft && route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
+  row.append(button(`${verb}${cost}`, () => enterTrial(n.id)));
+  if (weft && route && route.beats) parts.push(para(`Walk there: ${routeWords(route)}.`, "lsheet__edge"));
+}
+
+function drifterSheet(d, parts, row) {
+  const now = drifterAt(d, st.beat);
+  const next = drifterAt(d, st.beat + 1);
+  const def = SKIRMISH_DEFS.get(d.id);
+  if (!drifterActive(st, d)) {
+    parts.push(para(`${d.name} is gone for good.`));
+    return;
+  }
+  parts.push(para(`A Drifter walks its loop one node a Beat: ${d.route.map((x) => nodeName(L.nodes[x])).join(" → ")}. You can't enter the node it stands on (${nodeName(L.nodes[now])}) or its next step (${nodeName(L.nodes[next])}).`));
+  parts.push(para(`${def.hint} Beat it in a skirmish (no par) and it's gone, for ${DRIFTER_THREAD}✦.`, "lsheet__edge"));
+  const why = skirmishBlocker(L, st, d.id);
+  row.append(button(why ? "Stand next to it to fight" : `Fight ${d.name}`, () => location.replace(`#/loom/${d.id}`), { disabled: Boolean(why) }));
 }
 
 function renderSheet() {
   const c = ctx();
   const id = ui.selected ?? st.at;
+  if (id.startsWith("drifter:")) {
+    const d = drifterById(id.slice(8));
+    const head = document.createElement("div");
+    head.className = "lsheet__head";
+    const icon = make("svg", { viewBox: "0 0 24 24", class: "lsheet__icon lsheet__icon--drifter", "aria-hidden": "true" });
+    make("path", { d: ICONS.drifter, "fill-rule": "evenodd" }, icon);
+    const title = document.createElement("h3");
+    title.className = "lsheet__title";
+    title.textContent = `Drifter · ${d.name}`;
+    head.append(icon, title);
+    const parts = [head];
+    const row = document.createElement("div");
+    row.className = "lsheet__actions";
+    drifterSheet(d, parts, row);
+    el.sheet.replaceChildren(parts[0], row, ...parts.slice(1));
+    return;
+  }
   const n = L.nodes[id];
   const woven = isWoven(L, st, id);
   const head = document.createElement("div");
   head.className = "lsheet__head";
-  const icon = make("svg", { viewBox: "0 0 24 24", class: `lsheet__icon lm--${n.lane ?? "none"}`, "aria-hidden": "true" });
-  make("path", { d: ICONS[n.kind === "trial" && n.seal ? "warden" : n.kind], "fill-rule": "evenodd" }, icon);
+  const icon = make("svg", { viewBox: "0 0 24 24", class: `lsheet__icon lm--${n.lane ?? n.region ?? "none"}`, "aria-hidden": "true" });
+  make("path", { d: ICONS[iconOf(n)], "fill-rule": "evenodd" }, icon);
   const title = document.createElement("h3");
   title.className = "lsheet__title";
-  const what = n.kind === "trial" || n.kind === "hub" || n.kind === "gate" ? nodeName(n) : `${KIND_NAME[n.kind]} · ${nodeName(n)}`;
+  const named = nodeName(n).toLowerCase().includes(KIND_NAME[n.kind].toLowerCase());
+  const what = named || ["trial", "hub", "gate"].includes(n.kind) ? nodeName(n) : `${KIND_NAME[n.kind]} · ${nodeName(n)}`;
   title.textContent = id === st.at ? `${what} · you are here` : what;
   head.append(icon, title);
   const parts = [head];
@@ -506,8 +749,19 @@ function renderSheet() {
       const why = weaveBlocker(L, st, id, c);
       const cost = nodeCost(L, st, n);
       if (why && WEAVE_WHY[why]) parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
-      row.append(button(cost ? `Weave · ${cost}✦` : "Weave · free", () => doWeave(id), { disabled: Boolean(why) }));
+      if (why === "knot") knotButtons(id, parts, row);
+      else {
+        const route = routeTo(id);
+        const beats = n.era === 2 && route ? ` · ${beatsWord(route.beats)}` : "";
+        row.append(button(`${cost ? `Weave · ${cost}✦` : "Weave · free"}${beats}`, () => doWeave(id), { disabled: Boolean(why) }));
+        if (!why && route && gateWoven(L, st) && (n.era === 2 || route.beats > 1)) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
+      }
     } else if (id === st.at) {
+      if (n.kind === "gate" && !st.doctrine) {
+        parts.push(para("Choose a Doctrine: a rule for the whole of era II. The first is free; changing it later costs Thread at the Doctrine node.", "lsheet__edge"));
+        doctrineButtons(row, parts, 0);
+      }
+      if (n.kind === "doctrine" && st.doctrine) doctrineButtons(row, parts, doctrineCost(st));
       const hb = holdBlocker(L, st, c);
       if (hb !== "place") {
         const hc = holdCost(L, st);
@@ -519,9 +773,13 @@ function renderSheet() {
         }
       }
     } else if (walkable(L, st).has(id)) {
-      row.append(button("Walk here", () => doWalk(id)));
+      const route = routeTo(id);
+      const beats = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
+      row.append(button(`Walk here${beats}`, () => doWalk(id)));
+      if (route && route.beats) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
+      if (n.kind === "gate" && !st.doctrine) parts.push(para("Walk here to choose a Doctrine.", "lsheet__edge"));
     } else {
-      parts.push(para("No open thread from where you stand. Tides and shuttles turn with each Beat, and Recall takes you to the hub.", "lsheet__edge"));
+      parts.push(para("No open thread from where you stand. Tides, shuttles and Drifters move with each Beat, and Recall takes you to the hub.", "lsheet__edge"));
     }
   }
   el.sheet.replaceChildren(...parts, row, ...after);
@@ -529,9 +787,9 @@ function renderSheet() {
 
 // ---------- Render ----------
 
-function statItem(kind, value, label) {
+function statItem(kind, value, label, extra = "") {
   const li = document.createElement("li");
-  li.className = `lstat lstat--${kind}`;
+  li.className = `lstat lstat--${kind}${extra}`;
   li.setAttribute("aria-label", label);
   const svg = make("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
   make("path", { d: ICONS[kind], "fill-rule": "evenodd" }, svg);
@@ -545,6 +803,10 @@ function render() {
   const c = ctx();
   const paths = walkable(L, st);
   const out = tideOut(st.beat);
+  const f = fray(L, st);
+  const route = routeTo(ui.selected);
+  const onRoute = new Set();
+  if (route) for (let i = 1; i < route.path.length; i++) onRoute.add(pairKey(route.path[i - 1], route.path[i]));
   for (const [id, { g, label, sub }] of ui.nodeEls) {
     const n = L.nodes[id];
     const woven = isWoven(L, st, id);
@@ -559,12 +821,12 @@ function render() {
     label.textContent = n.kind in KIND_NAME && !["trial", "hub", "gate", "charm", "root"].includes(n.kind) ? KIND_NAME[n.kind].replace(" stone", "") : nodeName(n);
     if (n.kind === "trial") {
       const s = trialStars(st.trials[id]);
-      sub.textContent = st.trials[id]?.done ? "★".repeat(s) + "☆".repeat(3 - s) : "";
+      sub.textContent = st.trials[id]?.done ? "★".repeat(s) + "☆".repeat(3 - s) : n.era === 2 && f && !n.ordeal ? `+${f} might` : "";
     } else {
       sub.textContent = !woven && front ? (nodeCost(L, st, n) ? `${nodeCost(L, st, n)}✦` : "free") : "";
     }
   }
-  for (const { t, line, arrow } of ui.threadEls) {
+  for (const { t, line, arrow, knot } of ui.threadEls) {
     const open = threadOpen(L, st, t);
     const lit = open && isWoven(L, st, t.a) && isWoven(L, st, t.b);
     line.classList.toggle("is-open", open);
@@ -572,20 +834,57 @@ function render() {
     line.classList.toggle("is-next", t.kind === "spoke" && !open && threadOpen(L, st, t, 1));
     const usable = open && (canCross(L, st, t, t.a) || canCross(L, st, t, t.b));
     line.classList.toggle("is-near", usable && (t.a === st.at || t.b === st.at));
+    line.classList.toggle("is-route", onRoute.has(t.pair));
     if (arrow) arrow.classList.toggle("is-in", !out);
+    if (knot) knot.classList.toggle("is-untied", open);
+  }
+  for (const { d, g, next } of ui.drifterEls) {
+    const active = drifterActive(st, d) && gateWoven(L, st);
+    g.classList.toggle("is-gone", !active);
+    next.classList.toggle("is-gone", !active);
+    const at = L.nodes[drifterAt(d, st.beat)];
+    const to = L.nodes[drifterAt(d, st.beat + 1)];
+    const p = pos(at);
+    const q = pos(to);
+    g.setAttribute("transform", `translate(${p.x + radius(at) * 0.9} ${p.y - radius(at) * 0.9})`);
+    next.setAttribute("cx", q.x);
+    next.setAttribute("cy", q.y);
+    g.classList.toggle("is-near", active && !skirmishBlocker(L, st, d.id));
+    g.classList.toggle("is-selected", ui.selected === `drifter:${d.id}`);
   }
   const sealsHave = seals(L, st).length;
   const charms = ownedCharms(L, st);
   const roots = [...ownedRoots(L, st)];
   const stars = TRIALS.reduce((sum, t) => sum + trialStars(st.trials[t.id]), 0);
-  el.sub.textContent = `Beat ${st.beat} · tide ${out ? "out" : "in"}, turns in ${tideIn(st.beat)}`;
-  el.stats.replaceChildren(
-    statItem("thread", `${thread(L, st, c)}✦`, `${thread(L, st, c)} Thread to spend, of ${threadEarned(L, st, c)} earned`),
-    statItem("seal", `${sealsHave}/${LANES.length}`, `${sealsHave} of ${LANES.length} Warden seals`),
-    statItem("star", `${stars}/${TRIALS.length * 3}`, `${stars} of ${TRIALS.length * 3} trial stars`),
+  const weft = gateWoven(L, st);
+  const tide = `tide ${out ? "out" : "in"}, turns in ${tideIn(st.beat)}`;
+  const rises = frayRisesIn(L, st);
+  // The Fray's level is on its chip; the sub line says when it next rises.
+  el.sub.textContent = weft
+    ? `Beat ${st.beat} · tide turns in ${tideIn(st.beat)} · ${rises ? `Fray rises in ${rises}` : f >= FRAY_MAX ? "Fray at most" : "Fray held"}`
+    : `Beat ${st.beat} · ${tide}`;
+  const items = [statItem("thread", `${thread(L, st, c)}✦`, `${thread(L, st, c)} Thread to spend, of ${threadEarned(L, st, c)} earned`)];
+  if (weft) {
+    items.push(
+      statItem("fray", `${f}`, `Fray ${f} of ${FRAY_MAX}${rises ? `, rises in ${rises} Beats` : ""}`, f >= 3 ? " is-low" : ""),
+      statItem("key", `${keys(L, st)}`, `${keys(L, st)} Keys`),
+    );
+  }
+  // In the Weft the seal chip counts the reaches' seals (era I's are done
+  // by then), and the stars chip gives way to the Fray and Keys.
+  const reach = seals(L, st, 2).length;
+  items.push(
+    weft
+      ? statItem("seal", `${reach}/${REACHES.length}`, `${reach} of ${REACHES.length} reach seals, and ${sealsHave} of ${LANES.length} Warden seals`)
+      : statItem("seal", `${sealsHave}/${LANES.length}`, `${sealsHave} of ${LANES.length} Warden seals`),
+  );
+  if (!weft) items.push(statItem("star", `${stars}`, `${stars} of ${TRIALS.length * 3} trial stars`));
+  items.push(
     statItem("charm", `${charms.length}`, charms.length ? `Charms: ${charms.map((ch) => CHARM_INFO[ch].name).join(", ")}` : "No charms yet"),
     statItem("root", `${roots.length}`, roots.length ? `Roots: ${roots.map((r) => ROOT_INFO[r].name).join(", ")}` : "No roots yet"),
   );
+  el.stats.replaceChildren(...items);
+  el.stats.classList.toggle("is-weft", weft);
   $("#loom-recall").disabled = st.at === "hub";
   renderSheet();
 }
@@ -608,6 +907,8 @@ function open() {
   render();
   if (st.beat === 0) {
     showHint(`Tap a glowing node, then Weave. Weaving, trials and holding each take a Beat; the tide turns every ${TIDE}.`);
+  } else if (gateWoven(L, st) && !st.doctrine) {
+    showHint("The Gate of the Weft is open. Stand on it to choose a Doctrine.");
   }
 }
 

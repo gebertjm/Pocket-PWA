@@ -17,8 +17,11 @@ folder is the whole site.
   [docs/LATTICE_PLAN.md](docs/LATTICE_PLAN.md). After chapter 7 the **Loom**
   opens: a map woven out from a hub across four lanes and four crossroads,
   with 16 trials whose exits open different threads, charms to bring into
-  trials, lasting roots, tides and shuttles that turn with each Beat. See
-  [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
+  trials, lasting roots, tides and shuttles that turn with each Beat. Past
+  its Gate lies era II, **the Weft**: Gatefield, the Ramparts and the Shoals,
+  where each step takes a Beat, the Fray makes wardens stronger the longer
+  you take, trials open from several approaches, Knots need Keys and Drifters
+  roam. See [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
   progress in both games).
@@ -60,7 +63,9 @@ Lattice levels: `node scripts/lattice-solve.mjs [ids...]` prints the fewest
 steps (par) with and without the relic; `--write` regenerates
 `tests/unit/lattice-solutions.js`. Loom trials: `node scripts/lattice-solve.mjs --trials
 [--write]` does the same for `tests/unit/trial-solutions.js`, with a replay for
-each exit and each charm par.
+each exit and each charm par. Weft trials: `node scripts/lattice-solve.mjs
+--weft [--write]` proves every par at every Fray level and approach, and
+writes `app/lattice/weft-pars.js` and `tests/unit/weft-solutions.js`.
 
 ## Deploy (Cloudflare, free)
 

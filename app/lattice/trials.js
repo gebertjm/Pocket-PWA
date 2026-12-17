@@ -7,7 +7,12 @@
 //   pars    a lower par when a given Charm is brought in. `par` is the par
 //           with no Charm. Both are the fewest steps a replay proves.
 // Generated from the solver's drafts; re-solve after changing one.
-export const TRIALS = [
+// Era II's trials, and the Drifter skirmishes, live in weft-trials.js.
+import { WEFT_TRIALS, SKIRMISHES } from "./weft-trials.js";
+
+export { WEFT_TRIALS, SKIRMISHES };
+
+export const ERA_ONE_TRIALS = [
   {
     id: "t1",
     name: "Low water",
@@ -437,4 +442,7 @@ export const TRIALS = [
   },
 ];
 
+export const TRIALS = [...ERA_ONE_TRIALS, ...WEFT_TRIALS];
+
 export const trialById = (id) => TRIALS.find((t) => t.id === id);
+export const skirmishById = (id) => SKIRMISHES.find((t) => t.id === id);
