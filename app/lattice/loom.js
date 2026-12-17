@@ -79,6 +79,12 @@ export function parseLoom(def) {
       add({ a, b, kind: "exit", trial: a, exit });
       continue;
     }
+    // A treadle set's thread: "a#2b" is open while set 2 is raised.
+    m = token.match(/^(\w+)#(\d)(\w+)$/);
+    if (m) {
+      add({ a: m[1], b: m[3], kind: "set", set: m[2] });
+      continue;
+    }
     m = token.match(/^(\w+)([->*^=~])(\w+)$/);
     if (!m) throw new Error(`loom: bad thread "${token}"`);
     const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair", "=": "snag", "~": "frayed" }[m[2]];
@@ -119,11 +125,81 @@ export function parseLoom(def) {
   // Every Beat-driven thing repeats after `period` Beats: tides, shuttles
   // and Drifters. Routes use it to stop searching.
   for (const n of Object.values(nodes)) if (n.era === 3 && !n.region) throw new Error(`loom: ${n.id} has no region`);
+  // Treadles: each region's sets, in order (the first is raised to begin
+  // with), and its set threads.
+  const sets = {};
+  const setThreads = {};
+  for (const t of threads) {
+    if (t.kind !== "set") continue;
+    const region = nodes[t.a].region;
+    if (!region || nodes[t.b].region !== region) throw new Error(`loom: set thread ${t.pair} must stay in one region`);
+    t.loom = region;
+    (sets[region] ??= new Set()).add(t.set);
+    (setThreads[region] ??= []).push(t);
+  }
+  for (const k of Object.keys(sets)) sets[k] = [...sets[k]].sort();
+  for (const n of Object.values(nodes)) {
+    if (n.kind === "treadle" && !sets[n.region]?.includes(n.treadle)) throw new Error(`loom: treadle ${n.id} raises no set`);
+  }
+  const exits = buildExits(nodes, at);
   let basePeriod = 2 * TIDE;
   for (const n of Object.values(nodes)) if (n.kind === "shuttle") basePeriod = lcm(basePeriod, n.spokes.length);
   let period = basePeriod;
   for (const d of drifters) period = lcm(period, d.route.length);
-  return { nodes, threads, at, drifters, between, period, basePeriod };
+  // In the Pattern only its own tides and Drifters move (no shuttles).
+  let patternPeriod = 2 * TIDE;
+  for (const d of drifters) if (d.route.every((id) => nodes[id].era === 3)) patternPeriod = lcm(patternPeriod, d.route.length);
+  return { nodes, patternPeriod, threads, at, drifters, between, period, basePeriod, sets, setThreads, exits };
+}
+
+// Where one move from each node can take you: { to, t (the first thread),
+// threads (all crossed) }. Along a float, the move runs to the float's end,
+// past any eddies on the way (an eddy is a still spot partway along); with
+// the Grip root you may also stop at an eddy. Without Grip no move ends on
+// an eddy. Two tables: `ride` (without Grip) and `grip`.
+function buildExits(nodes, at) {
+  const isEddy = (id) => nodes[id].kind === "eddy";
+  const floatsAt = (id) => at[id].filter((t) => t.kind === "float");
+  for (const n of Object.values(nodes)) {
+    if (!isEddy(n.id)) continue;
+    const fl = floatsAt(n.id);
+    if (fl.length !== 2) throw new Error(`loom: eddy ${n.id} must sit on one float`);
+    const ends = fl.map((t) => (t.a === n.id ? t.b : t.a));
+    const [p, q] = [nodes[ends[0]].at, nodes[ends[1]].at];
+    const [x, y] = n.at;
+    if ((p[0] - x) * (q[1] - y) !== (p[1] - y) * (q[0] - x)) throw new Error(`loom: the float through eddy ${n.id} must run straight`);
+    if (fl[0].flow !== fl[1].flow || (fl[0].flow && (fl[0].b === n.id) === (fl[1].b === n.id))) {
+      throw new Error(`loom: the float through eddy ${n.id} must flow one way`);
+    }
+  }
+  const ride = {};
+  const grip = {};
+  for (const id of Object.keys(nodes)) {
+    ride[id] = [];
+    grip[id] = [];
+    for (const t of at[id]) {
+      let to = t.a === id ? t.b : t.a;
+      if (t.kind !== "float") {
+        const e = { to, t, threads: [t] };
+        grip[id].push(e);
+        if (!isEddy(to) && !isEddy(id)) ride[id].push(e);
+        continue;
+      }
+      // Follow the float on through its eddies.
+      const crossed = [t];
+      let from = id;
+      for (;;) {
+        grip[id].push({ to, t, threads: [...crossed] });
+        if (!isEddy(to)) break;
+        const next = floatsAt(to).find((u) => u !== crossed.at(-1));
+        from = to;
+        to = next.a === from ? next.b : next.a;
+        crossed.push(next);
+      }
+      if (!isEddy(id)) ride[id].push({ to, t, threads: crossed });
+    }
+  }
+  return { ride, grip };
 }
 
 export const pairKey = (a, b) => [a, b].sort().join("-");
@@ -140,6 +216,10 @@ export function createLoom() {
     // where you stand; `cut` if the Unpicker cut it from its Anchor), and the
     // laid lines you've tied off, by the pair of Anchors they join.
     deep: 0, line: [], cut: false, laid: {},
+    // The raised set of each region's treadles (missing: its first set), and
+    // the map as you last saw it: the open state you believe each set thread
+    // has, where that is wrong (the thread changed while out of sight).
+    treadles: {}, memo: {},
   };
 }
 
@@ -287,6 +367,7 @@ const stairOpen = (L, st, t) => isWoven(L, st, t.a) && gateWoven(L, st);
 // taken; a spoke while an arm points along it; a knot once untied; a stair
 // once you may climb it).
 export function threadOpen(L, st, t, extra = 0) {
+  if (t.kind === "set") return raisedSet(L, st, t.loom) === t.set || heldPairs(st).has(t.pair);
   if (t.kind === "exit") return Boolean(st.trials[t.trial]?.exits?.[t.exit]);
   if (t.kind === "spoke") return shuttleArms(L, st, t.shuttle, extra).includes(t.b);
   if (t.kind === "knot") return Boolean(st.untied?.[t.pair]);
@@ -348,9 +429,11 @@ export function mend(L, st, a, b, ctx = {}) {
   return { ...st, worn, spent: st.spent + mendCost(L, st) };
 }
 
-// Whether you can go along `t` starting from node `from` now.
-export function canCross(L, st, t, from, extra = 0) {
-  if (!threadOpen(L, st, t, extra)) return false;
+// Whether you can go along `t` starting from node `from` now. `believe`:
+// as your map shows it (a set thread that changed out of sight looks as you
+// last saw it); routes are planned this way.
+export function canCross(L, st, t, from, extra = 0, believe = false) {
+  if (!(believe ? believedOpen(L, st, t) : threadOpen(L, st, t, extra))) return false;
   if (t.kind !== "tide" && !t.flow) return true;
   const out = tideOut(st.beat + extra);
   return out ? t.a === from : t.b === from;
@@ -358,10 +441,168 @@ export function canCross(L, st, t, from, extra = 0) {
 
 export function stepsFrom(L, st, id) {
   const out = [];
-  for (const t of L.at[id]) {
-    if (canCross(L, st, t, id)) out.push(otherEnd(t, id));
+  for (const e of exitsOf(L, st, id)) {
+    if (canMove(L, st, e, id)) out.push(e.to);
   }
   return out;
+}
+
+// ---------- Treadles and floats ----------
+
+// Lasting things that change how you move, worked out once per state.
+const perkCache = new WeakMap();
+export function perks(L, st) {
+  let byState = perkCache.get(L);
+  if (!byState) perkCache.set(L, (byState = new WeakMap()));
+  let p = byState.get(st);
+  if (!p) {
+    const roots = ownedRoots(L, st);
+    const motifs = new Set(motifsWoven(L, st));
+    p = {
+      stride: roots.has("stride"), grip: roots.has("grip"), hook: roots.has("heddlehook"),
+      floats: motifs.has("floats"), heddles: motifs.has("heddles"),
+    };
+    byState.set(st, p);
+  }
+  return p;
+}
+
+// The moves out of node `id` (see buildExits), and the one to `to`.
+export const exitsOf = (L, st, id) => (perks(L, st).grip ? L.exits.grip : L.exits.ride)[id] ?? [];
+export const exitTo = (L, st, from, to) => exitsOf(L, st, from).find((e) => e.to === to) ?? null;
+// Whether a move can be made now: every thread on the way open, the right
+// way. `believe`: as your map shows it.
+function canMove(L, st, e, from, extra = 0, believe = false) {
+  let at = from;
+  for (const t of e.threads) {
+    if (!canCross(L, st, t, at, extra, believe)) return false;
+    at = otherEnd(t, at);
+  }
+  return true;
+}
+// The nodes a move passes over before it stops (eddies on a float).
+export const passedOn = (e, from) => {
+  const out = [];
+  let at = from;
+  for (const t of e.threads.slice(0, -1)) out.push((at = otherEnd(t, at)));
+  return out;
+};
+
+// The set raised in `region` now.
+export const raisedSet = (L, st, region) => st.treadles?.[region] ?? L.sets[region]?.[0] ?? null;
+// Set threads a laid line runs along are held open, whatever the treadles say.
+const heldCache = new WeakMap();
+const NO_LAID = {};
+function heldPairs(st) {
+  const laid = st.laid || NO_LAID;
+  let out = heldCache.get(laid);
+  if (!out) {
+    out = new Set();
+    for (const path of Object.values(laid)) for (let i = 1; i < path.length; i++) out.add(pairKey(path[i - 1], path[i]));
+    heldCache.set(laid, out);
+  }
+  return out;
+}
+export const isHeld = (st, t) => heldPairs(st).has(t.pair);
+// Whether your map shows thread `t` open (stale: it changed out of sight).
+export const isStale = (st, t) => t.kind === "set" && st.memo && t.pair in st.memo;
+export const believedOpen = (L, st, t) => (isStale(st, t) ? st.memo[t.pair] : threadOpen(L, st, t));
+
+// Nodes in view now from where the Needle stands (or `from`): within sight
+// of it, and round woven beacons.
+export function inView(L, st, from = st.at) {
+  const out = new Set();
+  if (!inPattern(L, from) && L.nodes[from]?.kind !== "pattern") return out;
+  const sight = SIGHT + (ownedRoots(L, st).has("lamplighter") ? 1 : 0);
+  const ball = (id, r) => {
+    const best = new Map([[id, r]]);
+    const queue = [id];
+    while (queue.length) {
+      const x = queue.shift();
+      out.add(x);
+      const left = best.get(x);
+      if (left <= 0) continue;
+      for (const t of L.at[x]) {
+        const y = otherEnd(t, x);
+        if ((best.get(y) ?? -1) < left - 1) {
+          best.set(y, left - 1);
+          queue.push(y);
+        }
+      }
+    }
+  };
+  ball(from, sight);
+  for (const n of Object.values(L.nodes)) if (n.kind === "beacon" && n.era === 3 && isWoven(L, st, n.id)) ball(n.id, BEACON_SIGHT);
+  return out;
+}
+const threadInView = (view, t) => view.has(t.a) && view.has(t.b);
+
+// What you see as you pass `nodes`: any set thread you misremembered there
+// is put right on your map.
+export function look(L, st, nodes = [st.at]) {
+  if (!st.memo || !Object.keys(st.memo).length) return st;
+  if (perks(L, st).heddles) return { ...st, memo: {} };
+  const memo = { ...st.memo };
+  for (const id of nodes) {
+    const view = inView(L, st, id);
+    for (const pair of Object.keys(memo)) {
+      const t = L.between(...pair.split("-"));
+      if (threadInView(view, t)) delete memo[pair];
+    }
+  }
+  return { ...st, memo };
+}
+
+// Work treadle `id` (stepping onto it, or reaching it from `from` with the
+// Heddle-hook): its set is raised and the region's other sets lowered.
+// Threads that change where you can't see them stay on your map as you last
+// saw them (not with the Heddles motif).
+export function press(L, st, id, from = id) {
+  const n = L.nodes[id];
+  if (n?.kind !== "treadle" || raisedSet(L, st, n.region) === n.treadle) return st;
+  return remap(L, st, { ...st, treadles: { ...st.treadles, [n.region]: n.treadle } }, from);
+}
+
+// Your map after set threads may have changed, from `st` to `next`, seen
+// from `from`: a change in view (or round a beacon) you see; one out of
+// view leaves the thread on your map as you last saw it.
+function remap(L, st, next, from = next.at) {
+  if (!Object.keys(L.setThreads).length) return next;
+  if (perks(L, st).heddles) return { ...next, memo: {} };
+  const view = inView(L, st, from);
+  const seen = seenSet(L, st);
+  const memo = { ...st.memo };
+  for (const list of Object.values(L.setThreads)) {
+    for (const t of list) {
+      const now = threadOpen(L, next, t);
+      if (threadInView(view, t) || !(seen.has(t.a) || seen.has(t.b))) {
+        delete memo[t.pair];
+        continue;
+      }
+      const was = t.pair in memo ? memo[t.pair] : threadOpen(L, st, t);
+      if (was === now) delete memo[t.pair];
+      else memo[t.pair] = was;
+    }
+  }
+  return { ...next, memo };
+}
+
+// Why you can't work treadle `id` from where you stand (null if you can):
+// with the Heddle-hook root, from a node next to it, once it is woven.
+export function hookBlocker(L, st, id) {
+  const n = L.nodes[id];
+  if (n?.kind !== "treadle") return "kind";
+  if (!perks(L, st).hook) return "root";
+  if (!isWoven(L, st, id)) return "unwoven";
+  if (st.at === id || !L.between(st.at, id)) return "far";
+  if (raisedSet(L, st, n.region) === n.treadle) return "raised";
+  return null;
+}
+// Work it: one Beat.
+export function hook(L, st, id) {
+  const why = hookBlocker(L, st, id);
+  if (why) throw new Error(`can't work ${id}: ${why}`);
+  return press(L, passBeat(L, st), id, st.at);
 }
 
 // ---------- Drifters ----------
@@ -495,7 +736,9 @@ export const isSeen = (L, st, id) => L.nodes[id]?.era !== 3 || seenSet(L, st).ha
 function stepCost(L, st, t, from, paces) {
   if (t.kind === "stair") return { beats: STAIR_BEATS, paces };
   if (!t.weft || t.kind === "snag") return { beats: 0, paces };
-  if ((t.kind === "tide" || t.flow) && ownedRoots(L, st).has("stride")) return { beats: 0, paces };
+  const p = perks(L, st);
+  if (t.kind === "float" && p.floats) return { beats: 0, paces };
+  if ((t.kind === "tide" || t.flow) && p.stride) return { beats: 0, paces };
   if (st.doctrine === "swift") return { beats: (paces + 1) % 2 === 0 ? 1 : 0, paces: paces + 1 };
   return { beats: 1, paces: paces + 1 };
 }
@@ -507,12 +750,14 @@ export function pathOf(s) {
   return out.reverse();
 }
 // The threads crossed to reach a walk state (a reel or a laid line crosses
-// none).
+// none; a ride along a float, each part of it).
 export function crossedOf(s) {
   const out = [];
-  for (let x = s; x.prev; x = x.prev) if (x.via && typeof x.via === "object") out.push(x.via);
+  for (let x = s; x.prev; x = x.prev) if (x.via && typeof x.via === "object") out.push(...(x.via.threads ? [...x.via.threads].reverse() : [x.via]));
   return out.reverse();
 }
+// Whether `id` is a treadle whose set isn't raised.
+const unraised = (L, st, id) => L.nodes[id].kind === "treadle" && raisedSet(L, st, L.nodes[id].region) !== L.nodes[id].treadle;
 
 // Every way the Needle can walk now along open threads between woven nodes,
 // as states { id, beat, paces, prev } in order of arrival (earliest Beat
@@ -550,7 +795,7 @@ function search(L, st, snags) {
     for (const d of L.drifters) if (drifterActive(st, d)) period = lcm(period, d.route.length);
   }
   cached[which] = {
-    snags, out: [], seen: new Set(), buckets: new Map([[st.beat, [first]]]), b: st.beat, pending: 1, done: false,
+    snags, out: [], seen: new Map(), buckets: new Map([[st.beat, [first]]]), b: st.beat, pending: 1, done: false,
     swift: st.doctrine === "swift", period, spool: spoolBase(L, st),
   };
   return cached[which];
@@ -579,14 +824,22 @@ function grow(L, st, S) {
     for (let i = 0; i < q.length; i++) {
       S.pending -= 1;
       const cur = q[i];
-      const key = `${cur.id}|${b % S.period}|${S.swift ? cur.paces % 2 : 0}|${cur.line.join(",")}|${cur.cut ? 1 : 0}`;
-      if (S.seen.has(key)) continue;
-      S.seen.add(key);
+      // A state is kept only if it gets here with a shorter line (from the
+      // same Anchor) than any earlier one at the same point in the cycle:
+      // a later arrival with a line as long is no better. (Which nodes the
+      // line passes could let a later step wind it back further; the planner
+      // doesn't count on that.)
+      const key = `${cur.id}|${b % (L.nodes[cur.id].era === 3 ? L.patternPeriod : S.period)}|${S.swift ? cur.paces % 2 : 0}|${cur.line[0] ?? ""}|${cur.cut ? 1 : 0}`;
+      if ((S.seen.get(key) ?? Infinity) <= cur.line.length) continue;
+      S.seen.set(key, cur.line.length);
       S.out.push(cur);
+      // A treadle whose set isn't raised ends a route: stepping on it would
+      // change the threads round it.
+      if (cur.prev && unraised(L, st, cur.id)) continue;
       const cap = cur.line.length || L.nodes[cur.id].era === 3 ? spoolAt(S.spool, fray(L, st, b, cur.deep)) : 0;
-      for (const t of L.at[cur.id]) {
-        const to = otherEnd(t, cur.id);
-        if (!isWoven(L, st, to) || !canCross(L, st, t, cur.id, b - st.beat)) continue;
+      for (const e of exitsOf(L, st, cur.id)) {
+        const { to, t } = e;
+        if (!isWoven(L, st, to) || !canMove(L, st, e, cur.id, b - st.beat, true)) continue;
         if (t.kind === "snag" && !S.snags) continue;
         if (t.kind === "frayed" && usedOnPath(cur, t.pair) >= crossingsLeft(st, t)) continue;
         if (L.drifters.length && drifterBlocks(L, st, to, b).length) continue;
@@ -597,7 +850,7 @@ function grow(L, st, S) {
         if (!ls) continue;
         const lc = cutLine(L, st, ls, nb);
         const deep = cur.deep + (deepStep(L, cur.id, to) ? cost.beats : 0);
-        push({ id: to, beat: nb, paces: cost.paces, deep, line: lc.line, cut: lc.cut, prev: cur, via: t });
+        push({ id: to, beat: nb, paces: cost.paces, deep, line: lc.line, cut: lc.cut, prev: cur, via: e.threads.length > 1 ? e : t });
       }
       // Reel in: back to your line's Anchor, no Beats.
       if (cur.line.length > 1 && !cur.cut && cur.line.at(-1) === cur.id) {
@@ -671,16 +924,17 @@ export function walkRoute(L, st, id, opts = {}) {
 // state (the walk state you'd step from) } or null.
 export function approach(L, st, id, { from = null, drifters = true, snags = false, spool = true } = {}) {
   for (const s of walkIter(L, st, { snags })) {
-    if (s.id === id || (from && !from.includes(s.id))) continue;
-    const t = L.between(s.id, id);
-    if (!t || !canCross(L, st, t, s.id, s.beat - st.beat)) continue;
+    if (s.id === id || (from && !from.includes(s.id)) || (s.prev && unraised(L, st, s.id))) continue;
+    const e = exitTo(L, st, s.id, id);
+    const t = e?.t;
+    if (!e || !canMove(L, st, e, s.id, s.beat - st.beat, true)) continue;
     if (t.kind === "snag" && !snags) continue;
     if (t.kind === "frayed" && usedOnPath(s, t.pair) >= crossingsLeft(st, t)) continue;
     if (drifters && drifterBlocks(L, st, id, s.beat).length) continue;
     if (spool && !lineStep(L, s, s.id, id, spoolLength(L, st, fray(L, st, s.beat, s.deep)))) continue;
     const path = pathOf(s);
-    const toll = tollOf(L, st, [...crossedOf(s), t]);
-    return { from: s.id, path, beats: s.beat - st.beat, paces: s.paces, deep: s.deep - (st.deep || 0), thread: t, toll, state: s };
+    const toll = tollOf(L, st, [...crossedOf(s), ...e.threads]);
+    return { from: s.id, path, beats: s.beat - st.beat, paces: s.paces, deep: s.deep - (st.deep || 0), thread: t, move: e, toll, state: s };
   }
   return null;
 }
@@ -700,10 +954,9 @@ const here = (st) => ({ id: st.at, beat: st.beat, deep: st.deep || 0, line: st.l
 // Whether `id` is next to anything woven (open or not): the edge of your weave.
 export function onFrontier(L, st, id) {
   if (isWoven(L, st, id)) return false;
-  return L.at[id].some((t) => {
-    const other = otherEnd(t, id);
-    return isWoven(L, st, other) && (t.kind !== "exit" || threadOpen(L, st, t)) && (t.kind !== "stair" || threadOpen(L, st, t));
-  });
+  return exitsOf(L, st, id).some(
+    (e) => isWoven(L, st, e.to) && e.threads.every((t) => (t.kind !== "exit" && t.kind !== "stair") || threadOpen(L, st, t)),
+  );
 }
 
 // The Knots between `id` and woven nodes, still tied.
@@ -733,6 +986,7 @@ export function weaveBlocker(L, st, id, ctx = {}, opts = {}) {
   const n = L.nodes[id];
   if (!n || n.kind === "trial" || n.kind === "hub") return "kind";
   if (isWoven(L, st, id)) return "woven";
+  if (n.kind === "eddy" && !perks(L, st).grip) return "grip";
   if (!onFrontier(L, st, id)) return "far";
   if (n.kind === "gate" && seals(L, st).length < n.seals) return "seals";
   if (n.kind === "pattern" && seals(L, st, 2).length < n.seals) return "seals";
@@ -750,8 +1004,10 @@ export function weave(L, st, id, ctx = {}, opts = {}) {
   if (why) throw new Error(`can't weave ${id}: ${why}`);
   const n = L.nodes[id];
   const way = approach(L, st, id, { snags: opts.snags });
+  const f = follow(L, st, way.state, way.move);
+  if (f.wrong) return { ...arriveAt(L, st, f.s, f.nodes), wrong: f.wrong };
   const step = stepOnto(L, st, way.state, id);
-  const worn = wear(L, st, [...crossedOf(way.state), way.thread]);
+  const worn = wear(L, st, [...crossedOf(way.state), ...way.move.threads]);
   const next = {
     ...worn,
     ...step,
@@ -761,7 +1017,35 @@ export function weave(L, st, id, ctx = {}, opts = {}) {
     woven: { ...st.woven, [id]: true },
   };
   if (n.kind === "gate" && n.era === 1) next.gateBeat = step.beat;
-  return next;
+  return press(L, look(L, next, [...f.nodes, ...passedOn(way.move, way.from), id]), id);
+}
+
+// Follow a planned route to walk state `s` (then `last`, a move from it),
+// as far as the threads really are open. Routes are planned on your map,
+// and a set thread that changed out of sight stops you at its near end.
+// { s (the walk state you stop at), nodes (passed on the way), wrong (the
+// thread that stopped you, or null) }.
+function follow(L, st, s, last = null) {
+  const chain = [];
+  for (let x = s; x; x = x.prev) chain.push(x);
+  chain.reverse();
+  const nodes = [];
+  const bad = (threads) => threads.find((t) => isStale(st, t) && !threadOpen(L, st, t));
+  for (let i = 0; i < chain.length; i++) {
+    const via = chain[i].via;
+    const threads = via && typeof via === "object" ? via.threads ?? [via] : [];
+    const wrong = bad(threads);
+    if (wrong) return { s: chain[i - 1], nodes, wrong: wrong.pair };
+    if (via?.threads) nodes.push(...passedOn(via, chain[i - 1].id));
+    nodes.push(chain[i].id);
+  }
+  const wrong = last ? bad(last.threads) : null;
+  return { s, nodes, wrong: wrong ? wrong.pair : null };
+}
+// The state after walking to walk state `s`, having seen `nodes` on the way.
+function arriveAt(L, st, s, nodes) {
+  const next = { ...wear(L, st, crossedOf(s)), at: s.id, beat: s.beat, paces: s.paces, deep: s.deep, line: s.line, cut: s.cut };
+  return look(L, next, nodes);
 }
 
 // The approach a trial is entered by from node `from` (a key of the trial
@@ -802,8 +1086,9 @@ export function goToTrial(L, st, id, way = null, opts = {}) {
   if (st.at === id && isWoven(L, st, id) && !from) return st;
   const r = approach(L, st, id, { from, snags: opts.snags });
   if (!r) throw new Error(`can't reach ${id}`);
-  const s = r.state;
-  return { ...wear(L, st, crossedOf(s)), at: r.from, beat: s.beat, paces: s.paces, deep: s.deep, line: s.line, cut: s.cut };
+  const f = follow(L, st, r.state, r.move);
+  const next = arriveAt(L, st, f.s, f.nodes);
+  return f.wrong ? { ...next, wrong: f.wrong } : next;
 }
 
 // What a trial entered now would be: its approach (from where the Needle
@@ -831,12 +1116,12 @@ export function recordTrial(L, st, id, result) {
     exits,
   };
   // The thread into the trial is crossed now: a frayed one wears.
-  const into = st.at !== id ? L.between(st.at, id) : null;
-  const after = into ? wear(L, st, [into]) : st;
+  const into = st.at !== id ? exitTo(L, st, st.at, id)?.threads ?? [L.between(st.at, id)].filter(Boolean) : [];
+  const after = wear(L, st, into);
   const step = st.at !== id
     ? stepOnto(L, st, here(st), id)
     : { beat: st.beat + 1, deep: (st.deep || 0) + (n.era === 3 ? 1 : 0), line: st.line || [], cut: Boolean(st.cut) };
-  return { ...after, ...step, at: id, trials: { ...st.trials, [id]: rec } };
+  return look(L, { ...after, ...step, at: id, trials: { ...st.trials, [id]: rec } });
 }
 
 // ---------- Moving ----------
@@ -847,8 +1132,9 @@ export function walk(L, st, to, ctx = {}, opts = {}) {
   const r = walkRoute(L, st, to, opts);
   if (!r || to === st.at) throw new Error(`can't walk to ${to}`);
   if (r.toll > thread(L, st, ctx)) throw new Error(`can't pay the Snags to ${to}`);
-  const s = r.state;
-  return { ...wear(L, st, crossedOf(s)), at: to, beat: s.beat, paces: s.paces, deep: s.deep, line: s.line, cut: s.cut };
+  const f = follow(L, st, r.state);
+  const next = arriveAt(L, st, f.s, f.nodes);
+  return f.wrong ? { ...next, wrong: f.wrong } : press(L, next, to);
 }
 
 // Why you can't take one step from where you stand to neighbour `to` now
@@ -859,13 +1145,13 @@ export function walk(L, st, to, ctx = {}, opts = {}) {
 // "thread".
 export function stepBlocker(L, st, to, ctx = {}) {
   const n = L.nodes[to];
-  const t = n && to !== st.at ? L.between(st.at, to) : null;
-  if (!t) return "far";
+  const e = n && to !== st.at ? exitTo(L, st, st.at, to) : null;
+  if (!e) return n?.kind === "eddy" && L.between(st.at, to) ? "grip" : "far";
   if (n.kind === "trial") return "trial";
   if (n.kind === "hub") return "kind";
-  if (t.kind === "knot" && !threadOpen(L, st, t)) return "knot";
-  if (!canCross(L, st, t, st.at)) return "closed";
-  if (t.kind === "snag") return "snag";
+  if (e.threads.some((t) => t.kind === "knot" && !threadOpen(L, st, t))) return "knot";
+  if (!canMove(L, st, e, st.at)) return "closed";
+  if (e.threads.some((t) => t.kind === "snag")) return "snag";
   if (L.drifters.length && drifterBlocks(L, st, to).length) return "drifter";
   if (!lineStep(L, here(st), st.at, to, spoolLength(L, st))) return "spool";
   if (isWoven(L, st, to)) return null;
@@ -880,19 +1166,20 @@ export function step(L, st, to, ctx = {}) {
   const why = stepBlocker(L, st, to, ctx);
   if (why) throw new Error(`can't step to ${to}: ${why}`);
   const n = L.nodes[to];
-  const t = L.between(st.at, to);
-  const worn = wear(L, st, [t]);
+  const e = exitTo(L, st, st.at, to);
+  const worn = wear(L, st, e.threads);
+  const seen = [...passedOn(e, st.at), to];
   if (!isWoven(L, st, to)) {
     const s = stepOnto(L, st, here(st), to);
     const next = { ...worn, ...s, at: to, spent: worn.spent + nodeCost(L, st, n), woven: { ...st.woven, [to]: true } };
     if (n.kind === "gate" && n.era === 1) next.gateBeat = s.beat;
-    return next;
+    return press(L, look(L, next, seen), to);
   }
-  const cost = stepCost(L, st, t, st.at, st.paces || 0);
+  const cost = stepCost(L, st, e.t, st.at, st.paces || 0);
   const beat = st.beat + cost.beats;
   const deep = (st.deep || 0) + (deepStep(L, st.at, to) ? cost.beats : 0);
   const lc = cutLine(L, st, lineStep(L, here(st), st.at, to, spoolLength(L, st)), beat);
-  return { ...worn, at: to, beat, paces: cost.paces, deep, line: lc.line, cut: lc.cut };
+  return press(L, look(L, { ...worn, at: to, beat, paces: cost.paces, deep, line: lc.line, cut: lc.cut }, seen), to);
 }
 
 // Thread to hold. In the Pattern waiting is free anywhere: the Beat is the
@@ -957,7 +1244,7 @@ export function reelBlocker(L, st) {
 export function reelIn(L, st) {
   const why = reelBlocker(L, st);
   if (why) throw new Error(`can't reel in: ${why}`);
-  return { ...st, at: st.line[0], line: [st.line[0]], cut: false };
+  return look(L, { ...st, at: st.line[0], line: [st.line[0]], cut: false });
 }
 
 // Why you can't tie your line off here (null if you can): stand on an
@@ -974,7 +1261,7 @@ export function tieBlocker(L, st) {
 export function tieOff(L, st) {
   const why = tieBlocker(L, st);
   if (why) throw new Error(`can't tie off: ${why}`);
-  return { ...st, laid: { ...st.laid, [pairKey(st.line[0], st.at)]: [...st.line] }, line: [st.at], cut: false };
+  return remap(L, st, { ...st, laid: { ...st.laid, [pairKey(st.line[0], st.at)]: [...st.line] }, line: [st.at], cut: false });
 }
 // Cut a laid line, standing at either of its Anchors. Free.
 export function cutLaid(L, st, pair) {
@@ -982,7 +1269,7 @@ export function cutLaid(L, st, pair) {
   if (!path || (path[0] !== st.at && path.at(-1) !== st.at)) throw new Error(`can't cut ${pair}`);
   const laid = { ...st.laid };
   delete laid[pair];
-  return { ...st, laid };
+  return remap(L, st, { ...st, laid });
 }
 
 // ---------- Knots, Doctrines and Drifters ----------
@@ -1108,6 +1395,17 @@ export function sanitizeLoom(L, raw) {
     const [a, b] = [path[0], path.at(-1)];
     if (isAnchor(L.nodes[a]) && isAnchor(L.nodes[b]) && pair === pairKey(a, b)) st.laid[pair] = [...path];
   }
+  // 0.11.0: treadles and the map as last seen (older saves: every region's
+  // first set raised, and a true map).
+  const treadles = input.treadles && typeof input.treadles === "object" ? input.treadles : {};
+  for (const [region, set] of Object.entries(treadles)) if (L.sets[region]?.includes(set)) st.treadles[region] = set;
+  const memo = input.memo && typeof input.memo === "object" ? input.memo : {};
+  if (!perks(L, st).heddles) {
+    for (const [pair, v] of Object.entries(memo)) {
+      const t = L.threads.find((x) => x.kind === "set" && x.pair === pair);
+      if (t && typeof v === "boolean" && v !== threadOpen(L, st, t)) st.memo[pair] = v;
+    }
+  }
   st.at = typeof input.at === "string" && isWoven(L, st, input.at) ? input.at : "hub";
   // Your line must run to where you stand; if it can't, it starts here.
   const line = input.line;
@@ -1128,7 +1426,7 @@ function isLine(L, st, path) {
   for (let i = 0; i < path.length; i++) {
     const n = L.nodes[path[i]];
     if (typeof path[i] !== "string" || !n || !isWoven(L, st, n.id) || (n.era !== 3 && !isAnchor(n))) return false;
-    if (i && !L.between(path[i - 1], path[i])) return false;
+    if (i && !L.exits.grip[path[i - 1]].some((e) => e.to === path[i])) return false;
   }
   return true;
 }

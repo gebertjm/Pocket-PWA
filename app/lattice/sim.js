@@ -56,13 +56,17 @@ export const STAT_KINDS = ["atk", "def", "hp"];
 //   escapement  stand still for a step: patrols walk on and every gear
 //               turns a notch, once
 //   briarwalk   thorns cost you no HP (all run)
-export const CHARMS = ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard", "escapement", "briarwalk"];
+//   unwind      turn a gear you stand on back a notch, once
+//   oar         cross any current against its flow, for OAR HP each time
+//               (all run; an unspent ferryman crosses first, free)
+export const CHARMS = ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard", "escapement", "briarwalk", "unwind", "oar"];
 export const CHARM_SLOTS = 2;
 // The parTable key for a set of charms: "" (none), "a" or "a+b".
 export const charmKey = (charms = []) => [...charms].sort((a, b) => CHARMS.indexOf(a) - CHARMS.indexOf(b)).join("+");
 const asCharms = (c) => (c === null || c === undefined ? [] : Array.isArray(c) ? c : [c]);
 export const FRAY_MAX = 4;
 export const WIND = 4;
+export const OAR = 1;
 export const RUNES = ["might", "guard", "vigor", "link"];
 // What a rune gives in a socket, and which neighbouring stat nodes add to it.
 export const RUNE_EFFECT = {
@@ -315,12 +319,12 @@ export function isEdgeOpen(level, s, e) {
   return true;
 }
 
-const canFerry = (s) => charmReady(s, "ferryman");
+const canFerry = (s) => charmReady(s, "ferryman") || Boolean(s.charms?.includes("oar"));
 const isFlipped = (s, e) => e[2] === "one" && s.marks[e[3]] === "flip";
 
 // The edge you'd use to step from `from` to `to`, if it's open. With the
-// ferryman charm unused, that can be a current taken against its flow. A
-// current turned by the undertow charm flows the other way.
+// ferryman charm unused (or the oar), that can be a current taken against
+// its flow. A current turned by the undertow charm flows the other way.
 export function edgeBetween(level, s, from, to) {
   for (const [dest, i] of level.moves[from]) {
     if (dest !== to) continue;
@@ -413,12 +417,18 @@ const isFoe = (n) => n.kind === "foe" || n.kind === "warden";
 // way, then any patrol that meets you there, then the node's own foe.
 // { thorns, fights: [{ foe, ...fightPreview }], hp (after), ok, why }.
 export function arrival(level, s, to) {
-  const out = { thorns: 0, fights: [], hp: s.hp, ok: true, why: null };
+  const out = { thorns: 0, rowed: 0, fights: [], hp: s.hp, ok: true, why: null };
   const e = edgeBetween(level, s, s.at, to);
   if (e && e[2] === "thorn" && !s.charms?.includes("briarwalk")) {
     out.thorns = level.thorns;
     out.hp -= level.thorns;
     if (out.hp <= 0) return { ...out, ok: false, why: "thorns" };
+  }
+  // Rowing against a current with the oar (the ferryman, unspent, is free).
+  if (e && to !== s.at && isAgainst(e, s.at, s) && !charmReady(s, "ferryman")) {
+    out.rowed = OAR;
+    out.hp -= OAR;
+    if (out.hp <= 0) return { ...out, ok: false, why: "row" };
   }
   const n = level.nodes[to];
   const foes = [...patrolsMeeting(level, s, to)];
@@ -466,8 +476,9 @@ export function runeGain(level, s, n, rune) {
   return gain;
 }
 
-function turnGear(s, n) {
-  const turn = (gearTurn(s, n) + 1) % n.spokes.length;
+function turnGear(s, n, dir = 1) {
+  const len = n.spokes.length;
+  const turn = (gearTurn(s, n) + dir + len) % len;
   if (turn) s.marks[n.id] = turn;
   else delete s.marks[n.id];
 }
@@ -509,6 +520,7 @@ export function nodeActions(level, s) {
     }
   }
   if (charmReady(s, "linchpin") && n.kind === "gear") out.push({ type: "turn", ok: true });
+  if (charmReady(s, "unwind") && n.kind === "gear") out.push({ type: "unwind", ok: true });
   // Undertow: turn around any current that touches this node.
   if (charmReady(s, "undertow")) {
     for (const e of level.edges) {
@@ -536,7 +548,7 @@ export function apply(level, state, action) {
     const n = level.nodes[action.to];
     const e = edgeBetween(level, s, s.at, action.to);
     const met = arrival(level, state, action.to);
-    if (e && isAgainst(e, s.at, s)) s.used.ferryman = true;
+    if (e && isAgainst(e, s.at, s) && charmReady(s, "ferryman")) s.used.ferryman = true;
     if (met.fights.length && vanguardReady(s)) s.used.vanguard = true;
     if (e && e[2] === "crumble") {
       if (charmReady(s, "mason")) s.used.mason = true;
@@ -592,6 +604,9 @@ export function apply(level, state, action) {
   } else if (action.type === "turn") {
     turnGear(s, n);
     s.used.linchpin = true;
+  } else if (action.type === "unwind") {
+    turnGear(s, n, -1);
+    s.used.unwind = true;
   } else if (action.type === "wind") {
     s.hp += found.gain;
     s.used.wind = true;
@@ -627,8 +642,9 @@ function wait(level, state) {
 
 // Replay scripts: space-separated tokens. A node id moves there; ".a"
 // attunes, ".u" upgrades, ".r" rests, ".w" takes a second wind, ".t" turns
-// a gear (linchpin), ".f:a>b" turns the current a>b (undertow), ".e"
-// waits a step (escapement) and ".<rune>" places that rune.
+// a gear (linchpin), ".b" turns it back (unwind), ".f:a>b" turns the
+// current a>b (undertow), ".e" waits a step (escapement) and ".<rune>"
+// places that rune.
 export function parseScript(text) {
   return text
     .split(/\s+/)
@@ -641,6 +657,7 @@ export function parseScript(text) {
       if (w === "r") return { type: "rest" };
       if (w === "w") return { type: "wind" };
       if (w === "t") return { type: "turn" };
+      if (w === "b") return { type: "unwind" };
       if (w === "e") return { type: "wait" };
       if (w.startsWith("f:")) return { type: "flip", edge: w.slice(2) };
       if (RUNES.includes(w)) return { type: "place", rune: w };
@@ -655,6 +672,7 @@ export function actionToken(a) {
   if (a.type === "rest") return ".r";
   if (a.type === "wind") return ".w";
   if (a.type === "turn") return ".t";
+  if (a.type === "unwind") return ".b";
   if (a.type === "wait") return ".e";
   if (a.type === "flip") return `.f:${a.edge}`;
   return `.${a.rune}`;

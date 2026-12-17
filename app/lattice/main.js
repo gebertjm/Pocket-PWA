@@ -789,6 +789,8 @@ function renderSheet(s) {
         row.append(button(`Second wind: +${a.gain} HP`, () => act({ type: "wind" })));
       } else if (a.type === "turn") {
         row.append(button("Linchpin: turn the gear", () => act({ type: "turn" })));
+      } else if (a.type === "unwind") {
+        row.append(button("Unwind: turn the gear back", () => act({ type: "unwind" })));
       } else if (a.type === "flip") {
         // A current a>b touching this node: after the turn it flows b to a.
         const [from, to] = a.edge.split(">");
@@ -830,7 +832,7 @@ function renderSheet(s) {
       const a = arrival(level, s, id);
       if (a.fights.length) {
         // Every fight this step brings, in order: a patrol first, then the node.
-        let hp = s.hp - a.thorns;
+        let hp = s.hp - a.thorns - a.rowed;
         for (const f of a.fights) {
           const hits = f.rounds === 1 ? "one blow" : `${f.rounds} blows`;
           const who = f.foe.kind === "patrol" ? `${f.foe.name} meets you here. ` : a.fights.length > 1 ? `Then ${f.foe.name}: ` : "";
@@ -844,13 +846,17 @@ function renderSheet(s) {
         row.append(button(a.ok ? "Fight" : "Too strong", () => act({ type: "move", to: id }), { disabled: !a.ok }));
       } else if (why === "thorns") {
         row.append(button(`Thorns would cost all your HP`, () => {}, { disabled: true }));
+      } else if (why === "row") {
+        row.append(button(`Rowing would cost all your HP`, () => {}, { disabled: true }));
       } else if (why === "key") {
         row.append(button("Needs a key", () => {}, { disabled: true }));
       } else if (why === "seal") {
         const what = n.stat === "hp" ? "max HP" : STAT_NAME[n.stat];
         row.append(button(`Sealed: needs ${what} ${n.need}`, () => {}, { disabled: true }));
       } else {
-        const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)" : a.thorns ? `Go (−${a.thorns} HP)` : "Go";
+        const cost = a.thorns + a.rowed;
+        const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)"
+          : a.rowed ? `Row against the current (−${cost} HP)` : cost ? `Go (−${cost} HP)` : "Go";
         row.append(button(label, () => act({ type: "move", to: id })));
       }
     }

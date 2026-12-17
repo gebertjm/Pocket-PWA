@@ -2317,3 +2317,69 @@ body.in-game {
 .loom.is-deep .lstat {
   padding: 0 8px;
 }
+
+/* ---------- The Heddles and the Floats (0.11.0) ---------- */
+
+.loom {
+  --region-heddles: var(--k-gear);
+  --region-floats: var(--k-rest);
+  --set1: var(--k-atk);
+  --set2: var(--k-def);
+  --set3: var(--k-hp);
+}
+
+.lm--heddles { --k: var(--region-heddles); }
+.lm--floats { --k: var(--region-floats); }
+.lsheet__icon.lm--heddles { fill: var(--region-heddles); }
+.lsheet__icon.lm--floats { fill: var(--region-floats); }
+
+/* Treadle sets: a colour each, and a dash each so they read without colour.
+   A raised set is bold; a lowered one thin and faint. */
+.lt--set1 { --set: var(--set1); }
+.lt--set2 { --set: var(--set2); stroke-dasharray: 14 8; }
+.lt--set3 { --set: var(--set3); stroke-dasharray: 2 9; }
+
+.lt--set {
+  stroke: color-mix(in srgb, var(--set) 55%, var(--l-edge));
+  stroke-width: 6;
+}
+
+.lt--set.is-lit,
+.lt--set.is-near {
+  stroke: var(--set);
+}
+
+.lt--set:not(.is-open) {
+  stroke-width: 2.5;
+  opacity: 0.45;
+}
+
+/* Your map may be out of date here: drawn as last seen, faded. */
+.lt--set.is-stale {
+  opacity: 0.3;
+}
+
+/* Held open by a laid line. */
+.lt--set.is-held {
+  stroke-width: 7;
+}
+
+.lm--treadle .lm__ring {
+  stroke-width: 4;
+}
+
+.lstat--treadle { --k: var(--k-plain); }
+.lstat--set1 { --k: var(--set1); }
+.lstat--set2 { --k: var(--set2); }
+.lstat--set3 { --k: var(--set3); }
+
+.lm--eddy .lm__ring {
+  stroke-dasharray: 4 4;
+}
+
+.lt--set.is-route {
+  stroke: var(--l-glow);
+  stroke-width: 7;
+  stroke-dasharray: 10 6;
+  opacity: 1;
+}
