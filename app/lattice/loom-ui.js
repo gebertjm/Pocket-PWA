@@ -13,6 +13,13 @@
 // Treadle sets each have a colour and a dash; a thread that changed out of
 // sight is drawn faded, as you last saw it. The pad shows a float by where
 // it takes you.
+//
+// The Pattern has two layers, the Face and the Reverse, at the same map
+// positions. One is shown at a time (the Needle's, or the one the layer
+// button picks), with the other faint beneath it so stitches line up; a
+// stitch is crossed with the Up or Down button under the pad. Hidden trials
+// look like passages until you stand next to one, and the Moth shows only
+// while it is in view.
 import { CHAPTERS } from "./levels.js";
 import { TRIALS, SKIRMISHES } from "./trials.js";
 import { parseLevel, parFor, CHARMS } from "./sim.js";
@@ -31,6 +38,7 @@ import {
   inPattern, patternOpen, isSeen, seenSet, spoolLength, lineLength, isAnchor, laidAt, reelBlocker, reelIn,
   tieBlocker, tieOff, cutLaid, stepBlocker, step, recallBlocker, approachFrom,
   raisedSet, believedOpen, isStale, isHeld, hook, hookBlocker, exitsOf, exitTo, passedOn, perks,
+  revealed, inView,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -65,11 +73,12 @@ const CHAPTER_NAME = Object.fromEntries(CHAPTERS.map((c) => [c.id, c.name]));
 const REGION_NAME = {
   gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals", foundry: "The Foundry", tangle: "The Tangle",
   hollow: "The Hollow", ring: "The ring road", threshold: "The Threshold", selvage: "The Selvage",
-  heddles: "The Heddles", floats: "The Floats",
+  heddles: "The Heddles", floats: "The Floats", underweave: "The Underweave", knotwork: "The Knotwork",
 };
 // The ring road runs down both sides of the map, so it gets no panel; nor
 // does the Pattern, whose shape is hidden in the dark.
-const PANELS = Object.keys(REGION_NAME).filter((k) => !["ring", "threshold", "selvage", "heddles", "floats"].includes(k));
+const PATTERN_REGIONS = new Set(Object.values(L.nodes).filter((n) => n.era === 3).map((n) => n.region));
+const PANELS = Object.keys(REGION_NAME).filter((k) => k !== "ring" && !PATTERN_REGIONS.has(k));
 const REGION_SUB = { hollow: "The Long Count" };
 const ERA_ONE_TRIALS = TRIALS.filter((t) => L.nodes[t.id].era === 1);
 const WEFT_TRIAL_IDS = TRIALS.filter((t) => L.nodes[t.id].era === 2).map((t) => t.id);
@@ -104,14 +113,21 @@ const ICONS = {
   spool: "M5 3h14v3h-2v12h2v3H5v-3h2V6H5zm4 3v12h6V6zm1 2h4v2h-4zm0 4h4v2h-4z",
   treadle: "M3 16h18v3H3zm2-4h4v3H5zm5-6h4v9h-4zm5 3h4v6h-4z",
   eddy: "M12 4a8 8 0 0 1 8 8h-2a6 6 0 1 0-6 6v2a8 8 0 0 1 0-16zm0 4a4 4 0 0 1 4 4h-2a2 2 0 1 0-2 2v2a4 4 0 0 1 0-8z",
+  stitch: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM8.5 7 12 10.5 15.5 7 17 8.5 13.5 12 17 15.5 15.5 17 12 13.5 8.5 17 7 15.5 10.5 12 7 8.5z",
   drifter: "M12 3a7 7 0 0 1 7 7v10l-2.3-1.7L14.3 20 12 18.3 9.7 20l-2.4-1.7L5 20V10a7 7 0 0 1 7-7zm-2.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
 };
 const KIND_NAME = {
   hub: "The Hub", lore: "Lore stone", cache: "Cache", charm: "Charm", root: "Root",
   waystone: "Waystone", shuttle: "Shuttle", gate: "Gate", trial: "Trial", spring: "Spring",
   doctrine: "Doctrine", vault: "Vault", pattern: "Gate", passage: "Passage", anchor: "Anchor", catch: "Catch",
-  beacon: "Beacon", treadle: "Treadle", eddy: "Eddy",
+  beacon: "Beacon", treadle: "Treadle", eddy: "Eddy", stitch: "Stitch",
 };
+// The Pattern's two layers, and the words for going through a stitch.
+const LAYER_NAME = { face: "the Face", reverse: "the Reverse" };
+const layerOf = (id) => L.nodes[id]?.layer ?? "face";
+const THROUGH = { face: "Up", reverse: "Down" }; // to the layer named
+// Whether node `id` is a hidden trial you haven't found: it shows as a passage.
+const veiled = (id) => L.nodes[id].kind === "trial" && !revealed(L, st, id);
 // Treadle sets: how each is told apart without colour.
 const SET_LOOK = { 1: "solid", 2: "dashed", 3: "dotted" };
 const setWords = (set) => `set ${set} (${SET_LOOK[set] ?? "marked"})`;
@@ -210,6 +226,7 @@ function buildBoard() {
   const hub = pos(L.nodes.hub);
   // Faint rings, and each lane's name out past its Warden.
   const back = make("g", { class: "lm-back" }, svg);
+  ui.back = back;
   for (const r of [2, 3.6, 4.75, 6.9]) make("circle", { cx: hub.x, cy: hub.y, r: r * UNIT, class: "lm-ring" }, back);
   for (const l of LANES) {
     const a = (l.angle * Math.PI) / 180;
@@ -240,14 +257,25 @@ function buildBoard() {
       sub.textContent = teach;
     }
   }
-  const threadsG = make("g", { class: "lm-threads" }, svg);
+  // Each layer of the Pattern in its own group, threads under nodes; the
+  // rest of the Loom goes with the Face. showLayer() puts the shown layer on
+  // top and fades the other.
+  ui.layers = {};
+  for (const layer of ["reverse", "face"]) {
+    const g = make("g", { class: `lm-layer lm-layer--${layer}` }, svg);
+    ui.layers[layer] = { g, threads: make("g", { class: "lm-threads" }, g), nodes: make("g", { class: "lm-nodes" }, g) };
+  }
   ui.threadEls = L.threads.map((t) => {
     const pa = pos(L.nodes[t.a]);
     const pb = pos(L.nodes[t.b]);
     const deep = L.nodes[t.a].era === 3 || L.nodes[t.b].era === 3;
+    // A stitch joins two nodes at one spot: it has no line to draw.
+    const layer = t.kind === "stitch" ? "face" : layerOf(t.a);
+    const threadsG = ui.layers[layer].threads;
+    const on = deep ? ` on-${layer}` : "";
     const line = t.kind === "float"
-      ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: "lt lt--float lt--weft", "data-pair": t.pair }, threadsG)
-      : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}${t.set ? ` lt--set${t.set}` : ""}`, "data-pair": t.pair }, threadsG);
+      ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: `lt lt--float lt--weft${on}`, "data-pair": t.pair }, threadsG)
+      : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}${t.set ? ` lt--set${t.set}` : ""}${on}`, "data-pair": t.pair }, threadsG);
     let arrow = null;
     let knot = null;
     let mark = null;
@@ -255,14 +283,14 @@ function buildBoard() {
     const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
     if (t.kind === "float") {
       // The beads it carries you past: you can't stop on them.
-      mark = make("g", { class: "lt-beads" }, threadsG);
+      mark = make("g", { class: `lt-beads${on}` }, threadsG);
       for (const b of t.beads) {
         const q = pos({ at: b });
         make("circle", { cx: q.x, cy: q.y, r: 6 }, mark);
       }
     }
     if (t.kind === "tide" || t.flow) {
-      arrow = make("g", { class: "lt-arrow" }, threadsG);
+      arrow = make("g", { class: `lt-arrow${on}` }, threadsG);
       for (const k of [0.42, 0.58]) {
         const x = pa.x + (pb.x - pa.x) * k;
         const y = pa.y + (pb.y - pa.y) * k;
@@ -270,7 +298,7 @@ function buildBoard() {
       }
     }
     if (t.kind === "knot") {
-      knot = make("g", { class: "lt-knot", transform: `translate(${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
+      knot = make("g", { class: `lt-knot${on}`, transform: `translate(${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
       make("circle", { r: 13 }, knot);
       make("path", { d: "M-6 -6 L6 6 M-6 6 L6 -6" }, knot);
     }
@@ -280,31 +308,36 @@ function buildBoard() {
     }
     if (t.kind === "snag") {
       // A hook: crossing it costs Thread, not Beats.
-      mark = make("g", { class: "lt-snag", transform: `translate(${mid.x} ${mid.y})` }, threadsG);
+      mark = make("g", { class: `lt-snag${on}`, transform: `translate(${mid.x} ${mid.y})` }, threadsG);
       make("circle", { r: 13 }, mark);
       make("path", { d: "M-2 -7 V3 a3.5 3.5 0 0 0 7 0 M-2 -7 h4" }, mark);
     }
     if (t.kind === "frayed") {
       // One pip for each crossing it still holds.
-      mark = make("g", { class: "lt-frayed", transform: `translate(${mid.x} ${mid.y}) rotate(${angle})` }, threadsG);
+      mark = make("g", { class: `lt-frayed${on}`, transform: `translate(${mid.x} ${mid.y}) rotate(${angle})` }, threadsG);
       make("rect", { x: -8 - 7 * FRAY_HOLDS, y: -9, width: 16 + 14 * (FRAY_HOLDS - 1), height: 18, rx: 9 }, mark);
       for (let k = 0; k < FRAY_HOLDS; k++) make("circle", { cx: -7 * (FRAY_HOLDS - 1) + 14 * k, cy: 0, r: 4.5, class: "lt-pip" }, mark);
     }
     return { t, line, arrow, knot, mark, deep };
   });
-  // Your line (Anchor to Needle) and the laid lines (Anchor to Anchor).
-  ui.laidG = make("g", { class: "lm-laid" }, svg);
-  ui.lineEl = make("polyline", { class: "lm-line", points: "" }, svg);
-  const nodesG = make("g", { class: "lm-nodes" }, svg);
+  // Your line (Anchor to Needle) and the laid lines (Anchor to Anchor), over
+  // the shown layer's threads and under its nodes (showLayer moves them).
+  ui.linesG = make("g", { class: "lm-lines" });
+  ui.laidG = make("g", { class: "lm-laid" }, ui.linesG);
+  ui.lineEl = make("polyline", { class: "lm-line", points: "" }, ui.linesG);
   ui.nodeEls = new Map();
   for (const n of Object.values(L.nodes)) {
     const p = pos(n);
     const r = radius(n);
     const lane = n.lane ?? n.region ?? (n.kind === "trial" ? "cross" : "none");
-    const g = make("g", { class: `lm lm--${n.kind} lm--${lane}${n.ordeal ? " lm--ordeal" : ""}`, transform: `translate(${p.x} ${p.y})`, "data-id": n.id }, nodesG);
+    const on = n.era === 3 ? ` on-${layerOf(n.id)}` : "";
+    const nodesG = ui.layers[layerOf(n.id)].nodes;
+    const g = make("g", { class: `lm lm--${n.kind} lm--${lane}${n.ordeal ? " lm--ordeal" : ""}${on}`, transform: `translate(${p.x} ${p.y})`, "data-id": n.id }, nodesG);
     make("circle", { r: r + 18, class: "lm__hit" }, g);
     make("circle", { r: r + 6, class: "lm__halo" }, g);
     make("circle", { r, class: "lm__ring" }, g);
+    // A hidden trial wears a passage's look until you find it.
+    if (n.hidden) make("circle", { r: R.passage, class: "lm__veil" }, g);
     make("path", { d: ICONS[iconOf(n)], class: "lm__icon", transform: `translate(${-r * 0.5} ${-r * 0.5}) scale(${r / 24})`, "fill-rule": "evenodd" }, g);
     if (n.motif) make("path", { d: "M0 -6 6 0 0 6 -6 0z", class: "lm__motif", transform: `translate(${r * 0.78} ${-r * 0.78})` }, g);
     const label = make("text", { y: r + 17, class: "lm__label", "text-anchor": "middle" }, g);
@@ -314,8 +347,9 @@ function buildBoard() {
   // Drifters: a token on the node it stands on, and a ring on its next step.
   const driftG = make("g", { class: "lm-drifters" }, svg);
   ui.drifterEls = L.drifters.map((d) => {
-    const next = make("circle", { r: NODE_R + 9, class: "drifter-next" }, driftG);
-    const g = make("g", { class: "drifter", "data-drifter": d.id }, driftG);
+    const on = L.nodes[d.route[0]].era === 3 ? ` on-${layerOf(d.route[0])}` : "";
+    const next = make("circle", { r: NODE_R + 9, class: `drifter-next${on}` }, driftG);
+    const g = make("g", { class: `drifter${on}`, "data-drifter": d.id }, driftG);
     make("circle", { r: 26, class: "drifter__hit" }, g);
     make("circle", { r: 14, class: "drifter__body" }, g);
     make("path", { d: ICONS.drifter, class: "drifter__icon", transform: "translate(-9 -9) scale(0.75)", "fill-rule": "evenodd" }, g);
@@ -329,8 +363,28 @@ function buildBoard() {
   ui.needle = needle;
   ui.fx = make("g", { class: "lb-fx" }, svg);
   placeNeedle(st.at);
+  showLayer(layerOf(st.at));
   fitView();
 }
+
+// Show one layer of the Pattern, the other faint beneath it.
+function showLayer(layer) {
+  ui.layer = layer;
+  const { g, nodes } = ui.layers[layer];
+  const faint = ui.layers[layer === "face" ? "reverse" : "face"].g;
+  el.board.insertBefore(faint, ui.back.nextSibling);
+  el.board.insertBefore(g, faint.nextSibling);
+  g.insertBefore(ui.linesG, nodes);
+  el.board.classList.toggle("is-reverse", layer === "reverse");
+  const b = $("#loom-layer");
+  const other = layer === "face" ? "reverse" : "face";
+  b.setAttribute("aria-pressed", String(layer === "reverse"));
+  b.setAttribute("aria-label", `Show ${LAYER_NAME[other]}`);
+  b.title = `Showing ${LAYER_NAME[layer]}`;
+}
+
+// Whether the layer button shows: in the Pattern, once you've seen the Reverse.
+const layersFound = () => deepNow() && (layerOf(st.at) === "reverse" || [...seenSet(L, st)].some((id) => layerOf(id) === "reverse"));
 
 function placeNeedle(id) {
   const n = L.nodes[id];
@@ -399,8 +453,9 @@ function showMap(on) {
   applyView();
 }
 
-// After a move: the view follows the Needle in the Pattern.
+// After a move: the view follows the Needle in the Pattern (and its layer).
 function follow() {
+  if (layerOf(st.at) !== ui.layer) showLayer(layerOf(st.at));
   if (ui.mapped) showMap(true);
   else if (deepNow()) centreOn(st.at);
 }
@@ -553,6 +608,10 @@ function doWeave(id, snags = false) {
 function wovenHint(n) {
   if (n.kind === "pattern") showHint(`Past the Gate the Pattern is dark. Step with the pad below; your line pays out from the last Anchor, and your Spool holds ${spoolLength(L, st)} lengths.`);
   if (n.kind === "beacon") showHint(`The Beacon is lit: you see ${BEACON_SIGHT} threads round it, for good.`);
+  if (n.kind === "stitch" && layerOf(n.id) === "reverse" && !ui.stitchTold) {
+    ui.stitchTold = true;
+    showHint("You're on the Reverse, the cloth's underside: it has its own walls. The layer button switches the view; Up on the pad takes you back through.");
+  }
   if (n.kind === "anchor" && Object.values(L.nodes).filter((x) => x.kind === "anchor" && isWoven(L, st, x.id)).length <= 2) {
     showHint("An Anchor: your line starts again from here. Tie off on an Anchor to lay a line back to the last one.");
   }
@@ -763,6 +822,11 @@ function describe(n) {
       return "The Gate of the Pattern, and its first Anchor. Past it the map is dark, there is no Recall, and Beats there count half toward the Fray. Hold here, or travel to any waystone.";
     }
     case "passage": return "A passage. Stepping onto it weaves it, free. Each step from an Anchor pays out a length of your line.";
+    case "stitch": {
+      const other = layerOf(n.id) === "face" ? "reverse" : "face";
+      const sight = perks(L, st).underweave ? " With the Underweave motif you see on through it." : " You see only the stitch's other end through it.";
+      return `A stitch through the cloth. Step ${THROUGH[other].toLowerCase()} to ${LAYER_NAME[other]} for no Beat (a length of line, like any step).${sight}`;
+    }
     case "anchor": return "An Anchor. Your line starts again from here. Tie off on an Anchor to lay a line back to the one your line came from: a laid line runs Anchor to Anchor in 1 Beat.";
     case "catch": return "A Catch: a stop partway along a float. A float carries you past its beads in one step.";
     case "treadle": {
@@ -915,6 +979,10 @@ function trialSheet(n, parts, row, after, c) {
     after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
   if (n.ordeal) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
+  if (n.charm) {
+    const eases = n.eases ? `, and lowers the Fray by ${n.eases}` : "";
+    after.push(para(`Clearing it gives the ${CHARM_INFO[n.charm].name} charm (${CHARM_INFO[n.charm].text.replace(/\.$/, "").toLowerCase()})${eases}.${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
+  }
   if (weft) threadNotes(n.id, after, row);
   const why = trialBlocker(L, st, n.id, c);
   if (why === "chapters") {
@@ -1032,6 +1100,15 @@ function renderSheet() {
   const head = document.createElement("div");
   head.className = "lsheet__head";
   const icon = make("svg", { viewBox: "0 0 24 24", class: `lsheet__icon lm--${n.lane ?? n.region ?? "none"}`, "aria-hidden": "true" });
+  if (veiled(id)) {
+    make("path", { d: ICONS.passage, "fill-rule": "evenodd" }, icon);
+    const title = document.createElement("h3");
+    title.className = "lsheet__title";
+    title.textContent = `Passage · ${REGION_NAME[n.region].replace(/^The /, "")}`;
+    head.append(icon, title);
+    el.sheet.replaceChildren(head, para("Something is there, in the dark. Stand next to it to see what."));
+    return;
+  }
   make("path", { d: ICONS[iconOf(n)], "fill-rule": "evenodd" }, icon);
   const title = document.createElement("h3");
   title.className = "lsheet__title";
@@ -1116,7 +1193,7 @@ function stepPad(c) {
   const here = pos(L.nodes[st.at]);
   const cells = new Array(9).fill(null);
   for (const { to, t } of padMoves()) {
-    if (!isSeen(L, st, to) || L.nodes[to].kind === "hub") continue;
+    if (!isSeen(L, st, to) || L.nodes[to].kind === "hub" || t.kind === "stitch") continue;
     // A float points the way it leaves: to its first bead.
     const bead = t.kind === "float" && t.beads.length ? (t.a === st.at ? t.beads[0] : t.beads.at(-1)) : null;
     const q = bead ? pos({ at: bead }) : pos(L.nodes[t.a === st.at ? t.b : t.a]);
@@ -1172,6 +1249,19 @@ function stepPad(c) {
     b.setAttribute("aria-label", `${PAD_DIR[i]}: ${name}${note.textContent ? `, ${note.textContent}` : ""}`);
     pad.append(b);
   });
+  // A stitch: through to the other layer, under the pad.
+  for (const t of L.at[st.at]) {
+    if (t.kind !== "stitch") continue;
+    const to = t.a === st.at ? t.b : t.a;
+    const layer = layerOf(to);
+    const why = stepBlocker(L, st, to, c);
+    const words = `${THROUGH[layer]}, stitch to ${LAYER_NAME[layer]}`;
+    const note = why ? STEP_WHY[why] ?? "" : isWoven(L, st, to) ? "no Beat" : "new · no Beat";
+    const b = button(`${words} · ${note}`, () => doStep(to), { primary: !why && !isWoven(L, st, to), disabled: Boolean(why) });
+    b.classList.add("lpad__through");
+    b.dataset.step = to;
+    pad.append(b);
+  }
   return pad;
 }
 
@@ -1291,16 +1381,19 @@ function render() {
     const woven = isWoven(L, st, id);
     g.classList.toggle("is-dark", dark(id));
     const front = !woven && onFrontier(L, st, id);
-    const ready = n.kind === "trial" ? !trialBlocker(L, st, id, c) && !woven : front && !weaveBlocker(L, st, id, c);
+    const veil = Boolean(n.hidden) && veiled(id);
+    g.classList.toggle("is-veiled", veil);
+    const ready = veil ? false : n.kind === "trial" ? !trialBlocker(L, st, id, c) && !woven : front && !weaveBlocker(L, st, id, c);
     g.classList.toggle("is-woven", woven);
     g.classList.toggle("is-front", front);
     g.classList.toggle("is-ready", ready);
     g.classList.toggle("is-here", id === st.at);
     g.classList.toggle("is-walk", woven && id !== st.at && paths.has(id));
     g.classList.toggle("is-selected", id === ui.selected && id !== st.at);
-    label.textContent = n.kind === "passage" ? ""
+    label.textContent = n.kind === "passage" || veil ? ""
       : n.kind in KIND_NAME && !["trial", "hub", "gate", "charm", "root", "pattern"].includes(n.kind) ? KIND_NAME[n.kind].replace(" stone", "") : nodeName(n);
-    if (n.kind === "trial") {
+    if (veil) sub.textContent = "";
+    else if (n.kind === "trial") {
       const s = trialStars(st.trials[id]);
       sub.textContent = st.trials[id]?.done ? "★".repeat(s) + "☆".repeat(3 - s) : n.era === 2 && f && !n.ordeal ? `+${f} might` : "";
     } else {
@@ -1334,14 +1427,16 @@ function render() {
       mark.querySelectorAll(".lt-pip").forEach((pip, k) => pip.classList.toggle("is-spent", k >= left));
     }
   }
+  // A hidden Drifter (the Moth) shows only while it is in view.
+  const view = L.drifters.some((d) => d.hidden) && deepNow() ? inView(L, st) : new Set();
   for (const { d, g, next } of ui.drifterEls) {
     const active = drifterActive(st, d) && gateWoven(L, st);
     g.classList.toggle("is-gone", !active);
     next.classList.toggle("is-gone", !active);
     const at = L.nodes[drifterAt(d, st.beat)];
     const to = L.nodes[drifterAt(d, st.beat + 1)];
-    g.classList.toggle("is-dark", dark(at.id));
-    next.classList.toggle("is-dark", dark(to.id));
+    g.classList.toggle("is-dark", dark(at.id) || (Boolean(d.hidden) && !view.has(at.id)));
+    next.classList.toggle("is-dark", dark(to.id) || (Boolean(d.hidden) && !view.has(at.id)));
     const p = pos(at);
     const q = pos(to);
     g.setAttribute("transform", `translate(${p.x + radius(at) * 0.9} ${p.y - radius(at) * 0.9})`);
@@ -1403,6 +1498,7 @@ function render() {
   el.stats.classList.toggle("is-weft", weft);
   el.root.classList.toggle("is-deep", deepHere);
   $("#loom-recall").disabled = st.at === "hub" || Boolean(recallBlocker(L, st));
+  $("#loom-layer").hidden = !layersFound();
   renderSheet();
 }
 
@@ -1481,6 +1577,11 @@ if (el.root) {
   $("#loom-back").addEventListener("click", () => location.replace("#/lattice"));
   $("#loom-recall").addEventListener("click", doRecall);
   $("#loom-map").addEventListener("click", () => ui && showMap(!ui.mapped));
+  $("#loom-layer").addEventListener("click", () => {
+    if (!ui) return;
+    showLayer(ui.layer === "face" ? "reverse" : "face");
+    if (ui.mapped) showMap(true);
+  });
   const refit = () => {
     if (!ui || el.root.hidden) return;
     const r = el.stage.getBoundingClientRect();

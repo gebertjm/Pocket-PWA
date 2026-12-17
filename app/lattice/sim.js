@@ -59,7 +59,7 @@ export const STAT_KINDS = ["atk", "def", "hp"];
 //   unwind      turn a gear you stand on back a notch, once
 //   oar         cross any current against its flow, for OAR HP each time
 //               (all run; an unspent ferryman crosses first, free)
-export const CHARMS = ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard", "escapement", "briarwalk", "unwind", "oar"];
+export const CHARMS = ["ferryman", "mason", "linchpin", "wind", "undertow", "vanguard", "escapement", "briarwalk", "unwind", "oar", "signet", "picklock"];
 export const CHARM_SLOTS = 2;
 // The parTable key for a set of charms: "" (none), "a" or "a+b".
 export const charmKey = (charms = []) => [...charms].sort((a, b) => CHARMS.indexOf(a) - CHARMS.indexOf(b)).join("+");
@@ -387,6 +387,11 @@ export function foeMight(s, n) {
 export function sealValue(s, n) {
   return n.stat === "hp" ? s.maxHp : s[n.stat];
 }
+// What a seal asks of that stat: SIGNET less with the signet charm.
+export const SIGNET = 2;
+export const sealNeed = (s, n) => Math.max(1, n.need - (s.charms?.includes("signet") ? SIGNET : 0));
+// Whether a lock can be opened now: with a key, or the picklock charm unspent.
+const canPick = (s) => charmReady(s, "picklock");
 
 // A foe's guard when you strike it from node `from` (its sides may differ).
 export function foeGuard(n, from) {
@@ -452,8 +457,8 @@ export function moveBlocker(level, s, to, { wait = false } = {}) {
   }
   if (!neighbours(level, s, s.at).includes(to)) return "far";
   const n = level.nodes[to];
-  if (n.kind === "lock" && s.marks[to] !== "open" && s.keys < 1) return "key";
-  if (n.kind === "seal" && sealValue(s, n) < n.need) return "seal";
+  if (n.kind === "lock" && s.marks[to] !== "open" && s.keys < 1 && !canPick(s)) return "key";
+  if (n.kind === "seal" && sealValue(s, n) < sealNeed(s, n)) return "seal";
   const a = arrival(level, s, to);
   return a.ok ? null : a.why;
 }
@@ -556,7 +561,9 @@ export function apply(level, state, action) {
     }
     if (n.kind === "gear") turnGear(s, n);
     if (n.kind === "lock" && s.marks[n.id] !== "open") {
-      s.keys -= 1;
+      // A key if you have one; else the picklock.
+      if (s.keys >= 1) s.keys -= 1;
+      else s.used.picklock = true;
       s.marks[n.id] = "open";
     }
     s.hp = met.hp;

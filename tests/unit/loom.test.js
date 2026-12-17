@@ -26,8 +26,8 @@ test("the era I map parses: a hub, 16 trials, a gate, and no stray nodes", () =>
   assert.equal(LANES.length, 4);
   assert.equal(CROSSROADS.length, 4);
   for (const n of Object.values(L.nodes)) assert.ok(L.at[n.id].length > 0, `${n.id} has no thread`);
-  // No two nodes share a spot.
-  const spots = new Set(Object.values(L.nodes).map((n) => n.at.join(",")));
+  // No two nodes share a spot (on one layer: a stitch has a twin under it).
+  const spots = new Set(Object.values(L.nodes).map((n) => `${n.layer ?? ""}:${n.at.join(",")}`));
   assert.equal(spots.size, Object.keys(L.nodes).length);
 });
 

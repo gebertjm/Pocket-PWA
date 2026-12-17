@@ -358,6 +358,61 @@ patrol called the Ratchet.
   thread, isn't a boolean, or matches what is true. Backups are version 8;
   4–7 import and migrate the same way.
 
+## Game: Lattice, the Loom era III, the Reverse (0.12.0)
+
+0.12.0 adds the Pattern's second layer, **the Reverse**, under the Face:
+**the Underweave** (65 nodes, under the Heddles and the Floats and round
+under the Selvagewarden's yard) and **the Knotwork** (26, under the Heart).
+Five stitches join the layers, each a new spur node on the Face with its
+twin below. The Pattern is now 229 nodes (96 new, not the proposal's 83:
+the Reverse needed the room for every node to sit within the shortest
+Spool of an Anchor without its own Anchor on every corner).
+
+- **Layers.** `PATTERN_REVERSE` is drawn like the Face (from row 6, by
+  `parseMaze`'s `top`), with prefix `r`, and every Pattern node carries
+  `layer: "face"` or `"reverse"`. Positions repeat across layers, so the
+  "no two nodes share a spot" tests are per layer. Two new link characters
+  in maze drawings: `~` (frayed) and `x` (a Knot).
+- **Stitches.** A stitch thread (`"a/b"`, `kind: "stitch"`) joins two
+  `stitch` nodes at one spot on different layers (checked when parsing).
+  `stepCost` and `stepOnto` make it cost no Beat; it still pays out a
+  length of line, so the Spool and the "within reach of an Anchor" test
+  treat it as any thread.
+- **Sight.** `sightPast` cuts sight to 0 across a stitch: from a stitch
+  you see its twin and no further, unless the Underweave motif is woven
+  (`perks().underweave`). Both `seenSet` and `inView` use it.
+- **Hidden trials.** A trial with `hidden` is `revealed` once a node next
+  to it is woven (or it's cleared). Until then the screen draws and
+  describes it as a passage. Nothing else about it is hidden: since you
+  only reach it from a neighbour, the rules never need to know.
+- **Trial rewards.** A trial's `charm` joins `ownedCharms` once it's
+  cleared, and its `eases` adds to `frayRelief`. The Blind Weave gives
+  **Signet** (seals ask 2 less of you, never below 1: `sealNeed`) and the
+  Lost Stitch gives **Picklock** (once, a lock opens without a key; a key
+  you hold is used first). Both can only help, so the par table's "a
+  charm's par is never above the plain one" still holds; the solver tries
+  Signet wherever a trial has a seal and Picklock wherever it has a lock,
+  which added rows to some Weft trials' tables. Era I trials keep their
+  hand-set `pars`, so the new charms don't change them.
+- **Keys.** Eras I and II earn 7 Keys for 10 Knots, so none are left over.
+  The four Pattern Wardens (Selvage, Heddles, Floats and now the
+  Underwarden) give 4, and the Knotwork has 3 Knots, which leaves 1. So in
+  1.0.0 the Heart's Knots must open with Warden seals, not Keys, or there
+  won't be enough. A unit test does this accounting.
+- **The Moth** walks a ring of eight in the Underweave (so the Pattern's
+  period stays 8). It has `hidden: true`: the screen draws it only while
+  it's in view. To the rules it's an ordinary Drifter, beaten in a
+  skirmish.
+- **The screen.** Each layer is an SVG group of its threads and nodes. The
+  shown layer goes on top and the other is faded (and can't be tapped), so
+  stitches line up. The view follows the Needle's layer after every move,
+  and the layer button (shown once you've seen the Reverse) switches it.
+  Stitch threads aren't drawn (they have no length); the pad shows them as
+  a full-width "Down, stitch to the Reverse" or "Up, stitch to the Face"
+  button. Knot and frayed marks now hide in the Dark like other threads.
+- **No save change.** The new state is all derived (layers, reveals,
+  rewards), so `BACKUP_VERSION` stays 8.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

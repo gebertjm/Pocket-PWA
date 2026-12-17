@@ -175,12 +175,12 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 | Trial | Par | With a charm (or a pair) |
 | --- | --- | --- |
 | The First Weave | Ordeal: no par | — |
-| Sally port | 11·11·11·16·17 | Second wind 11·11·11·15·17, Vanguard 6·11·11·12·17 |
-| Barbican | 8·8·8·10·14 | Vanguard 6·8·8·8·12 |
+| Sally port | 11·11·11·16·17 | Second wind 11·11·11·15·17, Vanguard 6·11·11·12·17, Signet 5·11·11·16·17 |
+| Barbican | 8·8·8·10·14 | Vanguard 6·8·8·8·12, Picklock 6·8·8·8·12, Vanguard + Picklock 5·8·8·8·12 |
 | The bailey (from the yard) | 7·9·10·11·12 | Vanguard 6·8·10·11·11, Second wind + Vanguard 6·8·9·9·11 |
 | The bailey (from the wall walk) | 8·9·9·9·11 | Vanguard 7·9·9·9·10 |
-| Sapper's breach (from the yard) | 10·14·14·18·18 | Second wind 10·12·12·16·16, Vanguard 8·12·12·16·16 |
-| Sapper's breach (through the breach) | 12·14·14·16·16 | — |
+| Sapper's breach (from the yard) | 10·14·14·18·18 | Second wind 10·12·12·16·16, Vanguard 8·12·12·16·16, Signet 8·10·10·14·14, Second wind + Signet 8·8·8·14·14 |
+| Sapper's breach (through the breach) | 12·14·14·16·16 | Signet 12·12·12·16·16 |
 | The Wallwarden (by the gate) | 17·17·19·20·23 | Second wind 17·17·17·17·21, Vanguard 15·15·17·18·21, Second wind + Vanguard 15·15·15·15·19 |
 | The Wallwarden (from the vault) | 14·14·14·16·18 | Second wind 12·14·14·16·16 |
 | Tidepool | 9·9·13·13·13 | Ferryman 7·9·11·11·11, Undertow 7·9·11·11·11, Oar 7·9·11·11·11 |
@@ -191,13 +191,13 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 | Slag stair | 7·8·9·10·13 | Second wind 7·8·9·9·13, Linchpin 7·8·9·10·11, Escapement 7·8·9·10·12, Unwind 7·8·9·10·11 |
 | Bellows | 7·9·10·11·13 | Second wind 7·9·10·11·11, Linchpin 7·9·10·11·12, Escapement 6·9·10·11·12 |
 | The crucible | 9·11·12·13·15 | Second wind 7·9·11·13·15, Linchpin 9·10·12·13·14, Escapement 7·10·12·13·14, Unwind 9·10·12·13·14 |
-| Cogwork | 12·14·16·16·18 | Second wind 12·12·16·16·18, Linchpin 10·12·14·14·16, Escapement 11·13·15·15·15, Linchpin + Second wind 10·10·14·14·16, Second wind + Escapement 11·11·15·15·15, Linchpin + Escapement 9·11·13·13·15 |
+| Cogwork | 12·14·16·16·18 | Second wind 12·12·16·16·18, Linchpin 10·12·14·14·16, Escapement 11·13·15·15·15, Picklock 10·10·14·14·14, Linchpin + Second wind 10·10·14·14·16, Second wind + Escapement 11·11·15·15·15, Linchpin + Escapement 9·11·13·13·15, Linchpin + Picklock 8·10·12·12·14, Escapement + Picklock 9·10·13·13·13 |
 | The Forgewarden | 11·13·14·15·16 | Second wind 11·13·13·15·15, Escapement 9·12·13·14·15, Second wind + Escapement 9·12·12·14·14 |
 | Bramble gate | 7·7·9·11·13 | Second wind 5·7·9·9·13, Briarwalk 5·7·7·9·11, Second wind + Briarwalk 5·7·7·9·9 |
 | Thornfield | 7·7·7·11·12 | Second wind 7·7·7·8·8, Briarwalk 7·7·7·8·8, Second wind + Briarwalk 6·7·7·8·8 |
 | The snarl | 10·10·10·12·14 | Mason 10·10·10·12·13, Briarwalk 8·8·8·9·11 |
-| Rotten bridge | 11·11·13·15·17 | Second wind 11·11·11·15·17, Briarwalk 9·11·11·13·15 |
-| The Briarwarden | 12·14·14·16·18 | Second wind 12·12·14·16·16, Briarwalk 10·12·14·14·16, Mason + Second wind 10·12·14·14·16, Second wind + Briarwalk 10·10·12·14·14 |
+| Rotten bridge | 11·11·13·15·17 | Second wind 11·11·11·15·17, Briarwalk 9·11·11·13·15, Mason + Picklock 11·11·13·13·15 |
+| The Briarwarden | 12·14·14·16·18 | Second wind 12·12·14·16·16, Briarwalk 10·12·14·14·16, Picklock 8·10·12·14·16, Mason + Second wind 10·12·14·14·16, Second wind + Briarwalk 10·10·12·14·14, Second wind + Picklock 6·10·10·12·15, Mason + Picklock 8·10·12·14·15, Briarwalk + Picklock 6·10·12·12·14 |
 | The hollow way | 9·9·11·12·13 | Second wind 9·9·10·10·12, Briarwalk 9·9·10·10·10, Linchpin + Second wind 9·9·10·10·11, Second wind + Unwind 9·9·10·10·11 |
 | Last light | 9·11·12·12·13 | Second wind 8·9·12·12·13, Escapement 8·10·12·12·12, Briarwalk 8·10·12·12·12, Second wind + Escapement 7·8·12·12·12, Second wind + Briarwalk 8·8·12·12·12, Escapement + Briarwalk 7·10·12·12·12 |
 | The Long Count | Ordeal: no par | — |
@@ -223,8 +223,12 @@ Beacons) with **the Selvagewarden** in its south yard and **the Unpicker**
 walking the road beneath it. 0.11.0 adds two regions inside the ring (60
 nodes, 133 in all): **the Heddles** to the west, threads raised and lowered
 by treadles, with **the Heddlewarden**, and **the Floats** to the east, one-way
-water with eddies partway along, with **the Floatwarden**. The Heart and the
-Reverse below it are planned for 0.12.0.
+water with eddies partway along, with **the Floatwarden**. 0.12.0 adds the
+**Reverse**, a second layer under the Face (96 nodes with its stitches, 229
+in all): **the Underweave**, under the Heddles and the Floats, with **the
+Underwarden** and **the Moth**, and **the Knotwork** under the Heart, three
+Knots round **the Lost Stitch**, a Spring and a cache. The Heart itself is
+planned for 1.0.0.
 
 - **The Dark.** You see only what lies within 1 thread of what you've woven
   there (2 with Lamplighter; a woven Beacon lights 3 round it, for good).
@@ -267,6 +271,23 @@ Reverse below it are planned for 0.12.0.
 - **Charms**: *Unwind* (once, turn a gear you stand on back a notch) and
   *Oar* (row against any current for 1 HP each time; the Ferryman goes
   first).
+- **The Reverse.** The cloth's underside, at the same spots as the Face,
+  with its own walls. A **stitch** is a node on both layers: stepping
+  through is Up or Down on the pad and costs no Beat (a length of line, like
+  any step). One layer shows at a time, the other faint beneath; the view
+  follows you, and the layer button in the header switches it.
+- **Sight through a stitch** reaches only its other end, unless you've
+  woven the **Underweave motif**: then it goes on through.
+- **Hidden trials.** The Blind Weave (in the Underweave) and the Lost
+  Stitch (in the Knotwork) look like passages until you stand next to one.
+  Lore hints at both. They're never needed. Each gives a charm: *Signet*
+  (seals ask 2 less of you) and *Picklock* (once, open a lock without a
+  key); the Lost Stitch also lowers the Fray by 1.
+- **The Knotwork's Knots** take Keys. Eras I and II use all of theirs, so
+  these come from the Pattern's four Wardens (one left over).
+- **The Moth** walks a ring in the Underweave and shows only when it's in
+  view. Skirmish it as any Drifter.
+- **Frayed threads** on the Reverse hold for 2 crossings, as in the Weft.
 
 ### Pattern pars by Fray (0·1·2·3·4)
 
@@ -274,7 +295,7 @@ Reverse below it are planned for 0.12.0.
 | --- | --- | --- |
 | The Selvagewarden (from the anchor) | 14·16·19·21·23 | Second wind 13·13·17·20·20, Vanguard 12·12·16·19·19, Briarwalk 13·13·15·20·20, Second wind + Vanguard 10·12·16·18·18, Second wind + Briarwalk 12·13·15·20·20, Vanguard + Briarwalk 10·12·15·18·18 |
 | The Selvagewarden (from the west lane) | 14·16·18·19·22 | Second wind 13·13·17·19·19, Vanguard 12·12·16·18·18, Briarwalk 13·13·15·19·19, Second wind + Vanguard 10·12·14·16·16, Second wind + Briarwalk 12·13·15·18·19, Vanguard + Briarwalk 10·12·14·16·16 |
-| The Selvagewarden (from the east lane) | 12·14·17·19·21 | Second wind 11·13·17·19·19, Briarwalk 11·13·17·19·19, Second wind + Vanguard 11·13·16·19·19, Vanguard + Briarwalk 11·13·16·19·19 |
+| The Selvagewarden (from the east lane) | 12·14·17·19·21 | Second wind 11·13·17·19·19, Briarwalk 11·13·17·19·19, Second wind + Vanguard 11·13·16·19·19, Vanguard + Briarwalk 11·13·16·19·19, Vanguard + Picklock 12·14·16·19·21 |
 | The Selvagewarden (from the road) | 13·16·17·18·21 | Second wind 13·16·16·18·18, Vanguard 13·15·16·17·17, Briarwalk 13·16·16·18·18, Second wind + Vanguard 9·13·13·15·15, Second wind + Briarwalk 13·16·16·17·18, Vanguard + Briarwalk 9·13·13·15·15 |
 | The Heddlewarden (from the north lane) | 10·12·16·16·17 | Second wind 10·12·15·16·16, Linchpin 10·12·16·16·16 |
 | The Heddlewarden (from the treadles) | 8·10·12·13·14 | Second wind 8·10·11·13·13 |
@@ -282,11 +303,21 @@ Reverse below it are planned for 0.12.0.
 | The Floatwarden (from the north lane) | 8·9·12·13·17 | Second wind 8·9·11·12·16, Ferryman 8·9·10·10·12, Undertow 8·9·11·11·13, Oar 8·9·10·10·12, Ferryman + Second wind 8·9·9·9·11, Second wind + Undertow 8·9·10·10·12, Second wind + Oar 8·9·9·9·11, Ferryman + Undertow 8·9·10·10·11, Ferryman + Oar 8·9·10·10·11, Undertow + Oar 8·9·10·10·11 |
 | The Floatwarden (from the eddy) | 11·13·15·15·16 | Second wind 11·13·15·15·15, Ferryman 9·10·11·11·13, Undertow 9·11·12·12·13, Oar 9·10·10·11·13, Ferryman + Second wind 9·10·10·10·13, Second wind + Undertow 9·11·11·11·13, Second wind + Oar 9·9·9·10·12, Ferryman + Undertow 9·9·10·10·13, Ferryman + Oar 9·9·10·10·13, Undertow + Oar 9·9·10·10·12 |
 | The Floatwarden (from the south lane) | 11·12·13·14·18 | Second wind 10·11·12·13·17, Ferryman 10·11·11·12·13, Undertow 11·12·12·12·14, Oar 9·10·10·12·13, Ferryman + Second wind 10·10·10·11·12, Second wind + Undertow 10·11·11·12·13, Second wind + Oar 9·9·9·10·12, Ferryman + Undertow 9·10·11·11·12, Ferryman + Oar 9·10·10·11·12, Undertow + Oar 9·10·10·11·12 |
+| The Underwarden (from the Knotwork) | 9·11·13·14·14 | Second wind 9·10·12·14·14, Mason 9·11·13·13·13, Signet 7·11·13·14·14, Second wind + Signet 7·10·12·13·14 |
+| The Underwarden (from the west road) | 12·12·14·14·16 | Second wind 12·12·12·12·16, Mason 12·12·12·14·14, Signet 9·12·12·14·14, Second wind + Signet 9·12·12·12·12 |
+| The Underwarden (from the east road) | 9·12·12·14·14 | Second wind 9·12·12·12·14, Mason 9·11·12·13·13, Signet 7·12·12·14·14, Second wind + Signet 7·11·12·12·12 |
+| The Underwarden (from the south pocket) | 10·12·12·14·14 | Second wind 10·12·12·12·14, Second wind + Signet 10·12·12·12·12 |
+| The Blind Weave (from the east wall) | 6·6·8·8·12 | Second wind 6·6·8·8·10, Escapement 6·6·8·8·11, Briarwalk 6·6·8·8·10, Second wind + Escapement 6·6·8·8·9 |
+| The Blind Weave (from the Moth's ring) | 8·8·10·10·12 | Second wind 8·8·8·8·10, Escapement 8·8·10·10·11, Briarwalk 8·8·10·10·10 |
+| The Lost Stitch (from the north) | 10·10·12·12·18 | Picklock 10·10·12·12·16 |
+| The Lost Stitch (from the east) | 8·10·10·12·16 | Picklock 8·10·10·12·14 |
 
 ### Changing the Pattern's map
 
-1. Edit `PATTERN_FACE` in `app/lattice/loom-map.js` (the legend is beside
-   it) and `FACE_SPECIAL` for named nodes, roots and trials.
+1. Edit `PATTERN_FACE` or `PATTERN_REVERSE` in `app/lattice/loom-map.js`
+   (the legend is beside them) and `FACE_SPECIAL` or `REVERSE_SPECIAL` for
+   named nodes, roots and trials. A stitch is an `X` on both drawings at
+   the same cell.
 2. `npm test` checks that no node is further from an Anchor than the
    shortest Spool, that the only way in is the Gate, and that the whole
    Pattern can be woven greedily at Fray 0 and Fray 4.

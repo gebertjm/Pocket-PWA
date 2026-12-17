@@ -125,6 +125,9 @@ export function relevantCharms(level) {
   if (kinds.has("thorn")) out.push("briarwalk");
   if (kinds.has("spoke")) out.push("unwind");
   if (kinds.has("one")) out.push("oar");
+  const nodeKinds = new Set(Object.values(level.nodes).map((n) => n.kind));
+  if (nodeKinds.has("seal")) out.push("signet");
+  if (nodeKinds.has("lock")) out.push("picklock");
   return out;
 }
 if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes("--weft")) {
