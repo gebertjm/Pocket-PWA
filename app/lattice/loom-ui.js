@@ -854,6 +854,8 @@ function renderSheet() {
 
   if (n.kind === "trial") {
     trialSheet(n, parts, row, after, c);
+    // A cleared trial is woven: you can walk back onto it without playing.
+    if (woven && id !== st.at) walkButtons(id, n, parts, row, c, false);
   } else {
     parts.push(para(describe(n)));
     const motif = motifLine(n);
@@ -890,19 +892,28 @@ function renderSheet() {
           if (w !== id) row.append(button(`Travel to ${nodeName(L.nodes[w]).replace(" waystone", "")}`, () => doTravel(w), { primary: false }));
         }
       }
-    } else if (walkable(L, st).has(id) || snagRoute(id)) {
-      const route = walkable(L, st).has(id) ? routeTo(id) : null;
-      const paid = snagRoute(id);
-      const beats = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
-      if (route) row.append(button(`Walk here${beats}`, () => doWalk(id)));
-      if (paid) row.append(button(`Walk ${snagWords(paid)}`, () => doWalk(id, true), { primary: !route, disabled: paid.toll > thread(L, st, c) }));
-      if (route && route.beats) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
+    } else if (walkButtons(id, n, parts, row, c, true)) {
       if (n.kind === "gate" && !st.doctrine) parts.push(para("Walk here to choose a Doctrine.", "lsheet__edge"));
     } else {
       parts.push(para("No open thread from where you stand. Tides, shuttles and Drifters move with each Beat, and Recall takes you to the hub.", "lsheet__edge"));
     }
   }
   el.sheet.replaceChildren(...parts, row, ...after);
+}
+
+// "Walk here" (and "Walk by the Snag" where that's quicker) to woven node
+// `id`. False if there's no way there now.
+function walkButtons(id, n, parts, row, c, primary) {
+  const free = walkable(L, st).has(id);
+  const paid = snagRoute(id);
+  if (!free && !paid) return false;
+  const r = free ? walkRoute(L, st, id) : null;
+  const route = r && { path: [st.at, ...r.path], beats: r.beats };
+  const beats = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
+  if (route) row.append(button(`Walk here${beats}`, () => doWalk(id), { primary }));
+  if (paid) row.append(button(`Walk ${snagWords(paid)}`, () => doWalk(id, true), { primary: primary && !route, disabled: paid.toll > thread(L, st, c) }));
+  if (route && route.beats) parts.push(para(`Route: ${routeWords(route)}.`, "lsheet__edge"));
+  return true;
 }
 
 // ---------- Render ----------

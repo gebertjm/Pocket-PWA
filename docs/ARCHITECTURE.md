@@ -234,6 +234,9 @@ two in the Hollow and The Long Count) and 3 skirmishes (the Gleaner is new).
   with Mender).
 - **The south X trials** have no road from Gatefield: they're entered from
   their reach's road cache, and their "on" exit leads down to the Hollow.
+- **A cleared trial is a woven node** (0.9.1): its sheet offers "Walk here"
+  beside "Play again", so going back never means replaying it. Replays are
+  only for stars, other exits and a better best.
 - **Saves migrate**: a 0.8.0 save gains `worn: {}`. Backups are version 6;
   versions 4 and 5 import and migrate the same way.
 
