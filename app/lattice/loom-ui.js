@@ -38,7 +38,7 @@ import {
   inPattern, patternOpen, isSeen, seenSet, spoolLength, lineLength, isAnchor, laidAt, reelBlocker, reelIn,
   tieBlocker, tieOff, cutLaid, stepBlocker, step, recallBlocker, approachFrom,
   raisedSet, believedOpen, isStale, isHeld, hook, hookBlocker, exitsOf, exitTo, passedOn, perks,
-  revealed, inView,
+  revealed, inView, heartSeals, heartDone, patternRecords, ordealHp,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -74,6 +74,7 @@ const REGION_NAME = {
   gatefield: "Gatefield", ramparts: "The Ramparts", shoals: "The Shoals", foundry: "The Foundry", tangle: "The Tangle",
   hollow: "The Hollow", ring: "The ring road", threshold: "The Threshold", selvage: "The Selvage",
   heddles: "The Heddles", floats: "The Floats", underweave: "The Underweave", knotwork: "The Knotwork",
+  heart: "The Heart",
 };
 // The ring road runs down both sides of the map, so it gets no panel; nor
 // does the Pattern, whose shape is hidden in the dark.
@@ -298,7 +299,8 @@ function buildBoard() {
       }
     }
     if (t.kind === "knot") {
-      knot = make("g", { class: `lt-knot${on}`, transform: `translate(${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
+      // A Heart Knot takes a Warden's seal, not a Key: it wears the seal's colour.
+      knot = make("g", { class: `lt-knot${t.heart ? " lt-knot--heart" : ""}${on}`, transform: `translate(${(pa.x + pb.x) / 2} ${(pa.y + pb.y) / 2})` }, threadsG);
       make("circle", { r: 13 }, knot);
       make("path", { d: "M-6 -6 L6 6 M-6 6 L6 -6" }, knot);
     }
@@ -612,6 +614,10 @@ function wovenHint(n) {
     ui.stitchTold = true;
     showHint("You're on the Reverse, the cloth's underside: it has its own walls. The layer button switches the view; Up on the pad takes you back through.");
   }
+  if (n.kind === "stitch" && n.region === "heart") {
+    const r = patternRecords(L, st);
+    showHint(`The Heart: ${beatsWord(r.crossing ?? st.deep)} in the Pattern since the Gate. The Whole Cloth is in the middle of the spiral; each turn of it comes at the Ordeal from another side.`);
+  }
   if (n.kind === "anchor" && Object.values(L.nodes).filter((x) => x.kind === "anchor" && isWoven(L, st, x.id)).length <= 2) {
     showHint("An Anchor: your line starts again from here. Tie off on an Anchor to lay a line back to the last one.");
   }
@@ -819,7 +825,7 @@ function describe(n) {
     case "pattern": {
       const have = seals(L, st, 2).length;
       if (!isWoven(L, st, n.id)) return `The way to era III, the Pattern. It needs ${n.seals} reach seals; you have ${have}.`;
-      return "The Gate of the Pattern, and its first Anchor. Past it the map is dark, there is no Recall, and Beats there count half toward the Fray. Hold here, or travel to any waystone.";
+      return "The Gate of the Pattern, and its first Anchor. Past it the map is dark, there is no Recall, and Beats there count half toward the Fray. Hold here, change your Doctrine (the Searching Hand opens here), or travel to any waystone.";
     }
     case "passage": return "A passage. Stepping onto it weaves it, free. Each step from an Anchor pays out a length of your line.";
     case "stitch": {
@@ -867,6 +873,10 @@ const WEAVE_WHY = {
   spool: "Your line won't reach: it can't pay out more than your Spool holds from the last Anchor. Reel in, or find an Anchor nearer.",
   grip: "A float carries you past an eddy: only the Grip root lets you stop here.",
 };
+// Behind Heart Knots only, a Key won't do.
+const weaveWhy = (why, id) => why === "knot" && knotsAt(L, st, id).every((t) => t.heart)
+  ? "Tied shut by a Heart Knot. Untie it with a Warden's seal."
+  : WEAVE_WHY[why];
 
 // A node's Motif: which reach, how many of its four are woven, the bonus.
 function motifLine(n) {
@@ -899,24 +909,35 @@ function threadNotes(id, parts, row) {
   }
 }
 
-// Buttons to untie the Knots that shut `id` off.
+// Buttons to untie the Knots that shut `id` off: a Key each, or for a
+// Heart Knot, a Pattern Warden's seal.
 function knotButtons(id, parts, row) {
   const tied = knotsAt(L, st, id);
   if (!tied.length) return;
   const have = keys(L, st);
+  const sealsLeft = heartSeals(L, st);
   for (const t of tied) {
     const other = t.a === id ? t.b : t.a;
     const reach = other === st.at || walkRoute(L, st, other);
-    const why = have < 1 ? "keys" : !reach ? "far" : null;
-    const label = why === "keys" ? "Untie · no Key yet" : `Untie from ${nodeName(L.nodes[other])} · 1 Key`;
+    const pay = t.heart ? sealsLeft : have;
+    const why = pay < 1 ? "none" : !reach ? "far" : null;
+    const label = why === "none"
+      ? t.heart ? "Untie · no Warden's seal to spend" : "Untie · no Key yet"
+      : `Untie from ${nodeName(L.nodes[other])} · ${t.heart ? "a Warden's seal" : "1 Key"}`;
     row.append(button(label, () => doUntie(t.a, t.b), { disabled: Boolean(why), primary: !why }));
   }
-  parts.push(para(`Keys: ${have}. Each Warden's first relic in the Weft, each Ordeal and the Locksmith root give one.`, "lsheet__edge"));
+  if (tied.some((t) => t.heart)) {
+    parts.push(para(`A Heart Knot answers only to a Warden's seal: each Pattern Warden you beat unties one. Seals to spend: ${sealsLeft}.`, "lsheet__edge"));
+  }
+  if (tied.some((t) => !t.heart)) {
+    parts.push(para(`Keys: ${have}. Each Warden's first relic in the Weft, each Ordeal and the Locksmith root give one.`, "lsheet__edge"));
+  }
 }
 
 function doctrineButtons(row, parts, cost) {
   for (const [key, d] of Object.entries(DOCTRINES)) {
-    if (st.doctrine === key) continue;
+    // The Searching Hand opens with the Gate of the Pattern.
+    if (st.doctrine === key || (d.pattern && !patternOpen(L, st))) continue;
     const why = doctrineBlocker(L, st, key, ctx());
     row.append(button(`${d.name}${cost ? ` · ${cost}✦` : ""}`, () => doDoctrine(key), { disabled: Boolean(why), primary: !st.doctrine }));
     parts.push(para(`${d.name}: ${d.gain} ${d.cost}`, "lsheet__edge"));
@@ -953,8 +974,10 @@ function trialSheet(n, parts, row, after, c) {
     const pars = Object.entries(def.pars || {}).map(([ch, p]) => `${CHARM_INFO[ch].name} ${p}`);
     parts.push(para(`Par ${def.par}${pars.length ? ` (${pars.join(", ")})` : ""}${stars}`, "lsheet__fight"));
   } else if (n.ordeal) {
-    const hp = def.startStats.hp + 2 * ownedRoots(L, st).size + (motifBonus(L, st).hp || 0);
-    const count = n.ordeal === "count" ? ` · third star at Fray 1 or lower (now ${fray(L, st)})` : "";
+    const hp = ordealHp(L, st, def) + (motifBonus(L, st).hp || 0);
+    const r = patternRecords(L, st);
+    const count = n.ordeal === "count" ? ` · third star at Fray 1 or lower (now ${fray(L, st)})`
+      : n.ordeal === "cloth" ? ` · third star with all ${r.of} Pattern motifs found (now ${r.motifs})` : "";
     parts.push(para(`Ordeal · no par · you'd start with ${hp} HP${count}${stars}`, "lsheet__fight"));
   } else {
     const route = routeTo(n.id);
@@ -979,6 +1002,13 @@ function trialSheet(n, parts, row, after, c) {
     after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
   if (n.ordeal) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
+  if (n.heart) {
+    after.push(para(rec?.done
+      ? "The era is won: the whole Pattern is lit, and the Heart is a waystone to the Gate of the Pattern."
+      : "Clearing it ends the era: the whole Pattern lights up, and the Heart becomes a waystone to the Gate of the Pattern.", "lsheet__edge"));
+    const words = recordWords();
+    if (words) after.push(para(words, "lsheet__edge"));
+  }
   if (n.charm) {
     const eases = n.eases ? `, and lowers the Fray by ${n.eases}` : "";
     after.push(para(`Clearing it gives the ${CHARM_INFO[n.charm].name} charm (${CHARM_INFO[n.charm].text.replace(/\.$/, "").toLowerCase()})${eases}.${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
@@ -996,7 +1026,7 @@ function trialSheet(n, parts, row, after, c) {
     return;
   }
   if (why === "knot" || why === "closed" || why === "drifter" || why === "spool") {
-    parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
+    parts.push(para(weaveWhy(why, n.id), "lsheet__edge"));
     if (why === "knot") knotButtons(n.id, parts, row);
     else row.append(button(why === "drifter" ? "A Drifter is in the way" : why === "spool" ? "Your line won't reach" : "No open thread now", () => {}, { disabled: true }));
     return;
@@ -1044,7 +1074,9 @@ function trialSheet(n, parts, row, after, c) {
       const cost = route && route.beats ? ` · ${beatsWord(route.beats)}` : "";
       row.append(button(`${verb}: ${a.name.toLowerCase()}${cost}`, () => enterTrial(n.id, key), { disabled: Boolean(blocked) }));
       const sideWhy = blocked === "knot" ? " (behind a Knot)" : blocked === "closed" ? " (no way round to it now)" : blocked === "drifter" ? " (a Drifter is in the way)" : blocked === "spool" ? " (your line won't reach)" : "";
-      ways.push(para(`${a.name}: ${a.text} At Fray ${f}: ${parsAt(def, level, key, f, charmsFor(n))}.${sideWhy}`, "lsheet__edge"));
+      // An Ordeal has no par: only the way in.
+      const pars = parsAt(def, level, key, f, charmsFor(n));
+      ways.push(para(`${a.name}: ${a.text}${pars === null ? "" : ` At Fray ${f}: ${pars}.`}${sideWhy}`, "lsheet__edge"));
       const paid = snagRoute(n.id, key);
       if (paid) row.append(button(`${verb}: ${a.name.toLowerCase()} ${snagWords(paid)}`, () => enterTrial(n.id, key, true), { primary: false, disabled: Boolean(trialBlocker(L, st, n.id, c, key, { snags: true })) }));
     }
@@ -1126,6 +1158,8 @@ function renderSheet() {
     // A cleared trial is woven: you can walk back onto it without playing.
     if (woven && id !== st.at) walkButtons(id, n, parts, row, c, false);
     if (id === st.at && deepNow()) patternHere(parts, row, after, c);
+    // The Heart, once won, is a waystone.
+    if (n.heart && woven && id === st.at) travelButtons(id, row);
   } else {
     // Standing in the Pattern, the step pad comes first and the words after.
     const words = id === st.at && woven && deepNow() ? after : parts;
@@ -1138,7 +1172,7 @@ function renderSheet() {
       const cost = nodeCost(L, st, n);
       const paid = snagRoute(id);
       const paidWhy = paid && weaveBlocker(L, st, id, c, { snags: true });
-      if (why && WEAVE_WHY[why] && !(paid && !paidWhy)) parts.push(para(WEAVE_WHY[why], "lsheet__edge"));
+      if (why && WEAVE_WHY[why] && !(paid && !paidWhy)) parts.push(para(weaveWhy(why, id), "lsheet__edge"));
       if (why === "knot" && !paid) knotButtons(id, parts, row);
       else {
         const route = routeTo(id);
@@ -1149,21 +1183,23 @@ function renderSheet() {
       }
     } else if (id === st.at) {
       if (n.kind === "gate" && !st.doctrine) {
-        parts.push(para("Choose a Doctrine: a rule for the whole of era II. The first is free; changing it later costs Thread at the Doctrine node.", "lsheet__edge"));
+        parts.push(para("Choose a Doctrine: a rule for the rest of the Loom. The first is free; changing it later costs Thread at the Doctrine node or the Gate of the Pattern.", "lsheet__edge"));
         doctrineButtons(row, parts, 0);
       }
       if (n.kind === "doctrine" && st.doctrine) doctrineButtons(row, parts, doctrineCost(st));
+      if (n.kind === "pattern") {
+        // The step pad stays at the top: the Doctrines' words go below.
+        doctrineButtons(row, after, doctrineCost(st));
+        const words = recordWords();
+        if (words) after.push(para(words, "lsheet__edge"));
+      }
       const hb = holdBlocker(L, st, c);
       if (deepNow()) patternHere(parts, row, after, c);
       else if (hb !== "place") {
         const hc = holdCost(L, st);
         row.append(button(`Hold · let a Beat pass${hc ? ` (${hc}✦)` : ""}`, doHold, { disabled: Boolean(hb), primary: false }));
       }
-      if (n.kind === "waystone" || n.kind === "pattern") {
-        for (const w of waystones(L, st)) {
-          if (w !== id) row.append(button(`Travel to ${nodeName(L.nodes[w]).replace(" waystone", "")}`, () => doTravel(w), { primary: false }));
-        }
-      }
+      if (n.kind === "waystone" || n.kind === "pattern") travelButtons(id, row);
     } else if (walkButtons(id, n, parts, row, c, true)) {
       if (n.kind === "gate" && !st.doctrine) parts.push(para("Walk here to choose a Doctrine.", "lsheet__edge"));
     } else {
@@ -1171,6 +1207,24 @@ function renderSheet() {
     }
   }
   el.sheet.replaceChildren(...parts, row, ...after);
+}
+
+// Travel from waystone `id` to each other one (the Heart, once won, by name).
+function travelButtons(id, row) {
+  for (const w of waystones(L, st)) {
+    if (w === id) continue;
+    const name = L.nodes[w].heart ? "the Heart" : nodeName(L.nodes[w]).replace(" waystone", "");
+    row.append(button(`Travel to ${name}`, () => doTravel(w), { primary: false }));
+  }
+}
+
+// The era's records, once there are any: the first crossing from the Gate
+// to the Heart, nodes seen when The Whole Cloth was won, and motifs found.
+function recordWords() {
+  const r = patternRecords(L, st);
+  if (r.crossing === null) return "";
+  const seen = r.seen === null ? "" : ` · ${r.seen} of ${r.nodes} nodes seen when you won it`;
+  return `Era records: first crossing to the Heart in ${beatsWord(r.crossing)} in the Pattern${seen} · ${r.motifs} of ${r.of} motifs found.`;
 }
 
 // The step pad: a button for each seen neighbour, set out by compass, and

@@ -2455,3 +2455,24 @@ body.in-game {
   display: block;
   text-align: center;
 }
+
+/* ---------- The Heart (1.0.0) ---------- */
+
+.loom {
+  --region-heart: var(--k-relic);
+}
+
+.lm--heart { --k: var(--region-heart); }
+.lsheet__icon.lm--heart { fill: var(--region-heart); }
+
+/* A Heart Knot takes a Warden's seal, not a Key: it wears the Warden's
+   colour, on a dashed ring. */
+.lt-knot--heart circle {
+  stroke: var(--k-warden);
+  stroke-width: 4;
+  stroke-dasharray: 5 3;
+}
+
+.lt-knot--heart path {
+  stroke: var(--k-warden);
+}

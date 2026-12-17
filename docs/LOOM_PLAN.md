@@ -227,8 +227,10 @@ water with eddies partway along, with **the Floatwarden**. 0.12.0 adds the
 **Reverse**, a second layer under the Face (96 nodes with its stitches, 229
 in all): **the Underweave**, under the Heddles and the Floats, with **the
 Underwarden** and **the Moth**, and **the Knotwork** under the Heart, three
-Knots round **the Lost Stitch**, a Spring and a cache. The Heart itself is
-planned for 1.0.0.
+Knots round **the Lost Stitch**, a Spring and a cache. 1.0.0 finishes it
+with **the Heart** (24 nodes, 253 in all): walled in on the Face round
+**The Whole Cloth**, reached only by a stitch up from the Knotwork past
+three Heart Knots.
 
 - **The Dark.** You see only what lies within 1 thread of what you've woven
   there (2 with Lamplighter; a woven Beacon lights 3 round it, for good).
@@ -288,6 +290,24 @@ planned for 1.0.0.
 - **The Moth** walks a ring in the Underweave and shows only when it's in
   view. Skirmish it as any Drifter.
 - **Frayed threads** on the Reverse hold for 2 crossings, as in the Weft.
+- **The Heart.** In the middle of the Face, with no way in from it: you
+  come up by the stitch from the Knotwork. Its three **Heart Knots** take a
+  Pattern Warden's seal each, not a Key, so beat three of the four
+  Wardens first.
+- **The Whole Cloth**, the Heart's Ordeal: no par, four approaches, 8 HP
+  and 2 more for each Pattern root. Fewest steps at 8 HP by Fray (0·1·2·3·4):
+  from the stitch 10·10·10·10·11, the east turn 9·10·10·14·15, the south
+  turn 10·13·13·15·16, the end of the spiral 9·9·11·12·14. The third star
+  is a win with all 16 of the Pattern's motifs found. Winning it ends the
+  era: the whole Pattern lights up and the Heart becomes a waystone.
+- **Era records**, shown at the Gate and in the Heart: Beats in the Pattern
+  from the Gate to the Heart the first time, nodes seen when you won The
+  Whole Cloth, and motifs found.
+- **The Searching Hand**, a fourth Doctrine, opens with the Gate of the
+  Pattern: you see 1 thread further in the Pattern, but your Spool holds 4
+  fewer lengths (never below what Fray 4 leaves anyone). You can change
+  Doctrine at the Gate of the Pattern too; what it showed you stays on
+  your map.
 
 ### Pattern pars by Fray (0·1·2·3·4)
 
@@ -311,6 +331,7 @@ planned for 1.0.0.
 | The Blind Weave (from the Moth's ring) | 8·8·10·10·12 | Second wind 8·8·8·8·10, Escapement 8·8·10·10·11, Briarwalk 8·8·10·10·10 |
 | The Lost Stitch (from the north) | 10·10·12·12·18 | Picklock 10·10·12·12·16 |
 | The Lost Stitch (from the east) | 8·10·10·12·16 | Picklock 8·10·10·12·14 |
+| The Whole Cloth | Ordeal: no par | — |
 
 ### Changing the Pattern's map
 

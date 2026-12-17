@@ -6,7 +6,8 @@
 //               the keys match the trial node's approaches on the Loom
 //   ordeal      no par; the Loom sets the start HP (8, +2 per root owned).
 //               "count" (The Long Count): the third star is a win at Fray 1
-//               or lower, not a win with no charm
+//               or lower, not a win with no charm; "cloth" (The Whole
+//               Cloth): a win with all 16 of the Pattern's motifs found
 //   skirmish    a short fight with a Drifter: no par, no relic
 // Every warden feels the Fray. Pars come from weft-pars.js, which the solver
 // writes (node scripts/lattice-solve.mjs --weft --write): one for each
@@ -796,6 +797,45 @@ const DEFS = [
       W: { at: [6, 2], kind: "warden", name: "Dropped Stitch", hp: 13, atk: 5, def: 1 },
     },
     edges: "s-a s-b a-K a~j b-j b-H K~L j-L j-A H-A L-D L-R A-R A-m D-y R-y R-z m-z y-W z-W D-r",
+  },
+  // The Heart's Ordeal: every region's mechanics in one board.
+  {
+    id: "p10_11",
+    name: "The Whole Cloth",
+    ordeal: "cloth",
+    hint: "An Ordeal: no par. You start with 8 HP, and 2 more for every root you own in the Pattern. The third star is for winning it with all 16 of the Pattern's motifs found.",
+    startStats: { hp: 8, atk: 3 },
+    thorns: 1,
+    eras: ["Selvage", "Heddles", "Floats", "Heart"],
+    approaches: {
+      north: { name: "From the stitch", text: "The front of the cloth, and the whole way to weave." },
+      east: { name: "From the east turn", text: "The Hem is already down.", down: ["b"] },
+      south: { name: "From the south turn", text: "Start by the rest, with the Hem down.", at: "R", down: ["b"] },
+      west: { name: "From the end of the spiral", text: "Start by the rest, with the Hem down and the lock open.", at: "R", down: ["b"], open: ["L"] },
+    },
+    nodes: {
+      s: { at: [0, 2], kind: "start" },
+      a: { at: [1, 1], kind: "cache", shards: 6 },
+      b: { at: [1, 3], kind: "foe", name: "Hem", hp: 4, atk: 3, def: 2, loot: 3, sides: { s: 1 } },
+      A: { at: [2, 0], kind: "atk", gain: [2, 1], cost: [3, 4] },
+      G: { at: [2, 2], kind: "gear", spokes: ["a", "A", "k", "R", "b"], arms: [0] },
+      H: { at: [2, 4], kind: "hp", gain: [4, 4], cost: [2, 4] },
+      k: { at: [3, 1], kind: "key" },
+      R: { at: [3, 3], kind: "rest" },
+      D: { at: [4, 0], kind: "def", gain: [2, 1], cost: [3, 5] },
+      n: { at: [4, 2], kind: "empty" },
+      m: { at: [4, 4], kind: "cache", shards: 4 },
+      L: { at: [5, 1], kind: "lock" },
+      T: { at: [5, 3], kind: "seal", stat: "def", need: 3 },
+      y: { at: [6, 1], kind: "empty" },
+      z: { at: [6, 3], kind: "empty" },
+      r: { at: [6, 4], kind: "relic" },
+      W: { at: [7, 2], kind: "warden", name: "The Whole Cloth", hp: 12, atk: 3, def: 2, sides: { z: -1 } },
+    },
+    edges: "s-a s^b a-A b-H H-R A-D D-L k-L k>n R>n n>z n-L L-y y-W z-W T-z R-T R-m m-T m~r r-z",
+    patrols: [
+      { id: "p", name: "Shuttle", hp: 5, atk: 3, def: 1, loot: 3, route: "n z" },
+    ],
   },
 ];
 

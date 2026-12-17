@@ -24,6 +24,9 @@
 // the two that takes 1 Beat end to end. A float carries you from stop to
 // stop in one step. Beats in the Pattern count half toward the Fray, and
 // the Fray shortens the Spool. The Unpicker cuts a loose line it crosses.
+// Three Heart Knots on the way up into the Heart take a Pattern Warden's
+// seal each, not a Key. Clearing the Heart's Ordeal, The Whole Cloth, ends
+// the era: the whole Pattern is seen, and the Heart becomes a waystone.
 //
 // Thread and Keys are earned, never stored as balances: trial stars (first
 // time), a share of the tutorial stars, caches, vaults, beaten Drifters and
@@ -33,7 +36,7 @@
 import {
   TIDE, COSTS, WEFT_COSTS, CACHE_THREAD, VAULT_THREAD, ERA_ONE_SLOTS, STAIR_BEATS, FRAY_EVERY, FRAY_PATIENT,
   DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD, FRAY_HOLDS, MEND_THREAD, MOTIFS,
-  SPOOL, BOBBIN_SPOOL, WARDEN_SPOOL, SPOOL_FRAY, SIGHT, BEACON_SIGHT, PATTERN_SLOW,
+  SPOOL, BOBBIN_SPOOL, WARDEN_SPOOL, SPOOL_FRAY, SPOOL_MIN, SIGHT, BEACON_SIGHT, PATTERN_SLOW, SEARCHING_SPOOL,
 } from "./loom-map.js";
 import { FRAY_MAX } from "./sim.js";
 
@@ -57,7 +60,7 @@ export function parseLoom(def) {
   }
   // Each thread: { a, b, kind: "plain" | "tide" | "exit" | "spoke" | "knot" |
   // "stair" | "snag" | "frayed" | "stitch" | "set" | "float", trial, exit, shuttle, k, weft (a step along
-  // it takes Beats) }.
+  // it takes Beats), heart (a Heart Knot: untied with a Warden's seal) }.
   const threads = [];
   const seen = new Set();
   const add = (t) => {
@@ -85,9 +88,9 @@ export function parseLoom(def) {
       add({ a: m[1], b: m[3], kind: "set", set: m[2] });
       continue;
     }
-    m = token.match(/^(\w+)([->*^=~/])(\w+)$/);
+    m = token.match(/^(\w+)([->*^=~/%])(\w+)$/);
     if (!m) throw new Error(`loom: bad thread "${token}"`);
-    const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair", "=": "snag", "~": "frayed", "/": "stitch" }[m[2]];
+    const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair", "=": "snag", "~": "frayed", "/": "stitch", "%": "knot" }[m[2]];
     if (kind === "stair" && !(nodes[m[1]]?.kind === "trial" && nodes[m[1]].seal)) {
       throw new Error(`loom: stair ${token} must start at a Warden trial`);
     }
@@ -98,7 +101,7 @@ export function parseLoom(def) {
         throw new Error(`loom: stitch ${token} must join two stitch nodes, one on each layer, at one spot`);
       }
     }
-    add({ a: m[1], b: m[3], kind });
+    add(m[2] === "%" ? { a: m[1], b: m[3], kind, heart: true } : { a: m[1], b: m[3], kind });
   }
   // Floats: one step from stop to stop, past the beads between. A tidal one
   // (`flow`) runs a to b while the tide is out, like a tide.
@@ -227,6 +230,11 @@ export function createLoom() {
     // the map as you last saw it: the open state you believe each set thread
     // has, where that is wrong (the thread changed while out of sight).
     treadles: {}, memo: {},
+    // 1.0.0: nodes you saw round further while you held the Searching Hand
+    // (so the map keeps them when you give it up), and the era's records:
+    // Pattern Beats when you first reached the Heart, and nodes seen when
+    // you first cleared The Whole Cloth.
+    searched: {}, crossing: null, seenAtEnd: null,
   };
 }
 
@@ -247,6 +255,11 @@ export const ownedCharms = (L, st) => [
   ...wovenOf(L, st, "trial").filter((n) => n.charm).map((n) => n.charm),
 ];
 export const ownedRoots = (L, st) => new Set(wovenOf(L, st, "root").map((n) => n.root));
+// An Ordeal's starting HP before Motif bonuses: its own, and 2 for every
+// root you own. The Whole Cloth counts only the Pattern's roots: with every
+// root of three eras it would start past 30 and be no Ordeal at all.
+export const ordealHp = (L, st, def) =>
+  def.startStats.hp + 2 * wovenOf(L, st, "root").filter((n) => def.ordeal !== "cloth" || n.era === 3).length;
 // Seals held: era I's Warden seals (the default), or era II's reach seals.
 export const seals = (L, st, era = 1) =>
   Object.values(L.nodes).filter((n) => n.seal && n.era === era && isWoven(L, st, n.id)).map((n) => n.seal);
@@ -311,7 +324,12 @@ export function keysEarned(L, st) {
   if (ownedRoots(L, st).has("locksmith")) n += 1;
   return n;
 }
-export const keys = (L, st) => Math.max(0, keysEarned(L, st) - Object.keys(st.untied || {}).length);
+// Untied Knots: Heart Knots (`heart`) or the rest.
+const untiedOf = (L, st, heart) => Object.keys(st.untied || {}).filter((pair) => Boolean(L.between(...pair.split("-"))?.heart) === heart).length;
+export const keys = (L, st) => Math.max(0, keysEarned(L, st) - untiedOf(L, st, false));
+// Warden seals left for the Heart Knots: one for each Pattern Warden beaten,
+// less the Heart Knots untied.
+export const heartSeals = (L, st) => Math.max(0, seals(L, st, 3).length - untiedOf(L, st, true));
 
 export function nodeCost(L, st, n) {
   const base = n.era >= 2 ? WEFT_COSTS[n.kind] ?? COSTS[n.kind] ?? 0 : COSTS[n.kind] ?? 0;
@@ -520,6 +538,11 @@ export const isHeld = (st, t) => heldPairs(st).has(t.pair);
 export const isStale = (st, t) => t.kind === "set" && st.memo && t.pair in st.memo;
 export const believedOpen = (L, st, t) => (isStale(st, t) ? st.memo[t.pair] : threadOpen(L, st, t));
 
+// Threads you see along in the Pattern: SIGHT, one more with Lamplighter
+// and one more with the Searching Hand. `plain`: without the Hand.
+export const sightOf = (L, st, plain = false) =>
+  SIGHT + (ownedRoots(L, st).has("lamplighter") ? 1 : 0) + (!plain && st.doctrine === "searching" ? 1 : 0);
+
 // How far sight goes on past thread `t` with `left` threads of it to spare:
 // one less, but a stitch shows you only the node it goes through to (unless
 // the Underweave motif is woven: then sight goes on through it).
@@ -530,7 +553,7 @@ const sightPast = (L, st, t, left) => (t.kind === "stitch" && !perks(L, st).unde
 export function inView(L, st, from = st.at) {
   const out = new Set();
   if (!inPattern(L, from) && L.nodes[from]?.kind !== "pattern") return out;
-  const sight = SIGHT + (ownedRoots(L, st).has("lamplighter") ? 1 : 0);
+  const sight = sightOf(L, st);
   const ball = (id, r) => {
     const best = new Map([[id, r]]);
     const queue = [id];
@@ -645,16 +668,18 @@ export const patternOpen = (L, st) => Boolean(patternGateId(L) && isWoven(L, st,
 const deepStep = (L, a, b) => L.nodes[a].era === 3 || L.nodes[b].era === 3;
 
 // Lengths on your Spool at Fray `f`: SPOOL, more with Bobbin, each Pattern
-// Warden's first relic and the Pattern's Motifs, less SPOOL_FRAY for each
-// level of the Fray above 1.
+// Warden's first relic and the Pattern's Motifs, fewer with the Searching
+// Hand, less SPOOL_FRAY for each level of the Fray above 1; never below
+// SPOOL_MIN (what Fray 4 leaves you with nothing to help).
 export const spoolLength = (L, st, f = fray(L, st)) => spoolAt(spoolBase(L, st), f);
 function spoolBase(L, st) {
   let n = SPOOL + (ownedRoots(L, st).has("bobbin") ? BOBBIN_SPOOL : 0);
   for (const node of Object.values(L.nodes)) if (node.era === 3 && node.seal && st.trials[node.id]?.relic) n += WARDEN_SPOOL;
   for (const k of motifsWoven(L, st)) n += MOTIFS[k].spool || 0;
+  if (st.doctrine === "searching") n -= SEARCHING_SPOOL;
   return n;
 }
-const spoolAt = (base, f) => base - SPOOL_FRAY * Math.max(0, f - 1);
+const spoolAt = (base, f) => Math.max(SPOOL_MIN, base - SPOOL_FRAY * Math.max(0, f - 1));
 // Lengths paid out on your line now.
 export const lineLength = (st) => Math.max(0, (st.line?.length || 0) - 1);
 
@@ -720,8 +745,13 @@ export function seenSet(L, st) {
   const hit = byState.get(st);
   if (hit) return hit;
   const out = new Set();
-  if (patternOpen(L, st)) {
-    const sight = SIGHT + (ownedRoots(L, st).has("lamplighter") ? 1 : 0);
+  if (heartDone(L, st)) {
+    for (const n of Object.values(L.nodes)) if (n.era === 3) out.add(n.id);
+  } else if (patternOpen(L, st)) {
+    // Nodes woven while you held the Searching Hand keep its reach.
+    const sight = sightOf(L, st);
+    const searched = sightOf(L, st, true) + 1;
+    const reach = (id) => Math.max(sight, st.searched?.[id] ? searched : 0);
     const best = new Map();
     const queue = [];
     const light = (id, r) => {
@@ -729,10 +759,10 @@ export function seenSet(L, st) {
       best.set(id, r);
       queue.push(id);
     };
-    light(patternGateId(L), sight);
+    light(patternGateId(L), reach(patternGateId(L)));
     for (const n of Object.values(L.nodes)) {
       if (n.era !== 3 || !isWoven(L, st, n.id)) continue;
-      light(n.id, n.kind === "beacon" ? Math.max(sight, BEACON_SIGHT) : sight);
+      light(n.id, n.kind === "beacon" ? Math.max(reach(n.id), BEACON_SIGHT) : reach(n.id));
     }
     while (queue.length) {
       const id = queue.shift();
@@ -746,6 +776,31 @@ export function seenSet(L, st) {
   return out;
 }
 export const isSeen = (L, st, id) => L.nodes[id]?.era !== 3 || seenSet(L, st).has(id);
+
+// ---------- The Heart and the era's records ----------
+
+const heartId = (L) => (L.heart ??= Object.values(L.nodes).find((n) => n.heart)?.id ?? null);
+// Whether The Whole Cloth is cleared: the era is won.
+export const heartDone = (L, st) => Boolean(heartId(L) && st.trials[heartId(L)]?.done);
+const patternMotifNodes = (L) => (L.patternMotifs ??= Object.values(L.nodes).filter((n) => n.era === 3 && n.motif).map((n) => n.id));
+// The era's records: Pattern Beats from the Gate to the Heart on your first
+// crossing, nodes seen when you first cleared The Whole Cloth (null until
+// then) and the Pattern's motif nodes found, of how many.
+export function patternRecords(L, st) {
+  const motifs = patternMotifNodes(L);
+  return {
+    crossing: st.crossing ?? null,
+    seen: st.seenAtEnd ?? null,
+    nodes: Object.values(L.nodes).filter((n) => n.era === 3).length,
+    motifs: motifs.filter((id) => isWoven(L, st, id)).length,
+    of: motifs.length,
+  };
+}
+// The first time you stand in the Heart, the crossing is recorded.
+function reachHeart(L, st) {
+  if (st.crossing !== null && st.crossing !== undefined) return st;
+  return L.nodes[st.at]?.region === "heart" ? { ...st, crossing: st.deep || 0 } : st;
+}
 // Whether a hidden trial shows as one (else it looks like a passage): once
 // you've stood next to it (a node next to it is woven), or cleared it.
 export const revealed = (L, st, id) => {
@@ -1044,7 +1099,7 @@ export function weave(L, st, id, ctx = {}, opts = {}) {
     woven: { ...st.woven, [id]: true },
   };
   if (n.kind === "gate" && n.era === 1) next.gateBeat = step.beat;
-  return press(L, look(L, next, [...f.nodes, ...passedOn(way.move, way.from), id]), id);
+  return reachHeart(L, press(L, look(L, next, [...f.nodes, ...passedOn(way.move, way.from), id]), id));
 }
 
 // Follow a planned route to walk state `s` (then `last`, a move from it),
@@ -1148,7 +1203,9 @@ export function recordTrial(L, st, id, result) {
   const step = st.at !== id
     ? stepOnto(L, st, here(st), id)
     : { beat: st.beat + 1, deep: (st.deep || 0) + (n.era === 3 ? 1 : 0), line: st.line || [], cut: Boolean(st.cut) };
-  return look(L, { ...after, ...step, at: id, trials: { ...st.trials, [id]: rec } });
+  // Clearing The Whole Cloth the first time records how much you'd seen.
+  const end = n.heart && !old.done ? { seenAtEnd: seenSet(L, st).size } : {};
+  return look(L, { ...after, ...step, ...end, at: id, trials: { ...st.trials, [id]: rec } });
 }
 
 // ---------- Moving ----------
@@ -1200,7 +1257,7 @@ export function step(L, st, to, ctx = {}) {
     const s = stepOnto(L, st, here(st), to);
     const next = { ...worn, ...s, at: to, spent: worn.spent + nodeCost(L, st, n), woven: { ...st.woven, [to]: true } };
     if (n.kind === "gate" && n.era === 1) next.gateBeat = s.beat;
-    return press(L, look(L, next, seen), to);
+    return reachHeart(L, press(L, look(L, next, seen), to));
   }
   const cost = stepCost(L, st, e.t, st.at, st.paces || 0);
   const beat = st.beat + cost.beats;
@@ -1239,16 +1296,19 @@ export function hold(L, st, ctx = {}) {
   return { ...passBeat(L, st), spent: st.spent + holdCost(L, st) };
 }
 
-// Waystones you can travel between: woven waystones, and the Gate of the
-// Pattern once woven (no further: past it there is no travel).
-const isStone = (n) => n.kind === "waystone" || n.kind === "pattern";
+// Waystones you can travel between: woven waystones, the Gate of the
+// Pattern once woven (no further: past it there is no travel), and the
+// Heart once The Whole Cloth is cleared.
+export const isStone = (n) => n.kind === "waystone" || n.kind === "pattern" || Boolean(n.heart);
 export const waystones = (L, st) => Object.values(L.nodes).filter((n) => isStone(n) && isWoven(L, st, n.id)).map((n) => n.id);
 
-// From one woven waystone to another, free.
+// From one woven waystone to another, free. In the Pattern your line starts
+// again where you land.
 export function travel(L, st, to) {
-  if (!isStone(L.nodes[st.at]) || !waystones(L, st).includes(to) || to === st.at) {
+  if (!isStone(L.nodes[st.at]) || !isWoven(L, st, st.at) || !waystones(L, st).includes(to) || to === st.at) {
     throw new Error(`can't travel to ${to}`);
   }
+  if (inPattern(L, to)) return { ...st, at: to, line: [to], cut: !isAnchor(L.nodes[to]) };
   return { ...st, at: to, line: [], cut: false };
 }
 
@@ -1302,13 +1362,14 @@ export function cutLaid(L, st, pair) {
 // ---------- Knots, Doctrines and Drifters ----------
 
 // Why the Knot between `a` and `b` can't be untied now (null if it can).
-// You untie it standing at either end, with a Key; it takes no Beat.
+// You untie it standing at either end, with a Key (a Heart Knot: with a
+// Pattern Warden's seal); it takes no Beat.
 export function untieBlocker(L, st, a, b) {
   const t = L.between(a, b);
   if (t?.kind !== "knot") return "kind";
   if (threadOpen(L, st, t)) return "untied";
   if (st.at !== a && st.at !== b) return "far";
-  if (keys(L, st) < 1) return "keys";
+  if (t.heart ? heartSeals(L, st) < 1 : keys(L, st) < 1) return t.heart ? "seals" : "keys";
   return null;
 }
 
@@ -1320,13 +1381,16 @@ export function untie(L, st, a, b) {
 
 // Why you can't take Doctrine `key` now (null if you can). The first is
 // free once the Gate is woven; changing it later costs Thread, at the
-// Doctrine node.
+// Doctrine node or the Gate of the Pattern. The Searching Hand opens with
+// the Gate of the Pattern.
 export function doctrineBlocker(L, st, key, ctx = {}) {
   if (!DOCTRINES[key]) return "kind";
   if (!gateWoven(L, st)) return "gate";
+  if (DOCTRINES[key].pattern && !patternOpen(L, st)) return "pattern";
   if (st.doctrine === key) return "same";
   if (!st.doctrine) return null;
-  if (L.nodes[st.at]?.kind !== "doctrine") return "place";
+  const here = L.nodes[st.at]?.kind;
+  if (here !== "doctrine" && here !== "pattern") return "place";
   if (thread(L, st, ctx) < DOCTRINE_CHANGE) return "thread";
   return null;
 }
@@ -1335,7 +1399,14 @@ export const doctrineCost = (st) => (st.doctrine ? DOCTRINE_CHANGE : 0);
 export function chooseDoctrine(L, st, key, ctx = {}) {
   const why = doctrineBlocker(L, st, key, ctx);
   if (why) throw new Error(`can't take ${key}: ${why}`);
-  return { ...st, doctrine: key, spent: st.spent + doctrineCost(st) };
+  const next = { ...st, doctrine: key, spent: st.spent + doctrineCost(st) };
+  // Giving up the Searching Hand: what you saw with it stays on your map.
+  if (st.doctrine === "searching") {
+    const searched = { ...st.searched };
+    for (const n of Object.values(L.nodes)) if ((n.era === 3 || n.kind === "pattern") && isWoven(L, st, n.id)) searched[n.id] = true;
+    next.searched = searched;
+  }
+  return next;
 }
 
 // Why you can't challenge Drifter `id` to a skirmish now (null if you can):
@@ -1433,6 +1504,17 @@ export function sanitizeLoom(L, raw) {
       if (t && typeof v === "boolean" && v !== threadOpen(L, st, t)) st.memo[pair] = v;
     }
   }
+  // 1.0.0 (older saves have none): nodes seen round with the Searching
+  // Hand, and the era's records.
+  const searched = input.searched && typeof input.searched === "object" ? input.searched : {};
+  for (const [id, v] of Object.entries(searched)) {
+    const n = L.nodes[id];
+    if (v === true && n && (n.era === 3 || n.kind === "pattern") && isWoven(L, st, id)) st.searched[id] = true;
+  }
+  const crossing = count(input.crossing);
+  if (crossing !== null && crossing <= st.deep && Object.values(L.nodes).some((n) => n.region === "heart" && isWoven(L, st, n.id))) st.crossing = crossing;
+  const seenAtEnd = count(input.seenAtEnd);
+  if (seenAtEnd !== null && heartDone(L, st) && seenAtEnd <= Object.values(L.nodes).filter((n) => n.era === 3).length) st.seenAtEnd = seenAtEnd;
   st.at = typeof input.at === "string" && isWoven(L, st, input.at) ? input.at : "hub";
   // Your line must run to where you stand; if it can't, it starts here.
   const line = input.line;

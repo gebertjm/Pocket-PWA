@@ -32,8 +32,9 @@
 //   parTable    a proven par for each approach, Fray level and charm (or
 //               pair of charms, "a+b" in CHARMS order)
 //   bonus       Motifs woven on the Loom: extra start hp, atk, def, shards
-//   ordeal      no par: "roots" (third star: no charm) or "count" (third
-//               star: won at Fray 1 or lower)
+//   ordeal      no par: "roots" (third star: no charm), "count" (third
+//               star: won at Fray 1 or lower) or "cloth" (The Whole Cloth;
+//               third star: won with `whole`, every Pattern motif found)
 
 export const KINDS = [
   "start", "atk", "def", "hp", "cache", "foe", "warden", "rest",
@@ -246,7 +247,7 @@ export function approachKey(level, approach = null) {
 // (0-4, Weft trials), approach (a key of the level's approaches), hp (a start
 // HP set by the Loom, for an Ordeal) and bonus ({ hp, atk, def, shards } from
 // the Loom's Motifs).
-export function createState(level, { charm = null, charms = null, fray = 0, approach = null, hp: startHp = null, bonus = null } = {}) {
+export function createState(level, { charm = null, charms = null, fray = 0, approach = null, hp: startHp = null, bonus = null, whole = false } = {}) {
   const list = charms ?? asCharms(charm);
   if (list.length > CHARM_SLOTS || new Set(list).size !== list.length) throw new Error(`bad charms ${list}`);
   for (const c of list) if (!CHARMS.includes(c)) throw new Error(`unknown charm ${c}`);
@@ -280,6 +281,7 @@ export function createState(level, { charm = null, charms = null, fray = 0, appr
     used: {}, // charm -> true once spent
     fray,
     approach: key,
+    whole: Boolean(whole), // The Whole Cloth: every Pattern motif found
     // Per node: stat tier (1, 2), "down" (foe), "taken", "used" (rest),
     // "open" (lock) or a rune name (socket). Per edge token: "gone" (a fallen
     // bridge) or "flip" (a current turned by the undertow charm).
@@ -693,9 +695,11 @@ export function runScript(level, text, opts = {}) {
 
 // Stars: finished, relic found, and steps within par (for the charms
 // brought). An Ordeal has no par: The First Weave's third star is a win with
-// no charm, The Long Count's a win at Fray 1 or lower.
+// no charm, The Long Count's a win at Fray 1 or lower, The Whole Cloth's a
+// win with every Pattern motif found.
 export function thirdStar(level, s) {
   if (level.ordeal === "count") return s.fray <= 1;
+  if (level.ordeal === "cloth") return s.whole;
   if (level.ordeal) return !s.charms.length;
   return s.steps <= parFor(level, s.charms, s.approach, s.fray);
 }

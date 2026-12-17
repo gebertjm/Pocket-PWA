@@ -139,7 +139,7 @@ test("backups carry the Loom; version 3 backups leave it alone", async ({ page }
   });
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   // A version 4 Loom gains era II's and era III's fields, empty.
-  const migrated = { ...loom, gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {}, worn: {}, deep: 0, line: [], cut: false, laid: {}, treadles: {}, memo: {} };
+  const migrated = { ...loom, gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {}, worn: {}, deep: 0, line: [], cut: false, laid: {}, treadles: {}, memo: {}, searched: {}, crossing: null, seenAtEnd: null };
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")))).toEqual(migrated);
 
   await page.locator("#import-file").setInputFiles({

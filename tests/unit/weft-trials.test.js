@@ -77,7 +77,12 @@ test("the Fray matters: every trial's par rises between Fray 0 and Fray 4", () =
 test("approaches matter: a trial's two approaches have different pars", () => {
   for (const t of WEFT_TRIALS) {
     if (!t.approaches) continue;
-    const [a, b] = Object.values(t.parTable).map((row) => row[""].join());
+    // An Ordeal has no par table: compare its replays' steps instead.
+    const level = parseLevel(t);
+    const rows = t.parTable
+      ? Object.values(t.parTable).map((row) => row[""])
+      : Object.entries(WEFT_SOLUTIONS[t.id].pars).map(([w, row]) => row[""].map((script, f) => runScript(level, script, optsFor(w, f, null, t)).steps));
+    const [a, b] = rows.map((row) => row.join());
     assert.notEqual(a, b, `${t.id}: both approaches play the same`);
   }
 });
