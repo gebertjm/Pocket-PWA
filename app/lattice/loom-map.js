@@ -31,6 +31,11 @@
 //             region and lowers the others
 //   eddy      a still spot partway along a float: you stop there only with
 //             the Grip root; without it the float carries you past
+//   stitch    a node on the Face with its twin under it on the Reverse; the
+//             stitch thread between them ("a/b") is crossed for no Beat
+// A trial with `hidden` shows as a passage until you stand next to it; one
+// with `charm` gives that charm once cleared, and one with `eases` lowers
+// the Fray by that much.
 //
 // Threads: "a-b" plain; "a>b" a tide, flowing a to b while the tide is out
 // and b to a while it is in; "a:exit-b" opens once trial a is cleared by that
@@ -74,6 +79,8 @@ export const CHARM_INFO = {
   briarwalk: { name: "Briarwalk", text: "Thorns cost you no HP." },
   unwind: { name: "Unwind", text: "Once, turn a gear you stand on back a notch." },
   oar: { name: "Oar", text: "Row against any current, for 1 HP each time (the Ferryman goes first)." },
+  signet: { name: "Signet", text: "Seals ask 2 less of you." },
+  picklock: { name: "Picklock", text: "Once, open a lock without a key." },
 };
 
 export const ROOT_INFO = {
@@ -102,6 +109,7 @@ export const MOTIFS = {
   selvage: { name: "Selvage motif", bonus: {}, spool: 2, text: "Your Spool holds 2 more lengths." },
   heddles: { name: "Heddles motif", bonus: {}, text: "Your map shows every treadle set as it is: it is never out of date." },
   floats: { name: "Floats motif", bonus: {}, text: "Floats cost no Beats." },
+  underweave: { name: "Underweave motif", bonus: {}, text: "Your sight reaches through stitches to the other layer." },
 };
 
 // A rule for the whole of era II, chosen when you weave the Gate.
@@ -113,7 +121,7 @@ export const DOCTRINES = {
 
 export const COSTS = {
   lore: 1, cache: 0, charm: 3, root: 3, waystone: 2, shuttle: 1, gate: 0, spring: 3, doctrine: 2, vault: 0, pattern: 0,
-  passage: 0, anchor: 0, catch: 0, beacon: 2, treadle: 0, eddy: 0,
+  passage: 0, anchor: 0, catch: 0, beacon: 2, treadle: 0, eddy: 0, stitch: 0,
 };
 // The Weft's nodes cost more (and the Pattern's).
 export const WEFT_COSTS = { lore: 2, charm: 4, root: 4, waystone: 3 };
@@ -395,11 +403,11 @@ function buildWeft(nodes, threads) {
 //   o passage   A anchor   E the anchor by the Gate   C catch   B beacon
 //   K cache     L lore     S spring    R root         W trial
 //   m a passage that is one of its region's motif nodes
-//   T treadle   e eddy      Q charm
+//   T treadle   e eddy      Q charm     X stitch (through to the other layer)
 //   * a bead: a float passes over it (not a node)
 // Links: - | plain; = ! a float; > < v ^ a tidal float, flowing that way
 // while the tide is out and back while it is in; 1 2 3 a thread of that
-// treadle set.
+// treadle set. On the Reverse also: ~ a frayed thread, x a Knot.
 // 0.10.0 built the Threshold (under the Gate) and the Selvage, the ring road
 // round the whole cloth. 0.11.0 adds the Heddles (west, inside the Selvage:
 // three treadle sets) and the Floats (east: eddies and tidal floats). The
@@ -417,9 +425,9 @@ B=*=*=*=*=A-m-o           o-m-A=*=*=*=*=o
 !                                       !
 *                           L=*=e=*=m   *
 !                                   |   !
-C-K   m-K-R                         o   *
-v       2                           |   !
-*       A                       o-A-o-R-C
+C-K   m-K-R                       X o   *
+v       2                         | |   !
+*       A-X                     o-A-o-R-C
 v       |                       | !     ^
 *       o-o-o               S-o-o *     *
 v       | 3 |                 |   !     ^
@@ -429,11 +437,11 @@ v     |   | |                 |   !     ^
 v     |   2 |             |   |   !     ^
 A-L-m-A-o-o o-T           o<*<e<*<C-K   *
 !     |   1 |             |       !     ^
-*     L   o-K             m       *     *
+*     L   o-K             m-X     *     *
 !     |   |               !       !     ^
 *   T-o   m               *       o-m-K-A
 !     3   |               !       |     !
-*   m2o-o-A               *       A     *
+*   m2o-o-A-X             *       A     *
 !     | 1                 !       |     !
 *     B Q                 R>*>e>*>K     *
 !                             |         !
@@ -441,7 +449,7 @@ C-S                         m-Q         *
 !                                       !
 *               o-o-A-o-o               *
 !               |   |   |               !
-*               o-o-W-o-o               *
+*             X-o-o-W-o-o               *
 !               |   |   |               !
 *               o   o   o               *
 !               |   |   |               !
@@ -450,7 +458,7 @@ o=*=*=*=*=A-o-o-o-o-o-o-o-o-o-C=*=*=*=*=B`;
 const FACE_KIND = {
   o: "passage", m: "passage", A: "anchor", E: "anchor", C: "catch", B: "beacon",
   K: "cache", L: "lore", S: "spring", R: "root", W: "trial",
-  T: "treadle", e: "eddy", Q: "charm",
+  T: "treadle", e: "eddy", Q: "charm", X: "stitch",
 };
 // What the drawing can't say: names, lore, roots and the trial.
 const FACE_SPECIAL = {
@@ -497,6 +505,77 @@ const FACE_SPECIAL = {
     approaches: { north: ["p15_8"], east: ["p16_9"], south: ["p15_10"] },
   },
 };
+// The Pattern's Reverse, the cloth's underside: a second layer under the
+// Face, drawn the same way (from row 6). A stitch (X) is a node on both
+// layers at the same cell, joined by a stitch thread: a step through costs
+// no Beat. The Reverse has its own walls. 0.12.0 builds the Underweave
+// (under the Heddles and the Floats, and round under the Selvagewarden's
+// yard) and the Knotwork (under the Heart: three Knots).
+export const PATTERN_REVERSE = `
+                    S           L X
+                    |           | |
+      A-o-X         o         o-o-A
+      |   |         x         |   |
+      o   o     A-o-o-o-o-o-o-o   o
+      |   |     |       |     |   |
+      m-o-o-o-o~o       A     o-o-o
+      |         |       |     |   |
+    L-o         o       o     B   o
+      |         |       |     |   |
+      o         o   L   o     o   W
+      |         |   |   x     |   |
+      A         o-o-o o-o   X o-m-o
+      |         x   | | |   | |
+      B         K   o W-o o-o-o
+      |             |     |   |
+      o-m-o-X       o     m   o
+        ~   |       |     |   |
+        K   o       A     o-o-K
+            |       |     |
+            o-o     o     A
+              |     |     |
+              o     o     o
+              |     |     |
+              X-o-o-W-o-o-o
+                    |   |
+                    o-o-K`;
+const REVERSE_TOP = 6;
+const REVERSE_KIND = {
+  o: "passage", m: "passage", A: "anchor", B: "beacon", K: "cache", L: "lore", S: "spring", W: "trial", X: "stitch",
+};
+const REVERSE_SPECIAL = {
+  "2_10": {
+    name: "Underweave lore",
+    text: "Turn the cloth over and the pattern is still there, back to front. A stitch goes through from one side to the other: where the Face is a wall, the Reverse may be a road.",
+  },
+  "16_6": {
+    name: "Underweave lore",
+    text: "One weaver worked the Reverse blind, by touch alone, and left a test of it on the east wall. Follow the wall south past the light.",
+  },
+  "10_11": {
+    name: "Knotwork lore",
+    text: "Under the Heart the threads are knotted tight, and a Key undoes a Knot. One stitch was dropped in here, by the south Knot, and never found.",
+  },
+  "10_18": {
+    name: "The Underwarden", seal: "underweave",
+    approaches: { north: ["r10_17"], west: ["r9_18"], east: ["r11_18"], south: ["r10_19"] },
+  },
+  // Hidden trials: they look like passages until you stand next to them.
+  "17_11": {
+    name: "The Blind Weave", hidden: true, charm: "signet",
+    approaches: { north: ["r17_10"], south: ["r17_12"] },
+  },
+  "11_13": {
+    name: "The Lost Stitch", hidden: true, charm: "picklock", eases: 1,
+    approaches: { north: ["r11_12"], east: ["r12_13"] },
+  },
+};
+function reverseRegion(c, r) {
+  return c >= 8 && c <= 12 && r >= 5 && r <= 16 ? "knotwork" : "underweave";
+}
+// The Moth walks a ring in the Underweave's east, and is seen only in sight.
+const MOTH_RING = ["13_13", "14_13", "15_13", "15_14", "15_15", "14_15", "13_15", "13_14"].map((c) => `r${c}`);
+
 // Each node's region, by where it is: the Threshold under the Gate, the
 // Heddles to the west and the Floats to the east inside the Selvage ring,
 // the Selvage everywhere else.
@@ -509,17 +588,20 @@ function faceRegion(c, r) {
   }
   return "selvage";
 }
-const REGION_WORD = { threshold: "Threshold", selvage: "Selvage", heddles: "Heddles", floats: "Floats" };
+const REGION_WORD = {
+  threshold: "Threshold", selvage: "Selvage", heddles: "Heddles", floats: "Floats", underweave: "Underweave", knotwork: "Knotwork",
+};
 // Where cell c, r sits on the map: under the Hollow, centred on the Gate.
 const FACE_AT = (c, r) => [round(-13 + c * 1.3), round(16.4 + r * 1.3)];
 // The Unpicker walks the Selvage road under the Warden's yard, there and back.
 const UNPICKER_ROAD = [8, 9, 10, 11, 12, 11, 10, 9].map((c) => `p${c}_20`);
 
 // Parse a maze drawing into nodes, threads and floats.
-export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at, era = 3 }) {
+export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at, era = 3, top = 0, layer = null }) {
   const lines = text.replace(/^\n/, "").split("\n");
   const cell = (x, y) => lines[y]?.[x] ?? " ";
-  const id = (c, r) => `${prefix}${c}_${r}`;
+  // Cell c, r of the drawing (counted from its top row) is node <prefix>c_(r + top).
+  const id = (c, r) => `${prefix}${c}_${r + top}`;
   const nodes = {};
   const threads = [];
   const floats = [];
@@ -530,16 +612,17 @@ export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at,
       if (ch === " " || ch === "*") continue;
       if (!kinds[ch]) throw new Error(`maze: unknown node "${ch}" at ${x / 2},${y / 2}`);
       const c = x / 2;
-      const r = y / 2;
+      const r = y / 2 + top;
       const where = region(c, r);
       const kind = kinds[ch];
       const n = { era, region: where, kind, at: at(c, r), name: `${REGION_WORD[where] ?? where} ${kind}` };
+      if (layer) n.layer = layer;
       if (ch === "m") n.motif = where;
       if (ch === "E") n.entry = true;
-      nodes[id(c, r)] = { ...n, ...special[`${c}_${r}`] };
+      nodes[id(c, y / 2)] = { ...n, ...special[`${c}_${r}`] };
     }
   }
-  const PLAIN = { "-": true, "|": true };
+  const PLAIN = { "-": "-", "|": "-", "~": "~", x: "*" };
   const SET = { 1: "1", 2: "2", 3: "3" };
   const FLOAT = { "=": 0, "!": 0, ">": [1, 0], "<": [-1, 0], v: [0, 1], "^": [0, -1] };
   for (let y = 0; y < lines.length; y += 2) {
@@ -554,7 +637,7 @@ export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at,
         }
         if (PLAIN[link]) {
           if (!isStop(cell(x + 2 * dx, y + 2 * dy))) throw new Error(`maze: link at ${x},${y} leads nowhere`);
-          threads.push(`${id(x / 2, y / 2)}-${id((x + 2 * dx) / 2, (y + 2 * dy) / 2)}`);
+          threads.push(`${id(x / 2, y / 2)}${PLAIN[link]}${id((x + 2 * dx) / 2, (y + 2 * dy) / 2)}`);
           continue;
         }
         if (!(link in FLOAT)) continue;
@@ -587,18 +670,34 @@ export function parseMaze(text, { prefix = "p", kinds, special = {}, region, at,
 }
 
 function buildPattern(nodes, threads, drifters) {
-  const face = parseMaze(PATTERN_FACE, { kinds: FACE_KIND, special: FACE_SPECIAL, region: faceRegion, at: FACE_AT });
-  for (const [id, n] of Object.entries(face.nodes)) {
+  const face = parseMaze(PATTERN_FACE, { kinds: FACE_KIND, special: FACE_SPECIAL, region: faceRegion, at: FACE_AT, layer: "face" });
+  const back = parseMaze(PATTERN_REVERSE, {
+    prefix: "r", kinds: REVERSE_KIND, special: REVERSE_SPECIAL, region: reverseRegion, at: FACE_AT, top: REVERSE_TOP, layer: "reverse",
+  });
+  for (const [id, n] of [...Object.entries(face.nodes), ...Object.entries(back.nodes)]) {
     if (nodes[id]) throw new Error(`loom: node ${id} is placed twice`);
     if (n.kind === "root") n.name = "Root";
     if (n.kind === "charm") n.name = "Charm";
     if (n.kind === "treadle") n.name = `Treadle ${n.treadle}`;
+    if (n.kind === "stitch") n.name = n.layer === "face" ? "Stitch to the Reverse" : "Stitch to the Face";
     nodes[id] = n;
   }
+  // Each stitch on the Face goes through to the one on the Reverse.
+  const stitches = [];
+  for (const id of Object.keys(back.nodes)) {
+    if (back.nodes[id].kind !== "stitch") continue;
+    const up = `p${id.slice(1)}`;
+    if (face.nodes[up]?.kind !== "stitch") throw new Error(`loom: stitch ${id} has no stitch above it`);
+    stitches.push(`${up}/${id}`);
+  }
+  for (const id of Object.keys(face.nodes)) {
+    if (face.nodes[id].kind === "stitch" && !back.nodes[`r${id.slice(1)}`]) throw new Error(`loom: stitch ${id} has nothing under it`);
+  }
   const entry = Object.keys(face.nodes).find((id) => face.nodes[id].entry);
-  threads.push(`hP-${entry}`, ...face.threads);
+  threads.push(`hP-${entry}`, ...face.threads, ...back.threads, ...stitches);
   drifters.push({ id: "dUnpicker", name: "Unpicker", route: UNPICKER_ROAD, phase: 0, cuts: true });
-  return face.floats;
+  drifters.push({ id: "dMoth", name: "Moth", route: MOTH_RING, phase: 0, hidden: true });
+  return [...face.floats, ...back.floats];
 }
 
 export const LOOM = build();

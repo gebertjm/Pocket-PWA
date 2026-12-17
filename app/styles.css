@@ -712,6 +712,10 @@ body.in-game {
   touch-action: manipulation;
 }
 
+.hud-button[hidden] {
+  display: none;
+}
+
 .hud-button svg {
   width: 22px;
   height: 22px;
@@ -2202,6 +2206,8 @@ body.in-game {
 .lt.is-dark,
 .lt-arrow.is-dark,
 .lt-beads.is-dark,
+.lt-knot.is-dark,
+.lt-frayed.is-dark,
 .drifter.is-dark,
 .drifter-next.is-dark {
   display: none;
@@ -2382,4 +2388,70 @@ body.in-game {
   stroke-width: 7;
   stroke-dasharray: 10 6;
   opacity: 1;
+}
+
+/* ---------- The Reverse: the Underweave and the Knotwork (0.12.0) ---------- */
+
+.loom {
+  --region-underweave: var(--k-rune);
+  --region-knotwork: var(--k-foe);
+}
+
+.lm--underweave { --k: var(--region-underweave); }
+.lm--knotwork { --k: var(--region-knotwork); }
+.lsheet__icon.lm--underweave { fill: var(--region-underweave); }
+.lsheet__icon.lm--knotwork { fill: var(--region-knotwork); }
+
+/* One layer at a time: the other shows faintly beneath, so stitches line
+   up, and can't be tapped. */
+.lattice__board:not(.is-reverse) .on-reverse,
+.lattice__board.is-reverse .on-face {
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.lattice__board.is-reverse .lm-line,
+.lattice__board.is-reverse .lm-laid__line {
+  opacity: 0.85;
+}
+
+/* A stitch joins two nodes at one spot: no line to draw. Its node wears a
+   double ring. */
+.lt--stitch {
+  display: none;
+}
+
+.lm--stitch .lm__ring {
+  stroke-width: 3;
+  stroke-dasharray: 5 3;
+}
+
+/* A hidden trial looks like a passage until you find it. */
+.lm.is-veiled .lm__ring,
+.lm.is-veiled .lm__halo,
+.lm.is-veiled .lm__icon {
+  display: none;
+}
+
+.lm__veil {
+  display: none;
+  fill: var(--l-node);
+  stroke: var(--k, var(--l-edge));
+  stroke-width: 3;
+}
+
+.lm.is-veiled .lm__veil {
+  display: inline;
+}
+
+#loom-layer[aria-pressed="true"] {
+  background: var(--l-glow);
+  color: var(--l-node);
+}
+
+/* Up or Down through a stitch: the width of the pad. */
+.lpad .lpad__through {
+  grid-column: 1 / -1;
+  display: block;
+  text-align: center;
 }

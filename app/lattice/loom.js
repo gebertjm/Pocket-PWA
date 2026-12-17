@@ -56,7 +56,7 @@ export function parseLoom(def) {
     if (n.motif && !MOTIFS[n.motif]) throw new Error(`loom: node ${n.id} has unknown motif ${n.motif}`);
   }
   // Each thread: { a, b, kind: "plain" | "tide" | "exit" | "spoke" | "knot" |
-  // "stair" | "snag" | "frayed", trial, exit, shuttle, k, weft (a step along
+  // "stair" | "snag" | "frayed" | "stitch" | "set" | "float", trial, exit, shuttle, k, weft (a step along
   // it takes Beats) }.
   const threads = [];
   const seen = new Set();
@@ -85,11 +85,18 @@ export function parseLoom(def) {
       add({ a: m[1], b: m[3], kind: "set", set: m[2] });
       continue;
     }
-    m = token.match(/^(\w+)([->*^=~])(\w+)$/);
+    m = token.match(/^(\w+)([->*^=~/])(\w+)$/);
     if (!m) throw new Error(`loom: bad thread "${token}"`);
-    const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair", "=": "snag", "~": "frayed" }[m[2]];
+    const kind = { "-": "plain", ">": "tide", "*": "knot", "^": "stair", "=": "snag", "~": "frayed", "/": "stitch" }[m[2]];
     if (kind === "stair" && !(nodes[m[1]]?.kind === "trial" && nodes[m[1]].seal)) {
       throw new Error(`loom: stair ${token} must start at a Warden trial`);
+    }
+    // A stitch joins a node on the Face to its twin on the Reverse.
+    if (kind === "stitch") {
+      const [p, q] = [nodes[m[1]], nodes[m[3]]];
+      if (p?.kind !== "stitch" || q?.kind !== "stitch" || p.layer === q.layer || p.at.join() !== q.at.join()) {
+        throw new Error(`loom: stitch ${token} must join two stitch nodes, one on each layer, at one spot`);
+      }
     }
     add({ a: m[1], b: m[3], kind });
   }
@@ -234,7 +241,11 @@ export const isWoven = (L, st, id) => {
 };
 
 const wovenOf = (L, st, kind) => Object.values(L.nodes).filter((n) => n.kind === kind && isWoven(L, st, n.id));
-export const ownedCharms = (L, st) => wovenOf(L, st, "charm").map((n) => n.charm);
+// Charms: woven charm nodes, and the trials that give one once cleared.
+export const ownedCharms = (L, st) => [
+  ...wovenOf(L, st, "charm").map((n) => n.charm),
+  ...wovenOf(L, st, "trial").filter((n) => n.charm).map((n) => n.charm),
+];
 export const ownedRoots = (L, st) => new Set(wovenOf(L, st, "root").map((n) => n.root));
 // Seals held: era I's Warden seals (the default), or era II's reach seals.
 export const seals = (L, st, era = 1) =>
@@ -312,14 +323,15 @@ export function nodeCost(L, st, n) {
 
 const frayEvery = (st) => (st.doctrine === "patient" ? FRAY_PATIENT : FRAY_EVERY);
 
-// What lowers the Fray: each Spring woven (2 with the Mender root) and each
-// Ordeal cleared.
+// What lowers the Fray: each Spring woven (2 with the Mender root), each
+// Ordeal cleared, and each trial that `eases` it, cleared.
 export function frayRelief(L, st) {
   let n = 0;
   const spring = ownedRoots(L, st).has("mender") ? 2 : 1;
   for (const node of Object.values(L.nodes)) {
     if (node.kind === "spring" && isWoven(L, st, node.id)) n += spring;
     if (node.kind === "trial" && node.ordeal && st.trials[node.id]?.done) n += 1;
+    if (node.kind === "trial" && node.eases && st.trials[node.id]?.done) n += node.eases;
   }
   return n;
 }
@@ -460,7 +472,7 @@ export function perks(L, st) {
     const motifs = new Set(motifsWoven(L, st));
     p = {
       stride: roots.has("stride"), grip: roots.has("grip"), hook: roots.has("heddlehook"),
-      floats: motifs.has("floats"), heddles: motifs.has("heddles"),
+      floats: motifs.has("floats"), heddles: motifs.has("heddles"), underweave: motifs.has("underweave"),
     };
     byState.set(st, p);
   }
@@ -508,6 +520,11 @@ export const isHeld = (st, t) => heldPairs(st).has(t.pair);
 export const isStale = (st, t) => t.kind === "set" && st.memo && t.pair in st.memo;
 export const believedOpen = (L, st, t) => (isStale(st, t) ? st.memo[t.pair] : threadOpen(L, st, t));
 
+// How far sight goes on past thread `t` with `left` threads of it to spare:
+// one less, but a stitch shows you only the node it goes through to (unless
+// the Underweave motif is woven: then sight goes on through it).
+const sightPast = (L, st, t, left) => (t.kind === "stitch" && !perks(L, st).underweave ? 0 : left - 1);
+
 // Nodes in view now from where the Needle stands (or `from`): within sight
 // of it, and round woven beacons.
 export function inView(L, st, from = st.at) {
@@ -524,8 +541,9 @@ export function inView(L, st, from = st.at) {
       if (left <= 0) continue;
       for (const t of L.at[x]) {
         const y = otherEnd(t, x);
-        if ((best.get(y) ?? -1) < left - 1) {
-          best.set(y, left - 1);
+        const r2 = sightPast(L, st, t, left);
+        if ((best.get(y) ?? -1) < r2) {
+          best.set(y, r2);
           queue.push(y);
         }
       }
@@ -721,13 +739,20 @@ export function seenSet(L, st) {
       if (L.nodes[id].era === 3) out.add(id);
       const r = best.get(id);
       if (r <= 0) continue;
-      for (const t of L.at[id]) light(otherEnd(t, id), r - 1);
+      for (const t of L.at[id]) light(otherEnd(t, id), sightPast(L, st, t, r));
     }
   }
   byState.set(st, out);
   return out;
 }
 export const isSeen = (L, st, id) => L.nodes[id]?.era !== 3 || seenSet(L, st).has(id);
+// Whether a hidden trial shows as one (else it looks like a passage): once
+// you've stood next to it (a node next to it is woven), or cleared it.
+export const revealed = (L, st, id) => {
+  const n = L.nodes[id];
+  if (!n?.hidden || isWoven(L, st, id)) return true;
+  return L.at[id].some((t) => isWoven(L, st, otherEnd(t, id)));
+};
 
 // ---------- Routes ----------
 
@@ -735,6 +760,7 @@ export const isSeen = (L, st, id) => L.nodes[id]?.era !== 3 || seenSet(L, st).ha
 // costs Thread instead (see snagToll).
 function stepCost(L, st, t, from, paces) {
   if (t.kind === "stair") return { beats: STAIR_BEATS, paces };
+  if (t.kind === "stitch") return { beats: 0, paces };
   if (!t.weft || t.kind === "snag") return { beats: 0, paces };
   const p = perks(L, st);
   if (t.kind === "float" && p.floats) return { beats: 0, paces };
@@ -939,11 +965,12 @@ export function approach(L, st, id, { from = null, drifters = true, snags = fals
   return null;
 }
 
-// One more step, from walk state `s` onto node `id`, taking a Beat: the
-// Beat, Pattern Beats and line you'd have after it.
+// One more step, from walk state `s` onto node `id`, taking a Beat (none
+// through a stitch): the Beat, Pattern Beats and line you'd have after it.
 function stepOnto(L, st, s, id) {
-  const beat = s.beat + 1;
-  const deep = s.deep + (deepStep(L, s.id, id) ? 1 : 0);
+  const beats = L.between(s.id, id)?.kind === "stitch" ? 0 : 1;
+  const beat = s.beat + beats;
+  const deep = s.deep + (deepStep(L, s.id, id) ? beats : 0);
   const cap = spoolLength(L, st, fray(L, st, s.beat, s.deep));
   const ls = lineStep(L, s, s.id, id, cap) ?? { line: [id], cut: !isAnchor(L.nodes[id]) };
   const lc = cutLine(L, st, ls, beat);

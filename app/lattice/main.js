@@ -4,7 +4,7 @@ import { LEVELS, CHAPTERS } from "./levels.js";
 import { TRIALS, SKIRMISHES } from "./trials.js";
 import {
   parseLevel, createState, apply, neighbours, moveBlocker, nodeActions,
-  tierCost, STAT_KINDS, foeMight, sealValue, arrival, isEdgeOpen, edgeBetween,
+  tierCost, STAT_KINDS, foeMight, sealValue, sealNeed, arrival, isEdgeOpen, edgeBetween,
   gearTurn, patrolAt, parFor, CHARMS, thirdStar, charmKey,
 } from "./sim.js";
 import { loadLattice, recordLatticeWin, isLatticeUnlocked, latticeStars, latticeNext } from "./save.js";
@@ -241,7 +241,7 @@ function nodeLabel(level, s, n) {
   if (n.kind === "lock") return s.marks[n.id] ? "Open" : "Lock";
   if (n.kind === "rest") return s.marks[n.id] ? "Used" : "Spring";
   if (n.kind === "relic") return s.marks[n.id] ? "" : "Relic";
-  if (n.kind === "seal") return `${STAT_NAME[n.stat]} ${n.need}`;
+  if (n.kind === "seal") return `${STAT_NAME[n.stat]} ${sealNeed(s, n)}`;
   if (n.kind === "gear") return "Gear";
   return "";
 }
@@ -726,9 +726,11 @@ function describe(level, s, n) {
     case "seal": {
       const have = sealValue(s, n);
       const what = n.stat === "hp" ? "max HP" : STAT_NAME[n.stat];
-      return have >= n.need
-        ? `Open: needs ${what} ${n.need}, and you have ${have}.`
-        : `Opens once your ${what} reaches ${n.need}. You have ${have}.`;
+      const need = sealNeed(s, n);
+      const signet = need < n.need ? " (the Signet asks less)" : "";
+      return have >= need
+        ? `Open: needs ${what} ${need}${signet}, and you have ${have}.`
+        : `Opens once your ${what} reaches ${need}${signet}. You have ${have}.`;
     }
     default: return "A junction.";
   }
@@ -852,10 +854,10 @@ function renderSheet(s) {
         row.append(button("Needs a key", () => {}, { disabled: true }));
       } else if (why === "seal") {
         const what = n.stat === "hp" ? "max HP" : STAT_NAME[n.stat];
-        row.append(button(`Sealed: needs ${what} ${n.need}`, () => {}, { disabled: true }));
+        row.append(button(`Sealed: needs ${what} ${sealNeed(s, n)}`, () => {}, { disabled: true }));
       } else {
         const cost = a.thorns + a.rowed;
-        const label = n.kind === "lock" && s.marks[id] !== "open" ? "Unlock and go (uses a key)"
+        const label = n.kind === "lock" && s.marks[id] !== "open" ? (s.keys >= 1 ? "Unlock and go (uses a key)" : "Pick the lock and go (Picklock)")
           : a.rowed ? `Row against the current (−${cost} HP)` : cost ? `Go (−${cost} HP)` : "Go";
         row.append(button(label, () => act({ type: "move", to: id })));
       }
@@ -874,7 +876,7 @@ function render() {
     const done =
       mark === "down" || mark === "taken" || mark === "used" || mark === "open" ||
       (n.kind === "socket" && Boolean(mark)) || (STAT_KINDS.includes(n.kind) && mark > 0) ||
-      (n.kind === "seal" && sealValue(s, n) >= n.need);
+      (n.kind === "seal" && sealValue(s, n) >= sealNeed(s, n));
     g.classList.toggle("is-here", id === s.at);
     g.classList.toggle("is-near", near.has(id) && !moveBlocker(level, s, id));
     g.classList.toggle("is-blocked", near.has(id) && Boolean(moveBlocker(level, s, id)));

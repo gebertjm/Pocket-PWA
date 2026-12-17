@@ -42,16 +42,17 @@ function wovenPattern(at, line = [at], extra = {}) {
   return sanitizeLoom(L, { ...st, woven, at, line, ...extra });
 }
 
-test("the Pattern so far: the Threshold, the Selvage, the Heddles and the Floats, 133 nodes", () => {
-  assert.equal(PATTERN.length, 133);
+test("the Face so far: the Threshold, the Selvage, the Heddles and the Floats, 133 nodes and 5 stitches", () => {
+  const FACE = PATTERN.filter((n) => n.layer === "face");
+  assert.equal(FACE.length, 138);
   const kinds = {};
-  for (const n of PATTERN) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
+  for (const n of FACE) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
   assert.deepEqual(kinds, {
-    passage: 81, anchor: 14, beacon: 4, cache: 7, catch: 5, lore: 4, root: 4, spring: 2, trial: 3, treadle: 3, eddy: 4, charm: 2,
+    passage: 81, anchor: 14, beacon: 4, cache: 7, catch: 5, lore: 4, root: 4, spring: 2, trial: 3, treadle: 3, eddy: 4, charm: 2, stitch: 5,
   });
   const regions = {};
-  for (const n of PATTERN) regions[n.region] = (regions[n.region] || 0) + 1;
-  assert.deepEqual(regions, { threshold: 27, selvage: 46, heddles: 32, floats: 28 });
+  for (const n of FACE) regions[n.region] = (regions[n.region] || 0) + 1;
+  assert.deepEqual(regions, { threshold: 27, selvage: 47, heddles: 34, floats: 30 });
   assert.deepEqual(PATTERN.filter((n) => n.kind === "root").map((n) => n.root).sort(), ["bobbin", "grip", "heddlehook", "lamplighter"]);
   assert.equal(L.nodes.p10_18.seal, "selvage");
   assert.deepEqual(Object.keys(L.nodes.p10_18.approaches).sort(), ["east", "north", "south", "west"]);
@@ -64,8 +65,8 @@ test("the Pattern so far: the Threshold, the Selvage, the Heddles and the Floats
   const ins = L.threads.filter((t) => (L.nodes[t.a].era === 3) !== (L.nodes[t.b].era === 3));
   assert.deepEqual(ins.map((t) => t.pair), ["hP-p10_1"]);
   assert.equal(L.nodes.p10_1.kind, "anchor");
-  const spots = new Set(Object.values(L.nodes).map((n) => n.at.join(",")));
-  assert.equal(spots.size, Object.keys(L.nodes).length, "no two nodes share a spot");
+  const spots = new Set(Object.values(L.nodes).map((n) => `${n.layer ?? ""}:${n.at.join(",")}`));
+  assert.equal(spots.size, Object.keys(L.nodes).length, "no two nodes share a spot on one layer");
 });
 
 test("no node in the Pattern is further from an Anchor than the shortest Spool", () => {

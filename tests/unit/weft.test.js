@@ -47,14 +47,14 @@ test("the Weft: Gatefield, four reaches, the ring road and the Hollow", () => {
   assert.equal(kinds.doctrine, 1);
   assert.equal(kinds.pattern, 1);
   assert.deepEqual(new Set(WEFT.map((n) => n.region)), new Set(["gatefield", "ramparts", "shoals", "foundry", "tangle", "ring", "hollow"]));
-  assert.equal(L.threads.filter((t) => t.kind === "knot").length, 10);
+  assert.equal(L.threads.filter((t) => t.kind === "knot" && L.nodes[t.a].era === 2).length, 10);
   assert.equal(L.threads.filter((t) => t.kind === "stair").length, 4);
   assert.equal(L.threads.filter((t) => t.kind === "snag").length, 2);
-  assert.equal(L.threads.filter((t) => t.kind === "frayed").length, 3);
+  assert.equal(L.threads.filter((t) => t.kind === "frayed" && L.nodes[t.a].era === 2).length, 3);
   assert.equal(L.drifters.filter((d) => L.nodes[d.route[0]].era === 2).length, 3);
   for (const n of WEFT) assert.ok(L.at[n.id].length > 0, `${n.id} has no thread`);
-  const spots = new Set(Object.values(L.nodes).map((n) => n.at.join(",")));
-  assert.equal(spots.size, Object.keys(L.nodes).length, "no two nodes share a spot");
+  const spots = new Set(Object.values(L.nodes).map((n) => `${n.layer ?? ""}:${n.at.join(",")}`));
+  assert.equal(spots.size, Object.keys(L.nodes).length, "no two nodes share a spot on one layer");
   // The Weft lies outside era I.
   const far = Math.max(...Object.values(L.nodes).filter((n) => n.era === 1).map((n) => Math.hypot(...n.at)));
   for (const n of WEFT) assert.ok(Math.hypot(...n.at) > far, `${n.id} sits inside era I`);

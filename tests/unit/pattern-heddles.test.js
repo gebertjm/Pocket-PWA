@@ -42,19 +42,19 @@ const steps = (st, ids) => ids.reduce((s, id) => step(L, s, id, ALL), st);
 // be out of date).
 const HEDDLES = { except: ["p13_2", "p3_6"] };
 
-test("the Heddles and the Floats: 32 and 28 nodes inside the Selvage ring", () => {
+test("the Heddles and the Floats: 32 and 28 nodes inside the Selvage ring, and two stitches each", () => {
   const count = (r) => PATTERN.filter((n) => n.region === r).length;
-  assert.equal(count("heddles"), 32);
-  assert.equal(count("floats"), 28);
-  assert.equal(count("selvage"), 46);
+  assert.equal(count("heddles"), 34);
+  assert.equal(count("floats"), 30);
+  assert.equal(count("selvage"), 47);
   assert.equal(count("threshold"), 27);
   const kinds = (r) => {
     const out = {};
     for (const n of PATTERN.filter((x) => x.region === r)) out[n.kind] = (out[n.kind] || 0) + 1;
     return out;
   };
-  assert.deepEqual(kinds("heddles"), { passage: 19, cache: 2, root: 1, anchor: 3, trial: 1, treadle: 3, lore: 1, beacon: 1, charm: 1 });
-  assert.deepEqual(kinds("floats"), { lore: 1, eddy: 4, passage: 14, anchor: 2, spring: 1, trial: 1, catch: 1, cache: 2, root: 1, charm: 1 });
+  assert.deepEqual(kinds("heddles"), { passage: 19, cache: 2, root: 1, anchor: 3, trial: 1, treadle: 3, lore: 1, beacon: 1, charm: 1, stitch: 2 });
+  assert.deepEqual(kinds("floats"), { lore: 1, eddy: 4, passage: 14, anchor: 2, spring: 1, trial: 1, catch: 1, cache: 2, root: 1, charm: 1, stitch: 2 });
   // Three treadle sets in the Heddles, one treadle each.
   assert.deepEqual(L.sets, { heddles: ["1", "2", "3"] });
   assert.deepEqual(PATTERN.filter((n) => n.kind === "treadle").map((n) => n.treadle).sort(), ["1", "2", "3"]);
@@ -70,10 +70,10 @@ test("the Heddles and the Floats: 32 and 28 nodes inside the Selvage ring", () =
   assert.deepEqual(Object.keys(L.nodes.p6_9.approaches).sort(), ["north", "south", "west"]);
   assert.equal(L.nodes.p15_9.seal, "floats");
   assert.deepEqual(Object.keys(L.nodes.p15_9.approaches).sort(), ["east", "north", "south"]);
-  // Each joins the Selvage and nothing else: the Heart's ground between
-  // them is left empty.
+  // On the Face each joins the Selvage and nothing else (and its stitches go
+  // through to the Underweave): the Heart's ground between them is empty.
   for (const r of ["heddles", "floats"]) {
-    const out = L.threads.filter((t) => (L.nodes[t.a].region === r) !== (L.nodes[t.b].region === r));
+    const out = L.threads.filter((t) => t.kind !== "stitch" && (L.nodes[t.a].region === r) !== (L.nodes[t.b].region === r));
     assert.ok(out.length >= 1);
     for (const t of out) assert.deepEqual([L.nodes[t.a].region, L.nodes[t.b].region].sort(), [r, "selvage"].sort(), t.pair);
   }
@@ -182,7 +182,7 @@ test("the Heddle-hook works a treadle from the node next to it, for a Beat", () 
 test("a float carries you past an eddy to its end in one Beat; the Grip lets you stop", () => {
   const noGrip = wovenPattern("p17_7", { except: ["p13_15", "p16_5", "p17_9", "p15_11", "p15_15"] });
   assert.ok(!perks(L, noGrip).grip);
-  assert.deepEqual(exitsOf(L, noGrip, "p17_7").map((e) => e.to).sort(), ["p16_7", "p17_11", "p18_7"]);
+  assert.deepEqual(exitsOf(L, noGrip, "p17_7").map((e) => e.to).sort(), ["p16_7", "p17_11", "p17_6", "p18_7"]);
   assert.equal(weaveBlocker(L, noGrip, "p17_9", ALL), "grip");
   assert.equal(stepBlocker(L, noGrip, "p17_9", ALL), "grip");
   const rode = step(L, noGrip, "p17_11", ALL);
@@ -198,7 +198,7 @@ test("a float carries you past an eddy to its end in one Beat; the Grip lets you
   // With Grip: stop at the eddy, or ride on.
   const grip = wovenPattern("p17_7", { except: ["p14_16"] }); // Floats motif unfinished: rides cost a Beat
   assert.ok(perks(L, grip).grip && !perks(L, grip).floats);
-  assert.deepEqual(exitsOf(L, grip, "p17_7").map((e) => e.to).sort(), ["p16_7", "p17_11", "p17_9", "p18_7"]);
+  assert.deepEqual(exitsOf(L, grip, "p17_7").map((e) => e.to).sort(), ["p16_7", "p17_11", "p17_6", "p17_9", "p18_7"]);
   assert.equal(step(L, grip, "p17_9", ALL).beat, grip.beat + 1);
   assert.equal(step(L, step(L, grip, "p17_9", ALL), "p17_11", ALL).beat, grip.beat + 2, "ride on from the eddy");
   assert.ok(!stepBlocker(L, step(L, grip, "p17_9", ALL), "p16_9", ALL), "and step off its side");
