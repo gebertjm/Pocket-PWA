@@ -464,6 +464,49 @@ with the Face; the totals match.
   and a Heart node is woven, and `seenAtEnd` only if The Whole Cloth is won
   and it fits the Pattern. Older saves start with none.
 
+## Game: Lattice, the Loom after era III, the Crossing (1.1.0)
+
+1.1.0 adds **the Crossing**, the proposal's after-the-era replay: once The
+Whole Cloth is won, begin it at the Gate of the Pattern and walk to the
+Heart again with the map dark and no laid lines, scored against par.
+
+- **A run** is `st.run`: `{ start (the Beat it began), par, laid (your
+  laid lines, put by), seen (nodes stood on this run) }`. `beginCrossing`
+  sets it, clears `laid` and `memo` and starts your line at the Gate.
+  `crossed` runs after every move (`step`, `walk`, `weave`, `reelIn`): it
+  adds what you passed to `seen`, ends the run in the Heart (keeping
+  `crossBest`, `{ beats, par }`, if quicker), and gives it up if you left
+  the Pattern. `recall` and `abandonCrossing` give it up too. Giving up or
+  finishing always puts the laid lines back.
+- **The dark.** On a run `seenSet` is worked out from `run.seen` alone
+  (sight round each node, a Beacon's ring only if you stood on it), not
+  from what's woven, and not lit by The Whole Cloth. The walk planner
+  (`grow`) won't route through a Pattern node you haven't seen, so tap-to-walk
+  can't find the way for you.
+- **While on a run** there is no travel, tying off, changing Doctrine,
+  playing trials or fighting Drifters (`"crossing"`): each would change
+  what par was worked out for. A cleared trial can still be walked through
+  from its sheet.
+- **Par** is `crossingRoute`: a search like the walk planner's (states by
+  node, point in the cycle, Swift pace, line Anchor and cut, keeping the
+  shortest line), but knowing the whole map, with holds (free in the
+  Pattern), treadles (stepped on or worked with the Heddle-hook, the raised
+  sets part of the state) and walks through cleared trials, and no laid
+  lines. It's worked out when the run begins, for that save at that Beat,
+  so Doctrine, roots, Motifs, Drifters still walking and the Fray all
+  count. Every route it finds is real (a unit test replays them through
+  the rules, for three Doctrines, Drifters walking or not, four start
+  Beats); like the planner's pruning, it could rarely miss a quicker route
+  that winds its line back on itself, so a run under par is possible in
+  principle and is simply recorded.
+- **Speed.** The search calls `fray` for every state, and `frayRelief`
+  scans every node, so it took about a second. `frayWith` takes the relief
+  worked out once; the search now takes under 0.1 s in Node.
+- **Saves.** `run` and `crossBest` are new: `BACKUP_VERSION` 10. A run
+  is kept only with The Whole Cloth won and you in the Pattern or at its
+  Gate; if it can't stand, its laid lines go back into `laid`, so none are
+  ever lost.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -481,7 +524,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 9, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 10, exportedAt, data: {
   preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

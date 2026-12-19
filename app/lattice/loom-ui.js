@@ -39,6 +39,7 @@ import {
   tieBlocker, tieOff, cutLaid, stepBlocker, step, recallBlocker, approachFrom,
   raisedSet, believedOpen, isStale, isHeld, hook, hookBlocker, exitsOf, exitTo, passedOn, perks,
   revealed, inView, heartSeals, heartDone, patternRecords, ordealHp,
+  crossingBlocker, beginCrossing, abandonCrossing, crossingNow,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -544,6 +545,8 @@ function commit(next, { moved = null, text = null } = {}) {
   const raised = treadleText(st, next);
   // A route planned on a map that was out of date stops short.
   const wrong = next.wrong;
+  const run = st.run;
+  const bestBefore = st.crossBest?.beats ?? Infinity;
   st = saveLoom(next);
   if (wrong) text = "Stopped";
   else if (raised) text = raised;
@@ -555,6 +558,13 @@ function commit(next, { moved = null, text = null } = {}) {
   ui.selected = st.at;
   render();
   if (wasCut) showHint("The Unpicker cut your line: it no longer runs back to an Anchor. Reach an Anchor to start a new one.");
+  if (run && !st.run && L.nodes[st.at].region === "heart") {
+    const beats = st.beat - run.start;
+    const best = bestBefore < Infinity && beats < bestBefore ? " A new best." : "";
+    showHint(`The Crossing is done: ${beatsWord(beats)}${parWords({ beats, par: run.par })}.${best} Your map and laid lines are back.`);
+  } else if (run && !st.run && !deepNow()) {
+    showHint("You left the Pattern, so the Crossing is given up. Your map and laid lines are back.");
+  }
   if (wrong) showHint(wrongWords(wrong));
   else if (raised && !ui.treadleTold) {
     ui.treadleTold = true;
@@ -825,6 +835,7 @@ function describe(n) {
     case "pattern": {
       const have = seals(L, st, 2).length;
       if (!isWoven(L, st, n.id)) return `The way to era III, the Pattern. It needs ${n.seals} reach seals; you have ${have}.`;
+      if (st.run) return "The Gate of the Pattern, where the Crossing began. Leaving the Pattern this way gives it up.";
       return "The Gate of the Pattern, and its first Anchor. Past it the map is dark, there is no Recall, and Beats there count half toward the Fray. Hold here, change your Doctrine (the Searching Hand opens here), or travel to any waystone.";
     }
     case "passage": return "A passage. Stepping onto it weaves it, free. Each step from an Anchor pays out a length of your line.";
@@ -1015,6 +1026,10 @@ function trialSheet(n, parts, row, after, c) {
   }
   if (weft) threadNotes(n.id, after, row);
   const why = trialBlocker(L, st, n.id, c);
+  if (why === "crossing") {
+    parts.push(para("Trials wait while you're on the Crossing. A cleared one you can walk through.", "lsheet__edge"));
+    return;
+  }
   if (why === "chapters") {
     row.append(button(`Win ${chapterList(missingChapters(L, n.id, c))} first`, () => {}, { disabled: true }));
     return;
@@ -1189,10 +1204,15 @@ function renderSheet() {
       if (n.kind === "doctrine" && st.doctrine) doctrineButtons(row, parts, doctrineCost(st));
       if (n.kind === "pattern") {
         // The step pad stays at the top: the Doctrines' words go below.
-        doctrineButtons(row, after, doctrineCost(st));
+        if (!crossingBlocker(L, st)) {
+          row.append(button("Begin the Crossing", doBeginCrossing));
+          after.push(para("The Crossing: walk from here to the Heart again, with the map dark and no laid lines, against the fewest Beats it can be done in from here and now.", "lsheet__edge"));
+        }
+        if (!st.run) doctrineButtons(row, after, doctrineCost(st));
         const words = recordWords();
         if (words) after.push(para(words, "lsheet__edge"));
       }
+      if (st.run && (deepNow() || n.kind === "pattern")) crossingHere(row, after);
       const hb = holdBlocker(L, st, c);
       if (deepNow()) patternHere(parts, row, after, c);
       else if (hb !== "place") {
@@ -1211,6 +1231,7 @@ function renderSheet() {
 
 // Travel from waystone `id` to each other one (the Heart, once won, by name).
 function travelButtons(id, row) {
+  if (st.run) return;
   for (const w of waystones(L, st)) {
     if (w === id) continue;
     const name = L.nodes[w].heart ? "the Heart" : nodeName(L.nodes[w]).replace(" waystone", "");
@@ -1224,7 +1245,29 @@ function recordWords() {
   const r = patternRecords(L, st);
   if (r.crossing === null) return "";
   const seen = r.seen === null ? "" : ` · ${r.seen} of ${r.nodes} nodes seen when you won it`;
-  return `Era records: first crossing to the Heart in ${beatsWord(r.crossing)} in the Pattern${seen} · ${r.motifs} of ${r.of} motifs found.`;
+  const best = st.crossBest ? ` · best Crossing ${beatsWord(st.crossBest.beats)}${parWords(st.crossBest)}` : "";
+  return `Era records: first crossing to the Heart in ${beatsWord(r.crossing)} in the Pattern${seen} · ${r.motifs} of ${r.of} motifs found${best}.`;
+}
+// " (par 34)" or " (par 34, matched)".
+const parWords = (r) => (r.par === null || r.par === undefined ? "" : ` (par ${r.par}${r.beats <= r.par ? ", matched" : ""})`);
+
+// On the Crossing: how it's going, and a way to give it up.
+function crossingHere(row, after) {
+  const now = crossingNow(st);
+  after.unshift(para(`On the Crossing: ${beatsWord(now.beats)} so far${now.par === null ? "" : `, par ${now.par}`}. Reach the Heart to finish; giving up brings your map and laid lines back.`, "lsheet__edge"));
+  row.append(button("Give up the Crossing", doAbandonCrossing, { primary: false }));
+}
+
+function doBeginCrossing() {
+  commit(beginCrossing(L, st), { moved: true, text: "The Crossing" });
+  feedback(["place"]);
+  const par = st.run.par;
+  showHint(`The Crossing: the map is dark again and your laid lines are put by until you reach the Heart.${par === null ? "" : ` Par: ${beatsWord(par)}, the fewest it can be done in from here and now.`}`);
+}
+
+function doAbandonCrossing() {
+  commit(abandonCrossing(L, st), { moved: true, text: "Given up" });
+  feedback(["place"]);
 }
 
 // The step pad: a button for each seen neighbour, set out by compass, and
@@ -1513,7 +1556,10 @@ function render() {
   const rises = frayRisesIn(L, st);
   // The Fray's level is on its chip; the sub line says when it next rises.
   const deepHere = deepNow();
-  el.sub.textContent = deepHere
+  const run = crossingNow(st);
+  el.sub.textContent = run
+    ? `Crossing · ${beatsWord(run.beats)}${run.par === null ? "" : ` · par ${run.par}`} · tide ${out ? "out" : "in"}`
+    : deepHere
     ? `Beat ${st.beat} · tide ${out ? "out" : "in"} · ${seen.size} seen · ${rises ? `Fray rises in ${rises}` : f >= FRAY_MAX ? "Fray at most" : "Fray held"}`
     : weft
     ? `Beat ${st.beat} · tide turns in ${tideIn(st.beat)} · ${rises ? `Fray rises in ${rises}` : f >= FRAY_MAX ? "Fray at most" : "Fray held"}`
