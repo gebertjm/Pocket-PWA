@@ -507,6 +507,35 @@ Heart again with the map dark and no laid lines, scored against par.
   Gate; if it can't stand, its laid lines go back into `laid`, so none are
   ever lost.
 
+## Tool: the Loom's balancing bot (after 1.1.0)
+
+`scripts/loom-balance.mjs` checks the Loom as a whole, where the trial
+solvers check one trial at a time. Decisions:
+
+- **A bot, not a formula.** Thread, Beats, the Fray and the Spool feed each
+  other (Beats raise the Fray, the Fray shortens the Spool and raises pars,
+  Springs lower it), so the tool plays the game through the real rules in
+  `loom.js` rather than modelling them. It plays greedily: the nearest
+  thing it can do, each era's gate and the Heart left for last, a Knot
+  untied only when a node needs it, waiting only for what time can lift (a
+  tide, a shuttle, a Drifter), never for the Spool, since waiting only
+  raises the Fray. It knows the map, brings no charms and takes no Snags, so
+  its Beats are a lower bound for a careful player. It never explores the
+  Dark, so the Searching Hand only costs it.
+- **Profiles** vary what a player wins (every star; relics only; just the
+  win plus the Wardens' relics for the Keys), the Doctrine and the tutorial
+  stars. A profile that runs out of Thread goes back for missing stars, and
+  the report counts them.
+- **Plain data.** A run is JSON (no Maps or states), so each profile runs in
+  its own process, four at a time; the whole run takes about four minutes.
+  The unit test checks only the static analyses and era I, which take
+  seconds.
+- **The report is generated.** `docs/LOOM_BALANCE.md` is rewritten by
+  `--write` and never edited by hand; recommendations go in pull requests.
+  A static check that every Pattern node lies within the shortest Spool
+  (`SPOOL_MIN`) of an Anchor is also a unit test, so a map change can't
+  shut a node away at Fray 4.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
