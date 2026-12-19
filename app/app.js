@@ -4,15 +4,16 @@ import { loadLattice, saveLattice, sanitizeLattice, clearLattice } from "./latti
 import "./lattice/main.js";
 import { loadLoom, saveLoom, cleanLoom, clearLoom } from "./lattice/loom-save.js";
 import "./lattice/loom-ui.js";
+import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 11;
+  const BACKUP_VERSION = 12;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
-  const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system" });
+  const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
   const ROUTES = ["home", "play", "lattice", "loom", "settings"];
   // Views that live under another tab.
   const TAB_OF = { lattice: "play", loom: "play" };
@@ -30,6 +31,7 @@ import "./lattice/loom-ui.js";
     return {
       appName: name || DEFAULTS.appName,
       theme: THEMES.includes(input.theme) ? input.theme : DEFAULTS.theme,
+      palette: PALETTE_IDS.includes(input.palette) ? input.palette : DEFAULTS.palette,
     };
   }
 
@@ -61,7 +63,10 @@ import "./lattice/loom-ui.js";
   function applyPrefs() {
     const theme = resolvedTheme();
     document.documentElement.dataset.theme = theme;
-    $$('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", THEME_COLORS[theme]));
+    document.documentElement.dataset.palette = prefs.palette;
+    // The browser bar takes the palette's background.
+    const bar = themeColors(["bg"]).bg || THEME_COLORS[theme];
+    $$('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", bar));
 
     $$("[data-app-name]").forEach((el) => { el.textContent = prefs.appName; });
     document.title = prefs.appName;
@@ -69,6 +74,7 @@ import "./lattice/loom-ui.js";
     const nameInput = $("#app-name-input");
     if (document.activeElement !== nameInput) nameInput.value = prefs.appName;
     $$('input[name="theme"]').forEach((radio) => { radio.checked = radio.value === prefs.theme; });
+    $$('input[name="palette"]').forEach((radio) => { radio.checked = radio.value === prefs.palette; });
     const game = loadProgress();
     $("#game-sound").checked = game.sound;
     $("#game-vibrate").checked = game.vibrate;
@@ -316,6 +322,35 @@ import "./lattice/loom-ui.js";
     });
   });
 
+  // One swatch per colour theme; each wears its own palette (data-palette).
+  function swatch({ id, name }) {
+    const label = document.createElement("label");
+    label.className = "swatch";
+    label.dataset.palette = id;
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "palette";
+    input.value = id;
+    input.checked = id === prefs.palette;
+    input.addEventListener("change", () => {
+      if (input.checked) savePrefs({ ...prefs, palette: id });
+    });
+    const chip = document.createElement("span");
+    chip.className = "swatch__chip";
+    chip.setAttribute("aria-hidden", "true");
+    for (const kind of ["", " swatch__dot--soft", " swatch__dot--text"]) {
+      const dot = document.createElement("span");
+      dot.className = `swatch__dot${kind}`;
+      chip.append(dot);
+    }
+    const text = document.createElement("span");
+    text.className = "swatch__name";
+    text.textContent = name;
+    label.append(input, chip, text);
+    return label;
+  }
+  $("#palette-list").append(...PALETTES.map(swatch));
+
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -335,8 +370,9 @@ import "./lattice/loom-ui.js";
   // and the era's records `crossing` and `seenAtEnd`) and 10 the Crossing
   // (`run`, one under way, and `crossBest`), and 11 the 1.2.0 balance pass
   // (`frayBank`, the Fray banked at a change of Doctrine, and `drawn`,
-  // Springs drawn on again). An older Loom is migrated by cleanLoom. Whatever
-  // an older backup lacks is left as it is on this device.
+  // Springs drawn on again), and 12 the colour theme (`preferences.palette`).
+  // An older Loom is migrated by cleanLoom, and older preferences get the
+  // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
     let parsed;
     try {

@@ -34,6 +34,171 @@
   color-scheme: dark;
 }
 
+/* Colour themes (app/themes.js lists them). Each palette sets every colour
+   for light and for dark; a swatch in Settings wears its own palette. */
+[data-palette="lavender"] {
+  --bg: #f6f1e7;
+  --surface: #fffdf8;
+  --surface-2: #efe8f8;
+  --text: #24212b;
+  --muted: #6c6676;
+  --accent: #6d55c7;
+  --accent-text: #ffffff;
+  --accent-soft: #e6defa;
+  --danger: #b3261e;
+  --border: #e4dccd;
+}
+
+[data-theme="dark"][data-palette="lavender"],
+[data-theme="dark"] [data-palette="lavender"] {
+  --bg: #1b1a22;
+  --surface: #25232f;
+  --surface-2: #2f2b40;
+  --text: #f1eef7;
+  --muted: #a7a1b4;
+  --accent: #b4a3ff;
+  --accent-text: #1b1a22;
+  --accent-soft: #3a3358;
+  --danger: #ffb4ab;
+  --border: #353244;
+}
+
+[data-palette="ocean"] {
+  --bg: #edf3f6;
+  --surface: #fbfdfe;
+  --surface-2: #e0edf4;
+  --text: #16242d;
+  --muted: #536570;
+  --accent: #1d6a97;
+  --accent-text: #ffffff;
+  --accent-soft: #d4e8f4;
+  --danger: #b3261e;
+  --border: #d2e0e8;
+}
+
+[data-theme="dark"][data-palette="ocean"],
+[data-theme="dark"] [data-palette="ocean"] {
+  --bg: #0f1a21;
+  --surface: #16242d;
+  --surface-2: #1d313e;
+  --text: #e8f2f7;
+  --muted: #9bb0bc;
+  --accent: #6cc4f0;
+  --accent-text: #0f1a21;
+  --accent-soft: #1f3d50;
+  --danger: #ffb4ab;
+  --border: #243744;
+}
+
+[data-palette="forest"] {
+  --bg: #f0f3eb;
+  --surface: #fcfdf9;
+  --surface-2: #e3edda;
+  --text: #1c2518;
+  --muted: #59674f;
+  --accent: #2d7543;
+  --accent-text: #ffffff;
+  --accent-soft: #d6eadb;
+  --danger: #b3261e;
+  --border: #d9e2cf;
+}
+
+[data-theme="dark"][data-palette="forest"],
+[data-theme="dark"] [data-palette="forest"] {
+  --bg: #121913;
+  --surface: #1a231b;
+  --surface-2: #223125;
+  --text: #eaf2e8;
+  --muted: #a1b29e;
+  --accent: #7fd394;
+  --accent-text: #121913;
+  --accent-soft: #243f2c;
+  --danger: #ffb4ab;
+  --border: #29372a;
+}
+
+[data-palette="ember"] {
+  --bg: #f8efe6;
+  --surface: #fffaf5;
+  --surface-2: #f5e3d4;
+  --text: #2b1e17;
+  --muted: #725f54;
+  --accent: #ad431c;
+  --accent-text: #ffffff;
+  --accent-soft: #f5d8c7;
+  --danger: #a3201a;
+  --border: #e9d7c7;
+}
+
+[data-theme="dark"][data-palette="ember"],
+[data-theme="dark"] [data-palette="ember"] {
+  --bg: #1d1511;
+  --surface: #281f19;
+  --surface-2: #35271f;
+  --text: #f6ece6;
+  --muted: #b8a497;
+  --accent: #ff9a6b;
+  --accent-text: #1d1511;
+  --accent-soft: #4a2e22;
+  --danger: #ffb4ab;
+  --border: #3a2c23;
+}
+
+[data-palette="rose"] {
+  --bg: #f9eff2;
+  --surface: #fffafb;
+  --surface-2: #f5e2e8;
+  --text: #2b1b22;
+  --muted: #735d67;
+  --accent: #ab3166;
+  --accent-text: #ffffff;
+  --accent-soft: #f5d5e2;
+  --danger: #b3261e;
+  --border: #ebd6dd;
+}
+
+[data-theme="dark"][data-palette="rose"],
+[data-theme="dark"] [data-palette="rose"] {
+  --bg: #1e1318;
+  --surface: #291c22;
+  --surface-2: #37242d;
+  --text: #f7ebf0;
+  --muted: #b9a1ac;
+  --accent: #ff8fbf;
+  --accent-text: #1e1318;
+  --accent-soft: #4a2638;
+  --danger: #ffb4ab;
+  --border: #3b2a32;
+}
+
+[data-palette="graphite"] {
+  --bg: #f2f2f3;
+  --surface: #ffffff;
+  --surface-2: #e7e7ea;
+  --text: #1c1c1e;
+  --muted: #606064;
+  --accent: #2c2c30;
+  --accent-text: #ffffff;
+  --accent-soft: #e0e0e4;
+  --danger: #b3261e;
+  --border: #dadadd;
+}
+
+[data-theme="dark"][data-palette="graphite"],
+[data-theme="dark"] [data-palette="graphite"] {
+  --bg: #121213;
+  --surface: #1c1c1e;
+  --surface-2: #2a2a2d;
+  --text: #f2f2f3;
+  --muted: #a1a1a6;
+  --accent: #e5e5ea;
+  --accent-text: #121213;
+  --accent-soft: #3a3a3d;
+  --danger: #ffb4ab;
+  --border: #2e2e31;
+}
+
+
 *,
 *::before,
 *::after {
@@ -381,6 +546,93 @@ legend.card__title + * {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
+}
+
+.appearance__label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.segmented + .appearance__label {
+  margin-top: 18px;
+}
+
+/* Colour theme picker: each swatch carries data-palette, so it shows its own
+   palette in the current mode. */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.swatch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.swatch input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.swatch__chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.swatch__dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.swatch__dot--soft {
+  background: var(--accent-soft);
+}
+
+.swatch__dot--text {
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--text);
+}
+
+.swatch__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.swatch:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.swatch:has(input:focus-visible) {
+  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 3px;
 }
 
 .footnote {
@@ -980,7 +1232,7 @@ body.in-game {
   --l-era: rgb(110 80 40 / 55%);
   --l-edge: #c9b994;
   --l-lit: #9a7a3c;
-  --l-glow: #6d55c7;
+  --l-glow: var(--accent);
   --l-node: #fbf6ea;
   --l-ink: #3a3125;
   --l-halo: #efe6d2;
@@ -1013,7 +1265,7 @@ body.in-game {
   --l-era: rgb(190 200 255 / 45%);
   --l-edge: #2c3156;
   --l-lit: #8fd6ff;
-  --l-glow: #b4a3ff;
+  --l-glow: var(--accent);
   --l-node: #161a33;
   --l-ink: #eef0ff;
   --l-halo: #0d0f1f;

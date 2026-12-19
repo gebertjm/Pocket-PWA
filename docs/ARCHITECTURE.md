@@ -4,8 +4,9 @@
 
 | Path | Role |
 | --- | --- |
-| `app/index.html` | The single page: header, banners, Home and Settings views, tab bar. One inline script applies the saved theme before first paint. |
-| `app/styles.css` | Mobile-first styles; light/dark via `html[data-theme]`; safe-area insets. |
+| `app/index.html` | The single page: header, banners, Home and Settings views, tab bar. One inline script applies the saved mode and colour theme before first paint. |
+| `app/styles.css` | Mobile-first styles; light/dark via `html[data-theme]`, colour themes via `[data-palette]`; safe-area insets. |
+| `app/themes.js` | The colour themes Settings offers, and colour helpers (`themeColors`, `mix`). |
 | `app/app.js` | Shell behaviour: preferences, hash routing, install guidance, service-worker updates, backup, toasts. |
 | `app/sw.js` | Service worker: precaches the shell, serves it offline, waits for explicit update acceptance. |
 | `app/manifest.webmanifest`, `app/icons/` | Install metadata and icons (any + maskable + Apple). |
@@ -599,6 +600,39 @@ the owner approved all five fixes.
   Thread unspent; now 14–60. Hasty players, who can afford only a draw or
   two, pay about what they did.
 
+## Colour themes (1.3.0)
+
+- **Mode and colour are separate.** `prefs.theme` stays System, Light or
+  Dark (`html[data-theme]`); `prefs.palette` picks one of six colour themes
+  (`html[data-palette]`): Lavender (the default and the original look),
+  Ocean, Forest, Ember, Rose and Graphite. Every theme has a light and a
+  dark version, so twelve looks in all.
+- **Plain CSS.** Each palette is two rule blocks in `styles.css` that set the
+  ten colour properties (`--bg`, `--surface`, `--surface-2`, `--text`,
+  `--muted`, `--accent`, `--accent-text`, `--accent-soft`, `--danger`,
+  `--border`). The selectors don't need `:root`, so a Settings swatch
+  carrying `data-palette` shows its own theme in the current mode with no
+  extra code. `:root` keeps Lavender's colours as the fallback.
+- **No flash.** The inline head script sets `data-palette` with the mode
+  (any lower-case word; `app.js` then sanitises it against `themes.js`), so
+  its CSP hash changed. The browser bar (`theme-color`) takes the palette's
+  `--bg`.
+- **What follows the theme.** The shell; the Lattice board's glow (the start
+  ring, the path walked) via `--l-glow: var(--accent)`; and Stash & Dash's
+  sky, walls, player and ghosts, which `render.js` derives from the theme's
+  colours (`themed`) once per theme. Lavender gives back, near enough, the
+  old hand-picked game palette. Colours that carry meaning stay as they
+  were: Lattice node kinds, the Loom's map, hazards, gems and stars.
+- **Checked.** `tests/unit/themes.test.js` holds every palette to WCAG
+  contrast in both modes: text 7:1 on every surface, muted text, button
+  text, accent and danger 4.5:1, and the Stash & Dash player 3:1 against
+  its sky. It also checks that each palette sets every colour, that the
+  CSS themes no palette the picker lacks, and that `:root` still matches
+  Lavender. To add a theme, add it to `PALETTES` in `themes.js` and add its
+  two blocks to `styles.css`; the test says what's missing.
+- Backups are version 12 and carry `preferences.palette`; older backups
+  import with the default theme.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -612,11 +646,11 @@ needs no server rewrites and works offline from the cached `index.html`.
 
 ## Storage
 
-- `localStorage["pocket-preferences-v1"]`: `{ appName, theme }`, always passed
+- `localStorage["pocket-preferences-v1"]`: `{ appName, theme, palette }`, always passed
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 10, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 12, exportedAt, data: {
   preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

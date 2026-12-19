@@ -1,5 +1,6 @@
 // Canvas drawing for Stash & Dash. Reads simulation state; never changes it.
 import { SUB, TILE, PHYS, BELTS, lights, isLit, pocketTarget, placementCell } from "./sim.js";
+import { themeColors, mix } from "../themes.js";
 
 const PX = 16; // game pixels per tile
 const MIN_ROWS = 11;
@@ -72,6 +73,32 @@ const PALETTES = {
 
 const toPx = (sub) => sub / SUB;
 
+// A base palette with the theme's colours (`t`, from themeColors) worked in.
+// With the Lavender theme this gives back, near enough, the base palette.
+export function themed(base, mode, t) {
+  if (!t.bg || !t.accent) return base;
+  const out = { ...base, sky: t.bg, wallTop: t.accent, player: t.accent, glow: t.accent };
+  if (t["accent-text"]) out.eye = t["accent-text"];
+  if (mode === "dark") {
+    if (t.surface) out.skyLow = mix(t.bg, t.surface, 0.5);
+    if (t["accent-soft"]) {
+      out.wall = t["accent-soft"];
+      out.wallEdge = mix(t["accent-soft"], t.bg, 0.5);
+    }
+    out.playerDark = mix(t.accent, t.bg, 0.25);
+    out.ghost = t.accent;
+  } else {
+    if (t.border) out.skyLow = mix(t.bg, t.border, 0.6);
+    if (t.text) {
+      out.wall = mix(t.text, t.accent, 0.3);
+      out.wallEdge = mix(out.wall, "#000000", 0.3);
+    }
+    out.playerDark = mix(t.accent, "#000000", 0.3);
+    out.ghost = mix(t.accent, t.bg, 0.35);
+  }
+  return out;
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -140,8 +167,18 @@ export class Renderer {
     }
   }
 
+  // The colours for the current mode, with the sky, walls and player taken
+  // from the colour theme (styles.css); hazards, gems and the rest keep
+  // their own colours, which mean something. Worked out once per theme.
   palette() {
-    return PALETTES[document.documentElement.dataset.theme === "dark" ? "dark" : "light"];
+    const root = document.documentElement;
+    const mode = root.dataset.theme === "dark" ? "dark" : "light";
+    const key = `${mode}/${root.dataset.palette || ""}`;
+    if (this.palKey !== key) {
+      this.palKey = key;
+      this.pal = themed(PALETTES[mode], mode, themeColors(["bg", "surface", "text", "accent", "accent-text", "accent-soft", "border"], root));
+    }
+    return this.pal;
   }
 
   draw(s, { dying = 0 } = {}) {
