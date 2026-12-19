@@ -303,6 +303,11 @@ three Heart Knots.
 - **Era records**, shown at the Gate and in the Heart: Beats in the Pattern
   from the Gate to the Heart the first time, nodes seen when you won The
   Whole Cloth, and motifs found.
+- **The Crossing** (1.1.0), once The Whole Cloth is won: begin it at the
+  Gate of the Pattern and walk to the Heart again with the map dark, no
+  laid lines and no travel, against par (the fewest Beats the solver finds
+  from there and then, knowing the whole map). Your best is kept, with its
+  par. Give it up any time; your map and laid lines come back.
 - **The Searching Hand**, a fourth Doctrine, opens with the Gate of the
   Pattern: you see 1 thread further in the Pattern, but your Spool holds 4
   fewer lengths (never below what Fray 4 leaves anyone). You can change

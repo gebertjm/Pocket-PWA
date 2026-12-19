@@ -28,7 +28,9 @@ folder is the whole site.
   treadles raise and lower whole sets of threads, floats carry you past
   their eddies, and stitches go through to the Reverse, a second layer
   under the first with hidden trials of its own, and the Heart waits in the
-  middle, reached only from below, with the era's last Ordeal. See
+  middle, reached only from below, with the era's last Ordeal. Once it's
+  won, the Crossing asks you to find the way again in the dark, against
+  par. See
   [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
 - Light/dark/system appearance, offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

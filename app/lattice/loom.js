@@ -27,6 +27,8 @@
 // Three Heart Knots on the way up into the Heart take a Pattern Warden's
 // seal each, not a Key. Clearing the Heart's Ordeal, The Whole Cloth, ends
 // the era: the whole Pattern is seen, and the Heart becomes a waystone.
+// After it, the Crossing: from the Gate of the Pattern to the Heart again
+// with the map dark and no laid lines, scored against the fewest Beats.
 //
 // Thread and Keys are earned, never stored as balances: trial stars (first
 // time), a share of the tutorial stars, caches, vaults, beaten Drifters and
@@ -234,7 +236,7 @@ export function createLoom() {
     // (so the map keeps them when you give it up), and the era's records:
     // Pattern Beats when you first reached the Heart, and nodes seen when
     // you first cleared The Whole Cloth.
-    searched: {}, crossing: null, seenAtEnd: null,
+    searched: {}, crossing: null, seenAtEnd: null, run: null, crossBest: null,
   };
 }
 
@@ -360,8 +362,13 @@ export function frayRelief(L, st) {
 // 1/PATTERN_SLOW.
 export function fray(L, st, beat = st.beat, deep = st.deep || 0) {
   if (st.gateBeat === null || st.gateBeat === undefined) return 0;
+  return frayWith(st, frayRelief(L, st), beat, deep);
+}
+// The same, with the relief already worked out (searches call it often).
+function frayWith(st, relief, beat, deep) {
+  if (st.gateBeat === null || st.gateBeat === undefined) return 0;
   const counted = beat - st.gateBeat - (deep - Math.ceil(deep / PATTERN_SLOW));
-  const raw = Math.floor(Math.max(0, counted) / frayEvery(st)) - frayRelief(L, st);
+  const raw = Math.floor(Math.max(0, counted) / frayEvery(st)) - relief;
   return Math.max(0, Math.min(FRAY_MAX, raw));
 }
 
@@ -573,7 +580,8 @@ export function inView(L, st, from = st.at) {
     }
   };
   ball(from, sight);
-  for (const n of Object.values(L.nodes)) if (n.kind === "beacon" && n.era === 3 && isWoven(L, st, n.id)) ball(n.id, BEACON_SIGHT);
+  const lit = (id) => (st.run ? Boolean(st.run.seen[id]) : isWoven(L, st, id));
+  for (const n of Object.values(L.nodes)) if (n.kind === "beacon" && n.era === 3 && lit(n.id)) ball(n.id, BEACON_SIGHT);
   return out;
 }
 const threadInView = (view, t) => view.has(t.a) && view.has(t.b);
@@ -745,7 +753,25 @@ export function seenSet(L, st) {
   const hit = byState.get(st);
   if (hit) return hit;
   const out = new Set();
-  if (heartDone(L, st)) {
+  if (st.run) {
+    // The Crossing: only round where you've stood on this run.
+    const sight = sightOf(L, st);
+    const best = new Map();
+    const queue = [];
+    const light = (id, r) => {
+      if ((best.get(id) ?? -1) >= r) return;
+      best.set(id, r);
+      queue.push(id);
+    };
+    for (const id of Object.keys(st.run.seen)) light(id, L.nodes[id].kind === "beacon" ? Math.max(sight, BEACON_SIGHT) : sight);
+    while (queue.length) {
+      const id = queue.shift();
+      if (L.nodes[id].era === 3) out.add(id);
+      const r = best.get(id);
+      if (r <= 0) continue;
+      for (const t of L.at[id]) light(otherEnd(t, id), sightPast(L, st, t, r));
+    }
+  } else if (heartDone(L, st)) {
     for (const n of Object.values(L.nodes)) if (n.era === 3) out.add(n.id);
   } else if (patternOpen(L, st)) {
     // Nodes woven while you held the Searching Hand keep its reach.
@@ -921,6 +947,7 @@ function grow(L, st, S) {
       for (const e of exitsOf(L, st, cur.id)) {
         const { to, t } = e;
         if (!isWoven(L, st, to) || !canMove(L, st, e, cur.id, b - st.beat, true)) continue;
+        if (st.run && inPattern(L, to) && !seenSet(L, st).has(to)) continue;
         if (t.kind === "snag" && !S.snags) continue;
         if (t.kind === "frayed" && usedOnPath(cur, t.pair) >= crossingsLeft(st, t)) continue;
         if (L.drifters.length && drifterBlocks(L, st, to, b).length) continue;
@@ -1087,7 +1114,7 @@ export function weave(L, st, id, ctx = {}, opts = {}) {
   const n = L.nodes[id];
   const way = approach(L, st, id, { snags: opts.snags });
   const f = follow(L, st, way.state, way.move);
-  if (f.wrong) return { ...arriveAt(L, st, f.s, f.nodes), wrong: f.wrong };
+  if (f.wrong) return { ...crossed(L, arriveAt(L, st, f.s, f.nodes), f.nodes), wrong: f.wrong };
   const step = stepOnto(L, st, way.state, id);
   const worn = wear(L, st, [...crossedOf(way.state), ...way.move.threads]);
   const next = {
@@ -1099,7 +1126,8 @@ export function weave(L, st, id, ctx = {}, opts = {}) {
     woven: { ...st.woven, [id]: true },
   };
   if (n.kind === "gate" && n.era === 1) next.gateBeat = step.beat;
-  return reachHeart(L, press(L, look(L, next, [...f.nodes, ...passedOn(way.move, way.from), id]), id));
+  const passed = [...f.nodes, ...passedOn(way.move, way.from), id];
+  return crossed(L, reachHeart(L, press(L, look(L, next, passed), id)), passed);
 }
 
 // Follow a planned route to walk state `s` (then `last`, a move from it),
@@ -1145,6 +1173,7 @@ export function approachFrom(L, id, from) {
 export function trialBlocker(L, st, id, ctx = {}, way = null, opts = {}) {
   const n = L.nodes[id];
   if (n?.kind !== "trial") return "kind";
+  if (st.run) return "crossing";
   if (chaptersMissing(n, ctx).length) return "chapters";
   if (n.era >= 2 && !gateWoven(L, st)) return "far";
   const from = way ? n.approaches?.[way] ?? null : null;
@@ -1217,7 +1246,7 @@ export function walk(L, st, to, ctx = {}, opts = {}) {
   if (!r || to === st.at) throw new Error(`can't walk to ${to}`);
   if (r.toll > thread(L, st, ctx)) throw new Error(`can't pay the Snags to ${to}`);
   const f = follow(L, st, r.state);
-  const next = arriveAt(L, st, f.s, f.nodes);
+  const next = crossed(L, arriveAt(L, st, f.s, f.nodes), f.nodes);
   return f.wrong ? { ...next, wrong: f.wrong } : press(L, next, to);
 }
 
@@ -1257,13 +1286,13 @@ export function step(L, st, to, ctx = {}) {
     const s = stepOnto(L, st, here(st), to);
     const next = { ...worn, ...s, at: to, spent: worn.spent + nodeCost(L, st, n), woven: { ...st.woven, [to]: true } };
     if (n.kind === "gate" && n.era === 1) next.gateBeat = s.beat;
-    return reachHeart(L, press(L, look(L, next, seen), to));
+    return crossed(L, reachHeart(L, press(L, look(L, next, seen), to)), seen);
   }
   const cost = stepCost(L, st, e.t, st.at, st.paces || 0);
   const beat = st.beat + cost.beats;
   const deep = (st.deep || 0) + (deepStep(L, st.at, to) ? cost.beats : 0);
   const lc = cutLine(L, st, lineStep(L, here(st), st.at, to, spoolLength(L, st)), beat);
-  return press(L, look(L, { ...worn, at: to, beat, paces: cost.paces, deep, line: lc.line, cut: lc.cut }, seen), to);
+  return crossed(L, press(L, look(L, { ...worn, at: to, beat, paces: cost.paces, deep, line: lc.line, cut: lc.cut }, seen), to), seen);
 }
 
 // Thread to hold. In the Pattern waiting is free anywhere: the Beat is the
@@ -1305,7 +1334,7 @@ export const waystones = (L, st) => Object.values(L.nodes).filter((n) => isStone
 // From one woven waystone to another, free. In the Pattern your line starts
 // again where you land.
 export function travel(L, st, to) {
-  if (!isStone(L.nodes[st.at]) || !isWoven(L, st, st.at) || !waystones(L, st).includes(to) || to === st.at) {
+  if (st.run || !isStone(L.nodes[st.at]) || !isWoven(L, st, st.at) || !waystones(L, st).includes(to) || to === st.at) {
     throw new Error(`can't travel to ${to}`);
   }
   if (inPattern(L, to)) return { ...st, at: to, line: [to], cut: !isAnchor(L.nodes[to]) };
@@ -1315,7 +1344,7 @@ export function travel(L, st, to) {
 // Back to the hub, free, from anywhere but the Pattern (there, your line and
 // its Anchors are the way back).
 export const recallBlocker = (L, st) => (inPattern(L, st.at) ? "pattern" : null);
-export const recall = (st) => ({ ...st, at: "hub", line: [], cut: false });
+export const recall = (st) => ({ ...st, at: "hub", line: [], cut: false, ...(st.run ? { run: null, laid: st.run.laid } : {}) });
 
 // ---------- The Spool ----------
 
@@ -1331,12 +1360,13 @@ export function reelBlocker(L, st) {
 export function reelIn(L, st) {
   const why = reelBlocker(L, st);
   if (why) throw new Error(`can't reel in: ${why}`);
-  return look(L, { ...st, at: st.line[0], line: [st.line[0]], cut: false });
+  return crossed(L, look(L, { ...st, at: st.line[0], line: [st.line[0]], cut: false }), [st.line[0]]);
 }
 
 // Why you can't tie your line off here (null if you can): stand on an
 // Anchor that isn't the one your line starts from, the line uncut.
 export function tieBlocker(L, st) {
+  if (st.run) return "crossing";
   const line = st.line || [];
   if (!isAnchor(L.nodes[st.at])) return "place";
   if (line.length < 2 || line.at(-1) !== st.at) return "short";
@@ -1357,6 +1387,159 @@ export function cutLaid(L, st, pair) {
   const laid = { ...st.laid };
   delete laid[pair];
   return remap(L, st, { ...st, laid });
+}
+
+// ---------- The Crossing ----------
+
+// The fewest Beats from where you stand into the Heart, knowing the whole
+// map: the Crossing's par. Unlike the walk planner it may hold (free in the
+// Pattern), step onto a treadle (or work one with the Heddle-hook) and go on
+// with the new set raised, and it uses no laid lines. It walks only woven
+// nodes. A state is kept only if it reaches its node, at that point in the
+// cycle, with those treadles, from the same Anchor, on a shorter line than
+// any earlier arrival (as the planner does), so what it finds is always a
+// real route but could, rarely, miss a shorter one that winds its line back
+// onto itself. { beats, moves } (each move: { step: id } | { walk: id }, a
+// cleared trial next to you | { hold: true } | { reel: true } | { hook: id }),
+// or null.
+const CROSSING_HORIZON = 400;
+const isHeartNode = (L, id) => L.nodes[id]?.region === "heart";
+export function crossingRoute(L, st) {
+  const base = { ...st, laid: {}, memo: {} };
+  const regions = Object.keys(L.sets);
+  const trKey = (tr) => regions.map((r) => tr[r] ?? "").join(",");
+  const variants = new Map();
+  const variant = (tr) => {
+    const k = trKey(tr);
+    if (!variants.has(k)) variants.set(k, { ...base, treadles: tr });
+    return variants.get(k);
+  };
+  const treadles0 = Object.fromEntries(regions.map((r) => [r, raisedSet(L, base, r)]));
+  // A treadle you arrive on (or work) raises its set.
+  const pressed = (tr, id) => {
+    const n = L.nodes[id];
+    return n.kind === "treadle" && tr[n.region] !== n.treadle ? { ...tr, [n.region]: n.treadle } : tr;
+  };
+  let period = L.basePeriod;
+  for (const d of L.drifters) if (drifterActive(base, d)) period = lcm(period, d.route.length);
+  const swift = base.doctrine === "swift";
+  const spool = spoolBase(L, base);
+  const hookOn = perks(L, base).hook;
+  const relief = frayRelief(L, base);
+  const first = { id: st.at, beat: st.beat, paces: st.paces || 0, deep: st.deep || 0, line: st.line || [], cut: Boolean(st.cut), tr: treadles0, prev: null, move: null };
+  const buckets = new Map([[st.beat, [first]]]);
+  const seen = new Map();
+  for (let b = st.beat; b <= st.beat + CROSSING_HORIZON; b++) {
+    const q = buckets.get(b);
+    if (!q) continue;
+    buckets.delete(b);
+    const push = (next) => {
+      if (next.beat === b) q.push(next);
+      else {
+        if (!buckets.has(next.beat)) buckets.set(next.beat, []);
+        buckets.get(next.beat).push(next);
+      }
+    };
+    for (let i = 0; i < q.length; i++) {
+      const cur = q[i];
+      if (isHeartNode(L, cur.id)) {
+        const moves = [];
+        for (let x = cur; x.prev; x = x.prev) moves.push(x.move);
+        return { beats: cur.beat - st.beat, moves: moves.reverse() };
+      }
+      const phase = b % (L.nodes[cur.id].era === 3 ? L.patternPeriod : period);
+      const key = `${cur.id}|${phase}|${swift ? cur.paces % 2 : 0}|${cur.line[0] ?? ""}|${cur.cut ? 1 : 0}|${trKey(cur.tr)}`;
+      if ((seen.get(key) ?? Infinity) <= cur.line.length) continue;
+      seen.set(key, cur.line.length);
+      const V = variant(cur.tr);
+      const extra = b - st.beat;
+      const cap = spoolAt(spool, frayWith(base, relief, b, cur.deep));
+      for (const e of exitsOf(L, V, cur.id)) {
+        const { to, t } = e;
+        const n = L.nodes[to];
+        // A cleared trial is walked through, not played ("Walk here").
+        if (n.kind === "hub" || !isWoven(L, V, to)) continue;
+        if (!canMove(L, V, e, cur.id, extra)) continue;
+        if (e.threads.some((x) => x.kind === "snag")) continue;
+        if (t.kind === "frayed" && usedOnPath(cur, t.pair) >= crossingsLeft(V, t)) continue;
+        if (L.drifters.length && drifterBlocks(L, V, to, b).length) continue;
+        const ls = lineStep(L, cur, cur.id, to, cap);
+        if (!ls) continue;
+        const cost = stepCost(L, V, t, cur.id, cur.paces);
+        const nb = b + cost.beats;
+        const lc = cutLine(L, V, ls, nb);
+        const deep = cur.deep + (deepStep(L, cur.id, to) ? cost.beats : 0);
+        push({ id: to, beat: nb, paces: cost.paces, deep, line: lc.line, cut: lc.cut, tr: pressed(cur.tr, to), prev: cur, move: n.kind === "trial" ? { walk: to } : { step: to } });
+      }
+      // Hold: one Beat passes (the Unpicker may cut your line).
+      if (inPattern(L, cur.id) || L.nodes[cur.id].kind === "pattern") {
+        const lc = cutLine(L, V, { line: cur.line, cut: cur.cut }, b + 1);
+        const deep = cur.deep + (inPattern(L, cur.id) ? 1 : 0);
+        push({ ...cur, beat: b + 1, deep, line: lc.line, cut: lc.cut, prev: cur, move: { hold: true } });
+      }
+      // Reel in: back to your line's Anchor, no Beats.
+      if (cur.line.length > 1 && !cur.cut && cur.line.at(-1) === cur.id) {
+        const to = cur.line[0];
+        push({ ...cur, id: to, line: [to], cut: false, prev: cur, move: { reel: true } });
+      }
+      // The Heddle-hook: work a treadle next to you, one Beat.
+      if (hookOn) {
+        for (const t of L.at[cur.id]) {
+          const id = otherEnd(t, cur.id);
+          const n = L.nodes[id];
+          if (n.kind !== "treadle" || !isWoven(L, V, id) || cur.tr[n.region] === n.treadle) continue;
+          const lc = cutLine(L, V, { line: cur.line, cut: cur.cut }, b + 1);
+          const deep = cur.deep + (inPattern(L, cur.id) ? 1 : 0);
+          push({ ...cur, beat: b + 1, deep, line: lc.line, cut: lc.cut, tr: pressed(cur.tr, id), prev: cur, move: { hook: id } });
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// Why you can't begin the Crossing now (null if you can): The Whole Cloth
+// must be won ("heart"), you stand at the Gate of the Pattern ("place"),
+// and you aren't on one already ("running").
+export function crossingBlocker(L, st) {
+  if (!heartDone(L, st)) return "heart";
+  if (st.run) return "running";
+  if (st.at !== patternGateId(L)) return "place";
+  return null;
+}
+// Begin it: the map goes dark but for the Gate, your laid lines are put
+// by (they come back when the run ends), and the par is worked out from
+// here and now.
+export function beginCrossing(L, st) {
+  const why = crossingBlocker(L, st);
+  if (why) throw new Error(`can't begin the Crossing: ${why}`);
+  const gate = patternGateId(L);
+  const next = { ...st, line: [gate], cut: false, laid: {}, memo: {} };
+  const route = crossingRoute(L, next);
+  return { ...next, run: { start: st.beat, par: route ? route.beats : null, laid: { ...(st.laid || {}) }, seen: { [gate]: true } } };
+}
+// Beats so far on this run, and its par: { beats, par }, or null.
+export const crossingNow = (st) => (st.run ? { beats: st.beat - st.run.start, par: st.run.par } : null);
+// Give it up: the map and your laid lines come back, and you stay where you
+// are.
+export function abandonCrossing(L, st) {
+  if (!st.run) throw new Error("not on the Crossing");
+  return { ...st, run: null, laid: st.run.laid, memo: {} };
+}
+// After any move on a run: what you passed is seen; arriving in the Heart
+// ends it (your best is kept, with its par); leaving the Pattern gives it
+// up.
+function crossed(L, st, passed) {
+  if (!st.run) return st;
+  const at = st.at;
+  if (!inPattern(L, at) && L.nodes[at].kind !== "pattern") return abandonCrossing(L, st);
+  const seen = { ...st.run.seen };
+  for (const id of [...passed, at]) if (inPattern(L, id) || L.nodes[id].kind === "pattern") seen[id] = true;
+  if (!isHeartNode(L, at)) return { ...st, run: { ...st.run, seen } };
+  const beats = st.beat - st.run.start;
+  const old = st.crossBest;
+  const best = !old || beats < old.beats ? { beats, par: st.run.par } : old;
+  return { ...st, run: null, laid: st.run.laid, memo: {}, crossBest: best };
 }
 
 // ---------- Knots, Doctrines and Drifters ----------
@@ -1385,6 +1568,7 @@ export function untie(L, st, a, b) {
 // the Gate of the Pattern.
 export function doctrineBlocker(L, st, key, ctx = {}) {
   if (!DOCTRINES[key]) return "kind";
+  if (st.run) return "crossing";
   if (!gateWoven(L, st)) return "gate";
   if (DOCTRINES[key].pattern && !patternOpen(L, st)) return "pattern";
   if (st.doctrine === key) return "same";
@@ -1414,6 +1598,7 @@ export function chooseDoctrine(L, st, key, ctx = {}) {
 export function skirmishBlocker(L, st, id) {
   const d = L.drifters.find((x) => x.id === id);
   if (!d) return "kind";
+  if (st.run) return "crossing";
   if (!drifterActive(st, d)) return "gone";
   const where = drifterAt(d, st.beat);
   if (where === st.at) return null;
@@ -1487,12 +1672,7 @@ export function sanitizeLoom(L, raw) {
   // Era III (0.10.0): an older save has none of this, and starts with none.
   const deep = count(input.deep);
   st.deep = deep !== null && deep <= st.beat ? deep : 0;
-  const laid = input.laid && typeof input.laid === "object" ? input.laid : {};
-  for (const [pair, path] of Object.entries(laid)) {
-    if (!isLine(L, st, path) || path.length < 2) continue;
-    const [a, b] = [path[0], path.at(-1)];
-    if (isAnchor(L.nodes[a]) && isAnchor(L.nodes[b]) && pair === pairKey(a, b)) st.laid[pair] = [...path];
-  }
+  st.laid = cleanLaid(L, st, input.laid);
   // 0.11.0: treadles and the map as last seen (older saves: every region's
   // first set raised, and a true map).
   const treadles = input.treadles && typeof input.treadles === "object" ? input.treadles : {};
@@ -1516,6 +1696,26 @@ export function sanitizeLoom(L, raw) {
   const seenAtEnd = count(input.seenAtEnd);
   if (seenAtEnd !== null && heartDone(L, st) && seenAtEnd <= Object.values(L.nodes).filter((n) => n.era === 3).length) st.seenAtEnd = seenAtEnd;
   st.at = typeof input.at === "string" && isWoven(L, st, input.at) ? input.at : "hub";
+  // 1.1.0: the Crossing. A run is kept only with The Whole Cloth won and
+  // you in the Pattern (or at its Gate); its laid lines are never lost: if
+  // the run goes, they come back.
+  const run = input.run && typeof input.run === "object" ? input.run : null;
+  const runLaid = run ? cleanLaid(L, st, run.laid) : {};
+  const start = run ? count(run.start) : null;
+  const par = run ? count(run.par) : null;
+  if (run && heartDone(L, st) && start !== null && start <= st.beat && (inPattern(L, st.at) || L.nodes[st.at].kind === "pattern")) {
+    const seen = { [patternGateId(L)]: true };
+    const raw = run.seen && typeof run.seen === "object" ? run.seen : {};
+    for (const [id, v] of Object.entries(raw)) {
+      const n = L.nodes[id];
+      if (v === true && n && (n.era === 3 || n.kind === "pattern") && isWoven(L, st, id)) seen[id] = true;
+    }
+    seen[st.at] = true;
+    st.run = { start, par, laid: { ...runLaid, ...st.laid }, seen };
+    st.laid = {};
+  } else st.laid = { ...runLaid, ...st.laid };
+  const cb = input.crossBest && typeof input.crossBest === "object" ? input.crossBest : null;
+  if (cb && heartDone(L, st) && count(cb.beats) !== null) st.crossBest = { beats: count(cb.beats), par: count(cb.par) };
   // Your line must run to where you stand; if it can't, it starts here.
   const line = input.line;
   if (isLine(L, st, line) && line.at(-1) === st.at && (inPattern(L, line[0]) || isAnchor(L.nodes[line[0]]))) {
@@ -1530,6 +1730,17 @@ export function sanitizeLoom(L, raw) {
 
 // Whether `path` is a line through the Pattern: woven nodes (the Gate of
 // the Pattern may end it), each next to the one before, none twice.
+// Laid lines that still run between two Anchors along woven nodes.
+function cleanLaid(L, st, raw) {
+  const out = {};
+  const laid = raw && typeof raw === "object" ? raw : {};
+  for (const [pair, path] of Object.entries(laid)) {
+    if (!isLine(L, st, path) || path.length < 2) continue;
+    const [a, b] = [path[0], path.at(-1)];
+    if (isAnchor(L.nodes[a]) && isAnchor(L.nodes[b]) && pair === pairKey(a, b)) out[pair] = [...path];
+  }
+  return out;
+}
 function isLine(L, st, path) {
   if (!Array.isArray(path) || path.length < 1 || path.length > 99 || new Set(path).size !== path.length) return false;
   for (let i = 0; i < path.length; i++) {
