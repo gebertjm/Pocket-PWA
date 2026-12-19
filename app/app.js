@@ -8,7 +8,7 @@ import "./lattice/loom-ui.js";
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 10;
+  const BACKUP_VERSION = 11;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -333,7 +333,9 @@ import "./lattice/loom-ui.js";
   // `cut`, `laid`), 8 its treadles (`treadles`, and `memo`, the map as
   // last seen) and 9 the Heart (`searched`, what the Searching Hand showed,
   // and the era's records `crossing` and `seenAtEnd`) and 10 the Crossing
-  // (`run`, one under way, and `crossBest`). An older Loom is migrated by cleanLoom. Whatever
+  // (`run`, one under way, and `crossBest`), and 11 the 1.2.0 balance pass
+  // (`frayBank`, the Fray banked at a change of Doctrine, and `drawn`,
+  // Springs drawn on again). An older Loom is migrated by cleanLoom. Whatever
   // an older backup lacks is left as it is on this device.
   function parseBackup(text) {
     let parsed;

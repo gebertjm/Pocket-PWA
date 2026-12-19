@@ -137,12 +137,15 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 - **Beats.** Each step along a Weft thread takes a Beat; a Warden stair takes
   3. Era I stays free to walk.
 - **The Fray** rises one level every 10 Beats after the Gate is woven, to 4.
-  Each level gives Weft wardens +1 might. Each Spring woven (2 with Mender)
-  and each Ordeal cleared lowers it by 1 for good.
+  Each level gives Weft wardens +1 might. Each Spring woven and each Ordeal
+  cleared lowers it by 1 for good. Since 1.2.0 a woven Spring can be drawn
+  on again, standing on it, to lower it by 1 more: 4✦, 4 more for each draw
+  before (half with Mender). Each Beat counts at the pace of the Doctrine
+  held when it passed, so changing Doctrine never moves the Fray at once.
 - **Snags** are shortcuts that cost 1✦ instead of a Beat. You choose them:
   the sheet offers "by the Snag" next to the free way.
 - **Frayed threads** hold for 2 crossings, then snap. Mend one from either
-  end for 2✦ (free with Mender).
+  end for 2✦ (free with Mender, which also halves drawing on a Spring).
 - **Motifs.** Each reach has four motif nodes (a small diamond). Weave all
   four for a bonus in every Weft trial: the Ramparts +1 Might, the Shoals +2
   max HP, the Foundry 2 shards, the Tangle +1 Guard.
@@ -153,7 +156,7 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 
   | Doctrine | Gain | Cost |
   | --- | --- | --- |
-  | The Swift Hand | A Beat only every second Weft step | Holding costs 1 more |
+  | The Swift Hand | A Beat only every second Weft step (not in the Pattern, since 1.2.0) | Holding costs 1 more |
   | The Patient Hand | The Fray rises every 14 Beats | Snags cost 2 Thread |
   | The Thrifty Hand | Weft caches and vaults give 1 more | One charm slot in Weft trials |
 
