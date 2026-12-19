@@ -77,6 +77,13 @@ each exit and each charm par. Weft trials: `node scripts/lattice-solve.mjs
 --weft [--write]` proves every par at every Fray level and approach, and
 writes `app/lattice/weft-pars.js` and `tests/unit/weft-solutions.js`.
 
+The Loom as a whole: `npm run balance` (`node scripts/loom-balance.mjs
+[--write] [--quick] [--profile <key> --verbose]`) plays a fresh Loom through
+all three eras as several player profiles and checks the map's numbers
+(Thread, Keys, the Fray, the Spool, the Crossing's par), then rewrites
+`docs/LOOM_BALANCE.md` with the results and anything it flags. It takes a few
+minutes; rerun it after changing the Loom's map or rules.
+
 ## Deploy (Cloudflare, free)
 
 The live copy is a Cloudflare **Worker with static assets**, connected to this
