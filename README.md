@@ -32,7 +32,8 @@ folder is the whole site.
   won, the Crossing asks you to find the way again in the dark, against
   par. See
   [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
-- Light/dark/system appearance, offline support with explicit updates, install
+- Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
+  in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
   progress in both games).
 

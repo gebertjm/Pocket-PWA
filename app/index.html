@@ -17,11 +17,13 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script>
-    // Apply the saved theme before first paint to avoid a light flash in dark mode.
+    // Apply the saved mode and colour theme before first paint (no flash).
     try {
-      var t = (JSON.parse(localStorage.getItem("pocket-preferences-v1")) || {}).theme;
+      var p = JSON.parse(localStorage.getItem("pocket-preferences-v1")) || {};
+      var t = p.theme;
       if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       document.documentElement.dataset.theme = t;
+      document.documentElement.dataset.palette = /^[a-z]{1,16}$/.test(p.palette) ? p.palette : "lavender";
     } catch (e) {}
   </script>
   <script type="module" src="app.js"></script>
@@ -63,7 +65,7 @@
         <h3 class="card__title">What's here</h3>
         <ul class="feature-list">
           <li><span class="dot" aria-hidden="true"></span>Works offline once opened</li>
-          <li><span class="dot" aria-hidden="true"></span>Light, dark or system appearance</li>
+          <li><span class="dot" aria-hidden="true"></span>Six colour themes, each in light and dark</li>
           <li><span class="dot" aria-hidden="true"></span>Data stays on this device</li>
           <li><span class="dot" aria-hidden="true"></span>Export and import a backup</li>
         </ul>
@@ -142,11 +144,14 @@
 
       <fieldset class="card">
         <legend class="card__title">Appearance</legend>
-        <div class="segmented" role="radiogroup">
+        <p class="appearance__label" id="mode-label">Mode</p>
+        <div class="segmented" role="radiogroup" aria-labelledby="mode-label">
           <label><input type="radio" name="theme" value="system"><span>System</span></label>
           <label><input type="radio" name="theme" value="light"><span>Light</span></label>
           <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
         </div>
+        <p class="appearance__label" id="palette-label">Colour</p>
+        <div class="swatches" id="palette-list" role="radiogroup" aria-labelledby="palette-label"></div>
       </fieldset>
 
       <div class="card">

@@ -87,6 +87,46 @@ test("app name and theme persist across reloads", async ({ page }) => {
   await expect(page.getByLabel("Dark")).toBeChecked();
 });
 
+test("a colour theme recolours the app at once, survives a reload, and paints first", async ({ page }) => {
+  await page.goto("./#/settings");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-palette", "lavender");
+  await expect(page.getByRole("radio", { name: "Lavender" })).toBeChecked();
+  const swatches = page.locator("#palette-list .swatch");
+  await expect(swatches).toHaveCount(6);
+  for (const box of await swatches.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {
+    expect(box).toBeGreaterThanOrEqual(44);
+  }
+  const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+  const bar = () => page.locator('meta[name="theme-color"]').first().getAttribute("content");
+  await page.getByRole("radio", { name: "Light" }).check();
+  expect(await accent()).toBe("#6d55c7");
+
+  await page.getByRole("radio", { name: "Ocean" }).check();
+  await expect(html).toHaveAttribute("data-palette", "ocean");
+  expect(await accent()).toBe("#1d6a97");
+  expect(await bar()).toBe("#edf3f6");
+  await page.getByRole("radio", { name: "Dark" }).check();
+  expect(await accent()).toBe("#6cc4f0");
+  expect(await bar()).toBe("#0f1a21");
+  // Each swatch shows its own palette in the current mode.
+  const roseDot = await page.locator('.swatch[data-palette="rose"] .swatch__dot').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(roseDot).toBe("rgb(255, 143, 191)");
+
+  // The inline head script applies it before app.js runs.
+  await page.route("**/app.js", (route) => route.abort());
+  await page.reload();
+  await expect(html).toHaveAttribute("data-palette", "ocean");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.unroute("**/app.js");
+
+  // An unknown palette falls back to the default.
+  await page.evaluate(() => localStorage.setItem("pocket-preferences-v1", JSON.stringify({ theme: "light", palette: "plaid" })));
+  await page.reload();
+  await expect(html).toHaveAttribute("data-palette", "lavender");
+  await expect(page.getByRole("radio", { name: "Lavender" })).toBeChecked();
+});
+
 test("works offline after the first visit", async ({ page, context }) => {
   await page.goto("./");
   await offlineReady(page);
@@ -179,6 +219,7 @@ test("backup exports and imports settings", async ({ page }) => {
   await page.getByLabel("App name").fill("Backed Up");
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("radio", { name: "Dark" }).check();
+  await page.getByRole("radio", { name: "Forest" }).check();
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -189,9 +230,9 @@ test("backup exports and imports settings", async ({ page }) => {
   const backup = JSON.parse(await readFile(path, "utf8"));
   expect(backup).toMatchObject({
     format: "pocket-backup",
-    version: 11,
+    version: 12,
     data: {
-      preferences: { appName: "Backed Up", theme: "dark" },
+      preferences: { appName: "Backed Up", theme: "dark", palette: "forest" },
       game: { levels: {}, sound: true, vibrate: true },
       lattice: { levels: {} },
       loom: { at: "hub", beat: 0, spent: 0, woven: {}, trials: {}, gateBeat: null, doctrine: null, paces: 0, untied: {}, drifters: {}, worn: {}, deep: 0, line: [], cut: false, laid: {}, treadles: {}, memo: {}, searched: {}, crossing: null, seenAtEnd: null, run: null, crossBest: null, frayBank: null, drawn: {} },
@@ -206,6 +247,7 @@ test("backup exports and imports settings", async ({ page }) => {
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   await expect(page.locator(".top-bar__title")).toHaveText("Backed Up");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "forest");
 });
 
 test("version 1 backups still import and keep game progress", async ({ page }) => {
