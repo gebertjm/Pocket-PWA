@@ -37,7 +37,7 @@
 // be re-checked.
 import {
   TIDE, COSTS, WEFT_COSTS, CACHE_THREAD, VAULT_THREAD, ERA_ONE_SLOTS, STAIR_BEATS, FRAY_EVERY, FRAY_PATIENT,
-  DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD, FRAY_HOLDS, MEND_THREAD, MOTIFS, SPRING_DRAW,
+  DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD, FRAY_HOLDS, MEND_THREAD, MOTIFS, SPRING_DRAW, SPRING_DRAW_STEP,
   SPOOL, BOBBIN_SPOOL, WARDEN_SPOOL, SPOOL_FRAY, SPOOL_MIN, SIGHT, BEACON_SIGHT, PATTERN_SLOW, SEARCHING_SPOOL,
 } from "./loom-map.js";
 import { FRAY_MAX } from "./sim.js";
@@ -482,11 +482,12 @@ export function mend(L, st, a, b, ctx = {}) {
 }
 
 // Drawing on a woven Spring again lowers the Fray by 1 more, for good: once
-// for each Spring, standing on it, for no Beat. Each draw costs SPRING_DRAW
-// more than the one before (half, rounded up, with the Mender root): a way
-// to spend the Thread late on, on easier trials.
+// for each Spring, standing on it, for no Beat. The first draw costs
+// SPRING_DRAW and each after it SPRING_DRAW_STEP more (half, rounded up, with
+// the Mender root): a way to spend the Thread late on, on easier trials,
+// that a player with little to spare can still afford once or twice.
 export function drawCost(L, st) {
-  const cost = SPRING_DRAW * (Object.keys(st.drawn || {}).length + 1);
+  const cost = SPRING_DRAW + SPRING_DRAW_STEP * Object.keys(st.drawn || {}).length;
   return ownedRoots(L, st).has("mender") ? Math.ceil(cost / 2) : cost;
 }
 // Why you can't draw on Spring `id` now (null if you can): "kind", "woven"

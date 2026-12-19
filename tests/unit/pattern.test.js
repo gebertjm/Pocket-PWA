@@ -48,8 +48,9 @@ test("the Face: the Threshold, the Selvage, the Heddles, the Floats and the Hear
   assert.equal(PATTERN.length, 253, "the whole Pattern");
   const kinds = {};
   for (const n of FACE) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
+  // 1.2.1 made p10_9 (the Heart) an Anchor, so no one is stranded.
   assert.deepEqual(kinds, {
-    passage: 95, anchor: 16, beacon: 5, cache: 8, catch: 5, lore: 5, root: 4, spring: 2, trial: 4, treadle: 3, eddy: 4, charm: 2, stitch: 6,
+    passage: 94, anchor: 17, beacon: 5, cache: 8, catch: 5, lore: 5, root: 4, spring: 2, trial: 4, treadle: 3, eddy: 4, charm: 2, stitch: 6,
   });
   const regions = {};
   for (const n of FACE) regions[n.region] = (regions[n.region] || 0) + 1;

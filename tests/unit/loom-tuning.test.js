@@ -5,7 +5,7 @@
 // The Whole Cloth gives no Key (see pattern-heart.test.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LOOM, SPRING_DRAW } from "../../app/lattice/loom-map.js";
+import { LOOM, SPRING_DRAW, SPRING_DRAW_STEP } from "../../app/lattice/loom-map.js";
 import {
   parseLoom, createLoom, sanitizeLoom, weave, step, hold, walkRoute, fray, frayRelief, chooseDoctrine, doctrineBlocker,
   draw, drawBlocker, drawCost, thread, ownedRoots,
@@ -90,7 +90,8 @@ test("a woven Spring can be drawn on again, once, for more Thread each time", ()
   assert.equal(thread(L, once, ALL), thread(L, there, ALL) - SPRING_DRAW);
   assert.equal(drawBlocker(L, once, a, ALL), "drawn");
   const atB = { ...once, at: b };
-  assert.equal(drawCost(L, atB), 2 * SPRING_DRAW, "each draw costs more");
+  assert.equal(drawCost(L, atB), SPRING_DRAW + SPRING_DRAW_STEP, "each draw costs more");
+  assert.equal(drawCost(L, { ...atB, drawn: { ...atB.drawn, [WEFT_SPRINGS[2]]: true } }), SPRING_DRAW + 2 * SPRING_DRAW_STEP);
   assert.equal(drawBlocker(L, { ...atB, spent: 1e6 }, b, ALL), "thread");
   // The Mender halves it.
   const mender = { ...plain, at: a, line: [] };
