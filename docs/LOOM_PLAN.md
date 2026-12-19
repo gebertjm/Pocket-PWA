@@ -139,8 +139,8 @@ Pattern (the way to era III). The Gleaner walks the Hollow road.
 - **The Fray** rises one level every 10 Beats after the Gate is woven, to 4.
   Each level gives Weft wardens +1 might. Each Spring woven and each Ordeal
   cleared lowers it by 1 for good. Since 1.2.0 a woven Spring can be drawn
-  on again, standing on it, to lower it by 1 more: 4✦, 4 more for each draw
-  before (half with Mender). Each Beat counts at the pace of the Doctrine
+  on again, standing on it, to lower it by 1 more: 4✦ for the first draw,
+  then 6✦ more for each after it (half with Mender; 6 more since 1.2.1). Each Beat counts at the pace of the Doctrine
   held when it passed, so changing Doctrine never moves the Fray at once.
 - **Snags** are shortcuts that cost 1✦ instead of a Beat. You choose them:
   the sheet offers "by the Snag" next to the free way.
@@ -251,7 +251,8 @@ three Heart Knots.
   it's in. Catches are stops partway along.
 - **No Recall** in the Pattern; walk back to its Gate (a waystone), reel in,
   or run a laid line. **Waiting is free** anywhere there, so you can always
-  let a tide or a Drifter pass.
+  let a tide or a Drifter pass. Since 1.2.1 every Anchor has a walk to the
+  Gate of the Pattern and back on the shortest Spool, so no one is stranded.
 - **Beats in the Pattern count half toward the Fray.**
 - **The Unpicker** cuts your line where it stands on it: you keep the part
   from the cut to you, which reaches no Anchor until you step onto one. Beat
@@ -348,5 +349,7 @@ three Heart Knots.
    named nodes, roots and trials. A stitch is an `X` on both drawings at
    the same cell.
 2. `npm test` checks that no node is further from an Anchor than the
-   shortest Spool, that the only way in is the Gate, and that the whole
-   Pattern can be woven greedily at Fray 0 and Fray 4.
+   shortest Spool, that every Anchor reaches the Gate and back on the
+   shortest Spool with no laid line (`pattern-strand.test.js`), that the
+   only way in is the Gate, and that the whole Pattern can be woven greedily
+   at Fray 0 and Fray 4.

@@ -61,7 +61,8 @@ export const DOCTRINE_CHANGE = 4; // Thread to change your Doctrine later
 export const DRIFTER_THREAD = 3; // Thread for beating a Drifter
 export const FRAY_HOLDS = 2; // crossings a frayed thread holds for
 export const MEND_THREAD = 2; // Thread to mend a frayed thread
-export const SPRING_DRAW = 4; // Thread to draw on a woven Spring again: 4 more for each draw before
+export const SPRING_DRAW = 4; // Thread for the first draw on a woven Spring again
+export const SPRING_DRAW_STEP = 6; // ...and this much more for each draw after it
 // Era III, the Pattern.
 export const SPOOL = 12; // lengths of line you carry into the Pattern
 export const BOBBIN_SPOOL = 6; // more with the Bobbin root
@@ -443,7 +444,7 @@ v       2                         | |   !
 v       |                       | !     ^
 *       o-o-o       L       S-o-o *     *
 v       | 3 |       |         |   !     ^
-*     o1o o-W       o-X-A     W-o-e     *
+*     o1o o-W       A-X-A     W-o-e     *
 v     |   | |   |   |   |     |   !     ^
 *   T-o   m o   K   o   o o-o-o   *     *
 v     |   2 |   |   |   | |   |   !     ^
@@ -545,9 +546,9 @@ export const PATTERN_REVERSE = `
       |         |   +   |     |   |
     L-o         o   o   o     B   o
       |         |   +   |     |   |
-      o         o   L   o     o   W
+      o         o   L   o     A   W
       |         |   |   x     |   |
-      A         o-o-o o-o   X o-m-o
+      A         o-A-o o-o   X o-m-o
       |         x   | | |   | |
       B         K   o W-o o-o-o
       |             |     |   |
@@ -557,7 +558,7 @@ export const PATTERN_REVERSE = `
             |       |     |
             o-o     o     A
               |     |     |
-              o     o     o
+              A     o     o
               |     |     |
               X-o-o-W-o-o-o
                     |   |

@@ -10,13 +10,13 @@ Profiles: **thorough** wins every relic and par; **steady** every relic, no pars
 
 | Profile | Doctrine | Tutorial ★ | Done | Beats: era I | Weft | Pattern | Total | Fray at Pattern | Fray at Heart | Fray max at | Thread min I / II / III | Thread left | Paid holds | Replays for ★ | Keys left | Drifters | Crossing par |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| thorough-patient | patient | 156 | yes | 54 | 156 | 371 | 581 | 1 | 4 | 345 | 13 / 40 / 69 | 72 | 0 | 0 | 2 of 11 | 4/5 | 30 |
-| thorough-swift | swift | 156 | yes | 54 | 136 | 371 | 561 | 1 | 4 | 240 | 13 / 40 / 36 | 42 | 3 | 0 | 4 of 11 | 5/5 | 34 |
-| thorough-thrifty | thrifty | 156 | yes | 54 | 159 | 367 | 580 | 3 | 4 | 134 | 13 / 40 / 65 | 70 | 0 | 0 | 2 of 11 | 4/5 | 31 |
-| thorough-searching | patient → searching | 156 | **no** | 54 | 156 | – | 301 | 1 | – | 267 | 13 / 40 / 85 | 93 | 0 | 0 | 2 of 8 | 4/5 | – |
-| steady-patient | patient | 104 | yes | 54 | 156 | 371 | 581 | 1 | 4 | 345 | 8 / 19 / 18 | 20 | 0 | 0 | 2 of 11 | 4/5 | 30 |
-| hasty-patient | patient | 28 | yes | 53 | 173 | 384 | 610 | 3 | 4 | 165 | 0 / 0 / 4 | 6 | 0 | 1 (2★) | 3 of 11 | 2/5 | 33 |
-| hasty-thrifty | thrifty | 28 | yes | 53 | 174 | 360 | 587 | 4 | 4 | 115 | 0 / 0 / 10 | 22 | 0 | 1 (2★) | 3 of 11 | 4/5 | 32 |
+| thorough-patient | patient | 156 | yes | 54 | 156 | 369 | 579 | 1 | 4 | 345 | 13 / 40 / 57 | 60 | 0 | 0 | 2 of 11 | 5/5 | 32 |
+| thorough-swift | swift | 156 | yes | 54 | 136 | 369 | 559 | 1 | 4 | 240 | 13 / 40 / 7 | 14 | 3 | 0 | 4 of 11 | 5/5 | 30 |
+| thorough-thrifty | thrifty | 156 | yes | 54 | 159 | 376 | 589 | 3 | 4 | 134 | 13 / 40 / 39 | 42 | 0 | 0 | 2 of 11 | 4/5 | 30 |
+| thorough-searching | patient → searching | 156 | yes | 54 | 156 | 394 | 604 | 1 | 4 | 267 | 13 / 40 / 51 | 56 | 0 | 0 | 2 of 11 | 5/5 | 31 |
+| steady-patient | patient | 104 | yes | 54 | 156 | 369 | 579 | 1 | 4 | 345 | 8 / 19 / 23 | 25 | 0 | 0 | 2 of 11 | 5/5 | 32 |
+| hasty-patient | patient | 28 | yes | 53 | 174 | 381 | 608 | 3 | 4 | 165 | 0 / 0 / 8 | 11 | 0 | 1 (2★) | 3 of 11 | 2/5 | 30 |
+| hasty-thrifty | thrifty | 28 | yes | 53 | 174 | 381 | 608 | 4 | 4 | 115 | 0 / 0 / 11 | 26 | 0 | 1 (2★) | 3 of 11 | 4/5 | 30 |
 
 Beats per era run from the start to the Gate, the Gate to the Gate of the Pattern, and on to clearing the Heart. Beats in the Pattern count half toward the Fray. "Fray max at" is the Beat the Fray first reached 4.
 
@@ -24,13 +24,13 @@ Beats per era run from the start to the Gate, the Gate to the Gate of the Patter
 
 | Profile | Earned | Nodes (and Snag tolls) | Holds | Doctrine changes | Mends | Spring draws | Left |
 |---|---|---|---|---|---|---|---|
-| thorough-patient | 248 | 134 | 0 | 0 | 0 | 42 (6) | 72 |
-| thorough-swift | 251 | 134 | 3 | 0 | 0 | 72 (8) | 42 |
-| thorough-thrifty | 276 | 134 | 0 | 0 | 0 | 72 (8) | 70 |
-| thorough-searching | 208 | 99 | 0 | 4 | 0 | 12 (3) | 93 |
-| steady-patient | 196 | 134 | 0 | 0 | 0 | 42 (6) | 20 |
-| hasty-patient | 151 | 133 | 0 | 0 | 0 | 12 (3) | 6 |
-| hasty-thrifty | 185 | 133 | 0 | 0 | 0 | 30 (5) | 22 |
+| thorough-patient | 251 | 134 | 0 | 0 | 0 | 57 (6) | 60 |
+| thorough-swift | 251 | 134 | 3 | 0 | 0 | 100 (8) | 14 |
+| thorough-thrifty | 276 | 134 | 0 | 0 | 0 | 100 (8) | 42 |
+| thorough-searching | 251 | 134 | 0 | 4 | 0 | 57 (6) | 56 |
+| steady-patient | 199 | 134 | 0 | 0 | 0 | 40 (5) | 25 |
+| hasty-patient | 151 | 133 | 0 | 0 | 0 | 7 (2) | 11 |
+| hasty-thrifty | 185 | 133 | 0 | 0 | 0 | 26 (4) | 26 |
 
 ### Waiting
 
@@ -41,7 +41,7 @@ Beats passed waiting, by era: free holds (in the Pattern, or with Stillness), re
 | thorough-patient | 3 / 0 / 0 | 1 / 0 / 0 | 0 / 0 / 0 |
 | thorough-swift | 3 / 0 / 0 | 0 / 0 / 3 | 0 / 0 / 0 |
 | thorough-thrifty | 3 / 0 / 0 | 1 / 0 / 0 | 0 / 0 / 0 |
-| thorough-searching | 3 / 0 / 0 | 1 / 0 / 0 | 25 / 0 / 0 |
+| thorough-searching | 3 / 0 / 0 | 1 / 0 / 0 | 0 / 0 / 0 |
 | steady-patient | 3 / 0 / 0 | 1 / 0 / 0 | 0 / 0 / 0 |
 | hasty-patient | 3 / 0 / 0 | 3 / 0 / 0 | 0 / 0 / 0 |
 | hasty-thrifty | 3 / 0 / 0 | 2 / 0 / 0 | 0 / 0 / 0 |
@@ -52,13 +52,13 @@ The Fray at the moment the Gate of the Pattern opened, as it was and as it would
 
 | Profile | Fray at the Gate of the Pattern | if swift | if patient | if thrifty | if searching | Crossing par | if swift | if patient | if thrifty | if searching |
 |---|---|---|---|---|---|---|---|---|---|---|
-| thorough-patient | 1 | 1 | 1 | 1 | 1 | 30 | 30 | 30 | 30 | 30 |
-| thorough-swift | 1 | 1 | 1 | 1 | 1 | 34 | 34 | 34 | 34 | 34 |
-| thorough-thrifty | 3 | 3 | 3 | 3 | 3 | 31 | 31 | 31 | 31 | 31 |
-| thorough-searching | 1 | 1 | 1 | 1 | 1 | – | – | – | – | – |
-| steady-patient | 1 | 1 | 1 | 1 | 1 | 30 | 30 | 30 | 30 | 30 |
-| hasty-patient | 3 | 3 | 3 | 3 | 3 | 33 | 33 | 33 | 33 | 33 |
-| hasty-thrifty | 4 | 4 | 4 | 4 | 4 | 32 | 32 | 32 | 32 | 32 |
+| thorough-patient | 1 | 1 | 1 | 1 | 1 | 32 | 32 | 32 | 32 | 32 |
+| thorough-swift | 1 | 1 | 1 | 1 | 1 | 30 | 30 | 30 | 30 | 30 |
+| thorough-thrifty | 3 | 3 | 3 | 3 | 3 | 30 | 30 | 30 | 30 | 30 |
+| thorough-searching | 1 | 1 | 1 | 1 | 1 | 31 | 31 | 31 | 31 | 31 |
+| steady-patient | 1 | 1 | 1 | 1 | 1 | 32 | 32 | 32 | 32 | 32 |
+| hasty-patient | 3 | 3 | 3 | 3 | 3 | 30 | 30 | 30 | 30 | 30 |
+| hasty-thrifty | 4 | 4 | 4 | 4 | 4 | 30 | 30 | 30 | 30 | 30 |
 
 **thorough-searching** took the Searching Hand on Beat 210: the Fray went from 1 to 1 at once.
 
@@ -102,10 +102,10 @@ The Fray when the bot first entered each Weft and Pattern trial, and the trial's
 | The Selvagewarden (p10_18) | III | 239 | north | 2 | 19 | 14 |
 | The Heddlewarden (p6_9) | III | 255 | south | 2 | 13 | 9 |
 | The Underwarden (r10_18) | III | 290 | north | 2 | 13 | 9 |
-| The Floatwarden (p15_9) | III | 419 | north | 4 | 17 | 8 |
-| The Blind Weave (r17_11) | III | 440 | south | 4 | 12 | 8 |
-| The Lost Stitch (r11_13) | III | 501 | north | 4 | 18 | 10 |
-| The Whole Cloth (p10_11) | III | 580 | north | 4 | – | – |
+| The Floatwarden (p15_9) | III | 430 | north | 4 | 17 | 8 |
+| The Blind Weave (r17_11) | III | 454 | south | 4 | 12 | 8 |
+| The Lost Stitch (r11_13) | III | 498 | north | 4 | 18 | 10 |
+| The Whole Cloth (p10_11) | III | 578 | north | 4 | – | – |
 
 Trials first entered at each Fray level (0 · 1 · 2 · 3 · 4), per profile, in the Weft and in the Pattern:
 
@@ -114,8 +114,9 @@ Trials first entered at each Fray level (0 · 1 · 2 · 3 · 4), per profile, in
 | thorough-patient | 10 · 9 · 5 · 0 · 0 | 0 · 0 · 3 · 0 · 4 |
 | thorough-swift | 6 · 6 · 8 · 4 · 0 | 0 · 0 · 0 · 0 · 7 |
 | thorough-thrifty | 4 · 7 · 2 · 6 · 5 | 0 · 0 · 0 · 0 · 7 |
+| thorough-searching | 10 · 9 · 5 · 0 · 0 | 0 · 0 · 0 · 1 · 6 |
 | steady-patient | 10 · 9 · 5 · 0 · 0 | 0 · 0 · 3 · 0 · 4 |
-| hasty-patient | 7 · 1 · 5 · 5 · 6 | 0 · 0 · 0 · 0 · 7 |
+| hasty-patient | 7 · 1 · 4 · 6 · 6 | 0 · 0 · 0 · 0 · 7 |
 | hasty-thrifty | 3 · 4 · 1 · 0 · 16 | 0 · 0 · 0 · 0 · 7 |
 
 ## The map's numbers
@@ -146,12 +147,12 @@ Where the cost goes:
 Knots the bot untied (only when a node needed one):
 
 - **thorough-patient**: n3-ne, s3-se, east1-s3, f3-fe, sc-sd, gO-gV, r10_7-r10_8, r8_12-r8_13, r12_11-r12_12, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9
-- **thorough-swift**: r3-re, s3-se, east1-s3, gO-gV, r10_7-r10_8, r8_12-r8_13, r12_11-r12_12, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9
-- **thorough-thrifty**: n3-ne, s3-se, east1-s3, f3-fe, sc-sd, gO-gV, r10_7-r10_8, r8_12-r8_13, r12_11-r12_12, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9
-- **thorough-searching**: n3-ne, s3-se, east1-s3, f3-fe, sc-sd, gO-gV
+- **thorough-swift**: r3-re, s3-se, east1-s3, gO-gV, r10_7-r10_8, r8_12-r8_13, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9, r12_11-r12_12
+- **thorough-thrifty**: n3-ne, s3-se, east1-s3, f3-fe, sc-sd, gO-gV, r10_7-r10_8, r8_12-r8_13, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9, r12_11-r12_12
+- **thorough-searching**: n3-ne, s3-se, east1-s3, f3-fe, sc-sd, gO-gV, r8_12-r8_13, r10_7-r10_8, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9, r12_11-r12_12
 - **steady-patient**: n3-ne, s3-se, east1-s3, f3-fe, sc-sd, gO-gV, r10_7-r10_8, r8_12-r8_13, r12_11-r12_12, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9
-- **hasty-patient**: n3-ne, s3-se, east1-s3, sc-sd, gO-gV, r8_12-r8_13, r10_7-r10_8, r12_11-r12_12, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9
-- **hasty-thrifty**: n3-ne, s3-se, east1-s3, sc-sd, gO-gV, r10_7-r10_8, r8_12-r8_13, r12_11-r12_12, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9
+- **hasty-patient**: n3-ne, s3-se, east1-s3, sc-sd, gO-gV, r8_12-r8_13, r10_7-r10_8, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9, r12_11-r12_12
+- **hasty-thrifty**: n3-ne, s3-se, east1-s3, sc-sd, gO-gV, r10_7-r10_8, r8_12-r8_13, r10_10-r10_11, r10_10-r10_9, r10_9-r11_9, r12_11-r12_12
 
 ### Spool and pockets
 
@@ -159,28 +160,28 @@ The Spool is 12 lengths, 2 fewer for each Fray level above 1, 2 more per Pattern
 
 | Region | Nodes | Anchors | Deepest | At |
 |---|---|---|---|---|
-| underweave | 65 | 4 | 6 | r15_11 |
 | selvage | 47 | 6 | 5 | p12_20 |
 | threshold | 27 | 3 | 5 | p11_1 |
 | heddles | 34 | 3 | 5 | p6_10 |
-| knotwork | 29 | 3 | 5 | r8_13 |
+| knotwork | 29 | 4 | 5 | r11_13 |
+| underweave | 65 | 6 | 5 | r11_19 |
 | floats | 30 | 2 | 4 | p14_5 |
-| heart | 21 | 2 | 4 | p10_11 |
+| heart | 21 | 3 | 4 | p12_13 |
 | hollow | 1 | 1 | 0 | – |
 
-Anchor to Anchor: a Spool of 6 joins the Pattern's Anchors into 8 group(s) of 12, 5, 2, 1, 1, 1, 1, 1; it takes 9 to join them all (every set open, floats one step).
+Anchor to Anchor: on the shortest Spool (6), with no laid lines, every one of the Pattern's 27 Anchors has a walk to the Gate of the Pattern and back, with or without the Grip, so no one can be stranded.
 
 What the runs used: longest line, shortest Spool, and the line's largest share of the Spool (over 100% when the Fray rose and shortened the Spool under a line already paid out), and how many nodes were ever reachable but out of the line's reach.
 
 | Profile | Longest line | Shortest Spool | Line ÷ Spool, at most | Out of reach |
 |---|---|---|---|---|
 | thorough-patient | 17 | 10 | 106% | 0 |
-| thorough-swift | 22 | 10 | 100% | 0 |
+| thorough-swift | 21 | 10 | 100% | 0 |
 | thorough-thrifty | 14 | 6 | 113% | 4 |
-| thorough-searching | 8 | 6 | 100% | 5 |
+| thorough-searching | 9 | 6 | 117% | 14 |
 | steady-patient | 17 | 10 | 106% | 0 |
-| hasty-patient | 12 | 6 | 110% | 4 |
-| hasty-thrifty | 20 | 6 | 113% | 4 |
+| hasty-patient | 15 | 6 | 100% | 6 |
+| hasty-thrifty | 21 | 6 | 113% | 4 |
 
 ### How much the Fray raises pars
 
@@ -191,11 +192,9 @@ Plain par (no charm) at Fray 0 and 4 for every Weft and Pattern trial approach. 
 - **hasty-patient** ran out of Thread and had to replay 1 trial(s) for 2 missing star(s) (eras 1).
 - **hasty-thrifty** ran out of Thread and had to replay 1 trial(s) for 2 missing star(s) (eras 1).
 - **hasty-thrifty** reaches the Pattern already at Fray 4: every Pattern trial is at its hardest.
-- Thread piles up: thorough-patient ends with 72, thorough-swift ends with 42, thorough-thrifty ends with 70, steady-patient ends with 20, hasty-thrifty ends with 22 unspent, with nothing left to buy.
-- Keys to spare: thorough-patient 2, thorough-swift 4, thorough-thrifty 2, steady-patient 2, hasty-patient 3, hasty-thrifty 3 unused at the end.
-- At its shortest (6) the Spool can't join the Pattern's Anchors: they fall into 8 groups (12, 5, 2, 1, 1, 1, 1, 1 Anchors); it takes 9 to join them all. A player without a laid line across a gap (a cut line, or no tie-off) can be stranded when the Fray shortens the Spool: there is no Recall in the Pattern.
-- **thorough-searching** was stranded at p10_17 on Beat 301: Spool 6 at Fray 4, no laid line back to the Gate of the Pattern.
+- Thread piles up: thorough-patient ends with 60, thorough-thrifty ends with 42, thorough-searching ends with 56, steady-patient ends with 25, hasty-thrifty ends with 26 unspent, with nothing left to buy.
+- Keys to spare: thorough-patient 2, thorough-swift 4, thorough-thrifty 2, thorough-searching 2, steady-patient 2, hasty-patient 3, hasty-thrifty 3 unused at the end.
 - Era II: 7 Keys can be earned against 10 Knots, of which the runs needed at most 6.
 - Era III: 4 Keys can be earned against 3 Knots, of which the runs needed at most 3.
 
-Fray rules: one level every 10 Beats after the Gate (14 with the Patient Hand), Pattern Beats count 1/2; a Doctrine change costs 4 Thread. The runs took 153.8 s.
+Fray rules: one level every 10 Beats after the Gate (14 with the Patient Hand), Pattern Beats count 1/2; a Doctrine change costs 4 Thread. The runs took 117.6 s.

@@ -26,7 +26,7 @@ import { parseLevel, parFor, CHARMS } from "./sim.js";
 import { loadLattice } from "./save.js";
 import {
   LANES, REACHES, CHARM_INFO, ROOT_INFO, DOCTRINES, DOCTRINE_CHANGE, TIDE, CACHE_THREAD, VAULT_THREAD,
-  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS, BEACON_SIGHT, WARDEN_SPOOL, SPRING_DRAW,
+  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS, BEACON_SIGHT, WARDEN_SPOOL, SPRING_DRAW, SPRING_DRAW_STEP,
 } from "./loom-map.js";
 import {
   isWoven, ownedCharms, ownedRoots, seals, thread, threadEarned, nodeCost, trialStars,
@@ -971,7 +971,7 @@ function springHere(id, row, notes) {
   const cost = drawCost(L, st);
   row.append(button(`Draw on the Spring · ${cost}✦`, () => doDraw(id), { disabled: Boolean(why), primary: false }));
   const half = ownedRoots(L, st).has("mender") ? " (half that with the Mender)" : "";
-  notes.push(para(`Drawing on it lowers the Fray by 1 more, for good, and takes no Beat. Each Spring once; each draw costs ${SPRING_DRAW}✦ more than the last${half}.`, "lsheet__edge"));
+  notes.push(para(`Drawing on it lowers the Fray by 1 more, for good, and takes no Beat. Each Spring once; the first costs ${SPRING_DRAW}✦ and each after it ${SPRING_DRAW_STEP}✦ more${half}.`, "lsheet__edge"));
 }
 
 function parsAt(def, level, way, f, picked = []) {

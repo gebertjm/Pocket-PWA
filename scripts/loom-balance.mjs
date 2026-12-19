@@ -550,47 +550,36 @@ export function keyLedger() {
 
 // How far each Pattern node lies from the nearest Anchor, along threads
 // (every set open, floats one step): the line it takes to get there.
-// The Pattern's Anchors in groups that a line of `spool` lengths joins
-// (from one Anchor to the next through nodes that aren't Anchors; every set
-// open, floats one step): with more than one group, a player whose line
-// was cut, or who didn't tie off, can be stranded once the Spool shrinks.
-export function anchorGroups(spool) {
-  const inP = (id) => L.nodes[id].era === 3 || L.nodes[id].kind === "pattern";
-  const anchors = NODES.filter((n) => inP(n.id) && M.isAnchor(n)).map((n) => n.id);
-  const near = (a) => {
-    const dist = new Map([[a, 0]]);
-    const queue = [a];
-    const hit = [];
-    while (queue.length) {
-      const id = queue.shift();
-      if (dist.get(id) >= spool) continue;
-      for (const e of L.exits.grip[id] ?? []) {
-        if (!inP(e.to) || dist.has(e.to)) continue;
-        dist.set(e.to, dist.get(id) + 1);
-        if (M.isAnchor(L.nodes[e.to])) hit.push(e.to);
-        else queue.push(e.to);
-      }
-    }
-    return hit;
-  };
-  const group = new Map();
-  const groups = [];
-  for (const a of anchors) {
-    if (group.has(a)) continue;
-    const g = [a];
-    group.set(a, g);
-    for (let i = 0; i < g.length; i++) for (const b of near(g[i])) if (!group.has(b)) {
-      group.set(b, g);
-      g.push(b);
-    }
-    groups.push(g);
+// The Pattern's Anchors you could be stranded at: from each, on the shortest
+// Spool there is (Fray 4, the Searching Hand, no Bobbin, no relics) and with
+// no laid line to run, is there a walk to the Gate of the Pattern and back,
+// by the real rules? Everything else is woven, beaten and untied; `grip`
+// says whether you own the Grip (you can stop at eddies). There is no Recall
+// in the Pattern, so an Anchor listed here is a soft-lock.
+export function strandedAnchors({ grip = false } = {}) {
+  const L2 = M.parseLoom(LOOM);
+  const drop = ["bobbin", ...(grip ? [] : ["grip"])];
+  for (const n of Object.values(L2.nodes)) if (n.kind === "root" && drop.includes(n.root)) n.root = "none";
+  const st = M.createLoom();
+  for (const n of Object.values(L2.nodes)) {
+    if (n.kind === "hub") continue;
+    if (n.kind === "trial") {
+      st.trials[n.id] = { done: true, relic: false, par: true, pure: true, best: 5, exits: Object.fromEntries((n.exits || []).map((x) => [x, true])) };
+    } else st.woven[n.id] = true;
   }
-  return groups.sort((x, y) => y.length - x.length);
-}
-// The shortest Spool that joins every Anchor.
-export function joiningSpool() {
-  for (let s = 1; s < 40; s++) if (anchorGroups(s).length === 1) return s;
-  return null;
+  st.drifters = Object.fromEntries(L2.drifters.map((d) => [d.id, true]));
+  st.untied = Object.fromEntries(L2.threads.filter((t) => t.kind === "knot").map((t) => [t.pair, true]));
+  const gate = Object.values(L2.nodes).find((n) => n.kind === "pattern").id;
+  const base = M.sanitizeLoom(L2, { ...st, at: gate, beat: 1000, gateBeat: 0, doctrine: "searching" });
+  const at = (id) => ({ ...base, at: id, line: [id], cut: false, laid: {}, memo: {} });
+  const out = [];
+  for (const n of Object.values(L2.nodes)) {
+    if (n.era !== 3 || !M.isAnchor(n)) continue;
+    const home = Boolean(M.walkRoute(L2, at(n.id), gate));
+    const away = Boolean(M.walkRoute(L2, at(gate), n.id));
+    if (!home || !away) out.push({ id: n.id, home, away });
+  }
+  return { fray: M.fray(L2, base), spool: M.spoolLength(L2, base), anchors: Object.values(L2.nodes).filter((n) => n.era === 3 && M.isAnchor(n)).length, stranded: out };
 }
 
 export function pockets() {
@@ -685,9 +674,9 @@ export function flags(runs, eco, ledger, pock) {
     const lo = Math.min(...beats), hi = Math.max(...beats);
     if (hi > lo * 1.25) out.push(`Doctrines differ by more than 25% in total Beats (${lo}–${hi}).`);
   }
-  const groups = anchorGroups(SPOOL_MIN);
-  if (groups.length > 1) {
-    out.push(`At its shortest (${SPOOL_MIN}) the Spool can't join the Pattern's Anchors: they fall into ${groups.length} groups (${groups.map((g) => g.length).join(", ")} Anchors); it takes ${joiningSpool()} to join them all. A player without a laid line across a gap (a cut line, or no tie-off) can be stranded when the Fray shortens the Spool: there is no Recall in the Pattern.`);
+  for (const grip of [false, true]) {
+    const sa = strandedAnchors({ grip });
+    if (sa.stranded.length) out.push(`On the shortest Spool (${sa.spool}) ${sa.stranded.length} of the Pattern's ${sa.anchors} Anchors (${grip ? "with" : "without"} the Grip) have no walk to the Gate of the Pattern and back: ${sa.stranded.map((x) => x.id).join(", ")}. A player there with no laid line (a cut line, or no tie-off) is stranded: there is no Recall in the Pattern.`);
   }
   for (const r of runs) if (r.stuck?.why === "stranded") out.push(`**${r.profile}** was stranded at ${r.stuck.at} on Beat ${r.stuck.beat}: Spool ${r.stuck.spool} at Fray ${r.stuck.fray}, no laid line back to the Gate of the Pattern.`);
   // The Spool never runs shorter than SPOOL_MIN, whatever the Fray or the Doctrine.
@@ -833,7 +822,11 @@ export function report(runs, { eco, ledger, pock, spread, fl, ms }) {
   P("|---|---|---|---|---|");
   for (const p of pock) P(`| ${p.region} | ${p.nodes} | ${p.anchors} | ${p.deepest}${p.unreached ? ` (+${p.unreached} unreached)` : ""} | ${p.at ?? "–"} |`);
   P();
-  P(`Anchor to Anchor: a Spool of ${SPOOL_MIN} joins the Pattern's Anchors into ${anchorGroups(SPOOL_MIN).length} group(s) of ${anchorGroups(SPOOL_MIN).map((g) => g.length).join(", ")}; it takes ${joiningSpool()} to join them all (every set open, floats one step).`);
+  {
+    const sa = [false, true].map((grip) => strandedAnchors({ grip }));
+    const n = sa.map((x) => x.stranded.length);
+    P(`Anchor to Anchor: on the shortest Spool (${SPOOL_MIN}), with no laid lines, ${n[0] || n[1] ? `${n[0]} (without the Grip) and ${n[1]} (with it) of the Pattern's ${sa[0].anchors} Anchors have no walk to the Gate of the Pattern and back.` : `every one of the Pattern's ${sa[0].anchors} Anchors has a walk to the Gate of the Pattern and back, with or without the Grip, so no one can be stranded.`}`);
+  }
   P();
   P("What the runs used: longest line, shortest Spool, and the line's largest share of the Spool (over 100% when the Fray rose and shortened the Spool under a line already paid out), and how many nodes were ever reachable but out of the line's reach.");
   P();

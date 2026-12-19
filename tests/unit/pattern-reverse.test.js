@@ -57,7 +57,8 @@ test("the Reverse: the Underweave (65 nodes) and the Knotwork (29, with the way 
   assert.equal(count("knotwork"), 29);
   const kinds = {};
   for (const n of REVERSE) kinds[n.kind] = (kinds[n.kind] || 0) + 1;
-  assert.deepEqual(kinds, { passage: 68, anchor: 7, beacon: 2, cache: 4, lore: 3, spring: 1, trial: 3, stitch: 6 });
+  // 1.2.1 made r7_17, r9_12 and r15_11 Anchors, so no one is stranded.
+  assert.deepEqual(kinds, { passage: 65, anchor: 10, beacon: 2, cache: 4, lore: 3, spring: 1, trial: 3, stitch: 6 });
   // Four Underweave motif nodes; none in the Knotwork.
   assert.equal(UNDERWEAVE_MOTIF.length, 4);
   assert.ok(MOTIFS.underweave.text);

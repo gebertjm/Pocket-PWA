@@ -558,19 +558,46 @@ the owner approved all five fixes.
   Thread unspent. Cutting income would hurt the players who already run dry
   in eras I and II, so instead a woven Spring can be drawn on again, once,
   standing on it, for no Beat, to lower the Fray by 1 more: SPRING_DRAW (4)
-  Thread, 4 more for each draw before. Stars buy easier late trials. Stored
+  Thread, 4 more for each draw before (6 more since 1.2.1). Stars buy easier late trials. Stored
   as `drawn`.
 - **The Mender no longer doubles Springs.** With it, a Patient player
   entered 23 of 24 Weft trials at Fray 0. Springs lower the Fray by 1 each;
   the Mender keeps free mending and halves drawing on a Spring.
 - **The Whole Cloth gives no Key.** It ends the era after the last Knot.
 - **Saves.** `frayBank` and `drawn` are new: `BACKUP_VERSION` 11.
-- **Found, not fixed: stranding in the Pattern.** At its shortest (6) the
-  Spool joins the Pattern's Anchors into 8 groups; it takes 9 to join them
-  all. A player with no laid line across a gap (the Unpicker cut the line,
-  or they didn't tie off) can be stranded once the Fray shortens the Spool,
-  with no Recall in the Pattern. This was true before 1.2.0; the balancing
-  tool now flags it, and the fix is the owner's choice.
+- **Stranding in the Pattern** was found here and fixed in 1.2.1 (below).
+
+## Game: Lattice, no stranding in the Pattern (1.2.1)
+
+- **The bug.** There is no Recall in the Pattern, and the Fray can shorten
+  the Spool to SPOOL_MIN (6) while you stand far out. From 12 of the
+  Pattern's 23 Anchors no line of 6 reached the Gate of the Pattern, so a
+  player there with no laid line back (the Unpicker cut it, or they never
+  tied off) was stuck for good. The balancing tool stranded its Searching
+  player at p10_17 on Beat 301. (1.2.0's note said it took a Spool of 9 to
+  join every Anchor; that count was off by one and ignored one-way floats.
+  The real rules need 8.)
+- **Why the map, not the Spool.** A minimum Spool of 8 would also fix it,
+  but the Searching Hand's base Spool is 8, so its cost would vanish from
+  Fray 3 up, and Fray 4 would shorten the Spool no more than Fray 3. Four
+  passages became Anchors instead: p10_9 (the Heart), r7_17 (the
+  Underweave, above the stitch to p7_18), r9_12 (the Knotwork) and r15_11
+  (the Underweave). None is on the Unpicker's patrol (p8_20 to p12_20), so
+  it cuts as much line as before. Node ids, saves and every trial are
+  unchanged; the Spool keeps all its pressure on the walks between Anchors.
+- **The test.** `tests/unit/pattern-strand.test.js` walks, by the real rules
+  (`walkRoute`), from every Pattern Anchor to the Gate of the Pattern and
+  back on the shortest Spool there is (Fray 4, the Searching Hand, no
+  Bobbin, no relics, no laid lines), with and without the Grip. It failed
+  on the old map (12 Anchors) and passes now. The balancing tool uses the
+  same check (`strandedAnchors`) for its flag. It assumes treadle sets as
+  the save starts them; a map change that hides a needed set behind its
+  own treadle is not caught.
+- **Drawing on Springs costs more after the first.** The first draw is
+  still SPRING_DRAW (4) Thread, but each after it is SPRING_DRAW_STEP (6)
+  more, not 4 (half with the Mender). Thorough players ended with 42–72
+  Thread unspent; now 14–60. Hasty players, who can afford only a draw or
+  two, pay about what they did.
 
 ## Why no build step
 
