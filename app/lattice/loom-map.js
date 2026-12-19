@@ -14,7 +14,8 @@
 //   gate      the way to era II; needs Warden seals
 //
 // Era II, the Weft, adds:
-//   spring    weaving it lowers the Fray by 1
+//   spring    weaving it lowers the Fray by 1; drawing on it again (Thread)
+//             lowers it by 1 more, once
 //   doctrine  where you change your Doctrine (4 Thread)
 //   vault     free to weave, and gives more Thread than a cache
 //   ordeal    (a trial with `ordeal`) no par; clearing it gives a Key and
@@ -60,6 +61,7 @@ export const DOCTRINE_CHANGE = 4; // Thread to change your Doctrine later
 export const DRIFTER_THREAD = 3; // Thread for beating a Drifter
 export const FRAY_HOLDS = 2; // crossings a frayed thread holds for
 export const MEND_THREAD = 2; // Thread to mend a frayed thread
+export const SPRING_DRAW = 4; // Thread to draw on a woven Spring again: 4 more for each draw before
 // Era III, the Pattern.
 export const SPOOL = 12; // lengths of line you carry into the Pattern
 export const BOBBIN_SPOOL = 6; // more with the Bobbin root
@@ -94,7 +96,7 @@ export const ROOT_INFO = {
   locksmith: { name: "Locksmith", text: "+1 Key." },
   stride: { name: "Stride", text: "In the Weft, a step with the tide costs no Beat." },
   tinker: { name: "Tinker", text: "Snags cost no Thread." },
-  mender: { name: "Mender", text: "Mending is free, and Springs lower the Fray by 2." },
+  mender: { name: "Mender", text: "Mending is free, and drawing on a Spring again costs half." },
   lamplighter: { name: "Lamplighter", text: "In the Pattern you see 2 threads round you, not 1." },
   bobbin: { name: "Bobbin", text: `Your Spool holds ${BOBBIN_SPOOL} more lengths.` },
   heddlehook: { name: "Heddle-hook", text: "Work a treadle from a node next to it, for 1 Beat." },
@@ -117,7 +119,7 @@ export const MOTIFS = {
 
 // A rule for the whole of eras II and III, chosen when you weave the Gate.
 export const DOCTRINES = {
-  swift: { name: "The Swift Hand", gain: "Walking in the Weft costs a Beat only on every second step.", cost: "Holding costs 1 more Thread." },
+  swift: { name: "The Swift Hand", gain: "Walking in the Weft (not the Pattern) costs a Beat only on every second step.", cost: "Holding costs 1 more Thread." },
   patient: { name: "The Patient Hand", gain: `The Fray rises every ${FRAY_PATIENT} Beats instead of ${FRAY_EVERY}.`, cost: "Snags cost 2 Thread." },
   thrifty: { name: "The Thrifty Hand", gain: "Caches and vaults in the Weft give 1 more Thread.", cost: "One charm slot in Weft trials, not two." },
   // Opens with the Gate of the Pattern, and can be taken there too.

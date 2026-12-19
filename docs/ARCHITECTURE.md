@@ -231,7 +231,7 @@ two in the Hollow and The Long Count) and 3 skirmishes (the Gleaner is new).
 - **Doctrine costs are the design doc's own** now that their mechanics
   exist: Swift, holding costs 1 more; Patient, Snags cost 2; Thrifty, one
   charm slot in Weft trials. Springs lower the Fray for every Doctrine (by 2
-  with Mender).
+  with Mender until 1.2.0; see the balance pass).
 - **The south X trials** have no road from Gatefield: they're entered from
   their reach's road cache, and their "on" exit leads down to the Hollow.
 - **A cleared trial is a woven node** (0.9.1): its sheet offers "Walk here"
@@ -535,6 +535,42 @@ solvers check one trial at a time. Decisions:
   A static check that every Pattern node lies within the shortest Spool
   (`SPOOL_MIN`) of an Anchor is also a unit test, so a map change can't
   shut a node away at Fray 4.
+
+## Game: Lattice, the Loom's balance pass (1.2.0)
+
+The balancing tool's first run (`docs/LOOM_BALANCE.md`) flagged five things;
+the owner approved all five fixes.
+
+- **The Fray is banked at a change of Doctrine.** The Fray was worked out
+  afresh from every Beat since the Gate at the current Doctrine's pace, so
+  leaving the Patient Hand at the Gate of the Pattern took it from 0 to 3
+  at once. Now `chooseDoctrine` stores `frayBank` ({ beat, deep, units }):
+  progress so far in FRAY_UNIT (70) parts of a level, so 14 and 10 Beats a
+  level both count in whole numbers. The Fray counts on from there at the
+  new pace. A save without a bank counts from the Gate, as before, so no
+  existing Fray changes until the next change of Doctrine.
+- **The Swift Hand is for the Weft.** Pattern threads count as Weft threads
+  for Beats (`t.weft`), so Swift halved Pattern walking too, where its cost
+  (holding costs more) is nothing: the Crossing's par was 17 with it, 30
+  without. A thread into the Pattern now has `t.pattern`, and `stepCost`
+  skips Swift on it. A Crossing record made before keeps its own par.
+- **A Thread sink: drawing on Springs.** Every profile ended with 21–145
+  Thread unspent. Cutting income would hurt the players who already run dry
+  in eras I and II, so instead a woven Spring can be drawn on again, once,
+  standing on it, for no Beat, to lower the Fray by 1 more: SPRING_DRAW (4)
+  Thread, 4 more for each draw before. Stars buy easier late trials. Stored
+  as `drawn`.
+- **The Mender no longer doubles Springs.** With it, a Patient player
+  entered 23 of 24 Weft trials at Fray 0. Springs lower the Fray by 1 each;
+  the Mender keeps free mending and halves drawing on a Spring.
+- **The Whole Cloth gives no Key.** It ends the era after the last Knot.
+- **Saves.** `frayBank` and `drawn` are new: `BACKUP_VERSION` 11.
+- **Found, not fixed: stranding in the Pattern.** At its shortest (6) the
+  Spool joins the Pattern's Anchors into 8 groups; it takes 9 to join them
+  all. A player with no laid line across a gap (the Unpicker cut the line,
+  or they didn't tie off) can be stranded once the Fray shortens the Spool,
+  with no Recall in the Pattern. This was true before 1.2.0; the balancing
+  tool now flags it, and the fix is the owner's choice.
 
 ## Why no build step
 

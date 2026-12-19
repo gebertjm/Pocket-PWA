@@ -132,8 +132,9 @@ test("The Whole Cloth: clearing it lights the whole Pattern and makes the Heart 
   assert.equal(back.at, "p10_11");
   assert.deepEqual(back.line, ["p10_11"], "your line starts again where you land");
   assert.equal(back.beat, gate.beat, "travel is free");
-  // The Ordeal eases the Fray and gives a Key, like the others.
-  assert.equal(keys(L, won), keys(L, st) + 1);
+  // The Ordeal eases the Fray like the others, but gives no Key (1.2.0): it
+  // comes after the last Knot.
+  assert.equal(keys(L, won), keys(L, st));
   const r = patternRecords(L, won);
   assert.deepEqual([r.crossing, r.seen, r.nodes, r.of], [40, seen, 253, 16]);
 });

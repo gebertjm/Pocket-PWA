@@ -26,7 +26,7 @@ import { parseLevel, parFor, CHARMS } from "./sim.js";
 import { loadLattice } from "./save.js";
 import {
   LANES, REACHES, CHARM_INFO, ROOT_INFO, DOCTRINES, DOCTRINE_CHANGE, TIDE, CACHE_THREAD, VAULT_THREAD,
-  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS, BEACON_SIGHT, WARDEN_SPOOL,
+  DRIFTER_THREAD, STAIR_BEATS, MOTIFS, FRAY_HOLDS, BEACON_SIGHT, WARDEN_SPOOL, SPRING_DRAW,
 } from "./loom-map.js";
 import {
   isWoven, ownedCharms, ownedRoots, seals, thread, threadEarned, nodeCost, trialStars,
@@ -39,7 +39,7 @@ import {
   tieBlocker, tieOff, cutLaid, stepBlocker, step, recallBlocker, approachFrom,
   raisedSet, believedOpen, isStale, isHeld, hook, hookBlocker, exitsOf, exitTo, passedOn, perks,
   revealed, inView, heartSeals, heartDone, patternRecords, ordealHp,
-  crossingBlocker, beginCrossing, abandonCrossing, crossingNow,
+  crossingBlocker, beginCrossing, abandonCrossing, crossingNow, draw, drawBlocker, drawCost,
 } from "./loom.js";
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
@@ -688,6 +688,14 @@ function doMend(a, b) {
   feedback(["place"]);
 }
 
+function doDraw(id) {
+  const keep = ui.selected;
+  commit(draw(L, st, id, ctx()), { moved: true, text: "The Fray eases" });
+  ui.selected = keep;
+  render();
+  feedback(["place"]);
+}
+
 function doHold() {
   commit(hold(L, st, ctx()), { moved: true, text: "A Beat passes" });
   feedback(["place"]);
@@ -829,9 +837,9 @@ function describe(n) {
       return `Turns one notch every Beat; only its arms connect. Now: ${now}. Next Beat: ${then}.`;
     }
     case "spring":
-      return ownedRoots(L, st).has("mender")
-        ? "Weaving a Spring lowers the Fray by 2 (the Mender root), for good."
-        : "Weaving a Spring lowers the Fray by 1, for good. The earlier, the more trials it eases.";
+      if (st.drawn?.[n.id]) return "A Spring, woven and drawn on again: it lowers the Fray by 2, for good.";
+      if (isWoven(L, st, n.id)) return "A Spring, woven: it lowers the Fray by 1. Stand on it to draw on it again, for Thread, and lower the Fray by 1 more.";
+      return "Weaving a Spring lowers the Fray by 1, for good. The earlier, the more trials it eases. Once woven, you can draw on it again for Thread.";
     case "pattern": {
       const have = seals(L, st, 2).length;
       if (!isWoven(L, st, n.id)) return `The way to era III, the Pattern. It needs ${n.seals} reach seals; you have ${have}.`;
@@ -941,7 +949,7 @@ function knotButtons(id, parts, row) {
     parts.push(para(`A Heart Knot answers only to a Warden's seal: each Pattern Warden you beat unties one. Seals to spend: ${sealsLeft}.`, "lsheet__edge"));
   }
   if (tied.some((t) => !t.heart)) {
-    parts.push(para(`Keys: ${have}. Each Warden's first relic in the Weft, each Ordeal and the Locksmith root give one.`, "lsheet__edge"));
+    parts.push(para(`Keys: ${have}. Each Warden's first relic, each Ordeal of the Weft and the Locksmith root give one.`, "lsheet__edge"));
   }
 }
 
@@ -953,6 +961,17 @@ function doctrineButtons(row, parts, cost) {
     row.append(button(`${d.name}${cost ? ` · ${cost}✦` : ""}`, () => doDoctrine(key), { disabled: Boolean(why), primary: !st.doctrine }));
     parts.push(para(`${d.name}: ${d.gain} ${d.cost}`, "lsheet__edge"));
   }
+  if (cost) parts.push(para("A new Doctrine counts from now: the Beats you've already spent keep the Fray they earned.", "lsheet__edge"));
+}
+
+// Drawing on the Spring you stand on: a button and what it does.
+function springHere(id, row, notes) {
+  const why = drawBlocker(L, st, id, ctx());
+  if (why === "drawn" || why === "crossing") return;
+  const cost = drawCost(L, st);
+  row.append(button(`Draw on the Spring · ${cost}✦`, () => doDraw(id), { disabled: Boolean(why), primary: false }));
+  const half = ownedRoots(L, st).has("mender") ? " (half that with the Mender)" : "";
+  notes.push(para(`Drawing on it lowers the Fray by 1 more, for good, and takes no Beat. Each Spring once; each draw costs ${SPRING_DRAW}✦ more than the last${half}.`, "lsheet__edge"));
 }
 
 function parsAt(def, level, way, f, picked = []) {
@@ -1012,7 +1031,7 @@ function trialSheet(n, parts, row, after, c) {
     const key = n.era === 3 ? ` Its first relic gives a Key and ${WARDEN_SPOOL} more lengths on your Spool.` : weft ? " Its first relic gives a Key." : "";
     after.push(para(`Beat it for the ${whose}.${key}${rec?.done ? " ✓" : ""}`, "lsheet__edge"));
   }
-  if (n.ordeal) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
+  if (n.ordeal && !n.heart) after.push(para("Clearing an Ordeal gives a Key and lowers the Fray by 1.", "lsheet__edge"));
   if (n.heart) {
     after.push(para(rec?.done
       ? "The era is won: the whole Pattern is lit, and the Heart is a waystone to the Gate of the Pattern."
@@ -1213,6 +1232,7 @@ function renderSheet() {
         if (words) after.push(para(words, "lsheet__edge"));
       }
       if (st.run && (deepNow() || n.kind === "pattern")) crossingHere(row, after);
+      if (n.kind === "spring") springHere(id, row, after);
       const hb = holdBlocker(L, st, c);
       if (deepNow()) patternHere(parts, row, after, c);
       else if (hb !== "place") {

@@ -56,6 +56,19 @@ export const PROFILES = [
   { key: "hasty-patient", outcome: "hasty", doctrine: "patient", stars: 28 },
   { key: "hasty-thrifty", outcome: "hasty", doctrine: "thrifty", stars: 28 },
 ];
+// The bot draws on a Spring again only with this much Thread left after,
+// and only one this many Beats away at most.
+const DRAW_RESERVE = 12;
+const DRAW_REACH = 3;
+// The Fray right after changing to Doctrine `d` where you stand.
+function frayIfChanged(st, d) {
+  if (st.doctrine === d) return M.fray(L, st);
+  try {
+    return M.fray(L, M.chooseDoctrine(L, { ...st, at: NODES.find((n) => n.kind === "pattern").id, spent: -1e6 }, d, {}));
+  } catch {
+    return null;
+  }
+}
 const DOCTRINE_KEYS = ["swift", "patient", "thrifty", "searching"];
 const QUICK = ["thorough-patient", "hasty-patient"];
 
@@ -81,7 +94,8 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
     doctrine: profile.doctrine + (profile.searching ? " → searching" : ""),
     actions: 0,
     waits: { 1: { free: 0, replay: 0, paid: 0 }, 2: { free: 0, replay: 0, paid: 0 }, 3: { free: 0, replay: 0, paid: 0 } },
-    spend: { nodes: 0, holds: 0, doctrine: 0, mends: 0 },
+    spend: { nodes: 0, holds: 0, doctrine: 0, mends: 0, draws: 0 },
+    draws: [],
     minThread: { 1: Infinity, 2: Infinity, 3: Infinity },
     stalls: new Map(), // node → largest Thread shortfall seen while it was the only way on
     upgrades: [],
@@ -116,9 +130,10 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
     ]) {
       if (!R.marks[k] && test()) {
         R.marks[k] = { beat: st.beat, deep: st.deep || 0, fray: M.fray(L, st), thread: threadNow(), keys: M.keys(L, st) };
-        // The Fray there under each Doctrine: it is worked out afresh from
-        // every Beat since the Gate, so changing the Doctrine changes it.
-        R.marks[k].frayIf = Object.fromEntries(DOCTRINE_KEYS.map((d) => [d, M.fray(L, { ...st, doctrine: d })]));
+        // The Fray there if you changed Doctrine on the spot (changing may
+        // not be allowed there: the rules' own change is used, with the
+        // place and the Thread set aside).
+        R.marks[k].frayIf = Object.fromEntries(DOCTRINE_KEYS.map((d) => [d, frayIfChanged(st, d)]));
       }
     }
   };
@@ -198,6 +213,15 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
       }
     }
     for (const d of L.drifters) if (!M.skirmishBlocker(L, st, d.id)) can.push({ type: "skirmish", id: d.id, beats: 1, rank: 0, defer: false });
+    // A Spring close by to draw on again, while the Fray is up and the
+    // Thread is there to spare.
+    if (!st.run && M.fray(L, st) >= 1 && threadNow() - M.drawCost(L, st) >= DRAW_RESERVE) {
+      for (const n of NODES) {
+        if (n.kind !== "spring" || !M.isWoven(L, st, n.id) || st.drawn?.[n.id] || skipDraw.has(n.id)) continue;
+        const r = n.id === st.at ? { beats: 0 } : M.walkRoute(L, st, n.id);
+        if (r && r.beats <= DRAW_REACH) can.push({ type: "draw", id: n.id, beats: r.beats, rank: 0, defer: false });
+      }
+    }
     return { can, blocked };
   };
 
@@ -281,6 +305,7 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
       .map((pair) => pair.split("-").find((id) => id !== st.at && M.isWoven(L, st, id) && M.walkRoute(L, st, id)))
       .find(Boolean);
     if (stale) {
+      say("walks to look again at", stale);
       st = clean(M.walk(L, st, stale, ctx));
       return true;
     }
@@ -288,15 +313,30 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
     for (const n of NODES) {
       if (n.kind !== "treadle" || !M.isWoven(L, st, n.id) || M.raisedSet(L, st, n.region) === n.treadle || !M.walkRoute(L, st, n.id)) continue;
       const s2 = clean(M.walk(L, st, n.id, ctx));
-      const k = NODES.filter((m) => m.era === 3 && m.kind !== "trial" && !M.isWoven(L, s2, m.id) && M.onFrontier(L, s2, m.id) && !M.weaveBlocker(L, s2, m.id, ctx)).length;
+      // Judged on the true map: the threads the treadle changed out of
+      // sight still look shut until seen (the bot then walks to look).
+      const seen = { ...s2, memo: {} };
+      const k = NODES.filter((m) => m.era === 3 && m.kind !== "trial" && !M.isWoven(L, s2, m.id) && M.onFrontier(L, s2, m.id) && !M.weaveBlocker(L, seen, m.id, ctx)).length;
       if (k && (!best || k > best.k)) best = { s: s2, k };
     }
     if (best) {
+      say("works the treadle at", best.s.at, `(${best.k} to weave)`);
       st = best.s;
+      return true;
+    }
+    // Out at the end of a line with nothing in reach: reel back to its
+    // Anchor (free) and look again from there.
+    if (!M.reelBlocker(L, st) && !reeled) {
+      st = M.reelIn(L, st);
+      say("reels in to", st.at);
+      reeled = true;
       return true;
     }
     return false;
   };
+  let reeled = false;
+  const skipDraw = new Set();
+  let unsticks = 0;
 
   let idle = 0;
   for (let i = 0; i < limit; i++) {
@@ -320,6 +360,9 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
     const waitable = blocked.some((b) => TIMED.has(b.why) && !isGateLike(L.nodes[b.id]));
     if (c && !(c.defer && waitable && idle < 3 * L.period)) {
       idle = 0;
+      reeled = false;
+      unsticks = 0;
+      if (c.type !== "draw") skipDraw.clear();
       R.actions++;
       if (c.type === "weave") {
         const before = st.spent;
@@ -339,6 +382,21 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
           st = M.untie(L, st, c.a, c.b);
           R.untied.push(M.pairKey(c.a, c.b));
           say("unties", c.a, c.b);
+        }
+      } else if (c.type === "draw") {
+        if (c.id !== st.at) st = clean(M.walk(L, st, c.id, ctx));
+        if (!M.drawBlocker(L, st, c.id, ctx)) {
+          const before = st.spent;
+          const was = M.fray(L, st);
+          st = M.draw(L, st, c.id, ctx);
+          spentBy("draws", before);
+          R.draws.push({ id: c.id, beat: st.beat, cost: st.spent - before, fray: was });
+          say("draws on", c.id);
+        } else {
+          // The walk fell short (a thread changed out of sight): don't try
+          // that Spring again until something else has been done.
+          say("can't draw on", c.id, M.drawBlocker(L, st, c.id, ctx), "at", st.at);
+          skipDraw.add(c.id);
         }
       } else if (c.type === "skirmish") {
         st = M.recordSkirmish(L, st, c.id);
@@ -361,7 +419,12 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
     }
     const starved = blocked.some((b) => b.why === "thread") || (M.holdBlocker(L, st, ctx) === "thread");
     if (starved && upgrade()) continue;
-    if (patternUnstick()) continue;
+    // A few unsticking moves in a row at most: two treadles can each look
+    // like the way on, and the bot would walk between them for ever.
+    if (unsticks < 6 && patternUnstick()) {
+      unsticks++;
+      continue;
+    }
     // Out of the line's reach with the Searching Hand: walk back to the Gate
     // of the Pattern and take the profile's own Doctrine again.
     if (st.doctrine === "searching" && blocked.some((b) => b.why === "spool")) {
@@ -378,12 +441,17 @@ export function play(profile, { verbose = false, limit = 6000, state = false } =
         }
       }
     }
-    if (idle > 6 * L.period + 40) {
+    // In the Pattern only tides and Drifters move with time (every
+    // patternPeriod Beats); elsewhere shuttles too, over L.period.
+    if (idle > (M.inPattern(L, st.at) ? 3 * L.patternPeriod : 6 * L.period + 40)) {
       if (upgrade()) {
         idle = 0;
         continue;
       }
-      R.stuck = { beat: st.beat, at: st.at, blocked: blocked.slice(0, 12) };
+      // Stranded: in the Pattern with no way back to its Gate.
+      const gate = NODES.find((n) => n.kind === "pattern").id;
+      const stranded = M.inPattern(L, st.at) && st.at !== gate && !M.walkRoute(L, st, gate);
+      R.stuck = { beat: st.beat, at: st.at, blocked: blocked.slice(0, 12), why: stranded ? "stranded" : "nothing open", spool: M.spoolLength(L, st), fray: M.fray(L, st) };
       break;
     }
     idle++;
@@ -470,7 +538,8 @@ export function keyLedger() {
   const rows = [];
   for (const e of [2, 3]) {
     const wardens = NODES.filter((n) => n.era === e && n.kind === "trial" && n.seal).length;
-    const ordeals = NODES.filter((n) => n.era === e && n.kind === "trial" && n.ordeal).map((n) => n.id);
+    // The Whole Cloth gives no Key (it ends the era).
+    const ordeals = NODES.filter((n) => n.era === e && n.kind === "trial" && n.ordeal && !n.heart).map((n) => n.id);
     const locksmith = NODES.filter((n) => n.era === e && n.kind === "root" && n.root === "locksmith").length;
     const knots = L.threads.filter((t) => t.kind === "knot" && !t.heart && (L.nodes[t.a].era === e || L.nodes[t.b].era === e));
     const heart = L.threads.filter((t) => t.kind === "knot" && t.heart && L.nodes[t.a].era === e);
@@ -481,6 +550,49 @@ export function keyLedger() {
 
 // How far each Pattern node lies from the nearest Anchor, along threads
 // (every set open, floats one step): the line it takes to get there.
+// The Pattern's Anchors in groups that a line of `spool` lengths joins
+// (from one Anchor to the next through nodes that aren't Anchors; every set
+// open, floats one step): with more than one group, a player whose line
+// was cut, or who didn't tie off, can be stranded once the Spool shrinks.
+export function anchorGroups(spool) {
+  const inP = (id) => L.nodes[id].era === 3 || L.nodes[id].kind === "pattern";
+  const anchors = NODES.filter((n) => inP(n.id) && M.isAnchor(n)).map((n) => n.id);
+  const near = (a) => {
+    const dist = new Map([[a, 0]]);
+    const queue = [a];
+    const hit = [];
+    while (queue.length) {
+      const id = queue.shift();
+      if (dist.get(id) >= spool) continue;
+      for (const e of L.exits.grip[id] ?? []) {
+        if (!inP(e.to) || dist.has(e.to)) continue;
+        dist.set(e.to, dist.get(id) + 1);
+        if (M.isAnchor(L.nodes[e.to])) hit.push(e.to);
+        else queue.push(e.to);
+      }
+    }
+    return hit;
+  };
+  const group = new Map();
+  const groups = [];
+  for (const a of anchors) {
+    if (group.has(a)) continue;
+    const g = [a];
+    group.set(a, g);
+    for (let i = 0; i < g.length; i++) for (const b of near(g[i])) if (!group.has(b)) {
+      group.set(b, g);
+      g.push(b);
+    }
+    groups.push(g);
+  }
+  return groups.sort((x, y) => y.length - x.length);
+}
+// The shortest Spool that joins every Anchor.
+export function joiningSpool() {
+  for (let s = 1; s < 40; s++) if (anchorGroups(s).length === 1) return s;
+  return null;
+}
+
 export function pockets() {
   const P = NODES.filter((n) => n.era === 3 || n.kind === "pattern");
   const dist = new Map();
@@ -533,7 +645,7 @@ export function flags(runs, eco, ledger, pock) {
   const out = [];
   const byKey = Object.fromEntries(runs.map((r) => [r.profile, r]));
   for (const r of runs) {
-    if (!r.done) out.push(`**${r.profile}** never finished: stuck at ${r.stuck?.at} on Beat ${r.stuck?.beat} (${(r.stuck?.blocked || []).map((b) => `${b.id}:${b.why}`).join(", ") || "nothing open"}).`);
+    if (!r.done && r.stuck?.why !== "stranded") out.push(`**${r.profile}** never finished: stuck at ${r.stuck?.at} on Beat ${r.stuck?.beat} (${(r.stuck?.blocked || []).map((b) => `${b.id}:${b.why}`).join(", ") || "nothing open"}).`);
     if (r.upgrades.length) out.push(`**${r.profile}** ran out of Thread and had to replay ${r.upgrades.length} trial(s) for ${r.upgrades.reduce((s, u) => s + u.gain, 0)} missing star(s) (eras ${[...new Set(r.upgrades.map((u) => u.era))].join(", ")}).`);
     if (r.marks.pattern && r.marks.pattern.fray >= M.FRAY_MAX) out.push(`**${r.profile}** reaches the Pattern already at Fray ${M.FRAY_MAX}: every Pattern trial is at its hardest.`);
     if (r.tightest && r.tightest < 0.6) out.push(`**${r.profile}**'s line never ran past ${Math.round(r.tightest * 100)}% of the Spool: the Spool barely binds.`);
@@ -548,7 +660,7 @@ export function flags(runs, eco, ledger, pock) {
   const glut = runs.filter((r) => r.done && r.threadEnd >= 20);
   if (glut.length) out.push(`Thread piles up: ${glut.map((r) => `${r.profile} ends with ${r.threadEnd}`).join(", ")} unspent, with nothing left to buy.`);
   const spare = runs.filter((r) => r.done && r.keysLeft >= 2);
-  if (spare.length) out.push(`Keys to spare: ${spare.map((r) => `${r.profile} ${r.keysLeft}`).join(", ")} unused at the end (one of them is The Whole Cloth's, earned after the last Knot).`);
+  if (spare.length) out.push(`Keys to spare: ${spare.map((r) => `${r.profile} ${r.keysLeft}`).join(", ")} unused at the end.`);
   for (const r of runs) {
     const fi = r.marks.pattern?.frayIf;
     if (!fi) continue;
@@ -573,6 +685,11 @@ export function flags(runs, eco, ledger, pock) {
     const lo = Math.min(...beats), hi = Math.max(...beats);
     if (hi > lo * 1.25) out.push(`Doctrines differ by more than 25% in total Beats (${lo}–${hi}).`);
   }
+  const groups = anchorGroups(SPOOL_MIN);
+  if (groups.length > 1) {
+    out.push(`At its shortest (${SPOOL_MIN}) the Spool can't join the Pattern's Anchors: they fall into ${groups.length} groups (${groups.map((g) => g.length).join(", ")} Anchors); it takes ${joiningSpool()} to join them all. A player without a laid line across a gap (a cut line, or no tie-off) can be stranded when the Fray shortens the Spool: there is no Recall in the Pattern.`);
+  }
+  for (const r of runs) if (r.stuck?.why === "stranded") out.push(`**${r.profile}** was stranded at ${r.stuck.at} on Beat ${r.stuck.beat}: Spool ${r.stuck.spool} at Fray ${r.stuck.fray}, no laid line back to the Gate of the Pattern.`);
   // The Spool never runs shorter than SPOOL_MIN, whatever the Fray or the Doctrine.
   const shallow = pock.filter((p) => p.deepest > 0 && p.deepest <= SPOOL_MIN / 2);
   if (shallow.length) out.push(`The Spool never binds in ${shallow.map((p) => p.region).join(", ")}: no node is more than ${Math.max(...shallow.map((p) => p.deepest))} threads from an Anchor, and the Spool is never shorter than ${SPOOL_MIN}.`);
@@ -600,7 +717,7 @@ export function report(runs, { eco, ledger, pock, spread, fl, ms }) {
   P();
   P("Generated by `node scripts/loom-balance.mjs --write`. Do not edit by hand: rerun it after changing the Loom's map or rules, and read the flags at the end.");
   P();
-  P("A bot plays the whole Loom from a fresh save, as each profile below, through all three eras and the Heart, then works out the Crossing's par. It knows the map (it never explores the Dark), takes the nearest thing it can do, clears every trial by every exit, leaves each era's gate and the Heart for last, unties a Knot only when a node needs it, fights a Drifter when it stands next to one, brings no charms and takes no Snags. Its Beats are a lower bound for a careful player.");
+  P("A bot plays the whole Loom from a fresh save, as each profile below, through all three eras and the Heart, then works out the Crossing's par. It knows the map (it never explores the Dark), takes the nearest thing it can do, clears every trial by every exit, leaves each era's gate and the Heart for last, unties a Knot only when a node needs it, fights a Drifter when it stands next to one, draws on a Spring within 3 Beats while the Fray is up and it has 12 Thread to spare after, brings no charms and takes no Snags. Its Beats are a lower bound for a careful player.");
   P();
   P("Profiles: **thorough** wins every relic and par; **steady** every relic, no pars; **hasty** only the win, but goes back for each Warden's relic (the Keys). Tutorial stars give 1 Thread per 12: 156 (all), 104, or 28 (just opened).");
   P();
@@ -620,9 +737,9 @@ export function report(runs, { eco, ledger, pock, spread, fl, ms }) {
   P();
   P("### Thread spent");
   P();
-  P("| Profile | Earned | Nodes (and Snag tolls) | Holds | Doctrine changes | Mends | Left |");
-  P("|---|---|---|---|---|---|---|");
-  for (const r of runs) P(`| ${r.profile} | ${r.earned} | ${r.spend.nodes} | ${r.spend.holds} | ${r.spend.doctrine} | ${r.spend.mends} | ${r.threadEnd} |`);
+  P("| Profile | Earned | Nodes (and Snag tolls) | Holds | Doctrine changes | Mends | Spring draws | Left |");
+  P("|---|---|---|---|---|---|---|---|");
+  for (const r of runs) P(`| ${r.profile} | ${r.earned} | ${r.spend.nodes} | ${r.spend.holds} | ${r.spend.doctrine} | ${r.spend.mends} | ${r.spend.draws ?? 0} (${(r.draws ?? []).length}) | ${r.threadEnd} |`);
   P();
   P("### Waiting");
   P();
@@ -634,7 +751,7 @@ export function report(runs, { eco, ledger, pock, spread, fl, ms }) {
   P();
   P("### Changing Doctrine");
   P();
-  P("The Fray at the moment the Gate of the Pattern opened, as it was and as it would be under each Doctrine (the Fray is worked out afresh from every Beat since the Gate, at the Doctrine you hold now), and the Crossing's par under each Doctrine.");
+  P("The Fray at the moment the Gate of the Pattern opened, as it was and as it would be right after changing to each Doctrine there, and the Crossing's par under each Doctrine.");
   P();
   P(`| Profile | Fray at the Gate of the Pattern | ${DOCTRINE_KEYS.map((d) => `if ${d}`).join(" | ")} | Crossing par | ${DOCTRINE_KEYS.map((d) => `if ${d}`).join(" | ")} |`);
   P(`|---|---|${DOCTRINE_KEYS.map(() => "---").join("|")}|---|${DOCTRINE_KEYS.map(() => "---").join("|")}|`);
@@ -672,12 +789,12 @@ export function report(runs, { eco, ledger, pock, spread, fl, ms }) {
     P("|---|---|---|---|---|---|---|");
     for (const e of ref.entries) P(`| ${e.name} (${e.id}) | ${e.era === 2 ? "II" : "III"} | ${e.beat} | ${e.approach ?? "–"} | ${e.fray} | ${fmt(e.par)} | ${fmt(e.par0)} |`);
     P();
-    const byFray = [0, 1, 2, 3, 4].map((f) => runs.filter((r) => r.done).map((r) => r.entries.filter((e) => e.fray === f).length));
-    P("Trials first entered at each Fray level, per profile:");
+    P("Trials first entered at each Fray level (0 · 1 · 2 · 3 · 4), per profile, in the Weft and in the Pattern:");
     P();
-    P(`| Profile | ${[0, 1, 2, 3, 4].map((f) => `Fray ${f}`).join(" | ")} |`);
-    P(`|---|${[0, 1, 2, 3, 4].map(() => "---").join("|")}|`);
-    runs.filter((r) => r.done).forEach((r, i) => P(`| ${r.profile} | ${byFray.map((col) => col[i]).join(" | ")} |`));
+    P("| Profile | Weft | Pattern |");
+    P("|---|---|---|");
+    const spread = (r, era) => [0, 1, 2, 3, 4].map((f) => r.entries.filter((e) => e.era === era && e.fray === f).length).join(" · ");
+    for (const r of runs.filter((x) => x.done)) P(`| ${r.profile} | ${spread(r, 2)} | ${spread(r, 3)} |`);
     P();
   }
   P("## The map's numbers");
@@ -715,6 +832,8 @@ export function report(runs, { eco, ledger, pock, spread, fl, ms }) {
   P("| Region | Nodes | Anchors | Deepest | At |");
   P("|---|---|---|---|---|");
   for (const p of pock) P(`| ${p.region} | ${p.nodes} | ${p.anchors} | ${p.deepest}${p.unreached ? ` (+${p.unreached} unreached)` : ""} | ${p.at ?? "–"} |`);
+  P();
+  P(`Anchor to Anchor: a Spool of ${SPOOL_MIN} joins the Pattern's Anchors into ${anchorGroups(SPOOL_MIN).length} group(s) of ${anchorGroups(SPOOL_MIN).map((g) => g.length).join(", ")}; it takes ${joiningSpool()} to join them all (every set open, floats one step).`);
   P();
   P("What the runs used: longest line, shortest Spool, and the line's largest share of the Spool (over 100% when the Fray rose and shortened the Spool under a line already paid out), and how many nodes were ever reachable but out of the line's reach.");
   P();

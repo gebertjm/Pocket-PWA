@@ -273,3 +273,21 @@ test("walk back onto a cleared Weft trial, paying its Beats, without playing it"
   await expect(page.locator("#loom-sub")).toContainText(`Beat ${st.beat + r.beats}`);
   expect((await saved(page)).at).toBe("r1");
 });
+
+test("draw on a woven Spring again: Thread for a lower Fray, once", async ({ page }) => {
+  const st = inTheReaches();
+  // Standing on the Shoals Spring, late enough for a Fray of 2.
+  const late = { ...st, at: "sf", beat: st.gateBeat + 40 };
+  await setUp(page, late);
+  await page.goto("./#/loom");
+  await expect(page.locator("#loom-stats .lstat--fray")).toHaveText("2");
+  await expect(sheet(page)).toContainText("Each Spring once");
+  const before = Number.parseInt(await page.locator("#loom-stats .lstat--thread").textContent(), 10);
+  await sheet(page).getByRole("button", { name: "Draw on the Spring · 4✦" }).click();
+  await expect(page.locator("#loom-stats .lstat--fray")).toHaveText("1");
+  await expect(page.locator("#loom-stats .lstat--thread")).toHaveText(`${before - 4}✦`);
+  await expect(page.locator("#loom-sub")).toContainText(`Beat ${late.beat}`);
+  await expect(sheet(page)).toContainText("drawn on again");
+  await expect(sheet(page).getByRole("button", { name: /^Draw on the Spring/ })).toHaveCount(0);
+  expect((await saved(page)).drawn).toEqual({ sf: true });
+});

@@ -37,7 +37,7 @@
 // be re-checked.
 import {
   TIDE, COSTS, WEFT_COSTS, CACHE_THREAD, VAULT_THREAD, ERA_ONE_SLOTS, STAIR_BEATS, FRAY_EVERY, FRAY_PATIENT,
-  DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD, FRAY_HOLDS, MEND_THREAD, MOTIFS,
+  DOCTRINES, DOCTRINE_CHANGE, DRIFTER_THREAD, FRAY_HOLDS, MEND_THREAD, MOTIFS, SPRING_DRAW,
   SPOOL, BOBBIN_SPOOL, WARDEN_SPOOL, SPOOL_FRAY, SPOOL_MIN, SIGHT, BEACON_SIGHT, PATTERN_SLOW, SEARCHING_SPOOL,
 } from "./loom-map.js";
 import { FRAY_MAX } from "./sim.js";
@@ -62,7 +62,8 @@ export function parseLoom(def) {
   }
   // Each thread: { a, b, kind: "plain" | "tide" | "exit" | "spoke" | "knot" |
   // "stair" | "snag" | "frayed" | "stitch" | "set" | "float", trial, exit, shuttle, k, weft (a step along
-  // it takes Beats), heart (a Heart Knot: untied with a Warden's seal) }.
+  // it takes Beats), pattern (it runs into the Pattern), heart (a Heart
+  // Knot: untied with a Warden's seal) }.
   const threads = [];
   const seen = new Set();
   const add = (t) => {
@@ -71,6 +72,7 @@ export function parseLoom(def) {
     if (t.a === t.b || seen.has(pair)) throw new Error(`loom: thread ${t.a}-${t.b} repeats a pair`);
     seen.add(pair);
     t.weft = nodes[t.a].era >= 2 || nodes[t.b].era >= 2;
+    t.pattern = nodes[t.a].era === 3 || nodes[t.b].era === 3;
     t.pair = pair;
     threads.push(t);
   };
@@ -237,6 +239,9 @@ export function createLoom() {
     // Pattern Beats when you first reached the Heart, and nodes seen when
     // you first cleared The Whole Cloth.
     searched: {}, crossing: null, seenAtEnd: null, run: null, crossBest: null,
+    // 1.2.0: the Fray's progress banked at the last change of Doctrine
+    // ({ beat, deep, units } or null), and the Springs drawn on again.
+    frayBank: null, drawn: {},
   };
 }
 
@@ -313,15 +318,16 @@ export function threadEarned(L, st, ctx = {}) {
 }
 export const thread = (L, st, ctx) => threadEarned(L, st, ctx) - st.spent;
 
-// Keys: the first relic from each reach's Warden trial, each Ordeal cleared,
-// and the Locksmith root; less the Knots untied.
+// Keys: the first relic from each reach's Warden trial, each Ordeal cleared
+// (but The Whole Cloth), and the Locksmith root; less the Knots untied.
 export function keysEarned(L, st) {
   let n = 0;
   for (const node of Object.values(L.nodes)) {
     if (node.kind !== "trial" || node.era < 2) continue;
     const rec = st.trials[node.id];
     if (node.seal && rec?.relic) n += 1;
-    if (node.ordeal && rec?.done) n += 1;
+    // The Whole Cloth ends the era, after the last Knot: it gives no Key.
+    if (node.ordeal && !node.heart && rec?.done) n += 1;
   }
   if (ownedRoots(L, st).has("locksmith")) n += 1;
   return n;
@@ -343,13 +349,12 @@ export function nodeCost(L, st, n) {
 
 const frayEvery = (st) => (st.doctrine === "patient" ? FRAY_PATIENT : FRAY_EVERY);
 
-// What lowers the Fray: each Spring woven (2 with the Mender root), each
+// What lowers the Fray: each Spring woven, and again once drawn on, each
 // Ordeal cleared, and each trial that `eases` it, cleared.
 export function frayRelief(L, st) {
   let n = 0;
-  const spring = ownedRoots(L, st).has("mender") ? 2 : 1;
   for (const node of Object.values(L.nodes)) {
-    if (node.kind === "spring" && isWoven(L, st, node.id)) n += spring;
+    if (node.kind === "spring" && isWoven(L, st, node.id)) n += st.drawn?.[node.id] ? 2 : 1;
     if (node.kind === "trial" && node.ordeal && st.trials[node.id]?.done) n += 1;
     if (node.kind === "trial" && node.eases && st.trials[node.id]?.done) n += node.eases;
   }
@@ -357,18 +362,28 @@ export function frayRelief(L, st) {
 }
 
 // The Fray at a Beat (now by default): 0 before the Gate, then one level for
-// every FRAY_EVERY Beats since, less relief, from 0 to FRAY_MAX. `deep`
-// Beats of them were spent in the Pattern, where a Beat counts only
-// 1/PATTERN_SLOW.
+// every FRAY_EVERY Beats since (FRAY_PATIENT with the Patient Hand), less
+// relief, from 0 to FRAY_MAX. `deep` Beats of them were spent in the
+// Pattern, where a Beat counts only 1/PATTERN_SLOW. Each Beat counts at the
+// pace of the Doctrine held when it passed: a change of Doctrine banks the
+// Fray's progress so far (`frayBank`, in FRAY_UNIT parts of a level) and
+// the new pace counts from then on.
 export function fray(L, st, beat = st.beat, deep = st.deep || 0) {
   if (st.gateBeat === null || st.gateBeat === undefined) return 0;
   return frayWith(st, frayRelief(L, st), beat, deep);
 }
+const FRAY_UNIT = lcm(FRAY_EVERY, FRAY_PATIENT);
+// Progress toward the next levels, in FRAY_UNIT parts of a level.
+function frayUnits(st, beat, deep) {
+  const from = st.frayBank ?? { beat: st.gateBeat, deep: 0, units: 0 };
+  const slow = (d) => d - Math.ceil(d / PATTERN_SLOW);
+  const counted = beat - from.beat - (slow(deep) - slow(from.deep));
+  return from.units + Math.max(0, counted) * (FRAY_UNIT / frayEvery(st));
+}
 // The same, with the relief already worked out (searches call it often).
 function frayWith(st, relief, beat, deep) {
   if (st.gateBeat === null || st.gateBeat === undefined) return 0;
-  const counted = beat - st.gateBeat - (deep - Math.ceil(deep / PATTERN_SLOW));
-  const raw = Math.floor(Math.max(0, counted) / frayEvery(st)) - relief;
+  const raw = Math.floor(frayUnits(st, beat, deep) / FRAY_UNIT) - relief;
   return Math.max(0, Math.min(FRAY_MAX, raw));
 }
 
@@ -464,6 +479,31 @@ export function mend(L, st, a, b, ctx = {}) {
   const worn = { ...st.worn };
   delete worn[pairKey(a, b)];
   return { ...st, worn, spent: st.spent + mendCost(L, st) };
+}
+
+// Drawing on a woven Spring again lowers the Fray by 1 more, for good: once
+// for each Spring, standing on it, for no Beat. Each draw costs SPRING_DRAW
+// more than the one before (half, rounded up, with the Mender root): a way
+// to spend the Thread late on, on easier trials.
+export function drawCost(L, st) {
+  const cost = SPRING_DRAW * (Object.keys(st.drawn || {}).length + 1);
+  return ownedRoots(L, st).has("mender") ? Math.ceil(cost / 2) : cost;
+}
+// Why you can't draw on Spring `id` now (null if you can): "kind", "woven"
+// (not yet), "far" (stand on it), "drawn", "crossing", "thread".
+export function drawBlocker(L, st, id, ctx = {}) {
+  if (L.nodes[id]?.kind !== "spring") return "kind";
+  if (!isWoven(L, st, id)) return "woven";
+  if (st.at !== id) return "far";
+  if (st.drawn?.[id]) return "drawn";
+  if (st.run) return "crossing";
+  if (thread(L, st, ctx) < drawCost(L, st)) return "thread";
+  return null;
+}
+export function draw(L, st, id, ctx = {}) {
+  const why = drawBlocker(L, st, id, ctx);
+  if (why) throw new Error(`can't draw on ${id}: ${why}`);
+  return { ...st, drawn: { ...st.drawn, [id]: true }, spent: st.spent + drawCost(L, st) };
 }
 
 // Whether you can go along `t` starting from node `from` now. `believe`:
@@ -846,7 +886,8 @@ function stepCost(L, st, t, from, paces) {
   const p = perks(L, st);
   if (t.kind === "float" && p.floats) return { beats: 0, paces };
   if ((t.kind === "tide" || t.flow) && p.stride) return { beats: 0, paces };
-  if (st.doctrine === "swift") return { beats: (paces + 1) % 2 === 0 ? 1 : 0, paces: paces + 1 };
+  // The Swift Hand is for the Weft: in the Pattern every step takes a Beat.
+  if (st.doctrine === "swift" && !t.pattern) return { beats: (paces + 1) % 2 === 0 ? 1 : 0, paces: paces + 1 };
   return { beats: 1, paces: paces + 1 };
 }
 
@@ -1584,6 +1625,10 @@ export function chooseDoctrine(L, st, key, ctx = {}) {
   const why = doctrineBlocker(L, st, key, ctx);
   if (why) throw new Error(`can't take ${key}: ${why}`);
   const next = { ...st, doctrine: key, spent: st.spent + doctrineCost(st) };
+  // The Beats so far keep the pace they passed at.
+  if (st.gateBeat !== null && st.gateBeat !== undefined) {
+    next.frayBank = { beat: st.beat, deep: st.deep || 0, units: frayUnits(st, st.beat, st.deep || 0) };
+  }
   // Giving up the Searching Hand: what you saw with it stays on your map.
   if (st.doctrine === "searching") {
     const searched = { ...st.searched };
@@ -1673,6 +1718,15 @@ export function sanitizeLoom(L, raw) {
   const deep = count(input.deep);
   st.deep = deep !== null && deep <= st.beat ? deep : 0;
   st.laid = cleanLaid(L, st, input.laid);
+  // 1.2.0 (older saves: none): the Fray banked at a change of Doctrine, and
+  // Springs drawn on again.
+  const bank = input.frayBank && typeof input.frayBank === "object" ? input.frayBank : null;
+  if (bank && st.gateBeat !== null && st.doctrine) {
+    const [b, d, u] = [count(bank.beat), count(bank.deep), count(bank.units)];
+    if (b !== null && d !== null && u !== null && b >= st.gateBeat && b <= st.beat && d <= st.deep && d <= b) st.frayBank = { beat: b, deep: d, units: u };
+  }
+  const drawn = input.drawn && typeof input.drawn === "object" ? input.drawn : {};
+  for (const [id, v] of Object.entries(drawn)) if (v === true && L.nodes[id]?.kind === "spring" && isWoven(L, st, id)) st.drawn[id] = true;
   // 0.11.0: treadles and the map as last seen (older saves: every region's
   // first set raised, and a true map).
   const treadles = input.treadles && typeof input.treadles === "object" ? input.treadles : {};
