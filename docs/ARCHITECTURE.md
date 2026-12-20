@@ -684,6 +684,50 @@ the owner approved all five fixes.
   hoop, needle, trial frames and that weaving adds cloth, and that boards
   wear the right scene.
 
+## Yarn and a worn loom (1.5.0)
+
+- **Threads are yarn** (`app/lattice/yarn.js`), on the Loom and on every
+  Lattice board. A thread not yet woven (a board edge not yet walked) is a
+  fine filament that sags between its ends: down, more when long and level,
+  a near-vertical one bowing a little to the side. Once woven it is pulled
+  taut into a heavy two-ply cord with a shadow under it: the plies are two
+  half-wave strands winding round its middle, half a turn apart, one light
+  and one dark. On the Loom the cord is dyed by where it runs.
+- **One element still carries the state.** The core path keeps the old
+  classes (`lt`/`le`, kinds, `is-open`, `is-lit`, `is-near`, `is-route`,
+  data attributes), so rules, tests and taps are unchanged; its shadow and
+  plies show only while it's woven (`setWoven`, which also swaps the core
+  between its slack and taut paths). Kinds whose dashes carry meaning
+  (treadle sets 2 and 3, Warden stairs, snags, frayed threads, crumbling
+  planks) keep their dashes and get no twist, and threads with marks along
+  them (tides, knots, thorns, one-way currents) stay taut so the marks sit
+  on them.
+- **Weaving shows.** A thread woven just now has its cord run along it from
+  end to end, and its twist and shadow settle in after (CSS, off with
+  reduced motion).
+- **The loom is old and mended.** Its wood is weathered grey-brown, and it
+  is out of true: posts lean, the beams and lease sticks sit a fraction of a
+  degree off level, and the second heddle shaft sags at one end on its
+  cords. Joints are lashed with cord; the posts are cracked and knotted.
+  The warp is fine and hand-strung (four ends to a tile, each its own
+  weight), a few ends have gone slack and bow out of line, broken ends hang
+  and curl, and cobwebs fill the corners. One treadle hangs askew on a
+  frayed cord, another has lost its peg. On the hoop loom a few spokes are
+  slack, two are broken, a peg is gone, and the hoop is spliced and lashed.
+  All of it is seeded, so it's worn the same way every time.
+- **The dark closes in** at the edges of the view, with a low mist on the
+  Loom and a gentler dark on the boards. It's a CSS overlay on the stage,
+  not part of the SVG: drawn in the board, the large gradients made the
+  slowest panning frames about a third slower on a throttled phone profile.
+  As an overlay it is never repainted by panning. The dark theme also no
+  longer puts a glow filter on every woven thread, only on the way ahead.
+- **Checked.** `tests/unit/yarn.test.js` checks that slack threads sag down
+  (either way round) and less when short, and that the plies alternate
+  sides within the cord. Browser tests check that a woven thread is a taut
+  cord with its twist and the rest hang slack, on the Loom and on a stage.
+  Panning was measured against 1.4.0 at 4x CPU throttle: about level in
+  the Weft, and level or faster in the Pattern.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

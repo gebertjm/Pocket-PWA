@@ -2743,33 +2743,39 @@ body.in-game {
 /* ---------- The Loom as a loom (1.4.0, loom-art.js) ---------- */
 
 .loom {
-  --lw-wood-hi: #d2a56c;
-  --lw-wood-mid: #a2703f;
-  --lw-wood-lo: #6c4423;
-  --lw-grain: rgb(70 40 15 / 28%);
-  --lw-warp: rgb(110 85 50 / 30%);
-  --lw-warp-shine: rgb(255 255 255 / 35%);
-  --lw-weft: #b48a4e;
+  --lw-wood-hi: #b8a183;
+  --lw-wood-mid: #8a7258;
+  --lw-wood-lo: #4f3f30;
+  --lw-grain: rgb(50 35 20 / 30%);
+  --lw-warp: rgb(95 80 60 / 34%);
+  --lw-warp-shine: rgb(255 255 255 / 30%);
+  --lw-weft: #a08664;
   --lw-steel: #c7ccd4;
   --lw-steel-edge: #4a4f58;
-  --lw-gold: #b98b16;
-  --lw-yarn: #e9dcc0;
-  --lw-yarn-lo: #c9b48a;
+  --lw-gold: #a8862c;
+  --lw-yarn: #ddd2bb;
+  --lw-yarn-lo: #b8a888;
+  --lw-web: rgb(90 80 70 / 40%);
+  --lw-mist: rgb(255 252 244 / 60%);
+  --lw-dark: rgb(70 55 35 / 30%);
 }
 
 :root[data-theme="dark"] .loom {
-  --lw-wood-hi: #8a6340;
-  --lw-wood-mid: #5e4029;
-  --lw-wood-lo: #352313;
-  --lw-grain: rgb(0 0 0 / 30%);
-  --lw-warp: rgb(225 215 195 / 11%);
-  --lw-warp-shine: rgb(255 255 255 / 5%);
-  --lw-weft: #8f7650;
-  --lw-steel: #e4e8ee;
-  --lw-steel-edge: #8a93a3;
-  --lw-gold: #e2b84c;
-  --lw-yarn: #5b5140;
-  --lw-yarn-lo: #3e3729;
+  --lw-wood-hi: #5f5244;
+  --lw-wood-mid: #3e352c;
+  --lw-wood-lo: #1f1a15;
+  --lw-grain: rgb(0 0 0 / 40%);
+  --lw-warp: rgb(200 205 230 / 12%);
+  --lw-warp-shine: rgb(255 255 255 / 4%);
+  --lw-weft: #6e6450;
+  --lw-steel: #d9dde5;
+  --lw-steel-edge: #7d8698;
+  --lw-gold: #c9a548;
+  --lw-yarn: #4b4538;
+  --lw-yarn-lo: #322e25;
+  --lw-web: rgb(200 210 235 / 22%);
+  --lw-mist: rgb(120 130 175 / 14%);
+  --lw-dark: rgb(2 3 10 / 75%);
 }
 
 /* The frame is scenery: it never takes a tap from the map. */
@@ -2848,13 +2854,14 @@ body.in-game {
 /* Era I: the hoop loom. */
 .lw-hoop-ground { fill: color-mix(in srgb, var(--l-bg) 80%, var(--lw-wood-hi)); opacity: 0.7; }
 
-.lw-spokes line {
+.lw-spokes {
+  fill: none;
   stroke: var(--lw-warp);
-  stroke-width: 2;
+  stroke-width: 1.1;
 }
 
-:root[data-theme="dark"] .lw-spokes line {
-  stroke-width: 1.5;
+.lw-spokes--slack {
+  stroke-width: 0.9;
 }
 
 .lw-over {
@@ -2866,7 +2873,7 @@ body.in-game {
 .lw-hoop-rim {
   fill: none;
   stroke: var(--lw-wood-mid);
-  stroke-width: 12;
+  stroke-width: 8;
 }
 
 .lw-hoop-line {
@@ -2899,12 +2906,6 @@ body.in-game {
   stroke-width: 26;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-/* A woven plain thread is plied yarn. */
-.lt--plain.is-lit,
-.lt--weft.is-lit {
-  stroke-dasharray: 9 2;
 }
 
 /* A trial is a little frame loom; an Ordeal's frame is gilded. */
@@ -3286,4 +3287,235 @@ body.in-game {
 
 :root[data-theme="dark"] .lattice[data-scene] {
   background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--l-bg), #4a52a0 14%) 0%, var(--l-bg) 70%);
+}
+
+/* ---------- Yarn (1.5.0, yarn.js) ----------
+   A thread not yet woven is a fine filament, sagging; woven, it is pulled
+   taut into a heavy two-ply cord with a shadow under it. Dashes that carry
+   meaning stay. These rules come last so they set the widths. */
+
+.lattice {
+  --l-filament: #9a875f;
+  --yarn-hi: rgb(255 255 255 / 42%);
+  --yarn-lo: rgb(40 25 5 / 30%);
+  --yarn-shadow: rgb(60 40 15 / 24%);
+}
+
+:root[data-theme="dark"] .lattice {
+  --l-filament: #59609a;
+  --yarn-hi: rgb(255 255 255 / 30%);
+  --yarn-lo: rgb(0 0 0 / 45%);
+  --yarn-shadow: rgb(0 0 0 / 60%);
+}
+
+.lt,
+.le,
+.yarn-shadow,
+.yarn-ply {
+  fill: none;
+}
+
+.lt,
+.le {
+  stroke: var(--l-filament);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.lt.is-open,
+.le.is-open {
+  stroke-width: 2.2;
+}
+
+.lt--weft { stroke-width: 1.4; }
+.lt--weft.is-open { stroke-width: 2; }
+.lt--tide { stroke: color-mix(in srgb, var(--lane-tides) 60%, var(--l-filament)); }
+.lt--exit:not(.is-open) { stroke-width: 1.4; stroke-dasharray: 2 9; }
+.lt--spoke.is-open { stroke-width: 2.6; }
+.lt--spoke:not(.is-open) { stroke-width: 1.4; stroke-dasharray: 2 8; }
+.lt--stair { stroke-width: 2.6; }
+.lt--stair.is-open { stroke-width: 3; }
+.lt--float { stroke-width: 2.2; stroke: color-mix(in srgb, var(--k-relic) 55%, var(--l-filament)); }
+.lt--set { stroke: color-mix(in srgb, var(--set) 70%, var(--l-filament)); stroke-width: 2.4; }
+.lt--set:not(.is-open) { stroke-width: 1.2; }
+.lt--set.is-held { stroke-width: 3.4; }
+.le--link { stroke-width: 1.4; stroke-dasharray: 2 9; }
+.le--link.is-open { stroke-width: 2.2; stroke-dasharray: none; }
+.le--crumble { stroke-width: 4; stroke-dasharray: 12 6; stroke-linecap: butt; }
+.le--crumble.is-gone { stroke-width: 1.4; stroke-dasharray: 3 10; }
+.le--spoke { stroke-width: 2.6; }
+.le--spoke.is-shut { stroke-width: 1.4; }
+.le--thorn { stroke: color-mix(in srgb, var(--k-thorn) 65%, var(--l-filament)); }
+
+/* Woven: a cord, dyed by where it runs (the Loom) or the walked path's
+   colour (a board). */
+.lt.is-lit {
+  stroke: color-mix(in srgb, var(--k) 55%, var(--l-lit));
+  stroke-width: 7;
+}
+
+.lt--weft.is-lit { stroke-width: 6; }
+.lt--spoke.is-lit { stroke-width: 8; }
+.lt--tide.is-lit { stroke: var(--lane-tides); }
+.lt--float.is-lit { stroke: var(--k-relic); }
+.lt--set.is-lit { stroke: var(--set); stroke-width: 7; }
+
+.le.is-lit {
+  stroke: var(--l-lit);
+  stroke-width: 6.5;
+}
+
+.le--thorn.is-lit { stroke: color-mix(in srgb, var(--k-thorn) 75%, var(--l-lit)); }
+.le--crumble.is-lit { stroke-width: 7; }
+
+/* The way you can go next glows; on a cord, the whole cord does. */
+.lt.is-near,
+.le.is-near {
+  stroke: var(--l-glow);
+  stroke-width: 3.2;
+}
+
+.lt.is-near.is-lit,
+.le.is-near.is-lit {
+  stroke-width: 7;
+}
+
+.lt.is-route,
+.lt--set.is-route {
+  stroke: var(--l-glow);
+  stroke-width: 4.5;
+  stroke-dasharray: 10 6;
+}
+
+/* A glow under every woven cord costs too much on a phone: only the way
+   ahead glows now. */
+:root[data-theme="dark"] .lt.is-lit:not(.is-near),
+:root[data-theme="dark"] .le.is-lit:not(.is-near) {
+  filter: none;
+}
+
+.yarn-shadow,
+.yarn-plies {
+  display: none;
+  pointer-events: none;
+}
+
+.yarn-shadow.is-on,
+.yarn-plies.is-on {
+  display: inline;
+}
+
+.yarn-shadow {
+  stroke: var(--yarn-shadow);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translate(1.5px, 3.5px);
+}
+
+.yarn-ply {
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.yarn-ply--hi { stroke: var(--yarn-hi); }
+.yarn-ply--lo { stroke: var(--yarn-lo); }
+
+/* ---------- The loom, worn (1.5.0) ---------- */
+
+.lw-crack {
+  fill: none;
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.lw-knot {
+  fill: none;
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.2;
+  opacity: 0.55;
+}
+
+.lw-lash {
+  fill: none;
+  stroke: var(--lw-weft);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.lw-web {
+  fill: none;
+  stroke: var(--lw-web);
+  stroke-width: 0.7;
+}
+
+.lw-loose,
+.lw-slack-end {
+  fill: none;
+  stroke: var(--lw-warp);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.lw-cord {
+  fill: none;
+  stroke-width: 1.3;
+}
+
+/* The dark closing in round the edges of the view, like lamplight, and a
+   low mist. They sit over the board but not in it, so panning never has to
+   repaint them, and they take no taps. */
+#loom-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 45%, transparent 50%, var(--lw-dark) 100%),
+    linear-gradient(to top, var(--lw-mist), transparent 30%);
+}
+
+.lw-reed-tooth { opacity: 0.5; }
+.lw-heddle-wire { opacity: 0.4; }
+.lw-hoop-ground { opacity: 0.45; }
+.lw-wound-thread { opacity: 0.85; }
+
+/* The boards get a gentler dark at the edges of the view. */
+.lattice { --ls-dark: rgb(60 45 25 / 18%); }
+:root[data-theme="dark"] .lattice { --ls-dark: rgb(0 0 0 / 55%); }
+
+#lattice-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 90% 80% at 50% 45%, transparent 55%, var(--ls-dark) 100%);
+}
+
+/* A thread woven just now: the cord runs along it, and its twist and
+   shadow settle in after. */
+@media (prefers-reduced-motion: no-preference) {
+  .lt.is-weaving,
+  .le.is-weaving {
+    stroke-dasharray: var(--yarn-len) var(--yarn-len);
+    animation: yarn-weave 0.55s ease-out;
+  }
+
+  .yarn-plies.is-weaving,
+  .yarn-shadow.is-weaving {
+    animation: yarn-settle 0.75s ease-in;
+  }
+}
+
+@keyframes yarn-weave {
+  from { stroke-dashoffset: var(--yarn-len); }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes yarn-settle {
+  from { opacity: 0; }
+  60% { opacity: 0; }
+  to { opacity: 1; }
 }

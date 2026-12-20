@@ -191,6 +191,12 @@ test("the Loom is drawn as a loom, and what you weave becomes cloth", async ({ p
   await expect(page.locator('#loom-board [data-id="tL"]')).toHaveClass(/is-here/);
   await expect(patches).toHaveCount(before + 1);
   await expect(board.locator(".lw-band.is-on")).toHaveCount(bands + 1);
+  // Threads are yarn: woven ones taut cords with a twist, the rest slack.
+  const pair = await board.locator(".lt.is-lit").first().getAttribute("data-pair");
+  expect(await board.locator(`.lt[data-pair="${pair}"]`).getAttribute("d")).not.toContain("Q");
+  await expect(board.locator(".yarn-plies.is-on")).not.toHaveCount(0);
+  const slack = board.locator(".lt--plain:not(.is-lit)").first();
+  expect(await slack.getAttribute("d")).toContain("Q");
 });
 
 test("every board wears a scene: its chapter's, or its place on the Loom's", async ({ page }) => {

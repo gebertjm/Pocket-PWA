@@ -33,21 +33,13 @@ export function loomDefs(svg) {
   gradient(defs, "lw-wood-post", true, "lw-stop");
   const boss = el("radialGradient", { id: "lw-wood-boss", cx: "0.4", cy: "0.35", r: "0.7" }, defs);
   for (const [offset, tone] of [["0", "hi"], ["0.6", "mid"], ["1", "lo"]]) el("stop", { offset, class: `lw-stop lw-stop--${tone}` }, boss);
-  // Warp: one thread every 14px, with a faint highlight beside it.
-  const warp = el("pattern", { id: "lw-warp", width: 14, height: 40, patternUnits: "userSpaceOnUse" }, defs);
-  el("rect", { x: 6, y: 0, width: 1.8, height: 40, class: "lw-warp-thread" }, warp);
-  el("rect", { x: 7.8, y: 0, width: 0.8, height: 40, class: "lw-warp-shine" }, warp);
-  // Yarn wound round the warp beam: tight threads.
-  const wound = el("pattern", { id: "lw-wound", width: 5, height: 10, patternUnits: "userSpaceOnUse" }, defs);
-  el("rect", { width: 5, height: 10, class: "lw-wound-bg" }, wound);
-  el("rect", { x: 1, width: 2.4, height: 10, class: "lw-wound-thread" }, wound);
-  // The reed: a comb of fine steel teeth.
-  const reed = el("pattern", { id: "lw-reed", width: 7, height: 10, patternUnits: "userSpaceOnUse" }, defs);
-  el("rect", { x: 2.5, width: 1.6, height: 10, class: "lw-reed-tooth" }, reed);
-  // Heddles: wires with an eye in the middle, one for each warp thread.
-  const heddle = el("pattern", { id: "lw-heddle", width: 14, height: 36, patternUnits: "userSpaceOnUse" }, defs);
-  el("rect", { x: 6.4, width: 1, height: 36, class: "lw-heddle-wire" }, heddle);
-  el("ellipse", { cx: 6.9, cy: 18, rx: 2.4, ry: 4, class: "lw-heddle-eye" }, heddle);
+  // Warp: hand-strung, so the ends are fine and not quite even: four to a
+  // tile, each its own weight.
+  const warp = el("pattern", { id: "lw-warp", width: 58, height: 170, patternUnits: "userSpaceOnUse" }, defs);
+  for (const [x, wd, o] of [[5, 0.9, 1], [19.5, 1.3, 0.8], [33, 0.7, 0.65], [47.5, 1.1, 0.9]]) {
+    el("rect", { x, y: 0, width: wd, height: 170, class: "lw-warp-thread", opacity: o }, warp);
+  }
+  el("rect", { x: 6.2, y: 0, width: 0.6, height: 170, class: "lw-warp-shine" }, warp);
   // Fringe: the loose warp ends below a tapestry panel.
   const fringe = el("pattern", { id: "lw-fringe", width: 9, height: 20, patternUnits: "userSpaceOnUse" }, defs);
   el("path", { d: "M4.5 0 V14 M3 14 l1.5 6 l1.5 -6", class: "lw-fringe-strand" }, fringe);
@@ -81,74 +73,179 @@ const peg = (g, x, y, r = 7) => {
   el("circle", { cx: x - r * 0.25, cy: y - r * 0.25, r: r * 0.35, class: "lw-peg-shine" }, g);
 };
 
-// The floor loom round the board, drawn behind the map. `bottom` is the
-// lowest node of the Weft (px). Until the Pattern opens, the woven cloth
-// lies below the map and creeps up toward it as you weave; once it opens,
+// Seeded randomness, so the loom is worn the same way every time.
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Knock a piece a little out of true about its centre.
+const askew = (node, deg, cx, cy) => node.setAttribute("transform", `rotate(${deg} ${cx} ${cy})`);
+
+// A cord lashed round a joint: a few wraps, a little loose.
+function lashing(g, x, y, size = 16) {
+  let d = "";
+  for (let k = 0; k < 4; k++) d += `M${x - size / 2} ${y - size / 2 + k * 5}l${size} ${size * 0.45}`;
+  d += `M${x + size / 2} ${y - size / 2}l${-size} ${size}`;
+  el("path", { d, class: "lw-lash" }, g);
+}
+
+// A cobweb in a corner: threads from the corner, sagging rings between.
+function cobweb(g, x, y, dirX, dirY, r, rand) {
+  const spokes = 5;
+  const angles = Array.from({ length: spokes }, (_, k) => (k / (spokes - 1)) * (Math.PI / 2) + (rand() - 0.5) * 0.12);
+  const at = (a, rr) => ({ x: x + Math.cos(a) * rr * dirX, y: y + Math.sin(a) * rr * dirY });
+  let d = "";
+  for (const a of angles) {
+    const p = at(a, r);
+    d += `M${x} ${y}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  }
+  for (let ring = 1; ring <= 4; ring++) {
+    const rr = (r * ring) / 4.4;
+    angles.forEach((a, k) => {
+      const p = at(a, rr);
+      if (!k) d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+      else {
+        const m = at((a + angles[k - 1]) / 2, rr * 0.86);
+        d += `Q${m.x.toFixed(1)} ${m.y.toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+      }
+    });
+  }
+  el("path", { d, class: "lw-web" }, g);
+}
+
+// A broken end: a fine strand hanging from (x, y), curling at the tip.
+function looseEnd(g, x, y, len, rand) {
+  const sway = (rand() - 0.5) * 18;
+  const curl = rand() < 0.5 ? -1 : 1;
+  el("path", { d: `M${x} ${y}q${sway} ${len * 0.5} ${sway * 0.4} ${len}q${curl * 7} 6 ${curl * 3} 12`, class: "lw-loose" }, g);
+}
+
+// The floor loom round the board, drawn behind the map: old, mended and
+// out of true, its warp fine and broken in places. `bottom` is the lowest
+// node of the Weft (px). Until the Pattern opens, the woven cloth lies
+// below the map and creeps up toward it as you weave; once it opens,
 // `clothTop` is where the Pattern begins, and the Pattern is the cloth: the
 // reed sits on its top edge, the fell. Returns the setter: fraction woven.
 export function loomFrame(g, { w, h, bottom, clothTop = null }) {
-  const post = 36;
-  const inner = { x0: post + 10, x1: w - post - 10 };
+  const rand = rng(1871);
+  const post = 32;
+  const inner = { x0: post + 14, x1: w - post - 14 };
   const iw = inner.x1 - inner.x0;
-  const beamY = 16;
-  const beamH = 46;
-  const breastH = 42;
+  const beamY = 18;
+  const beamH = 40;
+  const breastH = 38;
   const breastY = h - 158;
   const fellMax = breastY - 18;
-  // How far the cloth can creep up while it lies below the map: it stops
-  // short of the lowest labels, reed and all.
   const room = Math.max(0, fellMax - bottom - 140);
-  // Warp threads from the warp beam down to the cloth.
+  // Warp from the warp beam down to the cloth.
   const warp = el("rect", { x: inner.x0, y: beamY + beamH / 2, width: iw, height: 0, fill: "url(#lw-warp)", class: "lw-warp" }, g);
+  // A few warp ends gone slack, bowing out of line.
+  const slack = el("g", { class: "lw-slack" }, g);
   // The cloth already woven, rolling onto the breast beam.
   const cloth = el("rect", { x: inner.x0, width: iw, y: fellMax, height: 0, class: "lw-cloth" }, g);
   const clothTex = el("rect", { x: inner.x0, width: iw, y: fellMax, height: 0, fill: "url(#lw-weave-gatefield)", class: "lw-cloth-tex" }, g);
-  const fell = el("rect", { x: inner.x0, width: iw, y: fellMax, height: 3, class: "lw-fell" }, g);
+  const fell = el("rect", { x: inner.x0, width: iw, y: fellMax, height: 2, class: "lw-fell" }, g);
   // The reed in its beater, just above the fell: it follows the cloth.
   const reed = el("g", { class: "lw-beater" }, g);
-  el("rect", { x: inner.x0 - 10, y: 0, width: iw + 20, height: 9, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood" }, reed);
-  el("rect", { x: inner.x0, y: 9, width: iw, height: 24, fill: "url(#lw-reed)", class: "lw-reed" }, reed);
-  el("rect", { x: inner.x0 - 10, y: 33, width: iw + 20, height: 11, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood" }, reed);
+  const reedIn = el("g", {}, reed);
+  el("rect", { x: inner.x0 - 10, y: 0, width: iw + 20, height: 7, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood" }, reedIn);
+  el("rect", { x: inner.x0, y: 7, width: iw, height: 22, fill: "url(#lw-reed)", class: "lw-reed" }, reedIn);
+  el("rect", { x: inner.x0 - 10, y: 29, width: iw + 20, height: 9, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood" }, reedIn);
+  askew(reedIn, 0.25, w / 2, 20);
 
-  // Posts, left and right, the full height.
-  for (const x of [8, w - 8 - post]) {
-    el("rect", { x, y: 6, width: post, height: h - 12, rx: 10, fill: "url(#lw-wood-post)", class: "lw-wood" }, g);
-    el("rect", { x: x + 6, y: 14, width: 3, height: h - 28, rx: 1.5, class: "lw-grain" }, g);
-    el("rect", { x: x + post - 12, y: 30, width: 2, height: h - 60, rx: 1, class: "lw-grain" }, g);
+  // Posts, left and right: leaning a touch, cracked and knotted.
+  for (const [x, lean] of [[10, 0.22], [w - 10 - post, -0.3]]) {
+    const p = el("g", {}, g);
+    el("rect", { x, y: 4, width: post, height: h - 8, rx: 6, fill: "url(#lw-wood-post)", class: "lw-wood" }, p);
+    el("rect", { x: x + 5, y: 14, width: 2, height: h - 28, rx: 1, class: "lw-grain" }, p);
+    el("rect", { x: x + post - 10, y: 40, width: 1.5, height: h - 80, rx: 0.75, class: "lw-grain" }, p);
+    // Cracks: jagged splits running with the grain.
+    for (let k = 0; k < 4; k++) {
+      const y0 = 60 + rand() * (h - 260);
+      const cx = x + 8 + rand() * (post - 16);
+      let d = `M${cx.toFixed(1)} ${y0.toFixed(1)}`;
+      let yy = y0;
+      for (let j = 0; j < 6; j++) {
+        yy += 14 + rand() * 22;
+        d += `L${(cx + (rand() - 0.5) * 5).toFixed(1)} ${yy.toFixed(1)}`;
+      }
+      el("path", { d, class: "lw-crack" }, p);
+    }
+    for (let k = 0; k < 3; k++) {
+      const ky = 120 + rand() * (h - 300);
+      el("ellipse", { cx: x + post / 2 + (rand() - 0.5) * 8, cy: ky, rx: 4 + rand() * 3, ry: 9 + rand() * 6, class: "lw-knot" }, p);
+    }
+    askew(p, lean, x + post / 2, h / 2);
   }
-  // The warp beam: a roller wound with the warp, wooden at each end.
-  el("rect", { x: 20, y: beamY, width: w - 40, height: beamH, rx: beamH / 2, fill: "url(#lw-wood-beam)", class: "lw-wood" }, g);
-  el("rect", { x: inner.x0 + 8, y: beamY + 5, width: iw - 16, height: beamH - 10, rx: 8, fill: "url(#lw-wound)", class: "lw-wound" }, g);
-  el("rect", { x: inner.x0 + 8, y: beamY + 5, width: iw - 16, height: beamH - 10, rx: 8, class: "lw-wound-shade" }, g);
-  peg(g, 26, beamY + beamH / 2, 10);
-  peg(g, w - 26, beamY + beamH / 2, 10);
-  // Lease sticks: the cross that keeps the warp in order.
-  for (const y of [beamY + beamH + 34, beamY + beamH + 54]) {
-    el("rect", { x: inner.x0 - 6, y, width: iw + 12, height: 8, rx: 4, fill: "url(#lw-wood-beam)", class: "lw-wood lw-stick" }, g);
-  }
-  // Two heddle shafts, each a pair of bars with the heddles strung between.
-  let y = beamY + beamH + 84;
+  // The warp beam: a roller wound with the warp, a little out of level.
+  const beam = el("g", {}, g);
+  el("rect", { x: 18, y: beamY, width: w - 36, height: beamH, rx: beamH / 2, fill: "url(#lw-wood-beam)", class: "lw-wood" }, beam);
+  el("rect", { x: inner.x0 + 8, y: beamY + 5, width: iw - 16, height: beamH - 10, rx: 8, fill: "url(#lw-wound)", class: "lw-wound" }, beam);
+  el("rect", { x: inner.x0 + 8, y: beamY + 5, width: iw - 16, height: beamH - 10, rx: 8, class: "lw-wound-shade" }, beam);
+  askew(beam, -0.35, w / 2, beamY + beamH / 2);
+  peg(g, 26, beamY + beamH / 2, 9);
+  peg(g, w - 26, beamY + beamH / 2, 9);
+  // Lease sticks: thin, and not quite parallel.
+  [[beamY + beamH + 34, 0.5], [beamY + beamH + 54, -0.4]].forEach(([y, deg]) => {
+    const stick = el("rect", { x: inner.x0 - 6, y, width: iw + 12, height: 6, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood lw-stick" }, g);
+    askew(stick, deg, w / 2, y + 3);
+  });
+  // Two heddle shafts, hung by cords; the second sags at one end.
+  let y = beamY + beamH + 80;
   for (let k = 0; k < 2; k++) {
-    el("rect", { x: inner.x0 + 4, y: y + 8, width: iw - 8, height: 36, fill: "url(#lw-heddle)", class: "lw-heddles" }, g);
-    for (const yy of [y, y + 44]) el("rect", { x: inner.x0 - 4, y: yy, width: iw + 8, height: 9, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood" }, g);
+    const shaft = el("g", {}, g);
+    el("rect", { x: inner.x0 + 4, y: y + 7, width: iw - 8, height: 36, fill: "url(#lw-heddle)", class: "lw-heddles" }, shaft);
+    for (const yy of [y, y + 43]) el("rect", { x: inner.x0 - 4, y: yy, width: iw + 8, height: 7, rx: 3, fill: "url(#lw-wood-beam)", class: "lw-wood" }, shaft);
+    askew(shaft, k ? 0.9 : -0.2, k ? inner.x0 : w / 2, y);
+    for (const x of [inner.x0 + 30, inner.x1 - 30]) el("line", { x1: x, y1: beamY + beamH, x2: x, y2: y + (k && x > w / 2 ? iw * 0.0157 : 0), class: "lw-cord" }, g);
     y += 70;
   }
-  // The breast beam with the cloth wound on it, and the treadles below.
-  el("rect", { x: 20, y: breastY, width: w - 40, height: breastH, rx: breastH / 2, fill: "url(#lw-wood-beam)", class: "lw-wood" }, g);
-  const roll = el("rect", { x: inner.x0 + 6, y: breastY + 6, width: iw - 12, height: breastH - 12, rx: 10, class: "lw-roll" }, g);
-  const rollTex = el("rect", { x: inner.x0 + 6, y: breastY + 6, width: iw - 12, height: breastH - 12, rx: 10, fill: "url(#lw-weave-gatefield)", class: "lw-roll-tex" }, g);
-  peg(g, 26, breastY + breastH / 2, 10);
-  peg(g, w - 26, breastY + breastH / 2, 10);
+  // The breast beam with the cloth wound on it.
+  const breast = el("g", {}, g);
+  el("rect", { x: 18, y: breastY, width: w - 36, height: breastH, rx: breastH / 2, fill: "url(#lw-wood-beam)", class: "lw-wood" }, breast);
+  const roll = el("rect", { x: inner.x0 + 6, y: breastY + 6, width: iw - 12, height: breastH - 12, rx: 10, class: "lw-roll" }, breast);
+  const rollTex = el("rect", { x: inner.x0 + 6, y: breastY + 6, width: iw - 12, height: breastH - 12, rx: 10, fill: "url(#lw-weave-gatefield)", class: "lw-roll-tex" }, breast);
+  askew(breast, 0.3, w / 2, breastY + breastH / 2);
+  peg(g, 26, breastY + breastH / 2, 9);
+  peg(g, w - 26, breastY + breastH / 2, 9);
+  // Lashed joints where the beams meet the posts.
+  for (const yy of [beamY + beamH / 2, breastY + breastH / 2]) {
+    lashing(g, 10 + post / 2, yy - 18);
+    lashing(g, w - 10 - post / 2, yy - 18);
+  }
+  // The treadles: one hangs askew on a frayed cord, one has lost its peg.
   const treadles = 6;
   const span = Math.min(iw, 560);
   const tx0 = w / 2 - span / 2;
-  el("rect", { x: tx0 - 20, y: h - 40, width: span + 40, height: 12, rx: 6, fill: "url(#lw-wood-beam)", class: "lw-wood" }, g);
+  el("rect", { x: tx0 - 20, y: h - 40, width: span + 40, height: 10, rx: 5, fill: "url(#lw-wood-beam)", class: "lw-wood" }, g);
   for (let k = 0; k < treadles; k++) {
-    const x = tx0 + (span * (k + 0.5)) / treadles - 9;
-    el("line", { x1: x + 9, y1: breastY + breastH, x2: x + 9, y2: breastY + breastH + 16, class: "lw-cord" }, g);
-    el("rect", { x, y: breastY + breastH + 14, width: 18, height: h - breastY - breastH - 48, rx: 6, fill: "url(#lw-wood-post)", class: "lw-wood lw-treadle" }, g);
-    peg(g, x + 9, h - 34, 5);
+    const x = tx0 + (span * (k + 0.5)) / treadles - 8;
+    const top = breastY + breastH + 14;
+    const tr = el("rect", { x, y: top, width: 16, height: h - breastY - breastH - 48, rx: 5, fill: "url(#lw-wood-post)", class: "lw-wood lw-treadle" }, g);
+    if (k === 4) {
+      askew(tr, 7, x + 8, top);
+      el("path", { d: `M${x + 8} ${breastY + breastH}v7m1 3q4 3 -1 6`, class: "lw-cord" }, g);
+    } else {
+      el("line", { x1: x + 8, y1: breastY + breastH, x2: x + 8, y2: top + 2, class: "lw-cord" }, g);
+    }
+    if (k !== 1) peg(g, x + 8, h - 35, 4.5);
   }
+  // Cobwebs in the corners of the frame.
+  cobweb(g, inner.x0 - 14, beamY + beamH, 1, 1, 110, rand);
+  cobweb(g, inner.x1 + 14, beamY + beamH, -1, 1, 80, rand);
+  cobweb(g, inner.x0 - 14, breastY, 1, -1, 70, rand);
+  cobweb(g, inner.x1 + 14, breastY, -1, -1, 120, rand);
+  // Broken warp ends hanging from the beam and the heddles.
+  const loose = el("g", { class: "lw-loose-ends" }, g);
+  for (let k = 0; k < 9; k++) looseEnd(loose, inner.x0 + 20 + rand() * (iw - 40), beamY + beamH + (k % 3) * 70 + 6, 40 + rand() * 70, rand);
+
   return (frac) => {
     const k = Math.max(0, Math.min(1, frac || 0));
     const y0 = clothTop ?? fellMax - (24 + k * room);
@@ -156,10 +253,21 @@ export function loomFrame(g, { w, h, bottom, clothTop = null }) {
       r.setAttribute("y", y0);
       r.setAttribute("height", Math.max(0, breastY - y0));
     }
-    fell.setAttribute("y", y0 - 1.5);
-    warp.setAttribute("height", Math.max(0, y0 - beamY - beamH / 2));
-    reed.setAttribute("transform", `translate(0 ${y0 - 52})`);
-    // The roll on the breast beam thickens as the cloth winds on.
+    fell.setAttribute("y", y0 - 1);
+    const top = beamY + beamH / 2;
+    warp.setAttribute("height", Math.max(0, y0 - top));
+    reed.setAttribute("transform", `translate(0 ${y0 - 46})`);
+    // The slack ends bow between the beam and the fell.
+    if (slack.dataset.fell !== String(Math.round(y0))) {
+      slack.dataset.fell = String(Math.round(y0));
+      const r2 = rng(77);
+      let d = "";
+      for (let j = 0; j < 7; j++) {
+        const x = inner.x0 + 30 + r2() * (iw - 60);
+        d += `M${x.toFixed(1)} ${top}Q${(x + (r2() - 0.5) * 60).toFixed(1)} ${((top + y0) / 2).toFixed(1)} ${x.toFixed(1)} ${y0.toFixed(1)}`;
+      }
+      slack.replaceChildren(el("path", { d, class: "lw-slack-end" }));
+    }
     const thick = 6 + k * 10;
     for (const r of [roll, rollTex]) {
       r.setAttribute("y", breastY + breastH / 2 - thick - 4);
@@ -168,24 +276,50 @@ export function loomFrame(g, { w, h, bottom, clothTop = null }) {
   };
 }
 
-// Era I: a round hoop loom about the Hub. Warp spokes run from the Hub to
-// the hoop, which is pegged where each spoke is tied.
+// Era I: a round hoop loom about the Hub. Fine warp spokes run from the Hub
+// to the hoop; a few have gone slack and two have broken. The hoop is
+// spliced and lashed where it once split.
 export function hoopLoom(back, hub, unit, { radius = 7.25, spokes = 48 } = {}) {
+  const rand = rng(48);
   const r = radius * unit;
   const g = el("g", { class: "lw-hoop" }, back);
   el("circle", { cx: hub.x, cy: hub.y, r, class: "lw-hoop-ground" }, g);
-  const sp = el("g", { class: "lw-spokes" }, g);
+  let taut = "";
+  let loose = "";
   for (let k = 0; k < spokes; k++) {
     const a = (k / spokes) * Math.PI * 2;
-    el("line", { x1: hub.x + Math.cos(a) * 34, y1: hub.y + Math.sin(a) * 34, x2: hub.x + Math.cos(a) * (r - 8), y2: hub.y + Math.sin(a) * (r - 8) }, sp);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const x0 = hub.x + c * 34;
+    const y0 = hub.y + s * 34;
+    const x1 = hub.x + c * (r - 8);
+    const y1 = hub.y + s * (r - 8);
+    if (k === 11 || k === 30) {
+      // Broken: a stub at the hoop, and a curl hanging from the Hub.
+      loose += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${(hub.x + c * (r - 60)).toFixed(1)} ${(hub.y + s * (r - 60) + 8).toFixed(1)}`;
+      loose += `M${x0.toFixed(1)} ${y0.toFixed(1)}Q${(hub.x + c * 120).toFixed(1)} ${(hub.y + s * 120 + 30).toFixed(1)} ${(hub.x + c * 150).toFixed(1)} ${(hub.y + s * 150 + 60).toFixed(1)}`;
+    } else if (rand() < 0.12) {
+      const m = (r + 34) / 2;
+      loose += `M${x0.toFixed(1)} ${y0.toFixed(1)}Q${(hub.x + c * m + 14).toFixed(1)} ${(hub.y + s * m + 18).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    } else taut += `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`;
   }
+  el("path", { d: taut, class: "lw-spokes" }, g);
+  el("path", { d: loose, class: "lw-spokes lw-spokes--slack" }, g);
   el("circle", { cx: hub.x, cy: hub.y, r, class: "lw-hoop-rim lw-wood-ring" }, g);
-  el("circle", { cx: hub.x, cy: hub.y, r: r - 7, class: "lw-hoop-line" }, g);
-  el("circle", { cx: hub.x, cy: hub.y, r: r + 7, class: "lw-hoop-line" }, g);
+  el("circle", { cx: hub.x, cy: hub.y, r: r - 5, class: "lw-hoop-line" }, g);
+  el("circle", { cx: hub.x, cy: hub.y, r: r + 5, class: "lw-hoop-line" }, g);
+  // The splice: a crack across the rim, lashed over.
+  const sa = (200 / 180) * Math.PI;
+  const sx = hub.x + Math.cos(sa) * r;
+  const sy = hub.y + Math.sin(sa) * r;
+  el("path", { d: `M${sx - 4} ${sy - 9}l5 6l-3 4l4 7`, class: "lw-crack" }, g);
+  lashing(g, sx + 2, sy - 22, 14);
+  lashing(g, sx + 6, sy + 20, 14);
   const pegs = el("g", { class: "lw-hoop-pegs" }, g);
   for (let k = 0; k < spokes; k += 2) {
+    if (k === 22) continue; // one lost
     const a = (k / spokes) * Math.PI * 2;
-    el("circle", { cx: hub.x + Math.cos(a) * r, cy: hub.y + Math.sin(a) * r, r: 4 }, pegs);
+    el("circle", { cx: hub.x + Math.cos(a) * r, cy: hub.y + Math.sin(a) * r, r: 3.5 }, pegs);
   }
   return g;
 }

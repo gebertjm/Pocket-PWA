@@ -44,6 +44,7 @@ import {
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
+import { yarn } from "./yarn.js";
 import { FRAME, loomDefs, weaveFill, loomFrame, hoopLoom, hoopWeft, fringe, needleShape } from "./loom-art.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -301,12 +302,23 @@ function buildBoard() {
     const layer = t.kind === "stitch" ? "face" : layerOf(t.a);
     const threadsG = ui.layers[layer].threads;
     const on = deep ? ` on-${layer}` : "";
-    const line = t.kind === "float"
-      ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: `lt lt--float lt--weft${on}`, "data-pair": t.pair }, threadsG)
-      : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}${t.set ? ` lt--set${t.set}` : ""}${on}`, "data-pair": t.pair }, threadsG);
+    const pts = t.kind === "float" ? [pa, ...t.beads.map((b) => pos({ at: b })), pb] : [pa, pb];
+    // Yarn: a slack filament until woven, then a taut twisted cord dyed
+    // by where it runs. Kinds whose dashes carry meaning aren't twisted,
+    // and those with marks along them stay taut so the marks sit on them.
+    const dashed = ["stair", "snag", "frayed"].includes(t.kind) || t.set === 2 || t.set === 3;
+    const yarnEl = yarn(threadsG, pts, {
+      cls: `lt lt--${t.kind}${t.weft || t.kind === "float" ? " lt--weft" : ""}${t.set ? ` lt--set${t.set}` : ""} lm--${dyeOf(L.nodes[t.a])}${on}`,
+      extra: on,
+      slack: ["plain", "exit", "spoke", "set"].includes(t.kind),
+      twist: t.kind !== "stitch" && !dashed,
+      seed: t.pair.length,
+      attrs: { "data-pair": t.pair },
+    });
+    const line = yarnEl.core;
     const cloth = t.kind === "stitch" || deep ? null
-      : make(t.kind === "float" ? "polyline" : "line", {
-        ...(t.kind === "float" ? { points: line.getAttribute("points") } : { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y }),
+      : make("path", {
+        d: pts.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(""),
         stroke: weaveFill(defs, dyeOf(L.nodes[t.a])),
         class: "lw-band",
       }, ui.layers[layer].cloth);
@@ -353,7 +365,7 @@ function buildBoard() {
       make("rect", { x: -8 - 7 * FRAY_HOLDS, y: -9, width: 16 + 14 * (FRAY_HOLDS - 1), height: 18, rx: 9 }, mark);
       for (let k = 0; k < FRAY_HOLDS; k++) make("circle", { cx: -7 * (FRAY_HOLDS - 1) + 14 * k, cy: 0, r: 4.5, class: "lt-pip" }, mark);
     }
-    return { t, line, arrow, knot, mark, deep, cloth };
+    return { t, line, arrow, knot, mark, deep, cloth, yarn: yarnEl };
   });
   // Your line (Anchor to Needle) and the laid lines (Anchor to Anchor), over
   // the shown layer's threads and under its nodes (showLayer moves them).
@@ -1568,7 +1580,7 @@ function render() {
   for (const [id, { g }] of ui.nodeEls) if (L.nodes[id].motif) g.classList.toggle("is-motif", motifs.has(L.nodes[id].motif));
   // The cloth on the loom grows with all you've woven.
   ui.frameSet(wovenCount / (patternOpen(L, st) ? ui.nodeEls.size : ui.nodeEls.size - PATTERN_IDS.length));
-  for (const { t, line, arrow, knot, mark, deep, cloth } of ui.threadEls) {
+  for (const { t, line, arrow, knot, mark, deep, cloth, yarn: cord } of ui.threadEls) {
     const hidden = deep && (dark(t.a) || dark(t.b));
     for (const x of [line, arrow, knot, mark]) x?.classList.toggle("is-dark", hidden);
     // A treadle set's thread shows as your map has it: faded where it may
@@ -1582,6 +1594,7 @@ function render() {
     line.classList.toggle("is-open", open);
     line.classList.toggle("is-lit", lit);
     cloth?.classList.toggle("is-on", lit);
+    cord.setWoven(lit && !hidden);
     line.classList.toggle("is-next", t.kind === "spoke" && !open && threadOpen(L, st, t, 1));
     const usable = open && (canCross(L, st, t, t.a) || canCross(L, st, t, t.b));
     line.classList.toggle("is-near", usable && (t.a === st.at || t.b === st.at));
