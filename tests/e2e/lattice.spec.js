@@ -81,6 +81,11 @@ test("playing 1-1: tap to look, tap again to step, attune, fight, win", async ({
   await tap(page, "w1");
   await expect(page.locator("#lattice-steps")).toHaveText("Steps 1 · par 4");
   await expect(node(page, "w1")).toHaveClass(/is-here/);
+  // The path walked is woven: a taut cord with its twist; the rest hang slack.
+  await expect(page.locator("#lattice-board .le.is-lit")).toHaveCount(1);
+  expect(await page.locator("#lattice-board .le.is-lit").getAttribute("d")).not.toContain("Q");
+  await expect(page.locator("#lattice-board .yarn-plies.is-on")).toHaveCount(1);
+  expect(await page.locator("#lattice-board .le:not(.is-lit)").first().getAttribute("d")).toContain("Q");
 
   await tap(page, "c1");
   await page.getByRole("button", { name: "Go", exact: true }).click();

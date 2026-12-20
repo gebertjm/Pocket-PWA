@@ -2,7 +2,7 @@
 
 // Bump VERSION on every release that changes any file in PRECACHE.
 // A changed sw.js is what tells installed copies an update exists.
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only.
@@ -37,6 +37,7 @@ const PRECACHE = [
   "lattice/loom-ui.js",
   "lattice/loom-art.js",
   "lattice/scenes.js",
+  "lattice/yarn.js",
 ];
 
 // Version 0.1.0 cached a redirected index.html, which browsers refuse to use

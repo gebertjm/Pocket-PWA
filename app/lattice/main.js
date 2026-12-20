@@ -17,6 +17,7 @@ import { LOOM_MAP, loadLoom, saveLoom, loomContext, isLoomOpen } from "./loom-sa
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
 import { sceneFor, drawScene } from "./scenes.js";
+import { yarn } from "./yarn.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Spacing between eras (along) and between rows (across). On a tall screen
@@ -297,7 +298,10 @@ function buildBoard() {
   for (const [a, b, kind, key] of level.edges) {
     const pa = pos(level.nodes[a]);
     const pb = pos(level.nodes[b]);
-    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `le le--${kind}` }, edges);
+    // Yarn: slack until you've walked it, then a taut twisted cord. Paths
+    // with marks along them stay taut; planks aren't twisted.
+    const cord = yarn(edges, [pa, pb], { cls: `le le--${kind}`, slack: kind !== "thorn" && kind !== "one", twist: kind !== "crumble", seed: a.length + b.length });
+    const line = cord.core;
     let arrow = null;
     if (kind === "thorn") {
       // Little barbs across the path.
@@ -322,13 +326,13 @@ function buildBoard() {
         make("path", { d: "M-6 -8 L4 0 L-6 8", transform: `translate(${x} ${y}) rotate(${angle})` }, arrow);
       }
     }
-    current.edgeEls.push({ a, b, line, arrow, kind, key, link: false, edge: level.edges[current.edgeEls.length] });
+    current.edgeEls.push({ a, b, line, cord, arrow, kind, key, link: false, edge: level.edges[current.edgeEls.length] });
   }
   for (const [a, b] of level.links) {
     const pa = pos(level.nodes[a]);
     const pb = pos(level.nodes[b]);
-    const line = make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: "le le--link" }, edges);
-    current.edgeEls.push({ a, b, line, link: true });
+    const cord = yarn(edges, [pa, pb], { cls: "le le--link", seed: a.length });
+    current.edgeEls.push({ a, b, line: cord.core, cord, link: true });
   }
   // Patrol beats: a faint loop under the nodes.
   const beats = make("g", { class: "lb-beats" }, svg);
@@ -907,7 +911,9 @@ function render() {
     const back = e.kind !== "one" && e.b === s.at && near.has(e.a);
     e.line.classList.toggle("is-open", open);
     e.line.classList.toggle("is-gone", gone);
-    e.line.classList.toggle("is-lit", open && Boolean(s.visited[e.a] && s.visited[e.b]));
+    const walked = open && Boolean(s.visited[e.a] && s.visited[e.b]);
+    e.line.classList.toggle("is-lit", walked);
+    e.cord.setWoven(walked);
     e.line.classList.toggle("is-near", open && (forward || back));
     e.arrow?.classList.toggle("is-near", forward);
   }
