@@ -16,6 +16,7 @@ import {
 import { LOOM_MAP, loadLoom, saveLoom, loomContext, isLoomOpen } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
+import { sceneFor, drawScene } from "./scenes.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Spacing between eras (along) and between rows (across). On a tall screen
@@ -267,6 +268,9 @@ function buildBoard() {
   current.tall = pickTall(level);
   const size = boardSize(level);
   current.size = size;
+  // The board's scene: its chapter's, or its place on the Loom's.
+  el.root.dataset.scene = current.scene;
+  drawScene(svg, current.scene, size);
   // Era banners: columns split evenly between the level's eras.
   const eras = level.eras || [];
   const bands = make("g", { class: "lb-bands" }, svg);
@@ -1062,7 +1066,7 @@ function start(id, charms = []) {
   const def = trial ? TRIAL_DEFS.get(id) : LEVELS.find((l) => l.id === id);
   const level = trial ? parsedTrials.get(id) : parsed.get(id);
   const opts = trial ? trialOpts(def, level, charms) : { charms };
-  current = { def, level, trial, charms, opts, exitTo: trial ? exitsOf(id) : {}, history: [createState(level, opts)], selected: null };
+  current = { def, level, trial, charms, opts, exitTo: trial ? exitsOf(id) : {}, history: [createState(level, opts)], selected: null, scene: sceneFor(def, trial) };
   current.selected = state().at;
   const names = state().charms.map((c) => CHARM_INFO[c].name).join(" and ");
   el.name.textContent = trial ? `${def.name}${names ? ` · ${names}` : ""}` : `${def.id} ${def.name}`;

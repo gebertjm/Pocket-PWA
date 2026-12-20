@@ -44,6 +44,7 @@ import {
 import { LOOM_MAP as L, loadLoom, saveLoom, loomContext, isLoomOpen, LOOM_OPENS_AFTER } from "./loom-save.js";
 import { loadProgress } from "../game/save.js";
 import { unlockAudio, play, buzz } from "../game/audio.js";
+import { FRAME, loomDefs, weaveFill, loomFrame, hoopLoom, hoopWeft, fringe, needleShape } from "./loom-art.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const UNIT = 84; // pixels per map unit
@@ -209,9 +210,11 @@ function boardSize() {
   const xs = shown.map((n) => n.at[0]);
   const ys = shown.map((n) => n.at[1]);
   const pad = 1.4;
-  const x0 = Math.min(...xs) - pad;
-  const y0 = Math.min(...ys) - pad - 0.6; // room for region names
-  return { x0, y0, w: (Math.max(...xs) + pad - x0) * UNIT, h: (Math.max(...ys) + pad - y0) * UNIT };
+  // The loom's frame goes round the map: beam and heddles above, the cloth
+  // and breast beam below, posts at the sides.
+  const x0 = Math.min(...xs) - pad - FRAME.side;
+  const y0 = Math.min(...ys) - pad - 0.6 - FRAME.top; // room for region names
+  return { x0, y0, w: (Math.max(...xs) + pad + FRAME.side - x0) * UNIT, h: (Math.max(...ys) + pad + FRAME.bottom - y0) * UNIT };
 }
 
 function sizeBoard() {
@@ -226,10 +229,26 @@ function buildBoard() {
   svg.replaceChildren();
   ui.size = boardSize();
   const hub = pos(L.nodes.hub);
-  // Faint rings, and each lane's name out past its Warden.
+  const defs = loomDefs(svg);
+  ui.defs = defs;
+  weaveFill(defs, "gatefield");
   const back = make("g", { class: "lm-back" }, svg);
   ui.back = back;
-  for (const r of [2, 3.6, 4.75, 6.9]) make("circle", { cx: hub.x, cy: hub.y, r: r * UNIT, class: "lm-ring" }, back);
+  // The floor loom round it all. Its cloth lies below the Weft until the
+  // Pattern opens; then the Pattern is the cloth.
+  const deepOpen = patternOpen(L, st);
+  const weftNodes = Object.values(L.nodes).filter((n) => n.era !== 3);
+  const patternTop = deepOpen ? Math.min(...PATTERN_IDS.map((id) => L.nodes[id].at[1])) : null;
+  ui.frameSet = loomFrame(make("g", { class: "lw-frame" }, back), {
+    w: ui.size.w,
+    h: ui.size.h,
+    bottom: Math.max(...weftNodes.map((n) => pos(n).y)),
+    clothTop: deepOpen ? (patternTop - 0.8 - ui.size.y0) * UNIT : null,
+  });
+  // Era I is a round hoop loom: warp spokes from the Hub out to a pegged
+  // hoop, and the faint rings are its weft, passing over and under.
+  hoopLoom(back, hub, UNIT);
+  hoopWeft(back, hub, UNIT, [2, 3.6, 4.75, 6.9]);
   for (const l of LANES) {
     const a = (l.angle * Math.PI) / 180;
     // Each lane's name sits beside its Warden, clear of the Warden stair.
@@ -250,12 +269,14 @@ function buildBoard() {
     const y = Math.min(...mine.map((p) => p.y)) - pad;
     const w = Math.max(...mine.map((p) => p.x)) + pad - x;
     const h = Math.max(...mine.map((p) => p.y)) + pad - y;
-    make("rect", { x, y, width: w, height: h, rx: 0.5 * UNIT, class: `lm-panel lm-panel--${key}` }, back);
+    // A tapestry hung for each reach: woven in its dye, fringed below.
+    make("rect", { x, y, width: w, height: h, rx: 0.5 * UNIT, fill: weaveFill(defs, key), class: `lm-panel lm-panel--${key}` }, back);
+    fringe(back, { x, y: y + h - 2, width: w });
     const label = make("text", { x: x + w / 2, y: y - 14, class: `lm-region lm-region--${key}`, "text-anchor": "middle" }, back);
     label.textContent = name.toUpperCase();
     const teach = REACH[key]?.teaches ?? REGION_SUB[key];
     if (teach) {
-      const sub = make("text", { x: x + w / 2, y: y + h + 26, class: `lm-region-sub lm-region--${key}`, "text-anchor": "middle" }, back);
+      const sub = make("text", { x: x + w / 2, y: y + h + 36, class: `lm-region-sub lm-region--${key}`, "text-anchor": "middle" }, back);
       sub.textContent = teach;
     }
   }
@@ -265,8 +286,13 @@ function buildBoard() {
   ui.layers = {};
   for (const layer of ["reverse", "face"]) {
     const g = make("g", { class: `lm-layer lm-layer--${layer}` }, svg);
-    ui.layers[layer] = { g, threads: make("g", { class: "lm-threads" }, g), nodes: make("g", { class: "lm-nodes" }, g) };
+    ui.layers[layer] = { g, cloth: make("g", { class: "lw-cloths" }, g), threads: make("g", { class: "lm-threads" }, g), nodes: make("g", { class: "lm-nodes" }, g) };
   }
+  // Woven cloth, dyed by region, under each node you weave and each thread
+  // between two woven nodes: together they make one fabric. The Pattern is
+  // drawn on the loom's cloth already, so its nodes need none (and the
+  // hundreds of patterned shapes would slow panning on a phone).
+  const dyeOf = (n) => n.lane ?? n.region ?? (n.kind === "trial" ? "cross" : "gatefield");
   ui.threadEls = L.threads.map((t) => {
     const pa = pos(L.nodes[t.a]);
     const pb = pos(L.nodes[t.b]);
@@ -278,6 +304,12 @@ function buildBoard() {
     const line = t.kind === "float"
       ? make("polyline", { points: [pa, ...t.beads.map((b) => pos({ at: b })), pb].map((q) => `${q.x},${q.y}`).join(" "), class: `lt lt--float lt--weft${on}`, "data-pair": t.pair }, threadsG)
       : make("line", { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `lt lt--${t.kind}${t.weft ? " lt--weft" : ""}${t.set ? ` lt--set${t.set}` : ""}${on}`, "data-pair": t.pair }, threadsG);
+    const cloth = t.kind === "stitch" || deep ? null
+      : make(t.kind === "float" ? "polyline" : "line", {
+        ...(t.kind === "float" ? { points: line.getAttribute("points") } : { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y }),
+        stroke: weaveFill(defs, dyeOf(L.nodes[t.a])),
+        class: "lw-band",
+      }, ui.layers[layer].cloth);
     let arrow = null;
     let knot = null;
     let mark = null;
@@ -321,7 +353,7 @@ function buildBoard() {
       make("rect", { x: -8 - 7 * FRAY_HOLDS, y: -9, width: 16 + 14 * (FRAY_HOLDS - 1), height: 18, rx: 9 }, mark);
       for (let k = 0; k < FRAY_HOLDS; k++) make("circle", { cx: -7 * (FRAY_HOLDS - 1) + 14 * k, cy: 0, r: 4.5, class: "lt-pip" }, mark);
     }
-    return { t, line, arrow, knot, mark, deep };
+    return { t, line, arrow, knot, mark, deep, cloth };
   });
   // Your line (Anchor to Needle) and the laid lines (Anchor to Anchor), over
   // the shown layer's threads and under its nodes (showLayer moves them).
@@ -336,16 +368,28 @@ function buildBoard() {
     const on = n.era === 3 ? ` on-${layerOf(n.id)}` : "";
     const nodesG = ui.layers[layerOf(n.id)].nodes;
     const g = make("g", { class: `lm lm--${n.kind} lm--${lane}${n.ordeal ? " lm--ordeal" : ""}${on}`, transform: `translate(${p.x} ${p.y})`, "data-id": n.id }, nodesG);
+    const cloth = n.era === 3 ? null : make("circle", { cx: p.x, cy: p.y, r: r + 14, fill: weaveFill(defs, dyeOf(n)), class: "lw-patch" }, ui.layers[layerOf(n.id)].cloth);
     make("circle", { r: r + 18, class: "lm__hit" }, g);
     make("circle", { r: r + 6, class: "lm__halo" }, g);
-    make("circle", { r, class: "lm__ring" }, g);
+    if (n.kind === "trial") {
+      // A trial is a little frame loom: two beams, a frame and its warp.
+      // An Ordeal's frame is gilded twice over.
+      if (n.ordeal) make("rect", { x: -r - 8, y: -r - 8, width: 2 * r + 16, height: 2 * r + 16, rx: 9, class: "lm__gild" }, g);
+      make("rect", { x: -r, y: -r, width: 2 * r, height: 2 * r, rx: 6, class: "lm__ring" }, g);
+      const warp = make("g", { class: "lm__warp" }, g);
+      for (let k = 1; k < 6; k++) make("line", { x1: -r + (2 * r * k) / 6, y1: -r + 4, x2: -r + (2 * r * k) / 6, y2: r - 4 }, warp);
+      for (const y of [-r - 2, r - 5]) make("rect", { x: -r - 6, y, width: 2 * r + 12, height: 7, rx: 3.5, fill: "url(#lw-wood-beam)", class: "lm__beam" }, g);
+    } else {
+      if (n.kind === "hub") make("circle", { r: r + 9, fill: "url(#lw-wood-boss)", class: "lm__boss" }, g);
+      make("circle", { r, class: "lm__ring" }, g);
+    }
     // A hidden trial wears a passage's look until you find it.
     if (n.hidden) make("circle", { r: R.passage, class: "lm__veil" }, g);
     make("path", { d: ICONS[iconOf(n)], class: "lm__icon", transform: `translate(${-r * 0.5} ${-r * 0.5}) scale(${r / 24})`, "fill-rule": "evenodd" }, g);
     if (n.motif) make("path", { d: "M0 -6 6 0 0 6 -6 0z", class: "lm__motif", transform: `translate(${r * 0.78} ${-r * 0.78})` }, g);
     const label = make("text", { y: r + 17, class: "lm__label", "text-anchor": "middle" }, g);
     const sub = make("text", { y: r + 33, class: "lm__sub", "text-anchor": "middle" }, g);
-    ui.nodeEls.set(n.id, { g, label, sub, deep: n.era === 3 });
+    ui.nodeEls.set(n.id, { g, label, sub, deep: n.era === 3, cloth });
   }
   // Drifters: a token on the node it stands on, and a ring on its next step.
   const driftG = make("g", { class: "lm-drifters" }, svg);
@@ -361,8 +405,8 @@ function buildBoard() {
     return { d, g, next };
   });
   const needle = make("g", { class: "needle" }, svg);
-  make("circle", { r: 13, class: "needle__glow" }, needle);
-  make("path", { d: "M0 -12 L5 4 L0 1 L-5 4 Z", class: "needle__core" }, needle);
+  make("circle", { cy: -6, r: 16, class: "needle__glow" }, needle);
+  needleShape(needle);
   ui.needle = needle;
   ui.fx = make("g", { class: "lb-fx" }, svg);
   placeNeedle(st.at);
@@ -1493,10 +1537,13 @@ function render() {
       for (const t of e ? e.threads : [{ pair: pairKey(route.path[i - 1], route.path[i]) }]) onRoute.add(t.pair);
     }
   }
-  for (const [id, { g, label, sub }] of ui.nodeEls) {
+  let wovenCount = 0;
+  for (const [id, { g, label, sub, cloth }] of ui.nodeEls) {
     const n = L.nodes[id];
     const woven = isWoven(L, st, id);
+    if (woven) wovenCount++;
     g.classList.toggle("is-dark", dark(id));
+    cloth?.classList.toggle("is-on", woven);
     const front = !woven && onFrontier(L, st, id);
     const veil = Boolean(n.hidden) && veiled(id);
     g.classList.toggle("is-veiled", veil);
@@ -1519,7 +1566,9 @@ function render() {
   }
   const motifs = new Set(motifsWoven(L, st));
   for (const [id, { g }] of ui.nodeEls) if (L.nodes[id].motif) g.classList.toggle("is-motif", motifs.has(L.nodes[id].motif));
-  for (const { t, line, arrow, knot, mark, deep } of ui.threadEls) {
+  // The cloth on the loom grows with all you've woven.
+  ui.frameSet(wovenCount / (patternOpen(L, st) ? ui.nodeEls.size : ui.nodeEls.size - PATTERN_IDS.length));
+  for (const { t, line, arrow, knot, mark, deep, cloth } of ui.threadEls) {
     const hidden = deep && (dark(t.a) || dark(t.b));
     for (const x of [line, arrow, knot, mark]) x?.classList.toggle("is-dark", hidden);
     // A treadle set's thread shows as your map has it: faded where it may
@@ -1532,6 +1581,7 @@ function render() {
     const lit = open && isWoven(L, st, t.a) && isWoven(L, st, t.b);
     line.classList.toggle("is-open", open);
     line.classList.toggle("is-lit", lit);
+    cloth?.classList.toggle("is-on", lit);
     line.classList.toggle("is-next", t.kind === "spoke" && !open && threadOpen(L, st, t, 1));
     const usable = open && (canCross(L, st, t, t.a) || canCross(L, st, t, t.b));
     line.classList.toggle("is-near", usable && (t.a === st.at || t.b === st.at));

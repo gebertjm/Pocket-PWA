@@ -1889,12 +1889,13 @@ body.in-game {
   border-style: dashed;
 }
 
+/* Era I's rings are the hoop loom's weft: yarn passing over one warp
+   spoke and under the next (the spoke is drawn over it there). */
 .lm-ring {
   fill: none;
-  stroke: var(--l-edge);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 9;
-  opacity: 0.7;
+  stroke: var(--lw-weft);
+  stroke-width: 4;
+  opacity: 0.8;
 }
 
 .lm-lane {
@@ -2082,14 +2083,22 @@ body.in-game {
 
 .needle__glow {
   fill: var(--l-glow);
-  opacity: 0.3;
+  opacity: 0.25;
 }
 
+/* The Needle: steel, with a tail of yarn through its eye. */
 .needle__core {
-  fill: var(--l-glow);
-  stroke: var(--l-node);
-  stroke-width: 2;
+  fill: var(--lw-steel);
+  stroke: var(--lw-steel-edge);
+  stroke-width: 1.2;
   stroke-linejoin: round;
+}
+
+.needle__yarn {
+  fill: none;
+  stroke: var(--l-glow);
+  stroke-width: 2.6;
+  stroke-linecap: round;
 }
 
 .lstat--thread { --k: var(--k-cache); }
@@ -2173,18 +2182,20 @@ body.in-game {
 }
 
 /* Each region sits on a soft panel; its name grows when zoomed out. */
+/* Each reach hangs as a faint tapestry, woven in its dye, its border a
+   band of the same yarn and loose warp ends below (loom-art.js). */
 .lm-panel {
-  stroke-width: 2;
-  stroke-dasharray: 3 8;
-  opacity: 0.55;
+  fill-opacity: 0.2;
+  stroke-width: 5;
+  stroke-opacity: 0.45;
 }
 
-.lm-panel--gatefield { fill: color-mix(in srgb, var(--region-gatefield) 7%, transparent); stroke: var(--region-gatefield); }
-.lm-panel--ramparts { fill: color-mix(in srgb, var(--region-ramparts) 7%, transparent); stroke: var(--region-ramparts); }
-.lm-panel--shoals { fill: color-mix(in srgb, var(--region-shoals) 7%, transparent); stroke: var(--region-shoals); }
-.lm-panel--foundry { fill: color-mix(in srgb, var(--region-foundry) 7%, transparent); stroke: var(--region-foundry); }
-.lm-panel--tangle { fill: color-mix(in srgb, var(--region-tangle) 7%, transparent); stroke: var(--region-tangle); }
-.lm-panel--hollow { fill: color-mix(in srgb, var(--region-hollow) 7%, transparent); stroke: var(--region-hollow); }
+.lm-panel--gatefield { stroke: var(--region-gatefield); }
+.lm-panel--ramparts { stroke: var(--region-ramparts); }
+.lm-panel--shoals { stroke: var(--region-shoals); }
+.lm-panel--foundry { stroke: var(--region-foundry); }
+.lm-panel--tangle { stroke: var(--region-tangle); }
+.lm-panel--hollow { stroke: var(--region-hollow); }
 
 .lm-region,
 .lm-region-sub {
@@ -2727,4 +2738,552 @@ body.in-game {
 
 .lt-knot--heart path {
   stroke: var(--k-warden);
+}
+
+/* ---------- The Loom as a loom (1.4.0, loom-art.js) ---------- */
+
+.loom {
+  --lw-wood-hi: #d2a56c;
+  --lw-wood-mid: #a2703f;
+  --lw-wood-lo: #6c4423;
+  --lw-grain: rgb(70 40 15 / 28%);
+  --lw-warp: rgb(110 85 50 / 30%);
+  --lw-warp-shine: rgb(255 255 255 / 35%);
+  --lw-weft: #b48a4e;
+  --lw-steel: #c7ccd4;
+  --lw-steel-edge: #4a4f58;
+  --lw-gold: #b98b16;
+  --lw-yarn: #e9dcc0;
+  --lw-yarn-lo: #c9b48a;
+}
+
+:root[data-theme="dark"] .loom {
+  --lw-wood-hi: #8a6340;
+  --lw-wood-mid: #5e4029;
+  --lw-wood-lo: #352313;
+  --lw-grain: rgb(0 0 0 / 30%);
+  --lw-warp: rgb(225 215 195 / 11%);
+  --lw-warp-shine: rgb(255 255 255 / 5%);
+  --lw-weft: #8f7650;
+  --lw-steel: #e4e8ee;
+  --lw-steel-edge: #8a93a3;
+  --lw-gold: #e2b84c;
+  --lw-yarn: #5b5140;
+  --lw-yarn-lo: #3e3729;
+}
+
+/* The frame is scenery: it never takes a tap from the map. */
+.lw-frame,
+.lw-hoop,
+.lw-weft,
+.lm-panel,
+.lw-fringe,
+.lw-cloths {
+  pointer-events: none;
+}
+
+.lw-stop--hi { stop-color: var(--lw-wood-hi); }
+.lw-stop--mid { stop-color: var(--lw-wood-mid); }
+.lw-stop--lo { stop-color: var(--lw-wood-lo); }
+
+.lw-wood {
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.5;
+}
+
+.lw-grain { fill: var(--lw-grain); }
+.lw-warp-thread { fill: var(--lw-warp); }
+.lw-warp-shine { fill: var(--lw-warp-shine); }
+.lw-wound-bg { fill: var(--lw-yarn-lo); }
+.lw-wound-thread { fill: var(--lw-yarn); }
+
+.lw-wound-shade {
+  fill: none;
+  stroke: var(--lw-wood-lo);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.lw-reed-tooth { fill: var(--lw-steel-edge); opacity: 0.7; }
+
+.lw-heddle-wire { fill: var(--lw-steel-edge); opacity: 0.55; }
+
+.lw-heddle-eye {
+  fill: none;
+  stroke: var(--lw-steel-edge);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.lw-fringe-strand {
+  fill: none;
+  stroke: var(--lw-weft);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.lw-peg {
+  fill: var(--lw-wood-mid);
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.5;
+}
+
+.lw-peg-shine { fill: var(--lw-wood-hi); }
+
+.lw-cord {
+  stroke: var(--lw-weft);
+  stroke-width: 2;
+}
+
+/* Cloth on the loom: woven below the map, or the Pattern itself. */
+.lw-cloth { fill: color-mix(in srgb, var(--l-glow) 10%, var(--l-bg)); }
+.lw-cloth-tex { opacity: 0.35; }
+.lw-roll { fill: color-mix(in srgb, var(--l-glow) 45%, var(--l-bg)); }
+.lw-roll-tex { opacity: 0.8; }
+.lw-fell { fill: var(--lw-weft); opacity: 0.7; }
+
+.loom.is-deep .lw-cloth-tex { opacity: 0.16; }
+
+/* Era I: the hoop loom. */
+.lw-hoop-ground { fill: color-mix(in srgb, var(--l-bg) 80%, var(--lw-wood-hi)); opacity: 0.7; }
+
+.lw-spokes line {
+  stroke: var(--lw-warp);
+  stroke-width: 2;
+}
+
+:root[data-theme="dark"] .lw-spokes line {
+  stroke-width: 1.5;
+}
+
+.lw-over {
+  stroke: var(--l-edge);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.lw-hoop-rim {
+  fill: none;
+  stroke: var(--lw-wood-mid);
+  stroke-width: 12;
+}
+
+.lw-hoop-line {
+  fill: none;
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.5;
+}
+
+.lw-hoop-pegs circle {
+  fill: var(--lw-wood-hi);
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.2;
+}
+
+/* Woven cloth, dyed by region (each lw-weave pattern wears lm--<dye>). */
+.lw-weave-ground { fill: color-mix(in srgb, var(--k) 30%, var(--l-bg)); }
+.lw-weave-weft { fill: color-mix(in srgb, var(--k) 82%, var(--l-bg)); }
+.lw-weave-warp { fill: color-mix(in srgb, var(--k) 52%, var(--l-bg)); }
+
+/* One layer, so a patch and the bands into it read as one fabric. */
+.lw-cloths { opacity: 0.8; }
+
+.lw-patch:not(.is-on),
+.lw-band:not(.is-on) {
+  display: none;
+}
+
+.lw-band {
+  fill: none;
+  stroke-width: 26;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A woven plain thread is plied yarn. */
+.lt--plain.is-lit,
+.lt--weft.is-lit {
+  stroke-dasharray: 9 2;
+}
+
+/* A trial is a little frame loom; an Ordeal's frame is gilded. */
+.lm__warp line {
+  stroke: var(--k);
+  stroke-width: 1.4;
+  opacity: 0.4;
+}
+
+.lm.is-woven .lm__warp line {
+  stroke: var(--l-node);
+  opacity: 0.5;
+}
+
+.lm__beam {
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1;
+}
+
+.lm__gild {
+  fill: none;
+  stroke: var(--lw-gold);
+  stroke-width: 3;
+}
+
+.lm--ordeal.is-woven .lm__gild {
+  stroke-width: 4;
+}
+
+/* The Hub: the hoop loom's wooden boss. */
+.lm__boss {
+  stroke: var(--lw-wood-lo);
+  stroke-width: 1.5;
+}
+
+/* ---------- Scenes behind the Lattice boards (1.4.0, scenes.js) ---------- */
+
+.lattice {
+  --s-a: var(--l-edge);
+  --s-b: var(--l-lit);
+  --s-sky: var(--l-bg);
+  --s-gold: #b98b16;
+  --s-wood: #a2703f;
+  --s-wood-lo: #6c4423;
+}
+
+:root[data-theme="dark"] .lattice {
+  --s-gold: #d9ad45;
+  --s-wood: #5e4029;
+  --s-wood-lo: #352313;
+}
+
+.ls-scene { pointer-events: none; }
+.ls-tile { opacity: 0.55; }
+.ls-motif { opacity: 0.6; }
+.ls-stop-a { stop-color: var(--s-sky); }
+.ls-stop-b { stop-color: var(--l-bg); }
+.ls-line { fill: none; stroke: var(--s-a); stroke-width: 1.5; }
+.ls-line2 { fill: none; stroke: var(--s-b); stroke-width: 1.2; }
+.ls-faint { opacity: 0.5; }
+.ls-blot { fill: var(--s-a); }
+.ls-blot2 { fill: var(--s-b); }
+.ls-ground { fill: transparent; }
+.ls-band { stroke: var(--s-a); stroke-width: 10; opacity: 0.5; }
+.ls-float { stroke: var(--s-a); stroke-width: 4; stroke-linecap: round; }
+.ls-big { stroke-width: 6; }
+.ls-ray { stroke-width: 6; stroke-linecap: round; }
+.ls-hill { opacity: 0.5; }
+.ls-wave { stroke-width: 3; }
+.ls-rope { fill: none; stroke: var(--s-b); stroke-width: 5; stroke-dasharray: 7 3; }
+.ls-seal,
+.ls-shield { opacity: 0.6; }
+.ls-glow { fill: var(--s-b); opacity: 0.22; }
+.ls-vine { fill: none; stroke: var(--s-b); stroke-width: 5; stroke-linecap: round; }
+.ls-rose { opacity: 0.5; }
+.ls-ember { fill: var(--s-b); }
+.ls-glow-floor { fill: var(--s-b); opacity: 0.15; }
+.ls-selvage { stroke-width: 8; stroke-dasharray: 2 4; }
+.ls-beam { fill: var(--s-wood); stroke: var(--s-wood-lo); stroke-width: 1.5; }
+.ls-gold { fill: none; stroke: var(--s-gold); stroke-width: 2.5; }
+.ls-gold--thick { stroke-width: 6; }
+.ls-gold-boss { fill: var(--s-gold); }
+.ls-border { fill: none; stroke: var(--s-b); stroke-width: 14; stroke-dasharray: 10 4; opacity: 0.6; }
+.ls-ticks { stroke-width: 3; }
+.ls-hands { stroke-width: 8; stroke-linecap: round; }
+
+/* Night scenes: the stars and moon shine brighter in the dark theme. */
+:root[data-theme="dark"] .lattice[data-scene="waxing"] .ls-tile,
+:root[data-theme="dark"] .lattice[data-scene="dusk"] .ls-tile,
+:root[data-theme="dark"] .lattice[data-scene="clock"] .ls-tile {
+  opacity: 0.8;
+}
+
+/* Gold reads as gold: the gilded frames are not faded with the rest. */
+.lattice[data-scene="gilt"] .ls-motif,
+.lattice[data-scene="loom"] .ls-motif,
+.lattice[data-scene="tapestry"] .ls-motif {
+  opacity: 0.85;
+}
+
+.lattice[data-scene="dawn"] {
+  --l-bg: #f7ead9;
+  --l-halo: #f7ead9;
+  --s-a: #e3b58a;
+  --s-b: #ef9f45;
+  --s-sky: #f8cfa2;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="dawn"] {
+  --l-bg: #12142a;
+  --l-halo: #12142a;
+  --s-a: #3b2f4f;
+  --s-b: #e08a4a;
+  --s-sky: #3a2440;
+}
+
+.lattice[data-scene="keys"] {
+  --l-bg: #efe6d2;
+  --l-halo: #efe6d2;
+  --s-a: #c8b48a;
+  --s-b: #d1bf97;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="keys"] {
+  --l-bg: #0d0f1f;
+  --l-halo: #0d0f1f;
+  --s-a: #2e3460;
+  --s-b: #363c6c;
+}
+
+.lattice[data-scene="gilt"] {
+  --l-bg: #f3ead6;
+  --l-halo: #f3ead6;
+  --s-a: #dcc893;
+  --s-b: #d6bf7f;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="gilt"] {
+  --l-bg: #111226;
+  --l-halo: #111226;
+  --s-a: #3d3a2a;
+  --s-b: #4a4330;
+}
+
+.lattice[data-scene="currents"] {
+  --l-bg: #e3edf0;
+  --l-halo: #e3edf0;
+  --s-a: #a6c7d4;
+  --s-b: #7aaec4;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="currents"] {
+  --l-bg: #0a1a26;
+  --l-halo: #0a1a26;
+  --s-a: #17384c;
+  --s-b: #24597a;
+}
+
+.lattice[data-scene="bridges"] {
+  --l-bg: #eee3cf;
+  --l-halo: #eee3cf;
+  --s-a: #e0cfb0;
+  --s-b: #a98a5c;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="bridges"] {
+  --l-bg: #14121c;
+  --l-halo: #14121c;
+  --s-a: #29231f;
+  --s-b: #5a4630;
+}
+
+.lattice[data-scene="seals"] {
+  --l-bg: #e9e6df;
+  --l-halo: #e9e6df;
+  --s-a: #c4bdb0;
+  --s-b: #b09f84;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="seals"] {
+  --l-bg: #121318;
+  --l-halo: #121318;
+  --s-a: #2a2c36;
+  --s-b: #3e404e;
+}
+
+.lattice[data-scene="waxing"] {
+  --l-bg: #e6e6f1;
+  --l-halo: #e6e6f1;
+  --s-a: #c4c4dc;
+  --s-b: #a3a2c8;
+  --s-sky: #cdcfea;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="waxing"] {
+  --l-bg: #080a1c;
+  --l-halo: #080a1c;
+  --s-a: #23264a;
+  --s-b: #d8d6f0;
+  --s-sky: #161a3c;
+}
+
+.lattice[data-scene="gears"] {
+  --l-bg: #e3eaf2;
+  --l-halo: #e3eaf2;
+  --s-a: #a6bad1;
+  --s-b: #bfcfe1;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="gears"] {
+  --l-bg: #0b1424;
+  --l-halo: #0b1424;
+  --s-a: #24406a;
+  --s-b: #1a2e4c;
+}
+
+.lattice[data-scene="patrols"] {
+  --l-bg: #ebe5da;
+  --l-halo: #ebe5da;
+  --s-a: #cbbfa9;
+  --s-b: #e8b860;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="patrols"] {
+  --l-bg: #111018;
+  --l-halo: #111018;
+  --s-a: #2c2a36;
+  --s-b: #8a6a2a;
+}
+
+.lattice[data-scene="flanks"] {
+  --l-bg: #efe4dc;
+  --l-halo: #efe4dc;
+  --s-a: #e4d2c7;
+  --s-b: #c99c9a;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="flanks"] {
+  --l-bg: #140f1a;
+  --l-halo: #140f1a;
+  --s-a: #26192e;
+  --s-b: #5a2a3c;
+}
+
+.lattice[data-scene="thorns"] {
+  --l-bg: #e8ecdc;
+  --l-halo: #e8ecdc;
+  --s-a: #b3c091;
+  --s-b: #93a862;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="thorns"] {
+  --l-bg: #0d140f;
+  --l-halo: #0d140f;
+  --s-a: #243424;
+  --s-b: #33502e;
+}
+
+.lattice[data-scene="compass"] {
+  --l-bg: #efe4cc;
+  --l-halo: #efe4cc;
+  --s-a: #cdb88e;
+  --s-b: #bfa57c;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="compass"] {
+  --l-bg: #11122a;
+  --l-halo: #11122a;
+  --s-a: #2e3058;
+  --s-b: #3a3d6c;
+}
+
+.lattice[data-scene="forge"] {
+  --l-bg: #e9e4e0;
+  --l-halo: #e9e4e0;
+  --s-a: #c3bab3;
+  --s-b: #e07a3a;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="forge"] {
+  --l-bg: #120d0d;
+  --l-halo: #120d0d;
+  --s-a: #2f2625;
+  --s-b: #e0612a;
+}
+
+.lattice[data-scene="dusk"] {
+  --l-bg: #ebe4ee;
+  --l-halo: #ebe4ee;
+  --s-a: #c9bccf;
+  --s-b: #ad8bbf;
+  --s-sky: #dcc6e2;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="dusk"] {
+  --l-bg: #0e0a1c;
+  --l-halo: #0e0a1c;
+  --s-a: #2a2240;
+  --s-b: #e2d6f6;
+  --s-sky: #2a1a3a;
+}
+
+.lattice[data-scene="cloth"] {
+  --l-bg: #eee6d6;
+  --l-halo: #eee6d6;
+  --s-a: #dccfb4;
+  --s-b: #cbbb9a;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="cloth"] {
+  --l-bg: #121226;
+  --l-halo: #121226;
+  --s-a: #26274e;
+  --s-b: #1e1f40;
+}
+
+.lattice[data-scene="reverse"] {
+  --l-bg: #e7e0d4;
+  --l-halo: #e7e0d4;
+  --s-a: #cdbea3;
+  --s-b: #b49e79;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="reverse"] {
+  --l-bg: #100f20;
+  --l-halo: #100f20;
+  --s-a: #2b2948;
+  --s-b: #3e3a66;
+}
+
+.lattice[data-scene="loom"] {
+  --l-bg: #f0e6d2;
+  --l-halo: #f0e6d2;
+  --s-a: #d0bc95;
+  --s-b: #c5b088;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="loom"] {
+  --l-bg: #111226;
+  --l-halo: #111226;
+  --s-a: #2c2b46;
+  --s-b: #3a3858;
+}
+
+.lattice[data-scene="clock"] {
+  --l-bg: #e4e3ef;
+  --l-halo: #e4e3ef;
+  --s-a: #b4b2d4;
+  --s-b: #9c9ac6;
+  --s-sky: #cbcfea;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="clock"] {
+  --l-bg: #070818;
+  --l-halo: #070818;
+  --s-a: #2c2f5e;
+  --s-b: #d6d8f6;
+  --s-sky: #18183a;
+}
+
+.lattice[data-scene="tapestry"] {
+  --l-bg: #f1e6d0;
+  --l-halo: #f1e6d0;
+  --s-a: #dfc79c;
+  --s-b: #d1b27c;
+}
+
+:root[data-theme="dark"] .lattice[data-scene="tapestry"] {
+  --l-bg: #14101e;
+  --l-halo: #14101e;
+  --s-a: #3a2c40;
+  --s-b: #4c3a54;
+}
+
+/* A scene's ground, under its tile. */
+:root .lattice[data-scene] {
+  background: var(--l-bg);
+}
+
+:root[data-theme="dark"] .lattice[data-scene] {
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--l-bg), #4a52a0 14%) 0%, var(--l-bg) 70%);
 }

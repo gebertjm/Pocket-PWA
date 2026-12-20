@@ -633,6 +633,57 @@ the owner approved all five fixes.
 - Backups are version 12 and carry `preferences.palette`; older backups
   import with the default theme.
 
+## Graphical themes: the Loom as a loom, and board scenes (1.4.0)
+
+- **The Loom is drawn as a floor loom** (`app/lattice/loom-art.js`).
+  `boardSize()` adds `FRAME` units round the map. The frame is drawn behind
+  everything: posts at the sides; at the top a warp beam wound with yarn,
+  lease sticks and two heddle shafts; at the bottom the reed in its beater,
+  the breast beam with its cloth roll, and six treadles. Warp threads run
+  down the whole board. Until the Pattern opens, the cloth lies below the
+  Weft and creeps up toward it with the fraction woven, and the roll
+  thickens. Once it opens, the Pattern *is* the cloth: the reed sits on its
+  top edge, the fell, just under the Gate of the Pattern.
+- **Era I is a hoop loom**: 48 warp spokes from the Hub to a pegged wooden
+  hoop. The old faint rings are its weft, passing over one spoke and under
+  the next, each ring on the other foot (`hoopWeft`). The Hub is the boss.
+- **What you weave becomes cloth.** Each era I and II node has a patch, and
+  each thread a band, of plain-weave cloth dyed by its lane or reach
+  (`weaveFill`: one `<pattern>` per dye, coloured from CSS through an
+  `lm--<dye>` class on the pattern). They show once woven (patch) or lit
+  (band, both ends woven). Patterns share user space, so they join into one
+  fabric, and the cloth group's opacity is applied once, so overlaps don't
+  darken. Pattern nodes get none: their ground is the cloth already, and
+  the extra 250 patterned shapes doubled the slowest panning frames on a
+  throttled phone profile.
+- **Trials are little frame looms** (a square frame with two wooden beams
+  and its warp, still `.lm__ring` for taps and tests), Ordeals have a gilded
+  outer frame, region panels hang as faint tapestries with fringes, and the
+  Needle is a steel needle with yarn through its eye.
+- **Board scenes** (`app/lattice/scenes.js`). Every Lattice board gets a
+  scene behind it: `sceneFor(def, trial)` picks it, `buildBoard()` sets
+  `data-scene` on `#lattice` and draws a tile over the whole view plus a
+  large motif. Stages take their chapter's (dawn sky and sun, keyholes,
+  waves, planks and rope, stone, moon phases, blueprint gears, cobbles and
+  lantern glow, heraldry, vines; Masterworks are gilded). Trials take their
+  lane's or reach's (tides are currents, clockwork gears, wilds thorns,
+  bulwark and ramparts stone, the foundry iron and embers, the Hollow dusk,
+  the crossroads a compass rose), Pattern trials woven cloth or its back
+  (floats and knots), and each Ordeal its own: the First Weave a frame loom,
+  the Long Count a clock at night, the Whole Cloth a gilded tapestry.
+  Skirmishes take the scene of where their Drifter walks.
+- **Colours are CSS.** Each scene is two blocks in `styles.css` (light and
+  dark) setting the board's ground `--l-bg` (and `--l-halo`, so labels keep
+  their halo) and two inks, `--s-a` and `--s-b`. Node kind colours never
+  change: they carry meaning. The art is SVG built in JS (no inline styles;
+  CSP unchanged), and everything in it ignores taps.
+- **Checked.** `tests/unit/scenes.test.js`: every stage, trial and
+  skirmish has a scene, each chapter one scene, the Ordeals' scenes are
+  theirs alone, every scene has both palettes, and the board's ink keeps
+  7:1 contrast on every scene's ground. Two browser tests check the frame,
+  hoop, needle, trial frames and that weaving adds cloth, and that boards
+  wear the right scene.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
