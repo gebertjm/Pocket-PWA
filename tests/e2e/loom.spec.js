@@ -168,3 +168,36 @@ test("walk back onto a cleared trial without playing it again", async ({ page })
   await expect(page).toHaveURL(/#\/loom$/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-loom-v1")).at)).toBe("t1");
 });
+
+test("the Loom is drawn as a loom, and what you weave becomes cloth", async ({ page }) => {
+  await setUp(page, 7, { at: "hub", beat: 0, spent: 0, woven: {}, trials: { t1: { done: true, best: 9, exits: { on: true } } } });
+  await page.goto("./#/loom");
+  await expect(page.locator("#loom")).toBeVisible();
+  const board = page.locator("#loom-board");
+  // The floor loom's frame, era I's hoop loom and its weft rings.
+  await expect(board.locator(".lw-frame")).toHaveCount(1);
+  await expect(board.locator(".lw-hoop")).toHaveCount(1);
+  await expect(board.locator(".lw-weft .lm-ring")).toHaveCount(4);
+  // The Needle is a needle, and a trial is a little frame loom.
+  await expect(board.locator(".needle .needle__core")).toHaveCount(1);
+  await expect(board.locator('[data-id="t1"] rect.lm__ring')).toHaveCount(1);
+  await expect(board.locator('[data-id="t1"] .lm__warp line')).toHaveCount(5);
+  // Cloth lies under the woven trial, but not yet under the thread beyond it.
+  const patches = board.locator(".lw-patch.is-on");
+  const before = await patches.count();
+  const bands = await board.locator(".lw-band.is-on").count();
+  await page.locator('#loom-board [data-id="tL"] .lm__ring').tap({ force: true });
+  await page.locator("#loom-sheet").getByRole("button", { name: "Weave · 1✦" }).click();
+  await expect(page.locator('#loom-board [data-id="tL"]')).toHaveClass(/is-here/);
+  await expect(patches).toHaveCount(before + 1);
+  await expect(board.locator(".lw-band.is-on")).toHaveCount(bands + 1);
+});
+
+test("every board wears a scene: its chapter's, or its place on the Loom's", async ({ page }) => {
+  await setUp(page, 13);
+  for (const [hash, scene] of [["#/lattice/1-1", "dawn"], ["#/lattice/3-1", "gilt"], ["#/lattice/9-1", "gears"], ["#/lattice/12-1", "thorns"], ["#/loom/t1", "currents"]]) {
+    await page.goto(`./${hash}`);
+    await expect(page.locator("#lattice")).toHaveAttribute("data-scene", scene);
+    await expect(page.locator("#lattice-board > .ls-scene")).toHaveCount(1);
+  }
+});

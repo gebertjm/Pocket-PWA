@@ -32,6 +32,10 @@ folder is the whole site.
   won, the Crossing asks you to find the way again in the dark, against
   par. See
   [docs/LOOM_PLAN.md](docs/LOOM_PLAN.md).
+- The Loom is drawn as a real floor loom (warp beam, heddles, reed, breast
+  beam and treadles, with era I as a hoop loom), and what you weave turns
+  into dyed cloth. Every stage, trial and Ordeal has a scene of its own
+  behind the board.
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
