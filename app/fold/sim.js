@@ -1,0 +1,535 @@
+// Fold: the rules. Pure and deterministic: no DOM, no clock, no randomness.
+// A run is a plain object; every action returns a new one and leaves its
+// input alone. See docs/FOLD_PLAN.md for the design and the rules in full.
+import {
+  BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITE, FEATURES, FEATURE, FEATURE_AT, TURNS,
+  INVENTION_NAMES,
+} from "./content.js";
+
+export const INSTALL_COST = 1;
+const FOLDABLE = new Set(["binder", "tuner", "splitter", "relay", "fold"]);
+
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+export function newRun() {
+  return {
+    turn: 1,
+    phase: "play", // play, won or lost
+    insight: START.insight,
+    stability: START.stability,
+    acted: false, // the turn's one major change has been made
+    nodes: {}, // site -> { kind, uid, inv? }
+    links: [], // { from, to, filter }, in the order each node sends
+    held: {}, // site -> [res], what Reservoirs kept from the last turn
+    inventions: [], // folded this run
+    lastRun: null, // the last execution, for folding: { turn, ops, toks }
+    log: [], // one entry per turn played
+    uid: 1,
+  };
+}
+
+export const turnDef = (st) => TURNS[Math.min(st.turn, TURNS.length) - 1];
+
+// ---------- What stands where ----------
+
+export const isActive = (feature, turn) => feature.from <= turn;
+
+// What a site holds now: a fixture (live or still to come), a built node, or nothing.
+export function siteInfo(st, site) {
+  const f = FEATURE_AT[site];
+  if (f) return { feature: f, live: isActive(f, st.turn) };
+  const n = st.nodes[site];
+  return n ? { node: n } : {};
+}
+
+export function inventionOf(st, id) {
+  return st.inventions.find((i) => i.id === id) || null;
+}
+
+// The recipe a built node runs, or null for parts that pass tokens on.
+export function recipeOf(st, node) {
+  if (node.kind === "fold") {
+    const inv = inventionOf(st, node.inv);
+    return inv ? { in: inv.in, out: inv.out } : null;
+  }
+  return KINDS[node.kind]?.recipe || null;
+}
+
+export function nodeName(st, node) {
+  if (node.kind === "fold") return inventionOf(st, node.inv)?.name || "Invention";
+  return KINDS[node.kind].name;
+}
+
+export const portsUsed = (st, site) => st.links.filter((l) => l.from === site || l.to === site).length;
+export const slotsUsed = (st) => Object.values(st.nodes).filter((n) => n.kind === "fold" || KINDS[n.kind]?.slot).length;
+export const outsOf = (st, site) => st.links.filter((l) => l.from === site);
+export const linkIndex = (st, from, to) => st.links.findIndex((l) => l.from === from && l.to === to);
+
+function canSend(st, site) {
+  const i = siteInfo(st, site);
+  if (i.feature) return i.live && i.feature.kind === "source";
+  return Boolean(i.node);
+}
+
+function canReceive(st, site) {
+  const i = siteInfo(st, site);
+  if (i.feature) return i.live && i.feature.kind === "terminal";
+  return Boolean(i.node);
+}
+
+// ---------- Construction (one major change a turn) ----------
+
+function playing(st) {
+  return st.phase === "play" ? null : "This run is over.";
+}
+
+export function buildCheck(st, site, kind) {
+  const k = KINDS[kind];
+  if (!k || !BUILDABLE.includes(kind)) return "Unknown part.";
+  if (!SITE[site] || FEATURE_AT[site]) return "Nothing can be built there.";
+  if (st.nodes[site]) return "That site is taken.";
+  if (!k.minor && st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (st.insight < k.cost) return `Needs ${k.cost} Insight.`;
+  if (k.slot && slotsUsed(st) >= SLOTS) return `The network holds ${SLOTS} processing parts.`;
+  return playing(st);
+}
+
+export function build(st, site, kind) {
+  const why = buildCheck(st, site, kind);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.nodes[site] = { kind, uid: next.uid++ };
+  next.insight -= KINDS[kind].cost;
+  if (!KINDS[kind].minor) next.acted = true;
+  return next;
+}
+
+export function installCheck(st, site, invId) {
+  if (!inventionOf(st, invId)) return "Unknown invention.";
+  if (!SITE[site] || FEATURE_AT[site]) return "Nothing can be built there.";
+  if (st.nodes[site]) return "That site is taken.";
+  if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (st.insight < INSTALL_COST) return `Needs ${INSTALL_COST} Insight.`;
+  if (slotsUsed(st) >= SLOTS) return `The network holds ${SLOTS} processing parts.`;
+  return playing(st);
+}
+
+export function install(st, site, invId) {
+  const why = installCheck(st, site, invId);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.nodes[site] = { kind: "fold", inv: invId, uid: next.uid++ };
+  next.insight -= INSTALL_COST;
+  next.acted = true;
+  return next;
+}
+
+// Taking a part down is free, and gives nothing back.
+export function demolish(st, site) {
+  if (!st.nodes[site]) throw new Error("Nothing to take down.");
+  const next = clone(st);
+  delete next.nodes[site];
+  delete next.held[site];
+  next.links = next.links.filter((l) => l.from !== site && l.to !== site);
+  return next;
+}
+
+// ---------- Wiring (free) ----------
+
+export function linkCheck(st, from, to) {
+  if (from === to) return "A part can't link to itself.";
+  for (const [site, role] of [[from, "send"], [to, "take"]]) {
+    const i = siteInfo(st, site);
+    if (i.feature && !i.live) return `The ${i.feature.name} arrives on turn ${i.feature.from}.`;
+    if (!i.feature && !i.node) return "Build something there first.";
+    if (role === "send" && !canSend(st, site)) return `The ${i.feature.name} only takes.`;
+    if (role === "take" && !canReceive(st, site)) return `The ${i.feature.name} only gives.`;
+  }
+  if (st.links.some((l) => (l.from === from && l.to === to) || (l.from === to && l.to === from))) {
+    return "Those two are already linked.";
+  }
+  if (portsUsed(st, from) >= PORTS || portsUsed(st, to) >= PORTS) return `Each part has ${PORTS} ports.`;
+  return playing(st);
+}
+
+export function addLink(st, from, to) {
+  const why = linkCheck(st, from, to);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.links.push({ from, to, filter: null });
+  return next;
+}
+
+export function removeLink(st, index) {
+  const next = clone(st);
+  next.links.splice(index, 1);
+  return next;
+}
+
+export function reverseCheck(st, index) {
+  const l = st.links[index];
+  if (!l) return "No such link.";
+  return linkCheck(removeLink(st, index), l.to, l.from);
+}
+
+export function reverseLink(st, index) {
+  const why = reverseCheck(st, index);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  const l = next.links[index];
+  next.links[index] = { from: l.to, to: l.from, filter: l.filter };
+  return next;
+}
+
+export function setFilter(st, index, filter) {
+  if (filter !== null && !RES[filter]) throw new Error("Unknown resource.");
+  const next = clone(st);
+  next.links[index].filter = filter;
+  return next;
+}
+
+// A node sends down its links in turn, starting with the first. Move one to the front.
+export function sendFirst(st, index) {
+  const next = clone(st);
+  const [l] = next.links.splice(index, 1);
+  next.links.unshift(l);
+  return next;
+}
+
+// ---------- Execution ----------
+
+// Run three beats on the network as it stands. Each beat:
+//   1. every node sends what it has ready, one token per link, links in turn;
+//   2. every token crosses its link and arrives at the end of the beat
+//      (terminals take what they accept; the rest is lost);
+//   3. every node with all its inputs performs one operation; outputs are
+//      ready to leave next beat.
+// Whatever is left at the end is lost, except what Reservoirs keep.
+export function execute(st) {
+  const turn = turnDef(st);
+  const toks = []; // token id -> res
+  const made = (res) => toks.push(res) - 1;
+  const ops = [];
+  const live = {};
+  for (const f of FEATURES) {
+    if (!isActive(f, st.turn)) continue;
+    if (f.kind === "source") {
+      const n = turn.supply[f.id] || 0;
+      live[f.site] = { source: f, inbox: [], outbox: Array.from({ length: n }, () => made(f.res)), rr: 0 };
+    } else live[f.site] = { terminal: f };
+  }
+  const sites = Object.keys(st.nodes).sort();
+  for (const site of sites) {
+    const node = st.nodes[site];
+    const kept = (st.held[site] || []).map((res) => made(res));
+    live[site] = { node, recipe: recipeOf(st, node), inbox: [], outbox: kept, rr: 0 };
+  }
+  const order = Object.keys(live).sort();
+  const outs = Object.fromEntries(order.map((s) => [s, st.links.filter((l) => l.from === s && live[l.to])]));
+  const delivered = [];
+  const rejected = [];
+  const frames = [frame(0, [])];
+
+  function frame(beat, moves) {
+    const hold = {};
+    for (const s of order) {
+      const n = live[s];
+      if (n.terminal) continue;
+      const list = [...n.inbox.map((id) => ({ id, res: toks[id] })), ...n.outbox.map((id) => ({ id, res: toks[id], ready: true }))];
+      if (list.length) hold[s] = list;
+    }
+    return { beat, moves, hold, got: delivered.filter((d) => d.beat <= beat).map((d) => ({ ...d })) };
+  }
+
+  for (let beat = 1; beat <= BEATS; beat++) {
+    // 1. Send.
+    const moves = [];
+    for (const s of order) {
+      const n = live[s];
+      const links = outs[s];
+      if (n.terminal || !links?.length || !n.outbox.length) continue;
+      let last = -1;
+      for (let k = 0; k < links.length; k++) {
+        const i = (n.rr + k) % links.length;
+        const l = links[i];
+        const at = n.outbox.findIndex((id) => !l.filter || toks[id] === l.filter);
+        if (at < 0) continue;
+        const [id] = n.outbox.splice(at, 1);
+        moves.push({ id, res: toks[id], from: s, to: l.to });
+        last = i;
+      }
+      if (last >= 0) n.rr = (last + 1) % links.length;
+    }
+    // 2. Arrive.
+    for (const m of moves) {
+      const dest = live[m.to];
+      if (dest.terminal) {
+        const ok = dest.terminal.accepts.includes(m.res);
+        (ok ? delivered : rejected).push({ at: dest.terminal.id, res: m.res, beat, id: m.id });
+      } else dest.inbox.push(m.id);
+    }
+    // 3. Operate.
+    for (const s of order) {
+      const n = live[s];
+      if (!n.node || !n.inbox.length) continue;
+      let ins;
+      if (n.recipe) {
+        const want = n.recipe.in;
+        if (!RES_IDS.every((r) => n.inbox.filter((id) => toks[id] === r).length >= (want[r] || 0))) continue;
+        ins = [];
+        for (const r of RES_IDS) {
+          for (let k = 0; k < (want[r] || 0); k++) {
+            const at = n.inbox.findIndex((id) => toks[id] === r);
+            ins.push(n.inbox.splice(at, 1)[0]);
+          }
+        }
+      } else if (KINDS[n.node.kind]?.pass) {
+        ins = [n.inbox.shift()];
+      } else continue;
+      const outsMade = [];
+      if (n.recipe) {
+        for (const r of RES_IDS) for (let k = 0; k < (n.recipe.out[r] || 0); k++) outsMade.push(made(r));
+      } else outsMade.push(made(toks[ins[0]]));
+      n.outbox.push(...outsMade);
+      ops.push({ site: s, uid: n.node.uid, beat, ins, outs: outsMade });
+    }
+    frames.push(frame(beat, moves));
+  }
+
+  const held = {};
+  for (const s of sites) {
+    const keep = KINDS[st.nodes[s].kind]?.keep;
+    if (!keep) continue;
+    const left = [...live[s].outbox, ...live[s].inbox].slice(0, keep).map((id) => toks[id]);
+    if (left.length) held[s] = left;
+  }
+  return { frames, delivered, rejected, ops, toks, held };
+}
+
+// How many of each goal's resource arrived in time.
+export function goalCounts(st, trace) {
+  return turnDef(st).goals.map((g) => trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length);
+}
+
+export function goalsMet(st, trace) {
+  const counts = goalCounts(st, trace);
+  return turnDef(st).goals.map((g, i) => counts[i] >= g.n);
+}
+
+// Execute the turn for real: score the goals, keep the trace for folding,
+// and move on to the next turn (or end the run).
+export function runTurn(st) {
+  if (st.phase !== "play") throw new Error("This run is over.");
+  const trace = execute(st);
+  const goals = turnDef(st).goals;
+  const met = goalsMet(st, trace);
+  const gain = goals.reduce((sum, g, i) => sum + (met[i] ? g.reward : 0), 0);
+  const loss = goals.filter((g, i) => g.must && !met[i]).length;
+  const next = clone(st);
+  next.insight += gain;
+  next.stability = Math.max(0, st.stability - loss);
+  next.held = trace.held;
+  next.lastRun = { turn: st.turn, ops: trace.ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: trace.toks };
+  next.log.push({ turn: st.turn, met, gain, loss });
+  next.acted = false;
+  if (next.stability <= 0) next.phase = "lost";
+  else if (st.turn >= TURNS.length) next.phase = "won";
+  else next.turn = st.turn + 1;
+  return { state: next, trace, met, gain, loss };
+}
+
+// ---------- Folding ----------
+
+const countRes = (ids, toks) => {
+  const out = {};
+  for (const id of ids) out[toks[id]] = (out[toks[id]] || 0) + 1;
+  return Object.fromEntries(RES_IDS.filter((r) => out[r]).map((r) => [r, out[r]]));
+};
+
+// Whether the parts at `sites` can be folded, and into what. The first site
+// is where the invention will sit. The parts must be linked to each other,
+// at least two of them must do work (not just pass tokens on), and in the
+// last execution they must all have taken part in one reaction: a chain of
+// operations, each feeding the next. That reaction, exactly, is the recipe.
+export function foldPlan(st, sites) {
+  const set = new Set(sites);
+  if (st.phase !== "play") return { ok: false, reason: "This run is over." };
+  if (st.acted) return { ok: false, reason: "You've made this turn's change. Run the turn, or undo." };
+  if (set.size !== sites.length || sites.length < 2) return { ok: false, reason: "Choose two or more linked parts." };
+  for (const s of sites) {
+    const n = st.nodes[s];
+    if (!n) return { ok: false, reason: "Only parts you built can be folded." };
+    if (!FOLDABLE.has(n.kind)) return { ok: false, reason: `A ${KINDS[n.kind].name} can't be folded.` };
+  }
+  const workers = sites.filter((s) => st.nodes[s].kind !== "relay");
+  if (workers.length < 2) return { ok: false, reason: "At least two of them must do work, not just pass tokens on." };
+  // Linked to each other (either way round).
+  const seen = new Set([sites[0]]);
+  const queue = [sites[0]];
+  while (queue.length) {
+    const s = queue.shift();
+    for (const l of st.links) {
+      const other = l.from === s ? l.to : l.to === s ? l.from : null;
+      if (other && set.has(other) && !seen.has(other)) {
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  if (seen.size !== set.size) return { ok: false, reason: "The parts must be linked to each other." };
+  const run = st.lastRun;
+  if (!run) return { ok: false, reason: "Run the network first: you can only fold what has worked." };
+  const ops = run.ops.filter((op) => set.has(op.site) && st.nodes[op.site].uid === op.uid);
+  for (const s of sites) {
+    if (!ops.some((op) => op.site === s)) {
+      return { ok: false, reason: `The ${nodeName(st, st.nodes[s])} did nothing last turn.` };
+    }
+  }
+  // Join operations that fed each other into reactions.
+  const parent = ops.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const madeBy = new Map();
+  ops.forEach((op, i) => op.outs.forEach((t) => madeBy.set(t, i)));
+  ops.forEach((op, i) => op.ins.forEach((t) => {
+    if (madeBy.has(t)) parent[find(i)] = find(madeBy.get(t));
+  }));
+  const groups = new Map();
+  ops.forEach((_, i) => {
+    const root = find(i);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(i);
+  });
+  const reaction = [...groups.values()]
+    .sort((a, b) => a[0] - b[0])
+    .find((g) => new Set(g.map((i) => ops[i].site)).size === set.size);
+  if (!reaction) return { ok: false, reason: "These parts never worked together in one reaction." };
+  const inGroup = new Set(reaction);
+  const usedBy = new Map();
+  reaction.forEach((i) => ops[i].ins.forEach((t) => usedBy.set(t, i)));
+  const ins = reaction.flatMap((i) => ops[i].ins.filter((t) => !(madeBy.has(t) && inGroup.has(madeBy.get(t)))));
+  const outs = reaction.flatMap((i) => ops[i].outs.filter((t) => !usedBy.has(t)));
+  const recipe = { in: countRes(ins, run.toks), out: countRes(outs, run.toks) };
+  if (!Object.keys(recipe.in).length || !Object.keys(recipe.out).length) {
+    return { ok: false, reason: "That reaction has nothing to fold." };
+  }
+  const cost = workers.length;
+  if (st.insight < cost) return { ok: false, reason: `Folding these needs ${cost} Insight.`, recipe, cost };
+  return { ok: true, recipe, cost };
+}
+
+function inventionName(st, out) {
+  const kinds = RES_IDS.filter((r) => out[r]);
+  const base = INVENTION_NAMES[kinds[0]] + (kinds.length > 1 ? " Works" : "");
+  const same = st.inventions.filter((i) => i.name === base || i.name.startsWith(`${base} `)).length;
+  return same ? `${base} ${["II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][same - 1] || same + 1}` : base;
+}
+
+const partsKey = (inv) => JSON.stringify([inv.in, inv.out, inv.parts.map((p) => `${p.kind}:${p.inv || ""}`).sort()]);
+
+// Fold the parts at `sites` into one invention at sites[0]. Links between
+// them go; links from outside move to the invention, up to its ports.
+export function fold(st, sites) {
+  const plan = foldPlan(st, sites);
+  if (!plan.ok) throw new Error(plan.reason);
+  const next = clone(st);
+  const set = new Set(sites);
+  const parts = sites.map((s) => (st.nodes[s].kind === "fold" ? { kind: "fold", inv: st.nodes[s].inv } : { kind: st.nodes[s].kind }));
+  const inner = st.links.filter((l) => set.has(l.from) && set.has(l.to)).map((l) => [sites.indexOf(l.from), sites.indexOf(l.to)]);
+  let inv = { in: plan.recipe.in, out: plan.recipe.out, parts, links: inner };
+  const known = next.inventions.find((i) => partsKey(i) === partsKey(inv));
+  if (known) inv = known;
+  else {
+    inv = { id: `i${next.inventions.length + 1}`, name: inventionName(next, inv.out), ...inv, turn: st.turn };
+    next.inventions.push(inv);
+  }
+  const anchor = sites[0];
+  for (const s of sites) {
+    delete next.nodes[s];
+    delete next.held[s];
+  }
+  next.nodes[anchor] = { kind: "fold", inv: inv.id, uid: next.uid++ };
+  const links = [];
+  let dropped = 0;
+  for (const l of st.links) {
+    if (set.has(l.from) && set.has(l.to)) continue;
+    const moved = { from: set.has(l.from) ? anchor : l.from, to: set.has(l.to) ? anchor : l.to, filter: l.filter };
+    const dupe = links.some((k) => (k.from === moved.from && k.to === moved.to) || (k.from === moved.to && k.to === moved.from));
+    const full = (moved.from === anchor || moved.to === anchor) && links.filter((k) => k.from === anchor || k.to === anchor).length >= PORTS;
+    if (dupe || full) dropped++;
+    else links.push(moved);
+  }
+  next.links = links;
+  next.insight -= plan.cost;
+  next.acted = true;
+  return { state: next, invention: inv, dropped };
+}
+
+// ---------- Words ----------
+
+export function recipeText(recipe) {
+  const side = (m) => RES_IDS.filter((r) => m[r]).map((r) => (m[r] > 1 ? `${m[r]} ${RES[r].name}` : RES[r].name)).join(" + ");
+  return `${side(recipe.in)} → ${side(recipe.out)}`;
+}
+
+export function goalText(g) {
+  const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : `a ${RES[g.res].name}`;
+  return `${what} to the ${FEATURE[g.at].name}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
+}
+
+// Atoms in a multiset of resources: what no fold may create.
+export function atomsOf(m) {
+  const sum = { q: 0, m: 0 };
+  for (const r of RES_IDS) {
+    sum.q += (m[r] || 0) * RES[r].atoms.q;
+    sum.m += (m[r] || 0) * RES[r].atoms.m;
+  }
+  return sum;
+}
+
+// A saved run, checked: anything that doesn't fit the rules is dropped.
+export function cleanRun(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const st = newRun();
+  const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+  st.turn = int(raw.turn, 1, TURNS.length, 1);
+  st.phase = ["play", "won", "lost"].includes(raw.phase) ? raw.phase : "play";
+  st.insight = int(raw.insight, 0, 999, START.insight);
+  st.stability = int(raw.stability, 0, START.stability, START.stability);
+  st.acted = raw.acted === true;
+  st.uid = int(raw.uid, 1, 1e6, 1);
+  const invs = Array.isArray(raw.inventions) ? raw.inventions : [];
+  for (const i of invs) {
+    if (!i || typeof i.id !== "string" || typeof i.name !== "string" || !Array.isArray(i.parts)) continue;
+    const m = (o) => Object.fromEntries(RES_IDS.filter((r) => Number.isInteger(o?.[r]) && o[r] > 0 && o[r] < 100).map((r) => [r, o[r]]));
+    const inv = {
+      id: i.id.slice(0, 8), name: i.name.slice(0, 40), in: m(i.in), out: m(i.out),
+      parts: i.parts.filter((p) => p && FOLDABLE.has(p.kind)).map((p) => (p.kind === "fold" ? { kind: "fold", inv: String(p.inv) } : { kind: p.kind })),
+      links: Array.isArray(i.links) ? i.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
+      turn: int(i.turn, 1, TURNS.length, 1),
+    };
+    if (Object.keys(inv.in).length && Object.keys(inv.out).length && !st.inventions.some((k) => k.id === inv.id)) st.inventions.push(inv);
+  }
+  const nodes = raw.nodes && typeof raw.nodes === "object" ? raw.nodes : {};
+  for (const [site, n] of Object.entries(nodes)) {
+    if (!SITE[site] || FEATURE_AT[site] || !n) continue;
+    if (n.kind === "fold" ? !inventionOf(st, n.inv) : !BUILDABLE.includes(n.kind)) continue;
+    st.nodes[site] = n.kind === "fold" ? { kind: "fold", inv: n.inv, uid: int(n.uid, 0, 1e6, 0) } : { kind: n.kind, uid: int(n.uid, 0, 1e6, 0) };
+  }
+  for (const l of Array.isArray(raw.links) ? raw.links : []) {
+    if (!l || linkCheck({ ...st, phase: "play" }, l.from, l.to)) continue;
+    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null });
+  }
+  for (const [site, list] of Object.entries(raw.held && typeof raw.held === "object" ? raw.held : {})) {
+    const keep = KINDS[st.nodes[site]?.kind]?.keep;
+    if (keep && Array.isArray(list)) st.held[site] = list.filter((r) => RES[r]).slice(0, keep);
+  }
+  const lr = raw.lastRun;
+  if (lr && Array.isArray(lr.ops) && Array.isArray(lr.toks) && lr.toks.every((r) => RES[r])) {
+    const okIds = (a) => Array.isArray(a) && a.every((t) => Number.isInteger(t) && t >= 0 && t < lr.toks.length);
+    const ops = lr.ops.filter((o) => o && SITE[o.site] && Number.isInteger(o.uid) && okIds(o.ins) && okIds(o.outs));
+    st.lastRun = { turn: int(lr.turn, 1, TURNS.length, 1), ops: ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: lr.toks };
+  }
+  st.log = (Array.isArray(raw.log) ? raw.log : []).filter((e) => e && Number.isInteger(e.turn) && Array.isArray(e.met))
+    .map((e) => ({ turn: e.turn, met: e.met.map(Boolean), gain: int(e.gain, 0, 99, 0), loss: int(e.loss, 0, 9, 0) }));
+  return st;
+}

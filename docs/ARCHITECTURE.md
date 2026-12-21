@@ -728,6 +728,48 @@ the owner approved all five fixes.
   Panning was measured against 1.4.0 at 4x CPU throttle: about level in
   the Weft, and level or faster in the Pattern.
 
+## Game: Fold, a prototype (1.6.0)
+
+A third game, from the owner's design document; see
+[FOLD_PLAN.md](FOLD_PLAN.md) for the rules and the run. Lattice and the Loom
+are untouched.
+
+- **Files.** `app/fold/content.js` (resources, parts, sites, fixtures, the
+  eight turns), `app/fold/sim.js` (the rules: pure and deterministic, every
+  action returns a new run), `app/fold/save.js` (the run and the Journal)
+  and `app/fold/main.js` (the screen). Routes: `#/fold` (the run card, how
+  to play, the Journal) and `#/fold/play` (the board), under the Play tab.
+- **One execution, three uses.** `execute(run)` runs the three beats and
+  returns frames (what each node holds after each beat, and what crossed
+  which link), deliveries, and every operation with the token ids it
+  consumed and made. The screen calls it on every change for the preview;
+  **Run turn** calls it once more to score; and the operations, kept as
+  `lastRun`, are what folding reads. Because the preview is the real run,
+  there is nothing to drift between what's shown and what happens.
+- **Folding from lineage.** Each token knows the operation that made it, so
+  the operations of the chosen parts join into reactions (union-find on
+  "this op consumed that op's output"). The first reaction that touches
+  every chosen part is the recipe: tokens consumed from outside it in, and
+  tokens made and not consumed within it out. A property test builds
+  thousands of random networks (and mutations of the reference run), folds
+  every linked pair and triple it can, and checks that every recipe
+  conserves Charge and Matter and that no network delivers more than its
+  sources released.
+- **Proof the fold matters.** A unit test searches every wiring of every
+  single part added to turn 2's network, in every send order, and finds no
+  way to deliver turn 3's two Signals without folding.
+- **The board** is a fixed 16-site SVG, with no pan or zoom: it fits a phone.
+  Resources have shapes as well as colours (Charge a triangle, Matter a
+  square, a Cell a circle, a Signal a star). Links show their direction, send
+  order and filter. Animation moves token glyphs along links one beat at a
+  time; with reduced motion the beats step without travel.
+- **Saves.** `pocket-fold-v1` holds `{ run, journal, runs, wins }`. Runs are
+  passed through `cleanRun`, which drops anything that doesn't fit the rules.
+  Journal entries are keyed by what they are (recipe and parts, folded parts
+  described the same way all the way down), so the same invention made in
+  two runs is one entry. Backup version 13 adds `fold`; older backups leave
+  it alone.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -745,8 +787,8 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 12, exportedAt, data: {
-  preferences, game, lattice, loom } }`. Imports reject other formats and newer versions. Exports use
+- Backup file: `{ format: "pocket-backup", version: 13, exportedAt, data: {
+  preferences, game, lattice, loom, fold } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates
