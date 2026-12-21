@@ -805,6 +805,40 @@ Phase 2 of [FOLD_PLAN.md](FOLD_PLAN.md): runs made from a seed.
   folded part points at the entry it came from, so the tree goes all the
   way down without storing it twice.
 
+## Game: Fold, depth (1.8.0)
+
+Phase 3 of [FOLD_PLAN.md](FOLD_PLAN.md): Cores, the Synchronizer and the
+Catalyst, link upgrades, folds that hold folds, and a bot for each build
+style.
+
+- **The beat loop works on channels, not links.** Each link is one channel
+  (two for Two-way), with a capacity (two for Reinforced, or next to a
+  primed Catalyst) and a filter. Instant channels send in repeated passes
+  after parts work, so the far end can work again in the same beat.
+  Capacitive leftovers and Reservoir holds are kept on the run between
+  turns. The sim stays pure; `execute` returns what was lost and which
+  Catalysts are primed, frame by frame, for the screen.
+- **New things are part of the plan.** A seeded plan carries `unlocks`
+  (part or upgrade → turn). A plan without it (the tutorial, a 1.7.0 run)
+  offers nothing new, so old runs play exactly as they did.
+- **Upgrades are their own allowance**, one a turn, beside the change (see
+  the plan for why). `st.upgraded` tracks it like `st.acted`.
+- **A fold merges links that become one** into a Reinforced link rather
+  than dropping the second. Without it, folding a line fed twice from one
+  source halved its supply.
+- **Build styles are bots in the generator.** `playPlan(plan, style)` in
+  `app/fold/gen.js` plays a plan with one of four styles (`STYLES`), using
+  the same ghost as the generator with different choices. The generator
+  still sets the goals with the Adaptive Engineer, so the witness stays the
+  proof that a seed can be won. `scripts/fold-styles.mjs` measures each
+  style over 200 seeds and writes `docs/FOLD_BALANCE.md`; a unit test keeps
+  every style above half its runs over 160 seeds, so a rule change that
+  ruins a style fails CI.
+- **Saves.** The run adds `charged`, `folded`, `upgraded`, link `up` and a
+  Catalyst's `primed`, all checked by `cleanRun` (an upgrade is dropped if
+  it can't be on that link). Backup version 15; a version 14 backup imports,
+  and its run plays with nothing new offered.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -822,7 +856,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 14, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 15, exportedAt, data: {
   preferences, game, lattice, loom, fold } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

@@ -2,12 +2,12 @@
 // A run is a plain object; every action returns a new one and leaves its
 // input alone. See docs/FOLD_PLAN.md for the design and the rules in full.
 import {
-  BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITE, TUTORIAL, MAX_TURNS, EVENTS,
-  INVENTION_NAMES,
+  BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, TUTORIAL, MAX_TURNS, EVENTS,
+  INVENTION_NAMES, UPGRADES, UNLOCKABLE,
 } from "./content.js";
 
 export const INSTALL_COST = 1;
-const FOLDABLE = new Set(["binder", "tuner", "splitter", "relay", "fold"]);
+const FOLDABLE = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -20,10 +20,13 @@ export function newRun(plan = TUTORIAL) {
     insight: START.insight,
     stability: START.stability,
     acted: false, // the turn's one major change has been made
+    upgraded: false, // the turn's one link upgrade has been made
     slots: SLOTS, // processing parts the network holds; Expand adds one
     nodes: {}, // site -> { kind, uid, inv? }
     links: [], // { from, to, filter }, in the order each node sends
     held: {}, // site -> [res], what Reservoirs kept from the last turn
+    charged: {}, // "from>to" -> [res], what Capacitive links kept from the last turn
+    folded: 0, // how deep the invention folded this turn is (0: no fold)
     inventions: [], // folded this run
     lastRun: null, // the last execution, for folding: { turn, ops, toks }
     log: [], // one entry per turn played
@@ -32,6 +35,18 @@ export function newRun(plan = TUTORIAL) {
 }
 
 export const runLength = (st) => st.plan.turns.length;
+
+// The turn a new part or link upgrade becomes available, or null if this
+// run never offers it (the tutorial, and runs made before 1.8.0).
+export const unlockTurn = (st, key) => (Number.isInteger(st.plan.unlocks?.[key]) ? st.plan.unlocks[key] : null);
+export const isUnlocked = (st, key) => {
+  const t = unlockTurn(st, key);
+  return t !== null && t <= st.turn;
+};
+export function lockedWhy(st, key, name) {
+  const t = unlockTurn(st, key);
+  return t === null ? `This run has no ${name}.` : `The ${name} comes on turn ${t}.`;
+}
 export const turnDef = (st, turn = st.turn) => st.plan.turns[Math.min(turn, runLength(st)) - 1];
 
 // ---------- What stands where ----------
@@ -92,6 +107,7 @@ function playing(st) {
 export function buildCheck(st, site, kind) {
   const k = KINDS[kind];
   if (!k || !BUILDABLE.includes(kind)) return "Unknown part.";
+  if (k.unlock && !isUnlocked(st, kind)) return lockedWhy(st, kind, k.name);
   if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
   if (!k.minor && st.acted) return "You've made this turn's change. Run the turn, or undo.";
@@ -159,8 +175,18 @@ export function demolish(st, site) {
   delete next.nodes[site];
   delete next.held[site];
   next.links = next.links.filter((l) => l.from !== site && l.to !== site);
+  dropCharge(next, (key) => key.split(">").includes(site));
   return next;
 }
+
+// What a Capacitive link kept is keyed by its ends.
+export const linkKey = (l) => `${l.from}>${l.to}`;
+function dropCharge(st, test) {
+  for (const key of Object.keys(st.charged)) if (test(key)) delete st.charged[key];
+}
+
+// Sites next to each other on the board, for the Catalyst.
+export const NEIGHBOURS = Object.fromEntries(SITES.map((a) => [a.id, SITES.filter((b) => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < 1.1).map((b) => b.id)]));
 
 // ---------- Wiring (free) ----------
 
@@ -184,13 +210,41 @@ export function addLink(st, from, to) {
   const why = linkCheck(st, from, to);
   if (why) throw new Error(why);
   const next = clone(st);
-  next.links.push({ from, to, filter: null });
+  next.links.push({ from, to, filter: null, up: null });
   return next;
 }
 
 export function removeLink(st, index) {
   const next = clone(st);
-  next.links.splice(index, 1);
+  const [l] = next.links.splice(index, 1);
+  if (l) delete next.charged[linkKey(l)];
+  return next;
+}
+
+// Upgrade a link. One link a turn may be upgraded, on top of the turn's
+// change. A link has one upgrade at most; a new one replaces the old.
+export function upgradeCheck(st, index, up) {
+  const l = st.links[index];
+  const u = UPGRADES[up];
+  if (!l) return "No such link.";
+  if (!u) return "Unknown upgrade.";
+  if (!isUnlocked(st, up)) return lockedWhy(st, up, `${u.name} link`);
+  if (l.up === up) return `It's ${u.name} already.`;
+  if (up === "twoway" && (featureAt(st, l.from) || featureAt(st, l.to))) return "Only a link between two parts can be Two-way.";
+  if (st.upgraded) return "You've upgraded a link this turn. Run the turn, or undo.";
+  if (st.insight < u.cost) return `Needs ${u.cost} Insight.`;
+  return playing(st);
+}
+
+export function upgradeLink(st, index, up) {
+  const why = upgradeCheck(st, index, up);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  const l = next.links[index];
+  if (l.up === "capacitive") delete next.charged[linkKey(l)];
+  l.up = up;
+  next.insight -= UPGRADES[up].cost;
+  next.upgraded = true;
   return next;
 }
 
@@ -205,7 +259,8 @@ export function reverseLink(st, index) {
   if (why) throw new Error(why);
   const next = clone(st);
   const l = next.links[index];
-  next.links[index] = { from: l.to, to: l.from, filter: l.filter };
+  delete next.charged[linkKey(l)];
+  next.links[index] = { from: l.to, to: l.from, filter: l.filter, up: l.up };
   return next;
 }
 
@@ -227,33 +282,59 @@ export function sendFirst(st, index) {
 // ---------- Execution ----------
 
 // Run three beats on the network as it stands. Each beat:
-//   1. every node sends what it has ready, one token per link, links in turn;
+//   1. every node sends what it has ready, one token per link (two on a
+//      Reinforced link, one each way on a Two-way link), links in turn;
 //   2. every token crosses its link and arrives at the end of the beat
 //      (terminals take what they accept; the rest is lost);
 //   3. every node with all its inputs performs one operation; outputs are
-//      ready to leave next beat.
-// Whatever is left at the end is lost, except what Reservoirs keep.
+//      ready to leave next beat. Next to a Catalyst that holds a Signal, a
+//      part works twice a beat, and its links carry two a beat;
+//   4. Instant links carry what is ready at once, and the parts at their
+//      far ends may work on it this beat, again and again until nothing
+//      more crosses;
+//   5. a Synchronizer loses whatever it couldn't join this beat.
+// Whatever is left at the end is lost, except what Reservoirs and
+// Capacitive links keep.
 export function execute(st) {
   const turn = turnDef(st);
   const toks = []; // token id -> res
   const made = (res) => toks.push(res) - 1;
   const ops = [];
+  const lost = []; // { site, beat, res }: dropped by a Synchronizer or a Catalyst
   const live = {};
   for (const f of st.plan.features) {
     if (!isActive(f, st.turn)) continue;
     if (f.kind === "source") {
       const n = turn.supply[f.id] || 0;
-      live[f.site] = { source: f, inbox: [], outbox: Array.from({ length: n }, () => made(f.res)), rr: 0 };
+      live[f.site] = { source: f, inbox: [], outbox: Array.from({ length: n }, () => made(f.res)), rr: 0, rri: 0 };
     } else live[f.site] = { terminal: f };
   }
   const sites = Object.keys(st.nodes).sort();
   for (const site of sites) {
     const node = st.nodes[site];
     const kept = (st.held[site] || []).map((res) => made(res));
-    live[site] = { node, recipe: recipeOf(st, node), inbox: [], outbox: kept, rr: 0 };
+    const k = KINDS[node.kind] || {};
+    live[site] = {
+      node, recipe: recipeOf(st, node), pass: Boolean(k.pass), sync: Boolean(k.sync), catalyst: Boolean(k.catalyst),
+      primed: Boolean(k.catalyst && node.primed), inbox: [], outbox: kept, rr: 0, rri: 0, worked: 0,
+    };
   }
   const order = Object.keys(live).sort();
-  const outs = Object.fromEntries(order.map((s) => [s, st.links.filter((l) => l.from === s && live[l.to])]));
+  // Each link is a channel one way; a Two-way link is two.
+  const chans = [];
+  st.links.forEach((l, i) => {
+    if (!live[l.from] || !live[l.to]) return;
+    chans.push({ i, from: l.from, to: l.to, filter: l.filter, up: l.up || null, cap: l.up === "reinforced" ? 2 : 1 });
+    if (l.up === "twoway") chans.push({ i, from: l.to, to: l.from, filter: l.filter, up: "twoway", cap: 1, back: true });
+  });
+  const outs = Object.fromEntries(order.map((s) => [s, chans.filter((c) => c.from === s && c.up !== "instant")]));
+  const instOuts = Object.fromEntries(order.map((s) => [s, chans.filter((c) => c.from === s && c.up === "instant")]));
+  const carries = (c, res) => (!c.filter || res === c.filter) && (!RES[res].volatile || c.up === "insulated");
+  // Catalysed parts: built parts next to a Catalyst that holds a Signal.
+  const boosted = new Set();
+  const boost = (site) => NEIGHBOURS[site].forEach((s) => live[s]?.node && boosted.add(s));
+  order.forEach((s) => live[s].primed && boost(s));
+  const primedNow = [];
   const delivered = [];
   const rejected = [];
   const frames = [frame(0, [])];
@@ -266,29 +347,36 @@ export function execute(st) {
       const list = [...n.inbox.map((id) => ({ id, res: toks[id] })), ...n.outbox.map((id) => ({ id, res: toks[id], ready: true }))];
       if (list.length) hold[s] = list;
     }
-    return { beat, moves, hold, got: delivered.filter((d) => d.beat <= beat).map((d) => ({ ...d })) };
+    return {
+      beat, moves, hold,
+      got: delivered.filter((d) => d.beat <= beat).map((d) => ({ ...d })),
+      lost: lost.filter((d) => d.beat === beat).map((d) => ({ ...d })),
+      primed: order.filter((s) => live[s].primed),
+    };
   }
 
-  for (let beat = 1; beat <= BEATS; beat++) {
-    // 1. Send.
-    const moves = [];
-    for (const s of order) {
-      const n = live[s];
-      const links = outs[s];
-      if (n.terminal || !links?.length || !n.outbox.length) continue;
-      let last = -1;
-      for (let k = 0; k < links.length; k++) {
-        const i = (n.rr + k) % links.length;
-        const l = links[i];
-        const at = n.outbox.findIndex((id) => !l.filter || toks[id] === l.filter);
-        if (at < 0) continue;
+  // A node sends down its channels in turn, as many as each carries.
+  function send(s, list, moves, used, rrKey) {
+    const n = live[s];
+    if (n.terminal || !list.length || !n.outbox.length) return;
+    let last = -1;
+    for (let k = 0; k < list.length; k++) {
+      const i = (n[rrKey] + k) % list.length;
+      const c = list[i];
+      const cap = c.cap === 1 && (boosted.has(c.from) || boosted.has(c.to)) ? 2 : c.cap;
+      while ((used.get(c) || 0) < cap) {
+        const at = n.outbox.findIndex((id) => carries(c, toks[id]));
+        if (at < 0) break;
         const [id] = n.outbox.splice(at, 1);
-        moves.push({ id, res: toks[id], from: s, to: l.to });
+        moves.push({ id, res: toks[id], from: s, to: c.to, link: c.i, ...(c.up === "instant" ? { instant: true } : {}) });
+        used.set(c, (used.get(c) || 0) + 1);
         last = i;
       }
-      if (last >= 0) n.rr = (last + 1) % links.length;
     }
-    // 2. Arrive.
+    if (last >= 0) n[rrKey] = (last + 1) % list.length;
+  }
+
+  function arrive(moves, beat) {
     for (const m of moves) {
       const dest = live[m.to];
       if (dest.terminal) {
@@ -296,14 +384,28 @@ export function execute(st) {
         (ok ? delivered : rejected).push({ at: dest.terminal.id, res: m.res, beat, id: m.id });
       } else dest.inbox.push(m.id);
     }
-    // 3. Operate.
-    for (const s of order) {
-      const n = live[s];
-      if (!n.node || !n.inbox.length) continue;
+  }
+
+  function operate(s, beat) {
+    const n = live[s];
+    if (!n.node || !n.inbox.length) return;
+    if (n.catalyst) {
+      for (const id of n.inbox) {
+        if (!n.primed && toks[id] === "signal") {
+          n.primed = true;
+          primedNow.push(s);
+          boost(s);
+        } else lost.push({ site: s, beat, res: toks[id] });
+      }
+      n.inbox = [];
+      return;
+    }
+    const cap = boosted.has(s) ? 2 : 1;
+    while (n.worked < cap && n.inbox.length) {
       let ins;
       if (n.recipe) {
         const want = n.recipe.in;
-        if (!RES_IDS.every((r) => n.inbox.filter((id) => toks[id] === r).length >= (want[r] || 0))) continue;
+        if (!RES_IDS.every((r) => n.inbox.filter((id) => toks[id] === r).length >= (want[r] || 0))) break;
         ins = [];
         for (const r of RES_IDS) {
           for (let k = 0; k < (want[r] || 0); k++) {
@@ -311,19 +413,71 @@ export function execute(st) {
             ins.push(n.inbox.splice(at, 1)[0]);
           }
         }
-      } else if (KINDS[n.node.kind]?.pass) {
-        ins = [n.inbox.shift()];
-      } else continue;
+      } else if (n.pass) ins = [n.inbox.shift()];
+      else break;
       const outsMade = [];
       if (n.recipe) {
         for (const r of RES_IDS) for (let k = 0; k < (n.recipe.out[r] || 0); k++) outsMade.push(made(r));
       } else outsMade.push(made(toks[ins[0]]));
       n.outbox.push(...outsMade);
+      n.worked++;
       ops.push({ site: s, uid: n.node.uid, beat, ins, outs: outsMade });
+    }
+  }
+
+  // What Capacitive links kept crosses first, on beat 1.
+  const stored = [];
+  for (const c of chans) {
+    if (c.up !== "capacitive") continue;
+    for (const res of st.charged?.[`${c.from}>${c.to}`] || []) {
+      if (carries(c, res)) stored.push({ id: made(res), res, from: c.from, to: c.to, link: c.i, stored: true });
+    }
+  }
+
+  for (let beat = 1; beat <= BEATS; beat++) {
+    for (const s of order) live[s].worked = 0;
+    const moves = beat === 1 ? [...stored] : [];
+    // 1. Send, and 2. arrive.
+    const used = new Map();
+    const sent = [];
+    for (const s of order) send(s, outs[s], sent, used, "rr");
+    moves.push(...sent);
+    arrive(moves, beat);
+    // 3. Operate.
+    for (const s of order) operate(s, beat);
+    // 4. Instant links, until nothing more crosses.
+    const usedInstant = new Map();
+    for (;;) {
+      const quick = [];
+      for (const s of order) send(s, instOuts[s], quick, usedInstant, "rri");
+      if (!quick.length) break;
+      arrive(quick, beat);
+      moves.push(...quick);
+      for (const s of order) operate(s, beat);
+    }
+    // 5. A Synchronizer keeps nothing from one beat to the next.
+    for (const s of order) {
+      const n = live[s];
+      if (!n.sync || !n.inbox.length) continue;
+      n.inbox.forEach((id) => lost.push({ site: s, beat, res: toks[id] }));
+      n.inbox = [];
     }
     frames.push(frame(beat, moves));
   }
 
+  // Capacitive links keep up to two tokens still waiting to cross them.
+  const charged = {};
+  for (const c of chans) {
+    if (c.up !== "capacitive") continue;
+    const n = live[c.from];
+    const keep = [];
+    while (keep.length < 2) {
+      const at = n.outbox.findIndex((id) => carries(c, toks[id]));
+      if (at < 0) break;
+      keep.push(toks[n.outbox.splice(at, 1)[0]]);
+    }
+    if (keep.length) charged[`${c.from}>${c.to}`] = keep;
+  }
   const held = {};
   for (const s of sites) {
     const keep = KINDS[st.nodes[s].kind]?.keep;
@@ -331,12 +485,15 @@ export function execute(st) {
     const left = [...live[s].outbox, ...live[s].inbox].slice(0, keep).map((id) => toks[id]);
     if (left.length) held[s] = left;
   }
-  return { frames, delivered, rejected, ops, toks, held };
+  return { frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow };
 }
 
-// How many of each goal's resource arrived in time.
+// How many of each goal's resource arrived in time. A fold goal (`fold`:
+// how deep) counts 1 once an invention that deep is folded this turn.
 export function goalCounts(st, trace) {
-  return turnDef(st).goals.map((g) => trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length);
+  return turnDef(st).goals.map((g) => (g.fold
+    ? Number((st.folded || 0) >= g.fold)
+    : trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length));
 }
 
 export function goalsMet(st, trace) {
@@ -357,9 +514,13 @@ export function runTurn(st) {
   next.insight += gain;
   next.stability = Math.max(0, st.stability - loss);
   next.held = trace.held;
+  next.charged = trace.charged;
+  for (const s of trace.primed) next.nodes[s].primed = true;
+  next.folded = 0;
   next.lastRun = { turn: st.turn, ops: trace.ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: trace.toks };
   next.log.push({ turn: st.turn, met, gain, loss });
   next.acted = false;
+  next.upgraded = false;
   if (next.stability <= 0) next.phase = "lost";
   else if (st.turn >= runLength(st)) next.phase = "won";
   else {
@@ -458,6 +619,14 @@ function inventionName(st, out) {
   return same ? `${base} ${["II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][same - 1] || same + 1}` : base;
 }
 
+// How deep an invention is: 1, or one more than the deepest invention it
+// was folded from.
+export function depthOf(st, inv, seen = new Set()) {
+  if (!inv || seen.has(inv.id)) return 1;
+  seen.add(inv.id);
+  return 1 + Math.max(0, ...inv.parts.filter((p) => p.kind === "fold").map((p) => depthOf(st, inventionOf(st, p.inv), seen)));
+}
+
 const partsKey = (inv) => JSON.stringify([inv.in, inv.out, inv.parts.map((p) => `${p.kind}:${p.inv || ""}`).sort()]);
 
 // Fold the parts at `sites` into one invention at sites[0]. Links between
@@ -484,18 +653,32 @@ export function fold(st, sites) {
   next.nodes[anchor] = { kind: "fold", inv: inv.id, uid: next.uid++ };
   const links = [];
   let dropped = 0;
+  let merged = 0;
   for (const l of st.links) {
     if (set.has(l.from) && set.has(l.to)) continue;
-    const moved = { from: set.has(l.from) ? anchor : l.from, to: set.has(l.to) ? anchor : l.to, filter: l.filter };
-    const dupe = links.some((k) => (k.from === moved.from && k.to === moved.to) || (k.from === moved.to && k.to === moved.from));
+    const moved = { from: set.has(l.from) ? anchor : l.from, to: set.has(l.to) ? anchor : l.to, filter: l.filter, up: l.up || null };
+    if (moved.up === "twoway" && (featureAt(st, moved.from) || featureAt(st, moved.to))) moved.up = null;
+    // Two links that become one, the same way round, become one Reinforced
+    // link, so the invention keeps what fed it (unless the first has an
+    // upgrade of its own).
+    const same = links.find((k) => k.from === moved.from && k.to === moved.to);
+    if (same && (!same.up || same.up === "reinforced")) {
+      if (same.filter !== moved.filter) same.filter = null;
+      same.up = "reinforced";
+      merged++;
+      continue;
+    }
+    const dupe = same || links.some((k) => k.from === moved.to && k.to === moved.from);
     const full = (moved.from === anchor || moved.to === anchor) && links.filter((k) => k.from === anchor || k.to === anchor).length >= PORTS;
     if (dupe || full) dropped++;
     else links.push(moved);
   }
   next.links = links;
+  dropCharge(next, (key) => key.split(">").some((x) => set.has(x)));
   next.insight -= plan.cost;
   next.acted = true;
-  return { state: next, invention: inv, dropped };
+  next.folded = depthOf(next, inv);
+  return { state: next, invention: inv, dropped, merged };
 }
 
 // ---------- Words ----------
@@ -506,6 +689,7 @@ export function recipeText(recipe) {
 }
 
 export function goalText(st, g) {
+  if (g.fold) return g.fold >= 3 ? "fold an invention three folds deep" : "fold an invention that holds an invention";
   const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : `a ${RES[g.res].name}`;
   return `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
 }
@@ -521,6 +705,7 @@ export function applyAction(st, [verb, ...a]) {
     case "unlink": return removeLink(st, linkIndex(st, a[0], a[1]));
     case "first": return sendFirst(st, linkIndex(st, a[0], a[1]));
     case "filter": return setFilter(st, linkIndex(st, a[0], a[1]), a[2] ?? null);
+    case "upgrade": return upgradeLink(st, linkIndex(st, a[0], a[1]), a[2]);
     case "fold": return fold(st, a[0]).state;
     default: throw new Error(`Unknown action ${verb}.`);
   }
@@ -547,6 +732,14 @@ export function cleanPlan(raw) {
     } else return null;
   }
   const plan = { kind: "seeded", seed: raw.seed, features, turns: [] };
+  if (raw.unlocks && typeof raw.unlocks === "object") {
+    const unlocks = {};
+    for (const key of UNLOCKABLE) {
+      const t = raw.unlocks[key];
+      if (Number.isInteger(t) && t >= 1 && t <= turns.length) unlocks[key] = t;
+    }
+    plan.unlocks = unlocks;
+  }
   turns.forEach((t, i) => {
     if (!t || typeof t !== "object") return;
     const turn = {
@@ -560,6 +753,10 @@ export function cleanPlan(raw) {
       if (f.kind === "source" && Number.isInteger(n) && n >= 0 && n <= 9) turn.supply[f.id] = n;
     }
     for (const g of Array.isArray(t.goals) ? t.goals : []) {
+      if (g && (g.fold === 2 || g.fold === 3)) {
+        turn.goals.push({ fold: g.fold, n: 1, by: BEATS, must: false, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 2 });
+        continue;
+      }
       const f = features.find((x) => x.id === g?.at);
       if (!f || f.kind !== "terminal" || !f.accepts.includes(g.res) || f.from > i + 1) continue;
       if (!Number.isInteger(g.n) || g.n < 1 || g.n > 30 || !Number.isInteger(g.by) || g.by < 1 || g.by > BEATS) continue;
@@ -598,6 +795,7 @@ export function cleanRun(raw) {
   st.insight = int(raw.insight, 0, 999, START.insight);
   st.stability = int(raw.stability, 0, START.stability, START.stability);
   st.acted = raw.acted === true;
+  st.upgraded = raw.upgraded === true;
   st.slots = int(raw.slots, SLOTS, EXPAND_MAX, SLOTS);
   st.uid = int(raw.uid, 1, 1e6, 1);
   const invs = Array.isArray(raw.inventions) ? raw.inventions : [];
@@ -617,11 +815,21 @@ export function cleanRun(raw) {
     if (!SITE[site] || featureAt(st, site) || !n) continue;
     if (n.kind === "fold" ? !inventionOf(st, n.inv) : !BUILDABLE.includes(n.kind)) continue;
     st.nodes[site] = n.kind === "fold" ? { kind: "fold", inv: n.inv, uid: int(n.uid, 0, 1e6, 0) } : { kind: n.kind, uid: int(n.uid, 0, 1e6, 0) };
+    if (n.kind === "catalyst" && n.primed === true) st.nodes[site].primed = true;
   }
   for (const l of Array.isArray(raw.links) ? raw.links : []) {
     if (!l || linkCheck({ ...st, phase: "play" }, l.from, l.to)) continue;
-    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null });
+    let up = UPGRADES[l.up] ? l.up : null;
+    if (up === "twoway" && (featureAt(st, l.from) || featureAt(st, l.to))) up = null;
+    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null, up });
   }
+  for (const [key, list] of Object.entries(raw.charged && typeof raw.charged === "object" ? raw.charged : {})) {
+    if (st.links.some((l) => l.up === "capacitive" && linkKey(l) === key) && Array.isArray(list)) {
+      const keep = list.filter((r) => RES[r]).slice(0, 2);
+      if (keep.length) st.charged[key] = keep;
+    }
+  }
+  st.folded = int(raw.folded, 0, 9, 0);
   for (const [site, list] of Object.entries(raw.held && typeof raw.held === "object" ? raw.held : {})) {
     const keep = KINDS[st.nodes[site]?.kind]?.keep;
     if (keep && Array.isArray(list)) st.held[site] = list.filter((r) => RES[r]).slice(0, keep);

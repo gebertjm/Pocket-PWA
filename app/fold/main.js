@@ -1,13 +1,13 @@
 // Fold: the screen. The home view (#/fold) shows the run and the Journal;
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
-  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START,
+  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
-  runLength, expand, expandCheck, expandCost,
+  runLength, expand, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
@@ -89,6 +89,11 @@ function glyph(res, size, parent, attrs = {}) {
   if (res === "charge") return make("path", { ...a, d: `M0 ${-s}L${s * 0.92} ${s * 0.62}H${-s * 0.92}Z` }, parent);
   if (res === "matter") return make("rect", { ...a, x: -s * 0.8, y: -s * 0.8, width: s * 1.6, height: s * 1.6, rx: s * 0.2 }, parent);
   if (res === "cell") return make("circle", { ...a, r: s * 0.9 }, parent);
+  if (res === "core") {
+    const o = s * 1.05;
+    const i = s * 0.42;
+    return make("path", { ...a, "fill-rule": "evenodd", d: `M0 ${-o}L${o} 0L0 ${o}L${-o} 0ZM0 ${-i}L${i} 0L0 ${i}L${-i} 0Z` }, parent);
+  }
   return make("path", { ...a, d: `M0 ${-s * 1.1}L${s * 0.32} ${-s * 0.32}L${s * 1.1} 0L${s * 0.32} ${s * 0.32}L0 ${s * 1.1}L${-s * 0.32} ${s * 0.32}L${-s * 1.1} 0L${-s * 0.32} ${-s * 0.32}Z` }, parent);
 }
 
@@ -99,6 +104,8 @@ const MARKS = {
   splitter: "M0 -9V0M0 0L-7 8M0 0L7 8",
   relay: "M-4 -6L3 0L-4 6",
   reservoir: "M-8 -7V6H8V-7M-8 1H8",
+  synchronizer: "M-10 -7L-3 0L-10 7M10 -7L3 0L10 7M0 -9V9",
+  catalyst: "M0 -9V9M-8 -4.5L8 4.5M-8 4.5L8 -4.5",
 };
 
 function hexPath(r) {
@@ -187,6 +194,9 @@ function renderBoard({ moving = null } = {}) {
   const movingIds = new Set(moving ? frameAt(moving.beat).moves.map((m) => m.id) : []);
   const workedAt = new Set(ui.beat > 0 && !moving ? trace.ops.filter((o) => o.beat === ui.beat).map((o) => o.site) : []);
 
+  // Parts next to a Catalyst that holds a Signal work twice a beat.
+  const boosted = new Set(frame.primed.flatMap((s) => NEIGHBOURS[s]));
+
   make("rect", { class: "fb-bg", x: 0, y: 0, width: w, height: h }, svg);
   const gLinks = make("g", { class: "fb-links" }, svg);
   const gNodes = make("g", { class: "fb-nodes" }, svg);
@@ -207,17 +217,44 @@ function renderBoard({ moving = null } = {}) {
     const ex = b.x - ux * (R + 5);
     const ey = b.y - uy * (R + 5);
     const sel = ui.sel?.link === i;
-    const g = make("g", { class: `fb-link${sel ? " is-selected" : ""}`, "data-link": i }, gLinks);
+    const g = make("g", { class: `fb-link${sel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}`, "data-link": i }, gLinks);
     make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
-    make("line", { class: "fb-link__line", x1: sx, y1: sy, x2: ex, y2: ey }, g);
-    // Chevron at the middle, pointing the way tokens go.
+    if (l.up === "insulated") make("line", { class: "fb-link__sheath", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    if (l.up === "reinforced") {
+      // Two strands side by side: it carries two a beat.
+      for (const side of [-1, 1]) {
+        const ox = -uy * 2.6 * side;
+        const oy = ux * 2.6 * side;
+        make("line", { class: "fb-link__line fb-link__line--strand", x1: sx + ox, y1: sy + oy, x2: ex + ox, y2: ey + oy }, g);
+      }
+    } else make("line", { class: "fb-link__line", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    // Chevron at the middle, pointing the way tokens go (both ways on a Two-way link).
     const mx = (sx + ex) / 2;
     const my = (sy + ey) / 2;
     const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
-    make("path", { class: "fb-link__arrow", d: "M-6 -6L4 0L-6 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+    if (l.up === "twoway") {
+      make("path", { class: "fb-link__arrow", d: "M-1 -6L9 0L-1 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+      make("path", { class: "fb-link__arrow", d: "M-1 -6L9 0L-1 6", transform: `translate(${mx} ${my}) rotate(${ang + 180})` }, g);
+    } else make("path", { class: "fb-link__arrow", d: "M-6 -6L4 0L-6 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+    if (l.up === "instant" || l.up === "capacitive") {
+      const bx = sx + (ex - sx) * 0.64;
+      const by = sy + (ey - sy) * 0.64;
+      const bg = make("g", { class: "fb-link__badge", transform: `translate(${bx} ${by})` }, g);
+      make("circle", { class: "fb-link__badge-bg", r: 9 }, bg);
+      if (l.up === "instant") make("path", { class: "fb-link__bolt", d: "M1.5 -6L-3.5 1H0.5L-1.5 6L3.5 -1H-0.5Z" }, bg);
+      else {
+        make("path", { class: "fb-link__plates", d: "M-2.5 -5V5M2.5 -5V5" }, bg);
+        // At the start, what it kept from last turn (to cross first); at the
+        // end, what it will keep for next turn.
+        const key = `${l.from}>${l.to}`;
+        const kept = (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [];
+        kept.forEach((res, k) => glyph(res, 4, bg, { class: "fb-token is-ready", transform: `translate(${-uy * 15 + ux * (k - (kept.length - 1) / 2) * 10} ${ux * 15 + uy * (k - (kept.length - 1) / 2) * 10})` }));
+      }
+    }
     if (l.filter) {
-      const fx = sx + (ex - sx) * 0.72;
-      const fy = sy + (ey - sy) * 0.72;
+      const at = l.up === "instant" || l.up === "capacitive" ? 0.84 : 0.72;
+      const fx = sx + (ex - sx) * at;
+      const fy = sy + (ey - sy) * at;
       const fg = make("g", { class: "fb-link__filter", transform: `translate(${fx} ${fy})` }, g);
       make("circle", { class: "fb-link__filter-bg", r: 9 }, fg);
       glyph(l.filter, 5, fg);
@@ -247,7 +284,7 @@ function renderBoard({ moving = null } = {}) {
     const g = make("g", { class: cls.join(" "), "data-site": site.id, transform: `translate(${x} ${y})` }, gNodes);
     make("circle", { class: "fb-site__hit", r: 40 }, g);
     if (info.feature) drawFeature(g, info.feature, info.live, frame);
-    else if (info.node) drawPart(g, info.node);
+    else if (info.node) drawPart(g, info.node, frame, boosted);
     else {
       g.classList.add("is-empty");
       make("circle", { class: "fb-site__dot", r: 7 }, g);
@@ -266,6 +303,13 @@ function renderBoard({ moving = null } = {}) {
       glyph(t.res, 5, g, { class: `fb-token${t.ready ? " is-ready" : ""}`, transform: `translate(${tx} ${R + 12})` });
     });
     if (held.length > 6) make("text", { class: "fb-more", x: 46, y: R + 16 }, g).textContent = `+${held.length - 6}`;
+    // Tokens lost here this beat: a Synchronizer's leftovers, or what a Catalyst can't take.
+    const lost = moving ? [] : frame.lost.filter((d) => d.site === site.id);
+    lost.slice(0, 3).forEach((d, k) => {
+      const lg = make("g", { class: "fb-lost", transform: `translate(${-R - 8} ${-R + 6 + k * 13})` }, g);
+      glyph(d.res, 4.5, lg);
+      make("path", { class: "fb-lost__x", d: "M-5 -5L5 5M5 -5L-5 5" }, lg);
+    });
   }
 
   if (moving) {
@@ -298,8 +342,14 @@ function drawFeature(g, f, live, frame) {
   }
 }
 
-function drawPart(g, node) {
+function drawPart(g, node, frame, boosted) {
+  const site = g.dataset.site;
   g.classList.add("is-part", `is-${node.kind}`);
+  if (boosted.has(site)) g.classList.add("is-boosted");
+  if (node.kind === "catalyst" && frame.primed.includes(site)) {
+    g.classList.add("is-primed");
+    make("circle", { class: "fb-halo", r: R + 7 }, g);
+  }
   if (node.kind === "fold") {
     make("path", { class: "fb-part fb-part--fold", d: hexPath(R + 3) }, g);
     make("path", { class: "fb-fold__inner", d: hexPath(R - 7) }, g);
@@ -313,7 +363,7 @@ function drawPart(g, node) {
     make("circle", { class: "fb-part fb-part--relay", r: 14 }, g);
   } else if (node.kind === "reservoir") {
     make("rect", { class: "fb-part", x: -R + 2, y: -R + 2, width: (R - 2) * 2, height: (R - 2) * 2, rx: 12 }, g);
-    const kept = st.held[g.dataset.site]?.length || 0;
+    const kept = st.held[site]?.length || 0;
     if (kept) make("text", { class: "fb-kept", y: -R - 9 }, g).textContent = `kept ${kept}`;
   } else {
     make("circle", { class: "fb-part", r: R }, g);
@@ -414,7 +464,7 @@ function renderSheet() {
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const runLabel = (run) => (run.plan.kind === "tutorial" ? "Tutorial" : `Run ${seedCode(run.plan.seed)}`);
-const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals" };
+const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores" };
 
 function goalList() {
   if (!turnDef(st).goals.length) return text("Nothing is asked this turn: a turn to build.", "lsheet__fight");
@@ -480,11 +530,15 @@ function changeNote() {
     : "One change a turn: a part, a fold, an invention installed, or Expand.";
 }
 
+// A new part or link upgrade is hidden if this run never offers it, and
+// greyed (its button says when it comes) until it does.
+const offered = (key) => unlockTurn(st, key) !== null;
+
 function sheetSite(site) {
   const info = siteInfo(st, site);
   if (info.feature) return sheetFeature(site, info.feature, info.live);
   if (info.node) return sheetPart(site, info.node);
-  const builds = BUILDABLE.map((kind) => {
+  const builds = BUILDABLE.filter((kind) => !KINDS[kind].unlock || offered(kind)).map((kind) => {
     const k = KINDS[kind];
     const why = buildCheck(st, site, kind);
     return button(`${k.name}${k.cost ? ` ◆${k.cost}` : ""}`, () => tryDo(() => {
@@ -551,7 +605,7 @@ function sheetFeature(site, f, live) {
   const wants = turnDef(st).goals.filter((g) => g.at === f.id).map((g) => goalText(st, g));
   return [
     sheetHead(f.name, { sub: "Terminal" }),
-    text(`Takes only ${f.accepts.map((r) => `${RES[r].name}s`).join(" and ")}; anything else sent here is lost.`),
+    text(`Takes only ${f.accepts.map((r) => PLURAL[r]).join(" and ")}; anything else sent here is lost.${f.accepts.includes("core") ? " Cores cross only Insulated links." : ""}`),
     text(wants.length ? `This turn: ${wants.join("; ")}.` : "Nothing wanted this turn."),
     linkButtons(site),
   ].filter(Boolean);
@@ -564,9 +618,13 @@ function sheetPart(site, node) {
     ? `Invention: ${recipeText(recipe)}, in one beat.`
     : KINDS[node.kind].text;
   const inv = node.kind === "fold" ? inventionOf(st, node.inv) : null;
+  const primed = node.kind === "catalyst" ? frameAt(ui.beat).primed.includes(site) : false;
+  const boostedBy = frameAt(ui.beat).primed.filter((s) => NEIGHBOURS[s].includes(site));
   return [
     sheetHead(name, { sub: `Ports ${portsUsed(st, site)}/${PORTS}` }),
     text(what),
+    node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
+    boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
     heldText(site),
     linkButtons(site),
@@ -598,16 +656,28 @@ function sheetLink(i) {
     onclick: () => commit(setFilter(st, i, r), { keepSel: true }),
   }));
   const rev = reverseCheck(st, i);
+  const kept = st.charged?.[`${l.from}>${l.to}`]?.length || 0;
+  const about = l.up ? `${UPGRADES[l.up].name}: ${UPGRADES[l.up].text}${kept ? ` It's keeping ${kept} for next turn.` : ""}` : "Carries one token a beat.";
+  const order = outs.length > 1 ? `${placeName(l.from)} sends down its ${outs.length} links in turn; this one is ${ordinal(outs.indexOf(l) + 1)}. ` : "";
+  const ups = UPGRADE_IDS.filter((u) => offered(u) && u !== l.up).map((u) => {
+    const why = upgradeCheck(st, i, u);
+    return button(`${UPGRADES[u].name} ◆${UPGRADES[u].cost}`, () => tryDo(() => {
+      commit(upgradeLink(st, i, u), { keepSel: true });
+      showHint(`${UPGRADES[u].name}: ${UPGRADES[u].text}`);
+    }), { disabled: Boolean(why), title: why || UPGRADES[u].text, cls: "button--chip" });
+  });
   return [
-    sheetHead(`${placeName(l.from)} → ${placeName(l.to)}`),
-    text(outs.length > 1 ? `${placeName(l.from)} sends down its ${outs.length} links in turn; this one is ${ordinal(outs.indexOf(l) + 1)}.` : "Carries one token a beat."),
+    sheetHead(`${placeName(l.from)} ${l.up === "twoway" ? "⇄" : "→"} ${placeName(l.to)}`),
+    text(order + about),
     html("div", { class: "fchips", role: "group", "aria-label": "Carries" }, chips),
+    ups.length ? text(st.upgraded ? "You've upgraded a link this turn." : "Upgrade it (one link a turn, besides your change):") : null,
+    ups.length ? actions(...ups) : null,
     actions(
       outs.length > 1 ? button("Send first", () => commit(sendFirst(st, i), { keepSel: false }), { disabled: first }) : null,
       button("Reverse", () => tryDo(() => commit(reverseLink(st, i), { keepSel: true })), { disabled: Boolean(rev), title: rev || undefined }),
       button("Remove", () => commit(removeLink(st, i))),
     ),
-  ];
+  ].filter(Boolean);
 }
 
 const ordinal = (n) => ["first", "second", "third", "fourth"][n - 1] || `${n}th`;
@@ -639,7 +709,8 @@ function doFold() {
   data = { ...data, journal: disc.journal };
   commit(res.state);
   const dropped = res.dropped ? ` ${res.dropped} link${res.dropped > 1 ? "s" : ""} had no room and went.` : "";
-  showHint(`${disc.isNew ? "Invented" : "Folded"}: ${res.invention.name}, ${recipeText(res.invention)}.${dropped}`);
+  const merged = res.merged ? ` ${res.merged === 1 ? "Two links" : `${res.merged} pairs of links`} became one Reinforced link${res.merged > 1 ? " each" : ""}.` : "";
+  showHint(`${disc.isNew ? "Invented" : "Folded"}: ${res.invention.name}, ${recipeText(res.invention)}.${merged}${dropped}`);
 }
 
 function sheetOver() {

@@ -7,10 +7,10 @@
 // Insight, ports, slots), and each turn's goals are set from what the
 // ghost's network really delivered. So every goal, must or not, was met by
 // someone; the tests replay the ghost's actions to check it.
-import { RES, SITES, SITE, EVENTS } from "./content.js";
+import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
-  expandCheck,
+  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef,
 } from "./sim.js";
 
 export const MIN_TURNS = 12;
@@ -58,15 +58,19 @@ export function parseSeed(code) {
 
 const NAMES = {
   source: { charge: ["Spark", "Ember", "Flint"], matter: ["Quarry", "Scree", "Loam"], cell: ["Spring", "Well"] },
-  terminal: { cell: ["Clinic", "Ward", "Nursery"], signal: ["Beacon", "Tower", "Lantern"], charge: ["Forge", "Kiln"], matter: ["Mill", "Mason"] },
+  terminal: {
+    cell: ["Clinic", "Ward", "Nursery"], signal: ["Beacon", "Tower", "Lantern"], charge: ["Forge", "Kiln"], matter: ["Mill", "Mason"],
+    core: ["Engine", "Reactor", "Orrery"],
+  },
 };
 const GRAND = {
   signal: ["The Lighthouse", "The Observatory", "The Signal Fire"],
   cell: ["The Hospice", "The Garden"],
   charge: ["The Furnace", "The Dynamo"],
   matter: ["The Cathedral", "The Causeway"],
+  core: ["The Heart Engine", "The Starforge"],
 };
-const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals" };
+const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores" };
 
 // Sources stand on the top row and terminals on the bottom; the parts go
 // between them.
@@ -103,7 +107,8 @@ function layout(r, length) {
     { accepts: ["cell"], from: 1 },
     { accepts: ["signal"], from: 2 + r.int(2) },
     { accepts: [cm], from: 5 + r.int(3) },
-    { accepts: [r.pick(["signal", "cell", cm === "charge" ? "matter" : "charge"])], from: Math.floor(length * 0.5) + r.int(2) },
+    // The fourth wants Cores, the third tier: a Synchronizer's work.
+    { accepts: ["core"], from: coreFrom(length) + r.int(2) },
   ];
   const features = [];
   sources.forEach((s, i) => {
@@ -115,6 +120,26 @@ function layout(r, length) {
     features.push({ id: n.toLowerCase(), kind: "terminal", accepts: t.accepts, site: bottoms[i], from: t.from, name: n });
   });
   return features;
+}
+
+const coreFrom = (length) => Math.floor(length * 0.5);
+
+// When the new parts and upgrades arrive: a few at a time, the
+// Synchronizer and Insulated links two turns before Cores are wanted.
+function unlocksFor(length, features) {
+  const core = features.find((f) => f.kind === "terminal" && f.accepts.includes("core"));
+  const at = (p) => Math.max(2, Math.ceil(length * p));
+  const sync = Math.max(2, core.from - 2);
+  return {
+    twoway: 3, reinforced: 4, instant: at(0.3), catalyst: at(0.4), capacitive: at(0.45), synchronizer: sync, insulated: sync,
+  };
+}
+
+// What a turn brings: fixtures that arrive and parts or upgrades unlocked.
+function newsFor(plan, t) {
+  const parts = Object.entries(plan.unlocks).filter(([, at]) => at === t)
+    .map(([key]) => (KINDS[key] ? `the ${KINDS[key].name}` : `${UPGRADES[key].name} links`));
+  return parts.length ? `New: ${parts.join(" and ")}.` : "";
 }
 
 function supplyFor(r, features, t) {
@@ -133,7 +158,7 @@ function supplyFor(r, features, t) {
 
 // ---------- The ghost engineer ----------
 
-const PRIORITY = { signal: 3, cell: 2, charge: 1, matter: 1 };
+const PRIORITY = { core: 4, signal: 3, cell: 2, charge: 1, matter: 1 };
 const centre = { x: 1.75, y: 1.35 };
 
 function freeSites(st) {
@@ -175,6 +200,23 @@ function attempt(g, actions) {
   return true;
 }
 
+// Like attempt, but only if the preview still meets every must-goal it met
+// before: a careful player's change.
+function attemptSafe(g, actions) {
+  const before = g.st;
+  const mustMet = (st) => {
+    const met = goalsMet(st, execute(st));
+    return turnDef(st).goals.map((goal, i) => !goal.must || met[i]);
+  };
+  const was = mustMet(before);
+  if (!attempt(g, actions)) return false;
+  const now = mustMet(g.st);
+  if (was.every((ok, i) => !ok || now[i])) return true;
+  g.st = before;
+  g.log.splice(g.log.length - actions.length, actions.length);
+  return false;
+}
+
 const loomOf = (st) => st.inventions.find((i) => i.in.charge === 1 && i.in.matter === 1 && i.out.signal === 1 && Object.keys(i.out).length === 1);
 
 // Ways to feed a terminal, from what is standing. Each returns its actions
@@ -185,6 +227,7 @@ function lineFor(g, term, res) {
   const m = liveSources(st, "matter")[0];
   const cellSrc = liveSources(st, "cell")[0];
   const t = term.site;
+  if (res === "core") return null; // the Core line is built by coreStep
   if (res === "cell") {
     if (c && m && !st.acted) {
       const s = siteNear(st, [c.site, m.site, t]);
@@ -223,8 +266,156 @@ function lineFor(g, term, res) {
   return null;
 }
 
+// The four build styles from the design. The generator's ghost is the
+// Adaptive Engineer; scripts/fold-styles.mjs plays every style against the
+// goals it set, to check that each one can win.
+export const STYLES = {
+  adaptive: {
+    name: "Adaptive Engineer", text: "Folds what works and grows wider when it must.",
+    expand: "need", fold: true, lines: 3,
+  },
+  minimalist: {
+    name: "Minimalist", text: "Never grows wider: folds all it can, and gives a terminal two lines at most.",
+    expand: "never", fold: true, lines: 2,
+  },
+  industrialist: {
+    name: "Industrialist", text: "Grows wider first: expands at every chance, makes its Signals in time with Instant links, and folds only when it is about to run out of room.",
+    expand: "eager", fold: "full", roomy: 1, lines: 3,
+  },
+  architect: {
+    name: "Architect", text: "Strong links before more parts: Reinforces what it has, and puts a Catalyst by a line that has tokens to spare.",
+    expand: "need", fold: true, lines: 2, boost: true, catalyst: true,
+  },
+};
+
+const CORE_STEPS = ["sync", "loom", "binder", "insulate", "nest"];
+const NEEDS_SOURCES = new Set(["loom", "binder"]);
+
+// Room for a line fed by Charge and Matter: if the sources' ports or the
+// slots are full, take down a line from a terminal that has another.
+function makeRoom(g) {
+  const st = g.st;
+  if (liveSources(st, "charge").length && liveSources(st, "matter").length && slotsUsed(st) < st.slots) return;
+  const count = (l) => g.lines.filter((x) => x.term.id === l.term.id).length;
+  const spare = g.lines.filter((l) => ["cellBind", "loom", "chain", "quickChain"].includes(l.kind) && count(l) >= 2 && !l.then && !l.boost)
+    .sort((a, b) => count(b) - count(a) || PRIORITY[a.term.accepts[0]] - PRIORITY[b.term.accepts[0]] || a.parts.length - b.parts.length)[0];
+  if (spare && attempt(g, spare.parts.map((p) => ["demolish", p]))) g.lines = g.lines.filter((l) => l !== spare);
+}
+
+// The Core line, one change a turn. In the usual way: a Synchronizer near
+// the terminal; a Signal Loom and a Binder feeding it, so a Signal and a
+// Cell reach it together on beat 2; an Insulated link on to the terminal
+// once it opens; and once it has worked, all three folded into one part, an
+// invention that holds an invention. Without folding, a Binder and a Tuner
+// joined by an Instant link make the Signal in time instead.
+function coreStep(g) {
+  const st = g.st;
+  const term = st.plan.features.find((f) => f.kind === "terminal" && f.accepts.includes("core"));
+  if (!term || !isUnlocked(st, "synchronizer")) return;
+  const c = g.core || (g.core = { stage: 0 });
+  const step = CORE_STEPS[c.stage];
+  if (!step || (step === "insulate" ? st.upgraded : st.acted)) return;
+  if (NEEDS_SOURCES.has(step)) makeRoom(g);
+  const now = g.st;
+  const C = liveSources(now, "charge")[0];
+  const M = liveSources(now, "matter")[0];
+  const near = (...sites) => siteNear(now, sites);
+  const feed = (part, to = c.sync) => [["link", C.site, part], ["link", M.site, part], ...(to ? [["link", part, to]] : [])];
+  const done = (extra = {}) => Object.assign(c, extra, { stage: c.stage + 1 });
+  if (step === "sync") {
+    const s = near(term.site);
+    if (s && attempt(g, [["build", s, "synchronizer"]])) done({ sync: s });
+  } else if (step === "loom") {
+    const loom = loomOf(now);
+    const s = loom && C && M && near(C.site, M.site, c.sync);
+    if (s && attempt(g, [["install", s, loom.id], ...feed(s)])) done({ loom: s });
+  } else if (step === "binder") {
+    const s = C && M && near(C.site, M.site, c.sync);
+    if (s && attempt(g, [["build", s, "binder"], ...feed(s)])) done({ binder: s });
+  } else if (step === "insulate") {
+    if (isActive(term, now.turn) && attempt(g, [["link", c.sync, term.site], ["upgrade", c.sync, term.site, "insulated"]])) {
+      done();
+      g.lines.push({ kind: "core", parts: [c.sync], term });
+    }
+  } else if (step === "nest") {
+    const parts = [c.sync, c.loom, c.binder];
+    if (foldPlan(now, parts).ok && attempt(g, [["fold", parts]])) done();
+  }
+}
+
+// The Architect's way to more from a line: a Catalyst beside its part,
+// primed by a Signal from anywhere in the network, then Reinforced links
+// in and out. One change a turn; returns true if it made one.
+function boostStep(g, line) {
+  const st = g.st;
+  const part = line.parts[0];
+  if (!st.nodes[part]) return false;
+  const b = line.boost || { stage: 0 };
+  const ins = st.links.filter((l) => l.to === part);
+  const out = st.links.find((l) => l.from === part && l.to === line.term.site);
+  if (b.stage === 0) {
+    if (!g.style.catalyst || !isUnlocked(st, "catalyst") || st.acted || g.lines.some((l) => l.boost?.stage === 1) || slotsUsed(st) >= st.slots - 1) return false;
+    // Only worth it when what feeds the line has tokens to spare.
+    const left = execute(st).frames[3].hold;
+    const feeders = ins.map((l) => l.from);
+    if (!feeders.length || feeders.some((f) => !(left[f] || []).some((t) => t.ready))) return false;
+    const signal = Object.keys(st.nodes).find((s) => s !== part && recipeOutputs(st, s, "signal") && portsUsed(st, s) < 4);
+    const site = NEIGHBOURS[part].find((s) => !st.nodes[s] && !st.plan.features.some((f) => f.site === s));
+    if (!signal || !site || !attemptSafe(g, [["build", site, "catalyst"], ["link", signal, site], ["first", signal, site]])) return false;
+    line.boost = Object.assign(b, { stage: 1, cat: site, from: signal });
+    return true;
+  }
+  if (b.stage === 1) {
+    if (!st.nodes[b.cat]?.primed) return false;
+    attempt(g, [["unlink", b.from, b.cat]]);
+    b.stage = 9;
+    // Primed, it may draw so much to its neighbours that a must-goal
+    // elsewhere goes short: if the preview says so, take it down.
+    const met = goalsMet(g.st, execute(g.st));
+    if (turnDef(g.st).goals.some((goal, i) => goal.must && !met[i])) attempt(g, [["demolish", b.cat]]);
+    return false;
+  }
+  const todo = [...ins, out].filter((l) => l && !l.up);
+  if (!todo.length && line.boost) b.stage = 9;
+  if (!todo.length || g.st.upgraded || !isUnlocked(g.st, "reinforced")) return false;
+  return attempt(g, [["upgrade", todo[0].from, todo[0].to, "reinforced"]]);
+}
+
+// The Architect's work on what stands, before it adds a line: Reinforce a
+// direct link from a source, or boost a part's line with a Catalyst and
+// Reinforced links. A Catalyst is the turn's change; an upgrade is the
+// turn's upgrade.
+function strengthen(g) {
+  const order = [...g.lines].sort((a, b) => PRIORITY[b.term.accepts[0]] - PRIORITY[a.term.accepts[0]]);
+  for (const line of order) {
+    const st = g.st;
+    if (line.kind === "direct") {
+      const l = st.links.find((k) => k.to === line.term.site && !st.nodes[k.from] && !k.up);
+      if (l && !st.upgraded && isUnlocked(st, "reinforced")) attempt(g, [["upgrade", l.from, l.to, "reinforced"]]);
+    } else if (["cellBind", "loom", "springTuner", "split"].includes(line.kind) && line.boost?.stage !== 9) {
+      boostStep(g, line);
+    }
+  }
+  // A source with tokens left at the end of the turn: bank two of them on a
+  // Capacitive link, to cross first next turn.
+  const st = g.st;
+  if (st.upgraded || !isUnlocked(st, "capacitive")) return;
+  const left = execute(st).frames[3].hold;
+  const link = st.links.find((l) => !l.up && st.plan.features.some((f) => f.site === l.from && f.kind === "source")
+    && (left[l.from] || []).filter((t) => t.ready && (!l.filter || t.res === l.filter)).length >= 2);
+  if (link) attempt(g, [["upgrade", link.from, link.to, "capacitive"]]);
+}
+
+function recipeOutputs(st, site, res) {
+  const n = st.nodes[site];
+  if (!n) return false;
+  const r = n.kind === "fold" ? st.inventions.find((i) => i.id === n.inv) : KINDS[n.kind].recipe;
+  return Boolean(r?.out?.[res]);
+}
+
 function ghostTurn(g) {
   const st = () => g.st;
+  const style = g.style;
   // 1. Finish a Binder waiting for its Tuner.
   const waiting = g.lines.find((l) => l.then === "tuner");
   if (waiting) {
@@ -235,13 +426,19 @@ function ghostTurn(g) {
       delete waiting.then;
     }
   }
-  // 2. Fold a Binder and Tuner that ran together.
-  if (!st().acted) {
-    const chain = g.lines.find((l) => l.kind === "chain" && l.parts.length === 2 && !l.then);
-    if (chain && foldPlan(st(), chain.parts).ok && attempt(g, [["fold", chain.parts]])) {
+  // 2. Fold a Binder and Tuner that ran together (or, never folding, join
+  // them with an Instant link, which makes their Signals as quickly).
+  const chain = g.lines.find((l) => (l.kind === "chain" || l.kind === "quickChain") && l.parts.length === 2 && !l.then);
+  const full = slotsUsed(st()) >= st().slots - (style.roomy ?? 0) && (freeSites(st()).length === 0 || style.expand === "never" || expandCheck(st()) || style.roomy);
+  if (!st().acted && chain && (style.fold === true || (style.fold === "full" && (full || (isUnlocked(st(), "synchronizer") && !loomOf(st())))))) {
+    if (foldPlan(st(), chain.parts).ok && attempt(g, [["fold", chain.parts]])) {
       chain.kind = "loom";
       chain.parts = [chain.parts[0]];
     }
+  }
+  const slow = g.lines.find((l) => l.kind === "chain" && l.parts.length === 2 && !l.then);
+  if (slow && style.fold !== true && !st().upgraded && isUnlocked(st(), "instant") && attempt(g, [["upgrade", slow.parts[0], slow.parts[1], "instant"]])) {
+    slow.kind = "quickChain";
   }
   // 3. Feed every live terminal; then 4. add to the one that matters most.
   const terms = st().plan.features.filter((f) => f.kind === "terminal" && isActive(f, st().turn))
@@ -249,12 +446,16 @@ function ghostTurn(g) {
     .sort((a, b) => a.lines - b.lines || PRIORITY[b.f.accepts[0]] - PRIORITY[a.f.accepts[0]] || a.f.site.localeCompare(b.f.site));
   // With every slot in use and a terminal still unfed, grow wider.
   // Or, with Insight to spare, grow wider to keep up with demand.
-  const spare = st().insight >= 3 + 2 * (st().slots - 6) + 3;
-  if (!st().acted && slotsUsed(st()) >= st().slots && freeSites(st()).length >= 2 && (terms.some((x) => !x.lines) || spare) && !expandCheck(st())) {
+  const spare = style.expand === "eager" || st().insight >= 3 + 2 * (st().slots - 6) + 3;
+  if (style.expand !== "never" && !st().acted && slotsUsed(st()) >= st().slots && freeSites(st()).length >= 2
+    && (terms.some((x) => !x.lines) || spare) && !expandCheck(st())) {
     attempt(g, [["expand"]]);
   }
+  coreStep(g);
+  if (style.boost) strengthen(g);
   for (const { f, lines } of terms) {
-    if (lines >= 3 || portsUsed(st(), f.site) >= 4) continue;
+    if (f.accepts[0] === "core") continue;
+    if (lines >= style.lines || portsUsed(st(), f.site) >= 4) continue;
     if (lines > 0 && st().acted) continue;
     if (lines > 0 && slotsUsed(st()) >= st().slots - 1 && f.accepts[0] !== "signal") continue;
     const line = lineFor(g, f, f.accepts[0]);
@@ -267,8 +468,18 @@ function ghostTurn(g) {
 
 // ---------- Goals ----------
 
+// How much of what the ghost delivered a must-goal asks for: from about
+// half at the start to MUST_LATE at the end (the rest is an optional goal).
+// The Grand Work asks for GRAND_SHARE of everything, must, and all of it as
+// optional goals. Tuned with scripts/fold-styles.mjs so that every build
+// style can win, not only the ghost's own (docs/FOLD_BALANCE.md).
+export const MUST_EARLY = 0.5;
+export const MUST_LATE = 0.8;
+export const GRAND_SHARE = 0.75;
+
 function deriveGoals(g, trace, t, length, turn) {
   const st = g.st;
+  const feat = (id) => st.plan.features.find((f) => f.id === id);
   const p = length > 1 ? (t - 1) / (length - 1) : 1;
   const lull = turn.event?.kind === "lull";
   const byTerm = new Map();
@@ -291,16 +502,20 @@ function deriveGoals(g, trace, t, length, turn) {
   entries.forEach((e, i) => {
     const count = e.beats.length;
     if (turn.grand) {
-      add({ at: e.at, res: e.res, n: count, by: 3, must: true, reward: 2 });
+      const n = Math.max(1, Math.floor(count * GRAND_SHARE));
+      add({ at: e.at, res: e.res, n, by: 3, must: true, reward: 2 });
+      if (count > n) add({ at: e.at, res: e.res, n: count, by: 3, must: false, reward: 1 });
       return;
     }
     const rush = turn.event?.kind === "rush" && turn.event.at === e.at;
     // A rush asks for what arrived by beat 2; otherwise a share of it all,
     // rising from about half to all of it over the run.
     const early = e.beats.filter((x) => x <= 2).length;
-    const n = rush ? early : Math.max(1, Math.round(count * (0.55 + 0.45 * p)));
+    const n = rush ? early : Math.max(1, Math.round(count * (MUST_EARLY + (MUST_LATE - MUST_EARLY) * p)));
     const by = rush ? 2 : 3;
-    const must = !lull && (i === 0 || g.r.chance(0.3 + 0.5 * p));
+    // A terminal that opens later asks nothing it must have for two turns.
+    const fresh = (feat(e.at)?.from || 1) > 1 && t - feat(e.at).from < 2;
+    const must = !lull && !fresh && (i === 0 || g.r.chance(0.3 + 0.5 * p));
     add({ at: e.at, res: e.res, n, by, must, reward: (n >= 4 ? 2 : 1) + (lull ? 1 : 0) });
     if (count > n) add({ at: e.at, res: e.res, n: count, by: 3, must: false, reward: 1 + (lull ? 1 : 0) });
     else if (!rush && e.beats[count - 1] < 3 && g.r.chance(0.5)) {
@@ -308,9 +523,10 @@ function deriveGoals(g, trace, t, length, turn) {
     }
   });
   turn.goals = turn.grand ? goals : goals.slice(0, 4);
+  // The ghost folded an invention that holds an invention: ask for one.
+  if ((st.folded || 0) >= 2 && !turn.grand) turn.goals.push({ fold: 2, n: 1, by: 3, must: false, reward: 2 });
   // Name the turn for what it asks most.
   const lead = turn.goals[0];
-  const feat = (id) => st.plan.features.find((f) => f.id === id);
   if (turn.grand) turn.name = g.r.pick(GRAND[lead?.res || "signal"]);
   else if (turn.event) turn.name = EVENTS[turn.event.kind].name;
   else if (lead) {
@@ -320,9 +536,10 @@ function deriveGoals(g, trace, t, length, turn) {
   const arrivals = st.plan.features.filter((f) => f.from === t && t > 1)
     .map((f) => (f.kind === "source" ? `The ${f.name} rises: it gives ${RES[f.res].name}.` : `The ${f.name} opens: it takes ${PLURAL[f.accepts[0]]}.`));
   const ev = turn.event ? EVENTS[turn.event.kind].text(feat(turn.event.at)?.name) : "";
+  const news = newsFor(st.plan, t);
   turn.text = (turn.grand
-    ? ["The Grand Work: everything your network can make, all at once.", ...arrivals]
-    : [...arrivals, ev, !turn.goals.length ? "Nothing is asked: a turn to build." : ""]).filter(Boolean).join(" ") || "Keep the network running.";
+    ? ["The Grand Work: everything your network can make, all at once.", ...arrivals, news]
+    : [...arrivals, news, ev, !turn.goals.length ? "Nothing is asked: a turn to build." : ""]).filter(Boolean).join(" ") || "Keep the network running.";
 }
 
 // ---------- The run ----------
@@ -354,7 +571,7 @@ export function generate(seed) {
   const r = rng(seed);
   const length = MIN_TURNS + r.int(MAX_RUN - MIN_TURNS + 1);
   const features = layout(r, length);
-  const plan = { kind: "seeded", seed, features, turns: [] };
+  const plan = { kind: "seeded", seed, features, unlocks: unlocksFor(length, features), turns: [] };
   for (let t = 1; t <= length; t++) {
     plan.turns.push({ name: `Turn ${t}`, text: "", supply: supplyFor(r, features, t), goals: [] });
   }
@@ -366,7 +583,7 @@ export function generate(seed) {
     if (ev) plan.turns[t - 1].event = ev;
     prev = Boolean(ev);
   }
-  const g = { r, st: newRun(plan), lines: [], log: [] };
+  const g = { r, st: newRun(plan), lines: [], log: [], style: STYLES.adaptive };
   const witness = [];
   for (let t = 1; t <= length; t++) {
     g.log = [];
@@ -384,7 +601,23 @@ export function generate(seed) {
   const cell = out.features.find((f) => f.kind === "terminal" && f.from === 1);
   t1.name = "First Cell";
   t1.text = `The ${cell.name} needs a Cell. Build a Binder, link the ${c.name} and the ${m.name} into it, and link it on to the ${cell.name}.`;
-  return { plan: out, witness, ghost: { insight: g.st.insight, stability: g.st.stability, phase: g.st.phase } };
+  return { plan: out, witness, ghost: { insight: g.st.insight, stability: g.st.stability, phase: g.st.phase, core: g.core?.stage ?? null } };
 }
 
 export const generateRun = (seed) => generate(seed).plan;
+
+// Play a plan as one of the styles, with its own dice: what the balancing
+// tool runs. The goals were set by the Adaptive Engineer's own play, so
+// this asks whether another way of building meets them too.
+export function playPlan(plan, style = "adaptive", seed = 1) {
+  const g = { r: rng(seed), st: newRun(plan), lines: [], log: [], style: STYLES[style] };
+  const turns = [];
+  while (g.st.phase === "play") {
+    g.log = [];
+    ghostTurn(g);
+    const res = runTurn(g.st);
+    turns.push({ turn: g.st.turn, actions: g.log, met: res.met, gain: res.gain, loss: res.loss });
+    g.st = res.state;
+  }
+  return { state: g.st, turns, core: g.core?.stage ?? null };
+}

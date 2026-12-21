@@ -14,6 +14,9 @@ export const RES = {
   matter: { name: "Matter", atoms: { q: 0, m: 1 } },
   cell: { name: "Cell", atoms: { q: 1, m: 1 } },
   signal: { name: "Signal", atoms: { q: 1, m: 1 } },
+  // The third tier: a Cell and a Signal joined. Cores are volatile: they
+  // only cross Insulated links.
+  core: { name: "Core", atoms: { q: 2, m: 2 }, volatile: true },
 };
 export const RES_IDS = Object.keys(RES);
 
@@ -35,6 +38,15 @@ export const KINDS = {
     recipe: { in: { cell: 1 }, out: { charge: 1, matter: 1 } },
     text: "Splits a Cell back into a Charge and a Matter.",
   },
+  synchronizer: {
+    name: "Synchronizer", cost: 2, slot: true, sync: true, unlock: true,
+    recipe: { in: { cell: 1, signal: 1 }, out: { core: 1 } },
+    text: "Joins a Cell and a Signal into a Core, but only if they arrive in the same beat. Whatever is left at the end of a beat is lost.",
+  },
+  catalyst: {
+    name: "Catalyst", cost: 2, slot: true, catalyst: true, unlock: true,
+    text: "Takes in one Signal and keeps it for good. While it holds one, the parts next to it work twice a beat, and their links carry two.",
+  },
   reservoir: {
     name: "Reservoir", cost: 1, slot: true, pass: true, keep: 2,
     text: "Passes one token a beat. Up to 2 left inside at the end of a turn are kept for the next.",
@@ -44,7 +56,21 @@ export const KINDS = {
     text: "Passes one token a beat. Free to build, and building one isn't your turn's change.",
   },
 };
-export const BUILDABLE = ["binder", "tuner", "splitter", "reservoir", "relay"];
+export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "reservoir", "relay"];
+
+// Link upgrades. Besides its one change, a turn may upgrade one link; a
+// link has at most one upgrade. Filters are free, as before.
+export const UPGRADES = {
+  reinforced: { name: "Reinforced", cost: 2, text: "Carries two tokens a beat." },
+  twoway: { name: "Two-way", cost: 1, text: "Carries a token each way every beat, on one port at each end." },
+  insulated: { name: "Insulated", cost: 1, text: "Carries Cores, which no other link will." },
+  capacitive: { name: "Capacitive", cost: 2, text: "Up to two tokens still waiting to cross it when the turn ends are kept, and cross first next turn." },
+  instant: { name: "Instant", cost: 3, text: "Tokens cross at once, so the part at the far end can work on them in the same beat." },
+};
+export const UPGRADE_IDS = Object.keys(UPGRADES);
+// The new parts and upgrades are unlocked turn by turn in a seeded run
+// (its plan's `unlocks`). The tutorial unlocks none of them.
+export const UNLOCKABLE = ["synchronizer", "catalyst", ...UPGRADE_IDS];
 
 // The board: four rows of four sites, every other row set half a step in.
 export const COLS = 4;
@@ -152,6 +178,7 @@ export const INVENTION_NAMES = {
   cell: "Cell Press",
   charge: "Charge Still",
   matter: "Matter Sieve",
+  core: "Core Crucible",
 };
 
 // A run's plan: its fixtures and its turns. The tutorial is the eight turns

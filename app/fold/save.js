@@ -4,7 +4,7 @@ import { cleanRun } from "./sim.js";
 import { RES, RES_IDS } from "./content.js";
 
 export const FOLD_KEY = "pocket-fold-v1";
-const PART_KINDS = new Set(["binder", "tuner", "splitter", "relay", "fold"]);
+const PART_KINDS = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
 
 const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [] });
 export const HISTORY_MAX = 12;

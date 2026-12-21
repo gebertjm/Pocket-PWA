@@ -1,6 +1,6 @@
 {
   "name": "pocket-pwa",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Pocket: a mobile-first, offline-first PWA in plain HTML, CSS and JavaScript. No build step.",
   "type": "module",
@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "check": "npm test && npm run test:e2e",
     "icons": "node scripts/make-icons.mjs",
-    "balance": "node scripts/loom-balance.mjs --write"
+    "balance": "node scripts/loom-balance.mjs --write",
+    "balance:fold": "node scripts/fold-styles.mjs --write"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

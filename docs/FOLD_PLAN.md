@@ -218,12 +218,119 @@ the rules is dropped rather than half-loaded. Backup version 14.
   rush or Grand Work that feels too easy is the sign to push its share of
   must-meet goals higher.
 
+## Phase 3: depth (1.8.0)
+
+Seeded runs gain a fifth resource, two parts, five link upgrades and goals
+for folds that hold folds. The tutorial is unchanged: it offers none of
+them.
+
+### Cores
+
+A **Core** (two quanta, two units of matter) is the third tier of product:
+Charge and Matter make a Cell, a Cell makes a Signal, and a Cell with a
+Signal makes a Core. Cores are volatile: they cross only **Insulated**
+links. Every seeded run has a Core terminal (Engine, Reactor or Orrery)
+that opens about halfway through, and the Grand Work wants Cores in every
+run.
+
+### New parts
+
+| Part | Cost | What it does |
+| --- | --- | --- |
+| Synchronizer | ◆2 | Joins a Cell and a Signal into a Core, but only if they arrive in the same beat. Whatever is still in it at the end of a beat is lost. |
+| Catalyst | ◆2 | Takes the first Signal it is sent and keeps it for good (anything else sent to it is lost). Once it holds one, the parts next to it work twice a beat, and the links into and out of them carry two a beat. |
+
+The Synchronizer is the timing puzzle: a Cell straight from a spring
+arrives a beat before the Signal a Tuner makes from the same spring. An
+Instant link, a Reservoir or a longer path fixes it. A fold fixes it too: a
+folded Synchronizer line takes its inputs together, so a Core Crucible is
+one way to stop worrying about beats.
+
+### Link upgrades
+
+Besides the turn's one change, **one link a turn** can be upgraded, for
+Insight. A link has one upgrade at a time; a new one replaces the old.
+Filters stay free, as before, so "filtered" from the original list is
+already in the game.
+
+| Upgrade | Cost | Effect |
+| --- | --- | --- |
+| Reinforced | ◆2 | Carries two tokens a beat. |
+| Two-way | ◆1 | Carries a token each way every beat, on one port at each end. Only between two parts. |
+| Insulated | ◆1 | Carries Cores, which no other link will. |
+| Capacitive | ◆2 | Up to two tokens still waiting to cross when the turn ends are kept, and cross first next turn. |
+| Instant | ◆3 | Tokens cross at once, so the far end works on them in the same beat. |
+
+Upgrades are a separate allowance, not the turn's change, because the
+playtest bots showed that charging a change for them made every upgrade a
+loss: a part is worth more than a faster link. With their own allowance,
+the Architect's Reinforced links and the Industrialist's Instant links pay
+for themselves.
+
+### Folds that hold folds
+
+- A fold that contains a fold is **two deep**; one that contains that is
+  three deep. Folding a Synchronizer line whose Signals come from a Signal
+  Loom makes a two-deep Core Crucible.
+- **Fold goals:** when the ghost folds two deep on a turn, that turn gets
+  an optional goal, "fold an invention that holds an invention" (+◆2).
+  About 97% of runs have one.
+- **Links that become one.** When a fold makes two links into one, the
+  same way round, they become one Reinforced link, so the invention keeps
+  the flow its parts had. (Before, the second was dropped, and a folded
+  Synchronizer line starved.)
+
+### Arrivals
+
+New things come turn by turn, and the turn text says so ("New: the
+Synchronizer and Insulated links."). In a run of L turns: Two-way on turn
+3, Reinforced on 4, Instant at 30% of the way, the Catalyst at 40%,
+Capacitive at 45%, and the Synchronizer and Insulated links two turns
+before the Core terminal opens. A part or upgrade the run hasn't reached is
+greyed, and its button says when it comes. A terminal that opens later asks
+nothing it must have for two turns.
+
+### The build styles and the balancing bot
+
+`scripts/fold-styles.mjs` (`npm run balance:fold`) plays 200 seeded runs
+with four bots, each a build style, against the goals the generator set,
+and writes [FOLD_BALANCE.md](FOLD_BALANCE.md). A style is viable if it wins
+60% of runs.
+
+| Style | How the bot plays | Won |
+| --- | --- | --- |
+| Adaptive Engineer | Folds what works, grows wider when it must. The ghost that sets the goals. | 82% |
+| Minimalist | Never expands; folds all it can, two lines a terminal. | 73% |
+| Industrialist | Expands at every chance, makes its Signals in time with Instant links, folds only when it's about to run out of room. | 72% |
+| Architect | Reinforces what it has, and puts a Catalyst by a line that has tokens to spare. | 68% |
+
+What tuning it took: must-meet goals ask for 50% of what the ghost delivered
+early, rising to 80%, and the Grand Work 75% (the rest optional), rather
+than everything; the Catalyst's neighbours' links carry two as well, or
+doubling a part did nothing; and the Industrialist folds a little before it
+is full. A unit test keeps every style above half its runs.
+
+### Saves
+
+The run adds `charged`, `folded` and `upgraded`; a link may carry `up`; a
+Catalyst may be `primed`; a plan may carry `unlocks`. A 1.7.0 run has none
+of them and plays as it did, with nothing new offered. Backup version 15.
+Seeds are the same six characters, but the generator changed, so a seed
+from a 1.7.0 history makes a different run now.
+
+### Tuning notes
+
+- Insight still piles up: the ghost ends a run with ◆46 at the median. The
+  upgrades are the new sink, but the Adaptive Engineer barely buys any.
+  If it still piles up after a playtest, raise upgrade costs before parts.
+- No bot uses Two-way or Capacitive links, and only the Architect uses a
+  Catalyst, rarely. They are there for players; the report flags them so a
+  later bot can try.
+- The board has 8 middle sites and 4 ports a source, and a Core line takes
+  four of them. If late runs feel cramped, a fifth row is the lever.
+
 ## Later phases
 
-3. **Depth:** Synchronizer and Catalyst parts, edge upgrades (reinforced,
-   instantaneous, insulated, filtered, capacitive, two-way), nested folds as
-   a goal, a balancing bot for the build styles (Architect, Minimalist,
-   Industrialist, Adaptive Engineer).
 4. **Topology:** effects from the real shape of the graph: Circuit, Nexus,
    Triad, Redundancy.
 5. **Theme and polish:** the laws of reality, sound and haptics, a daily

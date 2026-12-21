@@ -3548,6 +3548,7 @@ body.in-game {
   --r-matter: #3f67a8;
   --r-cell: #2c8a55;
   --r-signal: #a53bb0;
+  --r-core: #c0392b;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   background: var(--f-bg);
   color: var(--f-ink);
@@ -3564,6 +3565,7 @@ body.in-game {
   --r-matter: #86b2ff;
   --r-cell: #6fe3a0;
   --r-signal: #f08cff;
+  --r-core: #ff7a66;
   background: radial-gradient(ellipse at 50% 35%, #181c3c 0%, #0e1020 72%);
 }
 
@@ -3611,6 +3613,38 @@ body.in-game {
 .fb-link.is-selected .fb-link__arrow {
   stroke: var(--f-sel);
   stroke-width: 4;
+}
+
+/* Link upgrades: each has its own look as well as its badge. */
+.fb-link__line--strand,
+.fb-link.is-selected .fb-link__line--strand {
+  stroke-width: 2;
+}
+
+.fb-link__sheath {
+  stroke: color-mix(in srgb, var(--r-core) 30%, transparent);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.fb-link.is-instant .fb-link__line {
+  stroke-dasharray: 2 5;
+}
+
+.fb-link__badge-bg {
+  fill: var(--f-node);
+  stroke: var(--f-line);
+  stroke-width: 1.5;
+}
+
+.fb-link__bolt {
+  fill: var(--r-charge);
+}
+
+.fb-link__plates {
+  stroke: var(--f-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .fb-link__filter-bg,
@@ -3757,6 +3791,18 @@ body.in-game {
   animation: fold-work 0.5s ease-out;
 }
 
+/* A Catalyst that holds its Signal, and the parts it lets work twice. */
+.fb-halo {
+  fill: color-mix(in srgb, var(--r-signal) 14%, transparent);
+  stroke: var(--r-signal);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+.fb-site.is-boosted:not(.is-selected, .is-folding, .is-linking) .fb-part {
+  stroke: var(--r-signal);
+}
+
 @keyframes fold-work {
   0% { stroke-width: 7; }
   100% { stroke-width: 2; }
@@ -3772,6 +3818,18 @@ body.in-game {
 .fg--matter { fill: var(--r-matter); }
 .fg--cell { fill: var(--r-cell); }
 .fg--signal { fill: var(--r-signal); }
+.fg--core { fill: var(--r-core); }
+
+/* Tokens lost at a part this beat */
+.fb-lost {
+  opacity: 0.8;
+}
+
+.fb-lost__x {
+  stroke: var(--f-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
 
 .fb-token {
   opacity: 0.75;

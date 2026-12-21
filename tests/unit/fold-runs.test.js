@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
-import { generate, generateRun, seedCode, parseSeed, rng, MIN_TURNS, MAX_RUN, SEED_LIMIT } from "../../app/fold/gen.js";
-import { SITE, SLOTS, EVENTS, BEATS, TUTORIAL } from "../../app/fold/content.js";
+import { generate, generateRun, playPlan, STYLES, seedCode, parseSeed, rng, MIN_TURNS, MAX_RUN, SEED_LIMIT } from "../../app/fold/gen.js";
+import { SITE, SLOTS, EVENTS, BEATS, TUTORIAL, UNLOCKABLE } from "../../app/fold/content.js";
 
 const SEEDS = Array.from({ length: 160 }, (_, i) => (i * 2654435761) % SEED_LIMIT);
 const MAJOR = new Set(["build", "install", "fold", "expand"]);
@@ -38,6 +38,10 @@ test("every plan is well formed: 12 to 20 turns, sources on top, terminals below
     plan.turns.forEach((t, i) => {
       for (const id of Object.keys(t.supply)) assert.ok(plan.features.find((f) => f.id === id).from <= i + 1);
       for (const g of t.goals) {
+        if (g.fold) {
+          assert.ok(g.fold === 2 && !g.must && g.n === 1, `${seed} turn ${i + 1}: a fold goal is optional`);
+          continue;
+        }
         const f = plan.features.find((x) => x.id === g.at);
         assert.ok(f.kind === "terminal" && f.accepts.includes(g.res) && f.from <= i + 1, `${seed} turn ${i + 1}`);
         assert.ok(g.by >= 1 && g.by <= BEATS && g.n >= 1);
@@ -54,9 +58,38 @@ test("every plan is well formed: 12 to 20 turns, sources on top, terminals below
     });
     const grand = plan.turns[L - 1];
     assert.equal(grand.grand, true);
-    assert.ok(grand.goals.length >= 2 && grand.goals.every((g) => g.must), `${seed}: the Grand Work asks for everything`);
+    // The Grand Work: most of everything the ghost made, must; all of it, optional.
+    const must = grand.goals.filter((g) => g.must);
+    assert.ok(must.length >= 2, `${seed}: the Grand Work asks for everything`);
+    for (const g of grand.goals.filter((x) => !x.must)) assert.ok(must.some((m) => m.at === g.at && m.res === g.res && m.n < g.n), `${seed}: an optional Grand Work goal asks for more`);
     assert.deepEqual(plan.turns[0].goals.map((g) => [g.res, g.n, g.must]).slice(0, 1), [["cell", 1, true]]);
   }
+});
+
+test("depth: new parts and upgrades arrive over the run, Cores are wanted, and the ghost folds an invention of an invention", () => {
+  let grandCore = 0;
+  let foldGoal = 0;
+  for (const [seed, { plan, witness }] of runs) {
+    const L = plan.turns.length;
+    assert.deepEqual(Object.keys(plan.unlocks).sort(), [...UNLOCKABLE].sort(), `${seed}: every unlock is scheduled`);
+    for (const t of Object.values(plan.unlocks)) assert.ok(t >= 2 && t < L, `${seed}: unlocks after turn 1 and before the end`);
+    const core = plan.features.find((f) => f.kind === "terminal" && f.accepts.includes("core"));
+    assert.ok(core, `${seed}: a terminal wants Cores`);
+    assert.ok(plan.unlocks.synchronizer <= core.from - 2 && plan.unlocks.insulated <= core.from - 2, `${seed}: the forecast shows the Synchronizer coming in time`);
+    if (plan.turns[L - 1].goals.some((g) => g.res === "core")) grandCore++;
+    if (plan.turns.some((t) => t.goals.some((g) => g.fold === 2))) foldGoal++;
+    // The ghost folds a Synchronizer line into one part, deeper than the Loom it holds.
+    let st = F.newRun(plan);
+    let deepest = 0;
+    witness.forEach((actions) => {
+      st = actions.reduce(F.applyAction, st);
+      deepest = Math.max(deepest, st.folded);
+      st = F.runTurn(st).state;
+    });
+    if (plan.turns.some((t) => t.goals.some((g) => g.fold))) assert.ok(deepest >= 2, `${seed}`);
+  }
+  assert.ok(grandCore >= runs.size * 0.9, `most Grand Works want Cores (${grandCore}/${runs.size})`);
+  assert.ok(foldGoal >= runs.size * 0.9, `most runs ask for a fold of a fold (${foldGoal}/${runs.size})`);
 });
 
 test("every run can be won: replaying the ghost's actions meets every goal, one change a turn", () => {
@@ -64,6 +97,7 @@ test("every run can be won: replaying the ghost's actions meets every goal, one 
     let st = F.newRun(plan);
     witness.forEach((actions, i) => {
       assert.ok(actions.filter((a) => MAJOR.has(a[0])).length <= 1, `${seed} turn ${i + 1}: one change`);
+      assert.ok(actions.filter((a) => a[0] === "upgrade").length <= 1, `${seed} turn ${i + 1}: one upgrade`);
       st = actions.reduce(F.applyAction, st);
       const r = F.runTurn(st);
       assert.ok(r.met.every(Boolean), `${seed} turn ${i + 1}: ${JSON.stringify(plan.turns[i].goals)}`);
@@ -138,4 +172,14 @@ test("saves: a 1.6.0 run (no plan) becomes the tutorial; a seeded run round-trip
   assert.equal(F.cleanRun({ ...st, plan: clash }), null);
   // A tutorial save always uses the tutorial as the code has it now.
   assert.deepEqual(F.cleanRun({ ...F.newRun(), plan: { kind: "tutorial", turns: [] } }).plan, JSON.parse(JSON.stringify(TUTORIAL)));
+});
+
+// scripts/fold-styles.mjs measures this on 200 seeds (docs/FOLD_BALANCE.md);
+// this is the floor that keeps a change from quietly ruining a style.
+test("every build style can win: each wins at least half of the runs, whose goals the Adaptive Engineer set", () => {
+  const sample = SEEDS;
+  for (const style of Object.keys(STYLES)) {
+    const won = sample.filter((seed) => playPlan(runs.get(seed).plan, style, seed ^ 0x5bd1e995).state.phase === "won").length;
+    assert.ok(won >= sample.length / 2, `${STYLES[style].name} won ${won} of ${sample.length}`);
+  }
 });

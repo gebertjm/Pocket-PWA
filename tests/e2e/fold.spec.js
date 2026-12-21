@@ -250,3 +250,120 @@ test("events show on their turn, Expand grows the network, and a played run is k
   await expect(page.locator(".fhistory__item")).toContainText(`Turn 2 of ${made.plan.turns.length}`);
   await expect(page.locator(".fhistory__item").getByRole("button", { name: "Play again" })).toBeVisible();
 });
+
+// A seeded run, put straight to turn `turn` with some parts built: each
+// action allowed as if it were its own turn's change.
+function depthRun(seed, turn, actions, extra = {}) {
+  const { plan } = generate(seed);
+  let st = { ...F.newRun(plan), turn, insight: 30, slots: 8 };
+  for (const a of actions) {
+    st = F.applyAction(st, a);
+    st.acted = false;
+    st.upgraded = false;
+  }
+  return { ...st, ...extra };
+}
+
+test("new parts arrive turn by turn; a link upgrade costs Insight, one a turn besides the change, and undo takes it back", async ({ page }) => {
+  const { plan } = generate(1);
+  const early = Math.min(plan.unlocks.reinforced, plan.unlocks.synchronizer - 1);
+  const st = depthRun(1, early, [["build", "s10", "binder"], ["link", "s00", "s10"], ["link", "s01", "s10"], ["link", "s10", "s31"]]);
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+
+  // The Synchronizer isn't here yet: its button says when it comes.
+  await tap(page, "s11");
+  await expect(sheet(page).getByRole("button", { name: "Synchronizer ◆2" })).toBeDisabled();
+  await expect(sheet(page).getByRole("button", { name: "Synchronizer ◆2" })).toHaveAttribute("title", `The Synchronizer comes on turn ${plan.unlocks.synchronizer}.`);
+
+  // Upgrade the Ember's link: Reinforced, drawn as two strands.
+  await page.locator('#fold-board .fb-link[data-link="0"] .fb-link__hit').dispatchEvent("click");
+  await expect(sheet(page)).toContainText("Carries one token a beat.");
+  await sheet(page).getByRole("button", { name: "Reinforced ◆2" }).click();
+  await expect(page.locator('#fold-board .fb-link[data-link="0"]')).toHaveClass(/is-reinforced/);
+  await expect(page.locator('#fold-board .fb-link[data-link="0"] .fb-link__line--strand')).toHaveCount(2);
+  await expect(page.locator("#fold-stats")).toContainText(`◆ ${st.insight - 2}`);
+  await expect(sheet(page)).toContainText("Reinforced: Carries two tokens a beat.");
+
+  // One upgrade a turn; the turn's change is still to make.
+  await page.locator('#fold-board .fb-link[data-link="1"] .fb-link__hit').dispatchEvent("click");
+  await expect(sheet(page).getByRole("button", { name: "Two-way ◆1" })).toBeDisabled();
+  await expect(sheet(page)).toContainText("You've upgraded a link this turn.");
+  await expect(page.locator("#fold-stats")).toContainText("ready");
+
+  await page.locator("#fold-undo").click();
+  await expect(page.locator('#fold-board .fb-link[data-link="0"]')).not.toHaveClass(/is-reinforced/);
+  await expect(page.locator("#fold-stats")).toContainText(`◆ ${st.insight}`);
+});
+
+test("a Synchronizer joins a Cell and a Signal that arrive in the same beat into a Core, and only an Insulated link carries it", async ({ page }) => {
+  const { plan } = generate(1);
+  const turn = Math.max(...Object.values(plan.unlocks));
+  const engine = plan.features.find((f) => f.accepts?.includes("core"));
+  const parts = [
+    ["build", "s11", "tuner"], ["link", "s02", "s11"], ["build", "s12", "synchronizer"], ["link", "s02", "s12"], ["link", "s11", "s12"],
+    ["link", "s12", engine.site],
+  ];
+  // Spring gives Cells: one goes straight to the Synchronizer, one through the Tuner.
+  expect(plan.features.find((f) => f.site === "s02").res).toBe("cell");
+  const st = depthRun(1, turn, parts);
+  expect(st.turn >= engine.from).toBe(true);
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(site(page, "s12")).toHaveClass(/is-synchronizer/);
+
+  // The Signal arrives a beat late: the Cell is lost at beat 1.
+  await page.getByRole("button", { name: "Beat 1", exact: true }).click();
+  await expect(site(page, "s12").locator(".fb-lost")).toHaveCount(1);
+
+  // An Instant link from the Tuner makes them arrive together; a Core is made, but a plain link won't carry it.
+  const tunerLink = st.links.findIndex((l) => l.from === "s11" && l.to === "s12");
+  await page.locator(`#fold-board .fb-link[data-link="${tunerLink}"] .fb-link__hit`).dispatchEvent("click");
+  await sheet(page).getByRole("button", { name: "Instant ◆3" }).click();
+  await page.getByRole("button", { name: "Beat 1", exact: true }).click();
+  await expect(site(page, "s12").locator(".fb-lost")).toHaveCount(0);
+  await expect(site(page, "s12").locator(".fg--core.fb-token")).toHaveCount(1);
+  await page.getByRole("button", { name: "Beat 3", exact: true }).click();
+  await expect(site(page, "s12").locator(".fg--core.fb-token")).toHaveCount(1);
+
+  // Next turn, Insulate the link to the Engine, and the Core is delivered.
+  await page.evaluate(([run]) => {
+    localStorage.setItem("pocket-fold-v1", JSON.stringify({ run, journal: [], runs: 1, wins: 0, history: [] }));
+  }, [{ ...F.applyAction({ ...st }, ["upgrade", "s11", "s12", "instant"]), upgraded: false }]);
+  await page.reload();
+  const out = st.links.findIndex((l) => l.from === "s12");
+  await page.locator(`#fold-board .fb-link[data-link="${out}"] .fb-link__hit`).dispatchEvent("click");
+  await sheet(page).getByRole("button", { name: "Insulated ◆1" }).click();
+  await expect(page.locator(`#fold-board .fb-link[data-link="${out}"] .fb-link__sheath`)).toHaveCount(1);
+  await page.getByRole("button", { name: "Beat 3", exact: true }).click();
+  await expect(site(page, "s12").locator(".fg--core.fb-token")).toHaveCount(0);
+  await tap(page, engine.site);
+  await expect(sheet(page)).toContainText("Cores cross only Insulated links.");
+});
+
+test("a fold goal asks for an invention that holds an invention, and the goal list counts it", async ({ page }) => {
+  // A seed and turn whose goals include a fold goal, played by its ghost up to that turn.
+  let seed = 1;
+  let made;
+  let at = -1;
+  for (; at < 0; seed++) {
+    made = generate(seed);
+    at = made.plan.turns.findIndex((t) => t.goals.some((g) => g.fold));
+  }
+  let st = F.newRun(made.plan);
+  for (let i = 0; i < at; i++) st = F.runTurn(made.witness[i].reduce(F.applyAction, st)).state;
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  const row = sheet(page).locator(".fgoal", { hasText: "Fold an invention that holds an invention" });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".fgoal__count")).toHaveText("0/1");
+
+  // The ghost's change this turn is the nested fold: with it made, the goal is met.
+  const done = made.witness[at].reduce(F.applyAction, st);
+  await page.evaluate(([run]) => {
+    localStorage.setItem("pocket-fold-v1", JSON.stringify({ run, journal: [], runs: 1, wins: 0, history: [] }));
+  }, [done]);
+  await page.reload();
+  await expect(row.locator(".fgoal__count")).toHaveText("1/1");
+  await expect(row).toHaveClass(/is-ok/);
+});

@@ -44,7 +44,9 @@ folder is the whole site.
   part. An eight-turn tutorial, then seeded runs of 12 to 20 turns with a
   two-turn forecast, events, Expand and a Grand Work at the end; recent
   runs can be played again by seed, and the Journal draws each invention's
-  family tree. See [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
+  family tree. Runs bring Cores, the Synchronizer and Catalyst, five link
+  upgrades (Reinforced, Two-way, Insulated, Capacitive, Instant) and goals
+  for folds that hold folds. See [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -97,6 +99,12 @@ all three eras as several player profiles and checks the map's numbers
 (Thread, Keys, the Fray, the Spool, the Crossing's par), then rewrites
 `docs/LOOM_BALANCE.md` with the results and anything it flags. It takes a few
 minutes; rerun it after changing the Loom's map or rules.
+
+Fold: `npm run balance:fold` (`node scripts/fold-styles.mjs [--seeds N]
+[--style <key>] [--write]`) plays 200 seeded runs as each build style
+(Adaptive Engineer, Minimalist, Industrialist, Architect) and rewrites
+`docs/FOLD_BALANCE.md`. It takes a few seconds; rerun it after changing
+Fold's rules, costs or generator.
 
 ## Deploy (Cloudflare, free)
 
