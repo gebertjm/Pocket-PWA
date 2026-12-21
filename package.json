@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "check": "npm test && npm run test:e2e",
     "icons": "node scripts/make-icons.mjs",
-    "balance": "node scripts/loom-balance.mjs --write"
+    "balance": "node scripts/loom-balance.mjs --write",
+    "balance:fold": "node scripts/fold-styles.mjs --write"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
