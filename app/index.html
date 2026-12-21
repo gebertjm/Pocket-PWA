@@ -85,6 +85,7 @@
       <nav class="game-switch" aria-label="Games">
         <a class="game-switch__item" href="#/play" aria-current="page">Stash &amp; Dash</a>
         <a class="game-switch__item" href="#/lattice">Lattice</a>
+        <a class="game-switch__item" href="#/fold">Fold</a>
       </nav>
       <h2 class="view__title" id="play-title">Stash &amp; Dash</h2>
       <p class="view__lead">Pick up one piece of the level, carry it, and put it down somewhere better.</p>
@@ -109,6 +110,7 @@
       <nav class="game-switch" aria-label="Games">
         <a class="game-switch__item" href="#/play">Stash &amp; Dash</a>
         <a class="game-switch__item" href="#/lattice" aria-current="page">Lattice</a>
+        <a class="game-switch__item" href="#/fold">Fold</a>
       </nav>
       <h2 class="view__title" id="lattice-title">Lattice</h2>
       <p class="view__lead">Grow a path across a web of nodes. Build your seeker, then beat the Warden.</p>
@@ -128,6 +130,35 @@
       </div>
 
       <div id="lattice-select"></div>
+    </section>
+
+    <section class="view" data-view="fold" aria-labelledby="fold-title" hidden>
+      <nav class="game-switch" aria-label="Games">
+        <a class="game-switch__item" href="#/play">Stash &amp; Dash</a>
+        <a class="game-switch__item" href="#/lattice">Lattice</a>
+        <a class="game-switch__item" href="#/fold" aria-current="page">Fold</a>
+      </nav>
+      <h2 class="view__title" id="fold-title">Fold <span class="tag">Prototype</span></h2>
+      <p class="view__lead">Build a network that turns Charge and Matter into what the world needs. When a process works, fold it into a part of its own.</p>
+      <div id="fold-run-card"></div>
+
+      <div class="card">
+        <h3 class="card__title">How to play</h3>
+        <ul class="feature-list">
+          <li><span class="dot" aria-hidden="true"></span><span>Each turn has goals: resources to deliver to terminals within <strong>3 beats</strong>.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>Tap an empty site to build. You get <strong>one change</strong> a turn: a part, a fold or an install. Relays and links are free.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>A token crosses one link a beat, and each link carries one token a beat. Each part works once a beat.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>The preview is exact: scrub the beats to see every token before you run the turn.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span><strong>Fold</strong> linked parts that worked together last turn into one invention. It does the same work in one beat, but only that work.</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span>Missing a goal marked <strong>must</strong> costs Stability. Lose all three and the network fails.</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">Journal</h3>
+        <p class="card__text card__text--small">Every invention you've folded, in every run, and what it was folded from.</p>
+        <div id="fold-journal"></div>
+      </div>
     </section>
 
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
@@ -318,6 +349,37 @@
     </div>
     <p class="game__hint lattice__hint" id="loom-hint" role="status" hidden></p>
     <section class="lattice__sheet" id="loom-sheet" aria-live="polite"></section>
+  </div>
+
+  <div class="lattice fold" id="fold" hidden>
+    <div class="lattice__top">
+      <button type="button" class="hud-button" id="fold-back" aria-label="Back to Fold">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7 1.4-1.4L10.8 12l5.6-5.6z"/></svg>
+      </button>
+      <div class="hud-title">
+        <span id="fold-name"></span>
+        <span class="hud-sub" id="fold-sub"></span>
+      </div>
+      <button type="button" class="hud-button" id="fold-undo" aria-label="Undo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 10.5 9 16v-4h5a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12H9z"/></svg>
+      </button>
+    </div>
+    <ul class="lattice__stats" id="fold-stats" aria-label="Your network"></ul>
+    <div class="lattice__stage fold__stage" id="fold-stage">
+      <svg class="lattice__board fold__board" id="fold-board" role="img" aria-label="Fold network"></svg>
+    </div>
+    <div class="fold__beats" id="fold-beats" role="group" aria-label="Preview beat"></div>
+    <p class="game__hint lattice__hint" id="fold-hint" role="status" hidden></p>
+    <section class="lattice__sheet fold__sheet" id="fold-sheet" aria-live="polite"></section>
+
+    <div class="game__dialog" id="fold-result" role="dialog" aria-modal="true" aria-labelledby="fold-result-title" hidden>
+      <div class="dialog-card">
+        <h2 class="dialog-card__title" id="fold-result-title"></h2>
+        <ul class="win-list" id="fold-result-list"></ul>
+        <button type="button" class="button" id="fold-result-next">Next turn</button>
+        <button type="button" class="button button--ghost" id="fold-result-home" hidden>Journal</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

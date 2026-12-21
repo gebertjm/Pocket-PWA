@@ -37,10 +37,16 @@ folder is the whole site.
   what you weave turns into dyed cloth. Threads are yarn: fine and slack
   until woven, then taut twisted cord. Every stage, trial and Ordeal has a scene of its own
   behind the board.
+- **Fold** (Play tab → Fold, a prototype): a turn-based engineering game.
+  Route Charge and Matter through Binders, Tuners and Separators to the
+  terminals within three beats, with an exact preview of every token; when
+  a process works, fold it into an invention that does that work in one
+  part. Eight turns ending in a Grand Work, and a Journal of everything you
+  have invented. See [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
-  progress in both games).
+  progress in every game).
 
 ## Use it on your phone
 

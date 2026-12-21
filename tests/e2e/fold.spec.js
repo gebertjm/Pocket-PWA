@@ -1,0 +1,194 @@
+import { test, expect } from "@playwright/test";
+import * as F from "../../app/fold/sim.js";
+import { FOLD_SOLUTION } from "../unit/fold-solution.js";
+
+const problems = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  const found = [];
+  problems.set(page, found);
+  page.on("pageerror", (error) => found.push(error.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+test.afterEach(async ({ page }) => {
+  expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
+});
+
+const site = (page, id) => page.locator(`#fold-board [data-site="${id}"]`);
+const tap = (page, id) => site(page, id).locator(".fb-site__hit").click({ force: true });
+const sheet = (page) => page.locator("#fold-sheet");
+
+async function link(page, from, to) {
+  await tap(page, from);
+  await sheet(page).getByRole("button", { name: "Link from here" }).click();
+  await tap(page, to);
+}
+
+// A run at the start of turn `n`, played by the reference solution.
+function runAt(n) {
+  let st = F.newRun();
+  for (let i = 0; i < n - 1; i++) {
+    for (const [verb, ...a] of FOLD_SOLUTION[i]) {
+      if (verb === "build") st = F.build(st, a[0], a[1]);
+      else if (verb === "link") st = F.addLink(st, a[0], a[1]);
+      else if (verb === "unlink") st = F.removeLink(st, F.linkIndex(st, a[0], a[1]));
+      else if (verb === "first") st = F.sendFirst(st, F.linkIndex(st, a[0], a[1]));
+      else if (verb === "filter") st = F.setFilter(st, F.linkIndex(st, a[0], a[1]), a[2]);
+      else if (verb === "fold") st = F.fold(st, a[0]).state;
+      else if (verb === "install") st = F.install(st, a[0], a[1]);
+    }
+    st = F.runTurn(st).state;
+  }
+  return st;
+}
+
+const seed = (page, data) => page.addInitScript((d) => {
+  if (sessionStorage.getItem("seeded")) return;
+  sessionStorage.setItem("seeded", "1");
+  localStorage.setItem("pocket-fold-v1", JSON.stringify(d));
+}, data);
+
+test("Fold is in the game switcher; build, link, preview and run the first turn", async ({ page }) => {
+  await page.goto("./#/play");
+  await page.getByRole("navigation", { name: "Games" }).getByRole("link", { name: "Fold" }).click();
+  await expect(page).toHaveURL(/#\/fold$/);
+  await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#fold-journal")).toContainText("Nothing yet");
+  await page.getByRole("button", { name: "Start a run" }).click();
+  await expect(page).toHaveURL(/#\/fold\/play$/);
+  await expect(page.locator("#fold-name")).toHaveText("First Cell");
+  await expect(site(page, "s33")).toHaveClass(/is-coming/);
+
+  // Build a Binder: the turn's one change.
+  await tap(page, "s11");
+  await sheet(page).getByRole("button", { name: "Binder ◆1" }).click();
+  await expect(site(page, "s11")).toHaveClass(/is-binder/);
+  await expect(page.locator("#fold-stats")).toContainText("◆ 1");
+  await tap(page, "s12");
+  await expect(sheet(page).getByRole("button", { name: "Tuner ◆1" })).toBeDisabled();
+  await expect(sheet(page).getByRole("button", { name: "Relay" })).toBeEnabled();
+
+  // Wire it; links are free.
+  await link(page, "s01", "s11");
+  await link(page, "s02", "s11");
+  await link(page, "s11", "s31");
+  await expect(page.locator("#fold-board [data-link]")).toHaveCount(3);
+  await expect(site(page, "s31")).toHaveClass(/is-served/);
+
+  // The preview: at the start the Spark holds its Charge; by beat 2 the Cell is delivered.
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(site(page, "s01").locator(".fg--charge.fb-token")).toHaveCount(1);
+  await page.getByRole("button", { name: "Beat 1", exact: true }).click();
+  await expect(site(page, "s11").locator(".fg--cell.fb-token")).toHaveCount(1);
+  await expect(site(page, "s31")).not.toHaveClass(/is-served/);
+  await page.getByRole("button", { name: "Beat 2", exact: true }).click();
+  await expect(site(page, "s31")).toHaveClass(/is-served/);
+
+  // Run it, and the result is kept.
+  await page.locator("#fold-beats").getByRole("button", { name: "Run turn" }).click();
+  await expect(page.locator("#fold-result")).toBeVisible();
+  await expect(page.locator("#fold-result-title")).toHaveText("Turn 1 done");
+  await expect(page.locator("#fold-result-list li.is-ok")).toHaveText(["A Cell to the Clinic (+◆1)"]);
+  await page.getByRole("button", { name: "Next turn" }).click();
+  await expect(page.locator("#fold-name")).toHaveText("A Signal");
+  await page.reload();
+  await expect(page.locator("#fold-name")).toHaveText("A Signal");
+  await expect(site(page, "s11")).toHaveClass(/is-binder/);
+  await expect(site(page, "s33")).not.toHaveClass(/is-coming/);
+});
+
+test("links can be filtered, reordered, reversed and removed, and undo puts things back", async ({ page }) => {
+  await seed(page, { run: runAt(2), journal: [], runs: 1, wins: 0 });
+  await page.goto("./#/fold/play");
+  await tap(page, "s12");
+  await sheet(page).getByRole("button", { name: "Tuner ◆1" }).click();
+  await link(page, "s11", "s12");
+  await link(page, "s12", "s33");
+  // The Binder sends to the Clinic first, so the Tuner's Cell comes too late.
+  const goals = sheet(page).locator(".fgoal");
+  await tap(page, "s12"); // deselect: back to the turn sheet
+  await expect(goals).toHaveCount(2);
+  await expect(goals.nth(0)).not.toHaveClass(/is-ok/);
+  await tap(page, "s11");
+  await sheet(page).getByRole("button", { name: "→ Tuner" }).click();
+  await expect(sheet(page)).toContainText("this one is second");
+  await sheet(page).getByRole("button", { name: "Send first" }).click();
+  await expect(goals.nth(0)).toHaveClass(/is-ok/);
+  await expect(goals.nth(1)).toHaveClass(/is-ok/);
+
+  // Filter a link: only Signals may go to the Clinic, so nothing does.
+  await tap(page, "s31");
+  await sheet(page).getByRole("button", { name: "← Binder" }).click();
+  await sheet(page).getByRole("button", { name: "Signal" }).click();
+  await expect(sheet(page).getByRole("button", { name: "Signal" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#fold-board .fb-link__filter")).toHaveCount(1);
+  await expect(sheet(page).getByRole("button", { name: "Reverse" })).toBeDisabled(); // the Clinic only takes
+  await sheet(page).getByRole("button", { name: "Remove" }).click();
+  await expect(page.locator("#fold-board [data-link]")).toHaveCount(4);
+
+  // Undo, three times: the link, its filter, the order.
+  for (let i = 0; i < 3; i++) await page.locator("#fold-undo").click();
+  await expect(page.locator("#fold-board [data-link]")).toHaveCount(5);
+  await expect(page.locator("#fold-board .fb-link__filter")).toHaveCount(0);
+});
+
+test("fold the Binder and Tuner that worked into a Signal Loom; it goes in the Journal for good", async ({ page }) => {
+  await seed(page, { run: runAt(3), journal: [], runs: 1, wins: 0 });
+  await page.goto("./#/fold/play");
+  await expect(page.locator("#fold-name")).toHaveText("Two Signals");
+  await sheet(page).getByRole("button", { name: "Fold…" }).click();
+  await tap(page, "s11");
+  await expect(sheet(page)).toContainText("Tap the parts it worked with");
+  await tap(page, "s22");
+  await expect(sheet(page)).toContainText("Invention: Charge + Matter → Signal");
+  await expect(site(page, "s11").locator(".fb-badge")).toHaveText("1");
+  await sheet(page).getByRole("button", { name: "Fold ◆2" }).click();
+  await expect(page.locator("#fold-hint")).toContainText("Invented: Signal Loom");
+  await expect(site(page, "s11")).toHaveClass(/is-fold/);
+  await expect(site(page, "s22")).toHaveClass(/is-empty/);
+  await expect(page.locator("#fold-stats")).toContainText("made");
+
+  // The Signal Loom is faster: with the Clinic unlinked, two Signals arrive.
+  await tap(page, "s31");
+  await sheet(page).getByRole("button", { name: "← Signal Loom" }).click();
+  await sheet(page).getByRole("button", { name: "Remove" }).click();
+  await tap(page, "s11");
+  await tap(page, "s11");
+  await expect(sheet(page).locator(".fgoal").first()).toHaveClass(/is-ok/);
+
+  await page.locator("#fold-back").click();
+  await expect(page).toHaveURL(/#\/fold$/);
+  await expect(page.locator(".fjournal__item")).toHaveCount(1);
+  await expect(page.locator(".fjournal__item summary").first()).toContainText("Signal Loom");
+  await page.locator(".fjournal__item summary").first().click();
+  await expect(page.locator(".fjournal__parts li")).toHaveText(["Binder", "Tuner"]);
+});
+
+test("a fold that isn't a real reaction says why, and Cancel leaves the network alone", async ({ page }) => {
+  await seed(page, { run: runAt(5), journal: [], runs: 1, wins: 0 });
+  await page.goto("./#/fold/play");
+  await sheet(page).getByRole("button", { name: "Fold…" }).click();
+  await tap(page, "s11");
+  await tap(page, "s12");
+  await expect(sheet(page)).toContainText("linked to each other");
+  await expect(sheet(page).getByRole("button", { name: /^Fold/ })).toBeDisabled();
+  await sheet(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("#fold-board .fb-badge")).toHaveCount(0);
+  await expect(page.locator("#fold-stats")).toContainText("ready");
+});
+
+test("missing a must-meet goal costs Stability, and at none the network fails", async ({ page }) => {
+  await seed(page, { run: { ...F.newRun(), stability: 1 }, journal: [], runs: 1, wins: 0 });
+  await page.goto("./#/fold/play");
+  await page.locator("#fold-beats").getByRole("button", { name: "Run turn" }).click();
+  await expect(page.locator("#fold-result-title")).toHaveText("The network failed");
+  await expect(page.locator("#fold-result-list li")).toHaveText(["A Cell to the Clinic (−1 Stability)"]);
+  await expect(page.locator("#fold-beats").getByRole("button", { name: "Run turn" })).toBeDisabled();
+  await page.locator("#fold-result-home").click();
+  await expect(page.locator("#fold-run-card")).toContainText("Your last network failed.");
+  await page.getByRole("button", { name: "Start a run" }).click();
+  await expect(page.locator("#fold-name")).toHaveText("First Cell");
+  await expect(page.locator("#fold-stats")).toContainText("♥♥♥");
+});

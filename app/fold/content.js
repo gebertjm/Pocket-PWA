@@ -1,0 +1,155 @@
+// Fold: what the network is made of. Resources, the parts you can build,
+// the board's sites and fixtures, and the eight turns of the prototype run.
+// Pure data, read by sim.js (rules) and main.js (screen).
+
+export const BEATS = 3; // an execution is three beats
+export const PORTS = 4; // links per node, in and out together
+export const SLOTS = 6; // processing nodes the network can hold (relays are free)
+export const START = Object.freeze({ insight: 2, stability: 3 });
+
+// Every resource is made of two primitives: charge (q) and matter (m). No
+// part, and so no fold, can make more of either than went in.
+export const RES = {
+  charge: { name: "Charge", atoms: { q: 1, m: 0 } },
+  matter: { name: "Matter", atoms: { q: 0, m: 1 } },
+  cell: { name: "Cell", atoms: { q: 1, m: 1 } },
+  signal: { name: "Signal", atoms: { q: 1, m: 1 } },
+};
+export const RES_IDS = Object.keys(RES);
+
+// Parts you can build. `recipe` parts perform one operation a beat once
+// their inputs are all there; `pass` parts move one token a beat unchanged.
+export const KINDS = {
+  binder: {
+    name: "Binder", cost: 1, slot: true,
+    recipe: { in: { charge: 1, matter: 1 }, out: { cell: 1 } },
+    text: "Binds a Charge and a Matter into a Cell.",
+  },
+  tuner: {
+    name: "Tuner", cost: 1, slot: true,
+    recipe: { in: { cell: 1 }, out: { signal: 1 } },
+    text: "Tunes a Cell into a Signal.",
+  },
+  splitter: {
+    name: "Separator", cost: 1, slot: true,
+    recipe: { in: { cell: 1 }, out: { charge: 1, matter: 1 } },
+    text: "Splits a Cell back into a Charge and a Matter.",
+  },
+  reservoir: {
+    name: "Reservoir", cost: 1, slot: true, pass: true, keep: 2,
+    text: "Passes one token a beat. Up to 2 left inside at the end of a turn are kept for the next.",
+  },
+  relay: {
+    name: "Relay", cost: 0, slot: false, pass: true, minor: true,
+    text: "Passes one token a beat. Free to build, and building one isn't your turn's change.",
+  },
+};
+export const BUILDABLE = ["binder", "tuner", "splitter", "reservoir", "relay"];
+
+// The board: four rows of four sites, every other row set half a step in.
+export const COLS = 4;
+export const ROWS = 4;
+export const SITES = [];
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) SITES.push({ id: `s${r}${c}`, r, c, x: c + (r % 2 ? 0.5 : 0), y: r * 0.9 });
+}
+export const SITE = Object.fromEntries(SITES.map((s) => [s.id, s]));
+
+// Fixtures: sources and terminals, placed in advance. Each arrives on turn
+// `from`; until then its site is reserved (and shown on the forecast).
+export const FEATURES = [
+  { id: "spark", kind: "source", res: "charge", site: "s01", from: 1, name: "Spark" },
+  { id: "quarry", kind: "source", res: "matter", site: "s02", from: 1, name: "Quarry" },
+  { id: "clinic", kind: "terminal", accepts: ["cell"], site: "s31", from: 1, name: "Clinic" },
+  { id: "beacon", kind: "terminal", accepts: ["signal"], site: "s33", from: 2, name: "Beacon" },
+  { id: "spring", kind: "source", res: "cell", site: "s00", from: 5, name: "Spring" },
+  { id: "forge", kind: "terminal", accepts: ["charge"], site: "s30", from: 5, name: "Forge" },
+];
+export const FEATURE = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
+export const FEATURE_AT = Object.fromEntries(FEATURES.map((f) => [f.site, f]));
+
+// The run. `supply` is what each source releases this turn; a goal asks for
+// `n` of `res` at terminal `at` by the end of beat `by`. Missing a goal that
+// `must` be met costs a point of Stability; met goals pay `reward` Insight.
+export const TURNS = [
+  {
+    name: "First Cell",
+    text: "The Clinic needs a Cell. Build a Binder, link the Spark and the Quarry into it, and link it on to the Clinic.",
+    supply: { spark: 1, quarry: 1 },
+    goals: [{ at: "clinic", res: "cell", n: 1, by: 3, must: true, reward: 1 }],
+  },
+  {
+    name: "A Signal",
+    text: "The Beacon wants a Signal. A node with two ways out sends its outputs down them in turn: choose which goes first.",
+    supply: { spark: 2, quarry: 2 },
+    goals: [
+      { at: "beacon", res: "signal", n: 1, by: 3, must: true, reward: 1 },
+      { at: "clinic", res: "cell", n: 1, by: 3, must: false, reward: 1 },
+    ],
+  },
+  {
+    name: "Two Signals",
+    text: "Two Signals by the end of the turn. Three beats aren't enough for a Binder and a Tuner to make two. Fold what worked into one part.",
+    supply: { spark: 2, quarry: 2 },
+    goals: [
+      { at: "beacon", res: "signal", n: 2, by: 3, must: true, reward: 2 },
+      { at: "clinic", res: "cell", n: 1, by: 3, must: false, reward: 1 },
+    ],
+  },
+  {
+    name: "Separate Ways",
+    text: "A folded part does one thing. The Clinic still needs a Cell.",
+    supply: { spark: 3, quarry: 3 },
+    goals: [
+      { at: "beacon", res: "signal", n: 2, by: 3, must: true, reward: 1 },
+      { at: "clinic", res: "cell", n: 1, by: 3, must: true, reward: 1 },
+    ],
+  },
+  {
+    name: "The Spring",
+    text: "The Spark is dry this turn. A Spring of Cells rises, and the Forge wants Charge.",
+    supply: { spark: 0, quarry: 2, spring: 3 },
+    goals: [
+      { at: "forge", res: "charge", n: 2, by: 3, must: true, reward: 1 },
+      { at: "clinic", res: "cell", n: 1, by: 3, must: false, reward: 1 },
+    ],
+  },
+  {
+    name: "All at Once",
+    text: "Three terminals, each by the end of beat 2.",
+    supply: { spark: 2, quarry: 2, spring: 1 },
+    goals: [
+      { at: "beacon", res: "signal", n: 1, by: 2, must: true, reward: 1 },
+      { at: "clinic", res: "cell", n: 1, by: 2, must: true, reward: 1 },
+      { at: "forge", res: "charge", n: 1, by: 2, must: true, reward: 1 },
+    ],
+  },
+  {
+    name: "Three Signals",
+    text: "Three Signals. Every link carries one token a beat.",
+    supply: { spark: 3, quarry: 3, spring: 1 },
+    goals: [
+      { at: "beacon", res: "signal", n: 3, by: 3, must: true, reward: 2 },
+      { at: "forge", res: "charge", n: 1, by: 3, must: false, reward: 1 },
+    ],
+  },
+  {
+    name: "The Lighthouse",
+    grand: true,
+    text: "The Grand Work: five Signals to the Beacon, with the Clinic and the Forge served too.",
+    supply: { spark: 4, quarry: 4, spring: 3 },
+    goals: [
+      { at: "beacon", res: "signal", n: 5, by: 3, must: true, reward: 3 },
+      { at: "clinic", res: "cell", n: 1, by: 3, must: true, reward: 1 },
+      { at: "forge", res: "charge", n: 1, by: 3, must: true, reward: 1 },
+    ],
+  },
+];
+
+// Inventions are named for what they make.
+export const INVENTION_NAMES = {
+  signal: "Signal Loom",
+  cell: "Cell Press",
+  charge: "Charge Still",
+  matter: "Matter Sieve",
+};

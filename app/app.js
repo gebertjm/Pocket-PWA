@@ -4,19 +4,21 @@ import { loadLattice, saveLattice, sanitizeLattice, clearLattice } from "./latti
 import "./lattice/main.js";
 import { loadLoom, saveLoom, cleanLoom, clearLoom } from "./lattice/loom-save.js";
 import "./lattice/loom-ui.js";
+import { loadFold, saveFold, sanitizeFold, clearFold } from "./fold/save.js";
+import "./fold/main.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 12;
+  const BACKUP_VERSION = 13;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
-  const ROUTES = ["home", "play", "lattice", "loom", "settings"];
+  const ROUTES = ["home", "play", "lattice", "loom", "fold", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { lattice: "play", loom: "play" };
+  const TAB_OF = { lattice: "play", loom: "play", fold: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -358,7 +360,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold() },
     };
   }
 
@@ -368,9 +370,10 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // `cut`, `laid`), 8 its treadles (`treadles`, and `memo`, the map as
   // last seen) and 9 the Heart (`searched`, what the Searching Hand showed,
   // and the era's records `crossing` and `seenAtEnd`) and 10 the Crossing
-  // (`run`, one under way, and `crossBest`), and 11 the 1.2.0 balance pass
+  // (`run`, one under way, and `crossBest`), 11 the 1.2.0 balance pass
   // (`frayBank`, the Fray banked at a change of Doctrine, and `drawn`,
-  // Springs drawn on again), and 12 the colour theme (`preferences.palette`).
+  // Springs drawn on again), 12 the colour theme (`preferences.palette`)
+  // and 13 Fold (`fold`: the run under way and the Journal).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -392,6 +395,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       game: parsed.version >= 2 && data.game ? sanitizeProgress(data.game) : null,
       lattice: parsed.version >= 3 && data.lattice ? sanitizeLattice(data.lattice) : null,
       loom: parsed.version >= 4 && data.loom ? cleanLoom(data.loom) : null,
+      fold: parsed.version >= 13 && data.fold ? sanitizeFold(data.fold) : null,
     };
   }
 
@@ -436,6 +440,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       if (backup.game) saveProgress(backup.game);
       if (backup.lattice) saveLattice(backup.lattice);
       if (backup.loom) saveLoom(backup.loom);
+      if (backup.fold) saveFold(backup.fold);
       gameChanged();
       toast("Backup imported.");
     } catch (error) {
@@ -453,6 +458,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearProgress();
     clearLattice();
     clearLoom();
+    clearFold();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");

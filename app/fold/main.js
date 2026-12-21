@@ -1,0 +1,846 @@
+// Fold: the screen. The home view (#/fold) shows the run and the Journal;
+// the board (#/fold/play) is where the network is built, previewed and run.
+import {
+  BEATS, PORTS, SLOTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, FEATURES, TURNS,
+} from "./content.js";
+import {
+  newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
+  buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
+  setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
+} from "./sim.js";
+import { loadFold, saveFold, recordDiscovery } from "./save.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+const U = 96; // board units to pixels
+const PAD_X = 60;
+const PAD_Y = 46;
+const ROW = 0.82; // rows sit closer than columns
+const R = 26; // node radius
+const STEP_MS = 620; // one beat of animation
+
+const $ = (sel) => document.querySelector(sel);
+const el = {
+  root: $("#fold"),
+  board: $("#fold-board"),
+  name: $("#fold-name"),
+  sub: $("#fold-sub"),
+  undo: $("#fold-undo"),
+  stats: $("#fold-stats"),
+  beats: $("#fold-beats"),
+  hint: $("#fold-hint"),
+  sheet: $("#fold-sheet"),
+  result: $("#fold-result"),
+  resultTitle: $("#fold-result-title"),
+  resultList: $("#fold-result-list"),
+  resultNext: $("#fold-result-next"),
+  resultHome: $("#fold-result-home"),
+  runCard: $("#fold-run-card"),
+  journal: $("#fold-journal"),
+};
+
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+let data = loadFold();
+let st = null; // the run on the board
+let history = []; // undo, within a turn
+let trace = null; // the preview: execute(st)
+let ui = fresh();
+let anim = 0;
+
+function fresh() {
+  return { sel: null, mode: null, foldSites: [], beat: BEATS, playing: false };
+}
+
+// ---------- Helpers ----------
+
+function make(tag, attrs = {}, parent) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) node.setAttribute(k, v);
+  if (parent) parent.append(node);
+  return node;
+}
+
+function html(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v === true) node.setAttribute(k, "");
+    else if (v !== false && v !== undefined && v !== null) node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) if (c) node.append(c);
+  return node;
+}
+
+const button = (label, onclick, { primary = false, disabled = false, title, cls = "" } = {}) =>
+  html("button", { type: "button", class: `button${primary ? "" : " button--ghost"} ${cls}`.trim(), text: label, onclick, disabled, title });
+
+const px = (site) => ({ x: PAD_X + SITE[site].x * U, y: PAD_Y + (SITE[site].y / 0.9) * ROW * U });
+
+// Resource glyphs: shape as well as colour, so they read without colour.
+function glyph(res, size, parent, attrs = {}) {
+  const s = size;
+  const cls = `fg fg--${res} ${attrs.class || ""}`.trim();
+  const a = { ...attrs, class: cls };
+  if (res === "charge") return make("path", { ...a, d: `M0 ${-s}L${s * 0.92} ${s * 0.62}H${-s * 0.92}Z` }, parent);
+  if (res === "matter") return make("rect", { ...a, x: -s * 0.8, y: -s * 0.8, width: s * 1.6, height: s * 1.6, rx: s * 0.2 }, parent);
+  if (res === "cell") return make("circle", { ...a, r: s * 0.9 }, parent);
+  return make("path", { ...a, d: `M0 ${-s * 1.1}L${s * 0.32} ${-s * 0.32}L${s * 1.1} 0L${s * 0.32} ${s * 0.32}L0 ${s * 1.1}L${-s * 0.32} ${s * 0.32}L${-s * 1.1} 0L${-s * 0.32} ${-s * 0.32}Z` }, parent);
+}
+
+// Small marks drawn inside each kind of part.
+const MARKS = {
+  binder: "M-3 -7a7 7 0 1 0 0 14M3 -7a7 7 0 1 1 0 14",
+  tuner: "M-10 0q2.5 -8 5 0t5 0t5 0t5 0",
+  splitter: "M0 -9V0M0 0L-7 8M0 0L7 8",
+  relay: "M-4 -6L3 0L-4 6",
+  reservoir: "M-8 -7V6H8V-7M-8 1H8",
+};
+
+function hexPath(r) {
+  const p = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI / 2;
+    p.push(`${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`);
+  }
+  return `M${p.join("L")}Z`;
+}
+
+function showHint(text) {
+  clearTimeout(showHint.timer);
+  el.hint.textContent = text || "";
+  el.hint.hidden = !text;
+  if (text) showHint.timer = setTimeout(() => (el.hint.hidden = true), 4200);
+}
+
+// ---------- State changes ----------
+
+function persist() {
+  data = saveFold({ ...data, run: st });
+}
+
+function commit(next, { keepSel = false } = {}) {
+  history.push(st);
+  st = next;
+  if (!keepSel) ui.sel = null;
+  persist();
+  refresh();
+}
+
+function tryDo(fn) {
+  try {
+    return fn();
+  } catch (error) {
+    showHint(error.message);
+    return null;
+  }
+}
+
+function refresh() {
+  trace = execute(st);
+  if (!ui.playing) ui.beat = BEATS;
+  render();
+}
+
+// ---------- Rendering ----------
+
+function render() {
+  if (!st) return;
+  const turn = turnDef(st);
+  el.name.textContent = turn.name;
+  el.sub.textContent = st.phase === "play" ? `Turn ${st.turn} of ${TURNS.length}` : st.phase === "won" ? "Run complete" : "Network failed";
+  el.undo.disabled = !history.length || ui.playing;
+  renderStats();
+  renderBoard();
+  renderBeats();
+  renderSheet();
+}
+
+function renderStats() {
+  const stat = (label, value, cls, unit = "") => html("li", { class: `lstat fstat ${cls}`, "aria-label": `${label}: ${value}` }, [
+    html("strong", { "aria-hidden": "true", text: value }),
+    unit ? html("span", { class: "fstat__label", "aria-hidden": "true", text: unit }) : null,
+  ]);
+  el.stats.replaceChildren(
+    stat("Insight", `◆ ${st.insight}`, "fstat--insight", "insight"),
+    stat("Stability", `${"♥".repeat(st.stability)}${"♡".repeat(Math.max(0, 3 - st.stability))}`, "fstat--stability"),
+    stat("Parts", `${slotsUsed(st)}/${SLOTS}`, "fstat--parts", "parts"),
+    stat("This turn's change", st.acted ? "made" : "ready", st.acted ? "fstat--used" : "fstat--ready", "change"),
+  );
+}
+
+function frameAt(beat) {
+  return trace.frames[Math.max(0, Math.min(BEATS, beat))];
+}
+
+function renderBoard({ moving = null } = {}) {
+  const svg = el.board;
+  const w = PAD_X * 2 + 3.5 * U;
+  const h = PAD_Y * 2 + 3 * ROW * U + 8;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.replaceChildren();
+  const frame = moving ? frameAt(moving.beat - 1) : frameAt(ui.beat);
+  const movingIds = new Set(moving ? frameAt(moving.beat).moves.map((m) => m.id) : []);
+  const workedAt = new Set(ui.beat > 0 && !moving ? trace.ops.filter((o) => o.beat === ui.beat).map((o) => o.site) : []);
+
+  make("rect", { class: "fb-bg", x: 0, y: 0, width: w, height: h }, svg);
+  const gLinks = make("g", { class: "fb-links" }, svg);
+  const gNodes = make("g", { class: "fb-nodes" }, svg);
+  const gTokens = make("g", { class: "fb-tokens" }, svg);
+
+  // Links.
+  const outCount = {};
+  st.links.forEach((l) => (outCount[l.from] = (outCount[l.from] || 0) + 1));
+  const outRank = {};
+  st.links.forEach((l, i) => {
+    const a = px(l.from);
+    const b = px(l.to);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    const sx = a.x + ux * (R + 3);
+    const sy = a.y + uy * (R + 3);
+    const ex = b.x - ux * (R + 5);
+    const ey = b.y - uy * (R + 5);
+    const sel = ui.sel?.link === i;
+    const g = make("g", { class: `fb-link${sel ? " is-selected" : ""}`, "data-link": i }, gLinks);
+    make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    make("line", { class: "fb-link__line", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    // Chevron at the middle, pointing the way tokens go.
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2;
+    const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
+    make("path", { class: "fb-link__arrow", d: "M-6 -6L4 0L-6 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+    if (l.filter) {
+      const fx = sx + (ex - sx) * 0.72;
+      const fy = sy + (ey - sy) * 0.72;
+      const fg = make("g", { class: "fb-link__filter", transform: `translate(${fx} ${fy})` }, g);
+      make("circle", { class: "fb-link__filter-bg", r: 9 }, fg);
+      glyph(l.filter, 5, fg);
+    }
+    if (outCount[l.from] > 1) {
+      outRank[l.from] = (outRank[l.from] || 0) + 1;
+      const ox = sx + (ex - sx) * 0.2;
+      const oy = sy + (ey - sy) * 0.2;
+      const og = make("g", { class: "fb-link__order", transform: `translate(${ox} ${oy})` }, g);
+      make("circle", { r: 8 }, og);
+      make("text", { y: 4 }, og).textContent = outRank[l.from];
+    }
+  });
+
+  // Sites, fixtures and parts.
+  for (const site of SITES) {
+    const { x, y } = px(site.id);
+    const info = siteInfo(st, site.id);
+    const selected = ui.sel?.site === site.id;
+    const foldIndex = ui.foldSites.indexOf(site.id);
+    const linkFrom = ui.mode === "link" && ui.sel?.site === site.id;
+    const cls = ["fb-site"];
+    if (selected) cls.push("is-selected");
+    if (foldIndex >= 0) cls.push("is-folding");
+    if (linkFrom) cls.push("is-linking");
+    if (workedAt.has(site.id)) cls.push("is-working");
+    const g = make("g", { class: cls.join(" "), "data-site": site.id, transform: `translate(${x} ${y})` }, gNodes);
+    make("circle", { class: "fb-site__hit", r: 40 }, g);
+    if (info.feature) drawFeature(g, info.feature, info.live, frame);
+    else if (info.node) drawPart(g, info.node);
+    else {
+      g.classList.add("is-empty");
+      make("circle", { class: "fb-site__dot", r: 7 }, g);
+      make("circle", { class: "fb-site__ring", r: R - 6 }, g);
+    }
+    if (foldIndex >= 0) {
+      const b = make("g", { class: "fb-badge", transform: `translate(${R - 2} ${-R + 2})` }, g);
+      make("circle", { r: 10 }, b);
+      make("text", { y: 4 }, b).textContent = foldIndex + 1;
+    }
+    // Tokens held here at this beat.
+    const held = (frame.hold[site.id] || []).filter((t) => !movingIds.has(t.id));
+    held.slice(0, 6).forEach((t, k) => {
+      const n = Math.min(held.length, 6);
+      const tx = (k - (n - 1) / 2) * 13;
+      glyph(t.res, 5, g, { class: `fb-token${t.ready ? " is-ready" : ""}`, transform: `translate(${tx} ${R + 12})` });
+    });
+    if (held.length > 6) make("text", { class: "fb-more", x: 46, y: R + 16 }, g).textContent = `+${held.length - 6}`;
+  }
+
+  if (moving) {
+    moving.tokens = frameAt(moving.beat).moves.map((m) => {
+      const node = glyph(m.res, 6, gTokens, { class: "fb-token is-moving" });
+      return { node, a: px(m.from), b: px(m.to) };
+    });
+  }
+}
+
+function drawFeature(g, f, live, frame) {
+  g.classList.add(`is-${f.kind}`);
+  if (!live) g.classList.add("is-coming");
+  if (f.kind === "source") {
+    make("circle", { class: "fb-source__ring", r: R + 4 }, g);
+    make("circle", { class: "fb-source", r: R - 2 }, g);
+    glyph(f.res, 9, g);
+  } else {
+    make("rect", { class: "fb-terminal", x: -R, y: -R, width: R * 2, height: R * 2, rx: 7 }, g);
+    f.accepts.forEach((r, i) => glyph(r, 8, g, { transform: `translate(${(i - (f.accepts.length - 1) / 2) * 18} 0)` }));
+  }
+  const label = make("text", { class: "fb-label", y: -R - 9 }, g);
+  if (!live) label.textContent = `${f.name} · turn ${f.from}`;
+  else if (f.kind === "source") label.textContent = `${f.name} ×${turnDef(st).supply[f.id] || 0}`;
+  else {
+    const want = turnDef(st).goals.filter((goal) => goal.at === f.id).reduce((n, goal) => n + goal.n, 0);
+    const got = frame.got.filter((d) => d.at === f.id).length;
+    label.textContent = want ? `${f.name} ${got}/${want}` : f.name;
+    if (want && got >= want) g.classList.add("is-served");
+  }
+}
+
+function drawPart(g, node) {
+  g.classList.add("is-part", `is-${node.kind}`);
+  if (node.kind === "fold") {
+    make("path", { class: "fb-part fb-part--fold", d: hexPath(R + 3) }, g);
+    make("path", { class: "fb-fold__inner", d: hexPath(R - 7) }, g);
+    const inv = inventionOf(st, node.inv);
+    const out = inv ? RES_IDS.filter((r) => inv.out[r]) : [];
+    out.forEach((r, i) => glyph(r, 6, g, { transform: `translate(${(i - (out.length - 1) / 2) * 14} 0)` }));
+    make("text", { class: "fb-label fb-label--part", y: -R - 9 }, g).textContent = inv?.name || "Invention";
+    return;
+  }
+  if (node.kind === "relay") {
+    make("circle", { class: "fb-part fb-part--relay", r: 14 }, g);
+  } else if (node.kind === "reservoir") {
+    make("rect", { class: "fb-part", x: -R + 2, y: -R + 2, width: (R - 2) * 2, height: (R - 2) * 2, rx: 12 }, g);
+    const kept = st.held[g.dataset.site]?.length || 0;
+    if (kept) make("text", { class: "fb-kept", y: -R - 9 }, g).textContent = `kept ${kept}`;
+  } else {
+    make("circle", { class: "fb-part", r: R }, g);
+  }
+  make("path", { class: "fb-mark", d: MARKS[node.kind] }, g);
+}
+
+function renderBeats() {
+  const labels = ["Start", "1", "2", "3"];
+  const buttons = labels.map((label, beat) =>
+    html("button", {
+      type: "button", class: "fold__beat", text: label, "aria-label": beat ? `Beat ${beat}` : "Start",
+      "aria-pressed": String(ui.beat === beat && !ui.playing), disabled: ui.playing, onclick: () => { ui.beat = beat; render(); },
+    }));
+  const play = html("button", {
+    type: "button", class: "fold__beat fold__play", "aria-label": "Play the preview", disabled: ui.playing,
+    onclick: () => playPreview(),
+  }, [html("span", { "aria-hidden": "true", text: "▶" })]);
+  const run = html("button", {
+    type: "button", class: "button fold__run", text: "Run turn", disabled: ui.playing || st.phase !== "play", onclick: runTheTurn,
+  });
+  el.beats.replaceChildren(html("div", { class: "fold__scrub" }, [...buttons, play]), run);
+}
+
+// ---------- Animation ----------
+
+function playPreview(done) {
+  cancelAnimationFrame(anim);
+  ui.playing = true;
+  let beat = 1;
+  const step = () => {
+    if (beat > BEATS) {
+      ui.playing = false;
+      ui.beat = BEATS;
+      render();
+      if (done) done();
+      return;
+    }
+    if (reduceMotion.matches) {
+      ui.beat = beat;
+      render();
+      beat++;
+      anim = setTimeout(step, 450);
+      return;
+    }
+    const moving = { beat };
+    ui.beat = beat - 1;
+    render();
+    renderBoard({ moving });
+    const t0 = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - t0) / STEP_MS);
+      const e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+      for (const k of moving.tokens) {
+        k.node.setAttribute("transform", `translate(${k.a.x + (k.b.x - k.a.x) * e} ${k.a.y + (k.b.y - k.a.y) * e})`);
+      }
+      if (t < 1) anim = requestAnimationFrame(tick);
+      else {
+        ui.beat = beat;
+        render();
+        beat++;
+        anim = setTimeout(step, 260);
+      }
+    };
+    anim = requestAnimationFrame(tick);
+  };
+  render();
+  step();
+}
+
+// ---------- The sheet ----------
+
+function sheetHead(title, { close = true, sub } = {}) {
+  const head = html("div", { class: "lsheet__head" }, [html("h3", { class: "lsheet__title", text: title })]);
+  if (sub) head.append(html("span", { class: "fsheet__sub", text: sub }));
+  if (close) {
+    head.append(html("button", {
+      type: "button", class: "fsheet__close", "aria-label": "Close", text: "✕",
+      onclick: () => { ui.sel = null; ui.mode = null; ui.foldSites = []; render(); },
+    }));
+  }
+  return head;
+}
+
+const text = (t, cls = "lsheet__text") => html("p", { class: cls, text: t });
+const actions = (...buttons) => html("div", { class: "lsheet__actions" }, buttons.filter(Boolean));
+
+function renderSheet() {
+  let parts;
+  if (st.phase !== "play") parts = sheetOver();
+  else if (ui.mode === "fold") parts = sheetFold();
+  else if (ui.mode === "link") parts = sheetLinking();
+  else if (ui.sel?.link !== undefined && st.links[ui.sel.link]) parts = sheetLink(ui.sel.link);
+  else if (ui.sel?.site) parts = sheetSite(ui.sel.site);
+  else parts = sheetTurn();
+  el.sheet.replaceChildren(...parts);
+}
+
+function goalList() {
+  const counts = goalCounts(st, { delivered: frameAt(BEATS).got });
+  return html("ul", { class: "fgoals" }, turnDef(st).goals.map((g, i) => {
+    const ok = counts[i] >= g.n;
+    return html("li", { class: `fgoal${ok ? " is-ok" : ""}` }, [
+      html("span", { class: "fgoal__mark", "aria-hidden": "true", text: ok ? "✓" : "○" }),
+      html("span", { class: "fgoal__text", text: `${goalText(g)[0].toUpperCase()}${goalText(g).slice(1)}` }),
+      html("span", { class: `fgoal__tag${g.must ? " is-must" : ""}`, text: g.must ? "must" : `+◆${g.reward}` }),
+      html("span", { class: "fgoal__count", text: `${Math.min(counts[i], g.n)}/${g.n}` }),
+    ]);
+  }));
+}
+
+function forecast() {
+  const next = TURNS[st.turn];
+  if (!next) return text("This is the last turn.", "lsheet__text fsheet__forecast");
+  const arriving = FEATURES.filter((f) => f.from === st.turn + 1).map((f) => f.name);
+  const goals = next.goals.map((g) => goalText(g)).join("; ");
+  return text(`Next: ${next.name}. ${arriving.length ? `${arriving.join(" and ")} arrive. ` : ""}${goals[0].toUpperCase()}${goals.slice(1)}.`, "lsheet__text fsheet__forecast");
+}
+
+function sheetTurn() {
+  const turn = turnDef(st);
+  const canFold = st.lastRun && !st.acted && Object.keys(st.nodes).length >= 2;
+  return [
+    sheetHead(turn.grand ? `Grand Work: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${TURNS.length}` }),
+    text(turn.text),
+    goalList(),
+    canFold ? actions(button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); })) : null,
+    forecast(),
+  ].filter(Boolean);
+}
+
+function changeNote() {
+  return st.acted
+    ? "You've made this turn's change. Relays and links are still free."
+    : "One change a turn: a part, a fold, or an invention installed.";
+}
+
+function sheetSite(site) {
+  const info = siteInfo(st, site);
+  if (info.feature) return sheetFeature(site, info.feature, info.live);
+  if (info.node) return sheetPart(site, info.node);
+  const builds = BUILDABLE.map((kind) => {
+    const k = KINDS[kind];
+    const why = buildCheck(st, site, kind);
+    return button(`${k.name}${k.cost ? ` ◆${k.cost}` : ""}`, () => tryDo(() => {
+      commit(build(st, site, kind), { keepSel: true });
+      showHint(`${k.name}: ${k.text}`);
+    }), { disabled: Boolean(why), title: why || k.text });
+  });
+  const installs = st.inventions.map((inv) => {
+    const why = installCheck(st, site, inv.id);
+    return button(`${inv.name} ◆${INSTALL_COST}`, () => tryDo(() => commit(install(st, site, inv.id), { keepSel: true })),
+      { disabled: Boolean(why), title: why || recipeText(inv), cls: "button--invention" });
+  });
+  return [
+    sheetHead("Empty site"),
+    text(changeNote()),
+    actions(...builds),
+    installs.length ? text("Install an invention:") : null,
+    installs.length ? actions(...installs) : null,
+  ].filter(Boolean);
+}
+
+function heldText(site) {
+  const held = frameAt(ui.beat).hold[site] || [];
+  if (!held.length) return null;
+  const count = {};
+  held.forEach((t) => (count[t.res] = (count[t.res] || 0) + 1));
+  const list = RES_IDS.filter((r) => count[r]).map((r) => `${count[r]} ${RES[r].name}`).join(", ");
+  return text(`${ui.beat === 0 ? "At the start" : `After beat ${ui.beat}`} it holds ${list}.`, "lsheet__fight");
+}
+
+function linkButtons(site) {
+  const list = [];
+  st.links.forEach((l, i) => {
+    if (l.from !== site && l.to !== site) return;
+    const other = l.from === site ? l.to : l.from;
+    const name = placeName(other);
+    const label = l.from === site ? `→ ${name}` : `← ${name}`;
+    list.push(button(`${label}${l.filter ? ` (${RES[l.filter].name})` : ""}`, () => { ui.sel = { link: i }; render(); }, { cls: "button--chip" }));
+  });
+  return list.length ? actions(...list) : null;
+}
+
+function placeName(site) {
+  const i = siteInfo(st, site);
+  return i.feature ? i.feature.name : i.node ? nodeName(st, i.node) : "site";
+}
+
+function linkFromButton(site) {
+  return button("Link from here", () => { ui.mode = "link"; ui.sel = { site }; render(); showHint("Tap where the link should go."); },
+    { disabled: portsUsed(st, site) >= PORTS, title: portsUsed(st, site) >= PORTS ? `Each part has ${PORTS} ports.` : undefined });
+}
+
+function sheetFeature(site, f, live) {
+  if (!live) return [sheetHead(f.name), text(`Arrives on turn ${f.from}.`)];
+  if (f.kind === "source") {
+    return [
+      sheetHead(f.name, { sub: "Source" }),
+      text(`Releases ${RES[f.res].name}: ${turnDef(st).supply[f.id] || 0} this turn, one down each link a beat, its links in turn.`),
+      heldText(site),
+      linkButtons(site),
+      actions(linkFromButton(site)),
+    ].filter(Boolean);
+  }
+  const wants = turnDef(st).goals.filter((g) => g.at === f.id).map((g) => goalText(g));
+  return [
+    sheetHead(f.name, { sub: "Terminal" }),
+    text(`Takes only ${f.accepts.map((r) => `${RES[r].name}s`).join(" and ")}; anything else sent here is lost.`),
+    text(wants.length ? `This turn: ${wants.join("; ")}.` : "Nothing wanted this turn."),
+    linkButtons(site),
+  ].filter(Boolean);
+}
+
+function sheetPart(site, node) {
+  const recipe = recipeOf(st, node);
+  const name = nodeName(st, node);
+  const what = node.kind === "fold"
+    ? `Invention: ${recipeText(recipe)}, in one beat.`
+    : KINDS[node.kind].text;
+  const inv = node.kind === "fold" ? inventionOf(st, node.inv) : null;
+  return [
+    sheetHead(name, { sub: `Ports ${portsUsed(st, site)}/${PORTS}` }),
+    text(what),
+    inv ? text(`Folded from ${partsText(inv)}.`) : null,
+    heldText(site),
+    linkButtons(site),
+    actions(
+      linkFromButton(site),
+      button("Take down", () => tryDo(() => commit(demolish(st, site)))),
+    ),
+  ].filter(Boolean);
+}
+
+function partsText(inv) {
+  return inv.parts.map((p) => (p.kind === "fold" ? inventionOf(st, p.inv)?.name || "an invention" : KINDS[p.kind].name)).join(" + ");
+}
+
+function sheetLinking() {
+  return [
+    sheetHead(`Link from ${placeName(ui.sel.site)}`, { close: false }),
+    text("Tap where the link should go. Tokens cross a link in one beat, one a beat."),
+    actions(button("Cancel", () => { ui.mode = null; render(); })),
+  ];
+}
+
+function sheetLink(i) {
+  const l = st.links[i];
+  const outs = outsOf(st, l.from);
+  const first = outs[0] === l;
+  const chips = [null, ...RES_IDS].map((r) => html("button", {
+    type: "button", class: "fchip", text: r ? RES[r].name : "Any", "aria-pressed": String(l.filter === r),
+    onclick: () => commit(setFilter(st, i, r), { keepSel: true }),
+  }));
+  const rev = reverseCheck(st, i);
+  return [
+    sheetHead(`${placeName(l.from)} → ${placeName(l.to)}`),
+    text(outs.length > 1 ? `${placeName(l.from)} sends down its ${outs.length} links in turn; this one is ${ordinal(outs.indexOf(l) + 1)}.` : "Carries one token a beat."),
+    html("div", { class: "fchips", role: "group", "aria-label": "Carries" }, chips),
+    actions(
+      outs.length > 1 ? button("Send first", () => commit(sendFirst(st, i), { keepSel: false }), { disabled: first }) : null,
+      button("Reverse", () => tryDo(() => commit(reverseLink(st, i), { keepSel: true })), { disabled: Boolean(rev), title: rev || undefined }),
+      button("Remove", () => commit(removeLink(st, i))),
+    ),
+  ];
+}
+
+const ordinal = (n) => ["first", "second", "third", "fourth"][n - 1] || `${n}th`;
+
+function sheetFold() {
+  const plan = ui.foldSites.length >= 2 ? foldPlan(st, ui.foldSites) : null;
+  let status;
+  if (!ui.foldSites.length) status = "Tap two or more linked parts that worked together last turn. The first you tap is where the invention goes.";
+  else if (!plan) status = `${placeName(ui.foldSites[0])} chosen. Tap the parts it worked with.`;
+  else if (plan.ok) status = `Invention: ${recipeText(plan.recipe)}. What passed between them will be gone.`;
+  else status = plan.reason;
+  return [
+    sheetHead("Fold", { close: false }),
+    text(status, plan && !plan.ok ? "lsheet__fight is-bad" : "lsheet__text"),
+    actions(
+      button(plan?.cost ? `Fold ◆${plan.cost}` : "Fold", doFold, { primary: true, disabled: !plan?.ok }),
+      button("Cancel", () => { ui.mode = null; ui.foldSites = []; render(); }),
+    ),
+  ];
+}
+
+function doFold() {
+  const res = tryDo(() => fold(st, ui.foldSites));
+  if (!res) return;
+  ui.mode = null;
+  ui.foldSites = [];
+  const disc = recordDiscovery(data.journal, res.state, res.invention, data.runs || 1);
+  data = { ...data, journal: disc.journal };
+  commit(res.state);
+  const dropped = res.dropped ? ` ${res.dropped} link${res.dropped > 1 ? "s" : ""} had no room and went.` : "";
+  showHint(`${disc.isNew ? "Invented" : "Folded"}: ${res.invention.name}, ${recipeText(res.invention)}.${dropped}`);
+}
+
+function sheetOver() {
+  const won = st.phase === "won";
+  return [
+    sheetHead(won ? "The run is complete" : "The network failed", { close: false }),
+    text(won ? "Your inventions are in the Journal for good." : "Stability ran out. Your inventions are in the Journal for good."),
+    actions(button("New run", startNew, { primary: true }), button("Journal", () => location.replace("#/fold"))),
+  ];
+}
+
+// ---------- Running a turn ----------
+
+function runTheTurn() {
+  if (ui.playing) return;
+  ui.sel = null;
+  ui.mode = null;
+  playPreview(() => {
+    const before = st;
+    const r = runTurn(st);
+    st = r.state;
+    history = [];
+    if (st.phase !== "play") data = { ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) };
+    persist();
+    refresh();
+    showResult(before, r);
+  });
+}
+
+function showResult(before, r) {
+  const goals = turnDef(before).goals;
+  el.resultTitle.textContent = st.phase === "won" ? "The Grand Work stands" : st.phase === "lost" ? "The network failed" : `Turn ${before.turn} done`;
+  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${goalText(g)[0].toUpperCase()}${goalText(g).slice(1)}${r.met[i] ? ` (+◆${g.reward})` : g.must ? " (−1 Stability)" : ""}` }));
+  if (st.phase === "play" && st.lastRun?.ops.length) items.push(html("li", { class: "is-note", text: "What worked can now be folded." }));
+  el.resultList.replaceChildren(...items);
+  el.resultNext.textContent = st.phase === "play" ? "Next turn" : "New run";
+  el.resultHome.hidden = st.phase === "play";
+  el.result.hidden = false;
+  el.resultNext.focus();
+}
+
+function startNew() {
+  st = newRun();
+  history = [];
+  data = saveFold({ ...data, run: st, runs: (data.runs || 0) + 1 });
+  ui = fresh();
+  el.result.hidden = true;
+  refresh();
+}
+
+// ---------- Input ----------
+
+function onBoardClick(event) {
+  if (ui.playing || st.phase !== "play") return;
+  const siteEl = event.target.closest("[data-site]");
+  const linkEl = event.target.closest("[data-link]");
+  if (siteEl) return tapSite(siteEl.dataset.site);
+  if (linkEl && ui.mode !== "fold" && ui.mode !== "link") {
+    ui.sel = { link: Number(linkEl.dataset.link) };
+    return render();
+  }
+  if (ui.mode) return;
+  ui.sel = null;
+  render();
+}
+
+function tapSite(site) {
+  if (ui.mode === "link") {
+    const from = ui.sel.site;
+    if (site === from) {
+      ui.mode = null;
+      return render();
+    }
+    const why = linkCheck(st, from, site);
+    if (why) return showHint(why);
+    ui.mode = null;
+    commit(addLink(st, from, site), { keepSel: true });
+    return showHint(`${placeName(from)} → ${placeName(site)}`);
+  }
+  if (ui.mode === "fold") {
+    const i = ui.foldSites.indexOf(site);
+    if (i >= 0) ui.foldSites.splice(i, 1);
+    else if (st.nodes[site]) ui.foldSites.push(site);
+    else showHint("Only parts you built can be folded.");
+    return render();
+  }
+  ui.sel = ui.sel?.site === site ? null : { site };
+  render();
+}
+
+function undo() {
+  if (!history.length || ui.playing) return;
+  st = history.pop();
+  ui.sel = null;
+  ui.mode = null;
+  ui.foldSites = [];
+  persist();
+  refresh();
+}
+
+// ---------- Home view and Journal ----------
+
+function renderHome() {
+  data = loadFold();
+  const run = data.run;
+  const card = html("div", { class: "card card--accent fold-run" });
+  if (run && run.phase === "play") {
+    card.append(
+      html("h3", { class: "card__title", text: `Run ${data.runs || 1} · Turn ${run.turn} of ${TURNS.length}` }),
+      html("p", { class: "card__text", text: `${TURNS[run.turn - 1].name}. ◆ ${run.insight} Insight, Stability ${run.stability} of 3.` }),
+      html("div", { class: "button-row" }, [
+        html("a", { class: "button", href: "#/fold/play", text: "Continue" }),
+        button("New run", () => {
+          if (confirm("Start a new run? This run's network will be lost; the Journal stays.")) {
+            data = saveFold({ ...data, run: newRun(), runs: (data.runs || 0) + 1 });
+            location.hash = "#/fold/play";
+          }
+        }),
+      ]),
+    );
+  } else {
+    const last = run ? (run.phase === "won" ? "Your last run was complete." : "Your last network failed.") : "Eight turns. Build, route, and fold what works.";
+    card.append(
+      html("h3", { class: "card__title", text: run ? "Start another run" : "Start a run" }),
+      html("p", { class: "card__text", text: `${last}${data.runs ? ` Runs: ${data.runs}, complete: ${data.wins}.` : ""}` }),
+      html("div", { class: "button-row" }, [button("Start a run", () => {
+        data = saveFold({ ...data, run: newRun(), runs: (data.runs || 0) + 1 });
+        location.hash = "#/fold/play";
+      }, { primary: true })]),
+    );
+  }
+  el.runCard.replaceChildren(card);
+  renderJournal();
+}
+
+function renderJournal() {
+  if (!data.journal.length) {
+    el.journal.replaceChildren(html("p", { class: "card__text", text: "Nothing yet. Fold two parts that worked together, and the invention is written here." }));
+    return;
+  }
+  const byKey = new Map(data.journal.map((e) => [e.key, e]));
+  const entry = (e, depth = 0) => {
+    const parts = e.parts.map((p) => {
+      if (p.kind === "fold" && byKey.has(p.sub) && depth < 4) {
+        return html("li", {}, [html("details", { class: "fjournal__sub" }, [
+          html("summary", { text: byKey.get(p.sub).name }),
+          entry(byKey.get(p.sub), depth + 1),
+        ])]);
+      }
+      return html("li", { text: p.kind === "fold" ? "An invention" : KINDS[p.kind].name });
+    });
+    return html("div", { class: "fjournal__body" }, [
+      html("p", { class: "fjournal__recipe", text: recipeText(e) }),
+      html("p", { class: "card__text card__text--small", text: `Folded from:` }),
+      html("ul", { class: "fjournal__parts" }, parts),
+    ]);
+  };
+  el.journal.replaceChildren(html("ul", { class: "fjournal" }, data.journal.map((e) => html("li", { class: "fjournal__item" }, [
+    html("details", {}, [
+      html("summary", {}, [
+        html("strong", { text: e.name }),
+        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)} · run ${e.run}, turn ${e.turn}` }),
+      ]),
+      entry(e),
+    ]),
+  ]))));
+}
+
+// ---------- Routing ----------
+
+function open() {
+  data = loadFold();
+  if (!data.run) data = saveFold({ ...data, run: newRun(), runs: (data.runs || 0) + 1 });
+  st = data.run;
+  history = [];
+  ui = fresh();
+  el.result.hidden = true;
+  el.root.hidden = false;
+  document.body.classList.add("in-game");
+  refresh();
+}
+
+function close() {
+  cancelAnimationFrame(anim);
+  clearTimeout(anim);
+  ui.playing = false;
+  st = null;
+  el.root.hidden = true;
+  el.result.hidden = true;
+  showHint("");
+  document.body.classList.remove("in-game");
+}
+
+function onRoute() {
+  const hash = location.hash;
+  if (hash === "#/fold/play") {
+    if (!st) open();
+    return;
+  }
+  if (st) close();
+  if (hash.startsWith("#/fold")) renderHome();
+}
+
+if (el.root) {
+  el.board.addEventListener("click", onBoardClick);
+  el.root.addEventListener("selectstart", (e) => e.preventDefault());
+  $("#fold-back").addEventListener("click", () => location.replace("#/fold"));
+  el.undo.addEventListener("click", undo);
+  el.resultNext.addEventListener("click", () => {
+    el.result.hidden = true;
+    if (st.phase !== "play") startNew();
+  });
+  el.resultHome.addEventListener("click", () => location.replace("#/fold"));
+  window.addEventListener("keydown", (e) => {
+    if (!st || el.root.hidden) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+      e.preventDefault();
+      undo();
+    }
+    if (e.key === "Escape" && (ui.sel || ui.mode)) {
+      ui.sel = null;
+      ui.mode = null;
+      ui.foldSites = [];
+      render();
+    }
+  });
+  window.addEventListener("hashchange", onRoute);
+  window.addEventListener("pocket:progress", () => {
+    if (st) {
+      close();
+      location.replace("#/fold");
+    }
+    renderHome();
+  });
+  renderHome();
+  onRoute();
+}
