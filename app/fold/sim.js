@@ -43,7 +43,7 @@ export const isUnlocked = (st, key) => {
   const t = unlockTurn(st, key);
   return t !== null && t <= st.turn;
 };
-function lockedWhy(st, key, name) {
+export function lockedWhy(st, key, name) {
   const t = unlockTurn(st, key);
   return t === null ? `This run has no ${name}.` : `The ${name} comes on turn ${t}.`;
 }

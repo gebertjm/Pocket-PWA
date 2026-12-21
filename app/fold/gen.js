@@ -272,28 +272,24 @@ function lineFor(g, term, res) {
 export const STYLES = {
   adaptive: {
     name: "Adaptive Engineer", text: "Folds what works and grows wider when it must.",
-    expand: "need", fold: true, lines: 3, core: "loom",
+    expand: "need", fold: true, lines: 3,
   },
   minimalist: {
     name: "Minimalist", text: "Never grows wider: folds all it can, and gives a terminal two lines at most.",
-    expand: "never", fold: true, lines: 2, core: "loom",
+    expand: "never", fold: true, lines: 2,
   },
   industrialist: {
     name: "Industrialist", text: "Grows wider first: expands at every chance, makes its Signals in time with Instant links, and folds only when it is about to run out of room.",
-    expand: "eager", fold: "full", roomy: 1, lines: 3, core: "loom",
+    expand: "eager", fold: "full", roomy: 1, lines: 3,
   },
   architect: {
     name: "Architect", text: "Strong links before more parts: Reinforces what it has, and puts a Catalyst by a line that has tokens to spare.",
-    expand: "need", fold: true, lines: 2, boost: true, catalyst: true, core: "loom",
+    expand: "need", fold: true, lines: 2, boost: true, catalyst: true,
   },
 };
 
-const CORE_STEPS = {
-  loom: ["sync", "loom", "binder", "insulate", "nest"],
-  instant: ["sync", "binderA", "tuner", "instant", "binder", "insulate", "nest"],
-};
-const NEEDS_SOURCES = new Set(["loom", "binder", "binderA"]);
-const UPGRADE_STEPS = new Set(["instant", "insulate"]);
+const CORE_STEPS = ["sync", "loom", "binder", "insulate", "nest"];
+const NEEDS_SOURCES = new Set(["loom", "binder"]);
 
 // Room for a line fed by Charge and Matter: if the sources' ports or the
 // slots are full, take down a line from a terminal that has another.
@@ -317,8 +313,8 @@ function coreStep(g) {
   const term = st.plan.features.find((f) => f.kind === "terminal" && f.accepts.includes("core"));
   if (!term || !isUnlocked(st, "synchronizer")) return;
   const c = g.core || (g.core = { stage: 0 });
-  const step = CORE_STEPS[g.style.core][c.stage];
-  if (!step || (UPGRADE_STEPS.has(step) ? st.upgraded : st.acted)) return;
+  const step = CORE_STEPS[c.stage];
+  if (!step || (step === "insulate" ? st.upgraded : st.acted)) return;
   if (NEEDS_SOURCES.has(step)) makeRoom(g);
   const now = g.st;
   const C = liveSources(now, "charge")[0];
@@ -336,21 +332,13 @@ function coreStep(g) {
   } else if (step === "binder") {
     const s = C && M && near(C.site, M.site, c.sync);
     if (s && attempt(g, [["build", s, "binder"], ...feed(s)])) done({ binder: s });
-  } else if (step === "binderA") {
-    const s = C && M && near(C.site, M.site, c.sync);
-    if (s && attempt(g, [["build", s, "binder"], ...feed(s, null)])) done({ binderA: s });
-  } else if (step === "tuner") {
-    const s = near(c.binderA, c.sync);
-    if (s && attempt(g, [["build", s, "tuner"], ["link", c.binderA, s], ["link", s, c.sync]])) done({ loom: s });
-  } else if (step === "instant") {
-    if (attempt(g, [["upgrade", c.binderA, c.loom, "instant"]])) done();
   } else if (step === "insulate") {
     if (isActive(term, now.turn) && attempt(g, [["link", c.sync, term.site], ["upgrade", c.sync, term.site, "insulated"]])) {
       done();
       g.lines.push({ kind: "core", parts: [c.sync], term });
     }
   } else if (step === "nest") {
-    const parts = [c.sync, c.loom, c.binder, c.binderA].filter(Boolean);
+    const parts = [c.sync, c.loom, c.binder];
     if (foldPlan(now, parts).ok && attempt(g, [["fold", parts]])) done();
   }
 }
@@ -450,7 +438,7 @@ function ghostTurn(g) {
   }
   const slow = g.lines.find((l) => l.kind === "chain" && l.parts.length === 2 && !l.then);
   if (slow && style.fold !== true && !st().upgraded && isUnlocked(st(), "instant") && attempt(g, [["upgrade", slow.parts[0], slow.parts[1], "instant"]])) {
-    chain.kind = "quickChain";
+    slow.kind = "quickChain";
   }
   // 3. Feed every live terminal; then 4. add to the one that matters most.
   const terms = st().plan.features.filter((f) => f.kind === "terminal" && isActive(f, st().turn))

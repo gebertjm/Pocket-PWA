@@ -39,4 +39,4 @@ Slots start at 6. Upgrade costs: Reinforced ◆2, Two-way ◆1, Insulated ◆1, 
 - No style uses Two-way links much (under once in five runs): it is there for players, not for any line the bots know.
 - No style uses Capacitive links much (under once in five runs): it is there for players, not for any line the bots know.
 
-The runs took 5.0 s.
+The runs took 4.7 s.
