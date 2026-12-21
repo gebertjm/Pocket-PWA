@@ -153,3 +153,20 @@ export const INVENTION_NAMES = {
   charge: "Charge Still",
   matter: "Matter Sieve",
 };
+
+// A run's plan: its fixtures and its turns. The tutorial is the eight turns
+// above; seeded runs are made by gen.js.
+export const TUTORIAL = { kind: "tutorial", seed: 0, features: FEATURES, turns: TURNS };
+export const MAX_TURNS = 20;
+
+// Events change one turn, and are known two turns ahead. Most are written
+// into the turn's supply or goals when the run is made; windfall and
+// respite act as the turn begins.
+export const EVENTS = {
+  drought: { name: "Drought", text: (f) => `The ${f} is dry this turn.` },
+  surge: { name: "Surge", text: (f) => `The ${f} surges: two more this turn.` },
+  rush: { name: "Rush", text: (f) => `The ${f} needs it early.` },
+  windfall: { name: "Windfall", text: () => "Two Insight as the turn begins." },
+  respite: { name: "Respite", text: () => "A point of Stability back as the turn begins." },
+  lull: { name: "Lull", text: () => "Nothing must be met this turn, and every goal pays one more." },
+};

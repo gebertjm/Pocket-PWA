@@ -2,7 +2,7 @@
 // A run is a plain object; every action returns a new one and leaves its
 // input alone. See docs/FOLD_PLAN.md for the design and the rules in full.
 import {
-  BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITE, FEATURES, FEATURE, FEATURE_AT, TURNS,
+  BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITE, TUTORIAL, MAX_TURNS, EVENTS,
   INVENTION_NAMES,
 } from "./content.js";
 
@@ -11,13 +11,16 @@ const FOLDABLE = new Set(["binder", "tuner", "splitter", "relay", "fold"]);
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
-export function newRun() {
+// A new run on `plan` (the tutorial unless given): its fixtures and turns.
+export function newRun(plan = TUTORIAL) {
   return {
+    plan: clone(plan),
     turn: 1,
     phase: "play", // play, won or lost
     insight: START.insight,
     stability: START.stability,
     acted: false, // the turn's one major change has been made
+    slots: SLOTS, // processing parts the network holds; Expand adds one
     nodes: {}, // site -> { kind, uid, inv? }
     links: [], // { from, to, filter }, in the order each node sends
     held: {}, // site -> [res], what Reservoirs kept from the last turn
@@ -28,15 +31,18 @@ export function newRun() {
   };
 }
 
-export const turnDef = (st) => TURNS[Math.min(st.turn, TURNS.length) - 1];
+export const runLength = (st) => st.plan.turns.length;
+export const turnDef = (st, turn = st.turn) => st.plan.turns[Math.min(turn, runLength(st)) - 1];
 
 // ---------- What stands where ----------
 
 export const isActive = (feature, turn) => feature.from <= turn;
+export const featureAt = (st, site) => st.plan.features.find((f) => f.site === site) || null;
+export const featureById = (st, id) => st.plan.features.find((f) => f.id === id) || null;
 
 // What a site holds now: a fixture (live or still to come), a built node, or nothing.
 export function siteInfo(st, site) {
-  const f = FEATURE_AT[site];
+  const f = featureAt(st, site);
   if (f) return { feature: f, live: isActive(f, st.turn) };
   const n = st.nodes[site];
   return n ? { node: n } : {};
@@ -86,11 +92,11 @@ function playing(st) {
 export function buildCheck(st, site, kind) {
   const k = KINDS[kind];
   if (!k || !BUILDABLE.includes(kind)) return "Unknown part.";
-  if (!SITE[site] || FEATURE_AT[site]) return "Nothing can be built there.";
+  if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
   if (!k.minor && st.acted) return "You've made this turn's change. Run the turn, or undo.";
   if (st.insight < k.cost) return `Needs ${k.cost} Insight.`;
-  if (k.slot && slotsUsed(st) >= SLOTS) return `The network holds ${SLOTS} processing parts.`;
+  if (k.slot && slotsUsed(st) >= st.slots) return `The network holds ${st.slots} processing parts.`;
   return playing(st);
 }
 
@@ -106,11 +112,11 @@ export function build(st, site, kind) {
 
 export function installCheck(st, site, invId) {
   if (!inventionOf(st, invId)) return "Unknown invention.";
-  if (!SITE[site] || FEATURE_AT[site]) return "Nothing can be built there.";
+  if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
   if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
   if (st.insight < INSTALL_COST) return `Needs ${INSTALL_COST} Insight.`;
-  if (slotsUsed(st) >= SLOTS) return `The network holds ${SLOTS} processing parts.`;
+  if (slotsUsed(st) >= st.slots) return `The network holds ${st.slots} processing parts.`;
   return playing(st);
 }
 
@@ -120,6 +126,28 @@ export function install(st, site, invId) {
   const next = clone(st);
   next.nodes[site] = { kind: "fold", inv: invId, uid: next.uid++ };
   next.insight -= INSTALL_COST;
+  next.acted = true;
+  return next;
+}
+
+// Expand: room for one more processing part. Growing wider costs more each
+// time; growing deeper (folding) frees slots instead.
+export const EXPAND_MAX = SLOTS + 3;
+export const expandCost = (st) => 3 + 2 * (st.slots - SLOTS);
+
+export function expandCheck(st) {
+  if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (st.slots >= EXPAND_MAX) return `The network can't grow past ${EXPAND_MAX} parts.`;
+  if (st.insight < expandCost(st)) return `Needs ${expandCost(st)} Insight.`;
+  return playing(st);
+}
+
+export function expand(st) {
+  const why = expandCheck(st);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.insight -= expandCost(st);
+  next.slots += 1;
   next.acted = true;
   return next;
 }
@@ -211,7 +239,7 @@ export function execute(st) {
   const made = (res) => toks.push(res) - 1;
   const ops = [];
   const live = {};
-  for (const f of FEATURES) {
+  for (const f of st.plan.features) {
     if (!isActive(f, st.turn)) continue;
     if (f.kind === "source") {
       const n = turn.supply[f.id] || 0;
@@ -333,8 +361,14 @@ export function runTurn(st) {
   next.log.push({ turn: st.turn, met, gain, loss });
   next.acted = false;
   if (next.stability <= 0) next.phase = "lost";
-  else if (st.turn >= TURNS.length) next.phase = "won";
-  else next.turn = st.turn + 1;
+  else if (st.turn >= runLength(st)) next.phase = "won";
+  else {
+    next.turn = st.turn + 1;
+    // Events that act as a turn begins.
+    const event = turnDef(next).event?.kind;
+    if (event === "windfall") next.insight += 2;
+    if (event === "respite") next.stability = Math.min(START.stability, next.stability + 1);
+  }
   return { state: next, trace, met, gain, loss };
 }
 
@@ -471,9 +505,74 @@ export function recipeText(recipe) {
   return `${side(recipe.in)} → ${side(recipe.out)}`;
 }
 
-export function goalText(g) {
+export function goalText(st, g) {
   const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : `a ${RES[g.res].name}`;
-  return `${what} to the ${FEATURE[g.at].name}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
+  return `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
+}
+
+// One action, as the tests, the generator's witness and replays write it.
+export function applyAction(st, [verb, ...a]) {
+  switch (verb) {
+    case "build": return build(st, a[0], a[1]);
+    case "install": return install(st, a[0], a[1]);
+    case "demolish": return demolish(st, a[0]);
+    case "expand": return expand(st);
+    case "link": return addLink(st, a[0], a[1]);
+    case "unlink": return removeLink(st, linkIndex(st, a[0], a[1]));
+    case "first": return sendFirst(st, linkIndex(st, a[0], a[1]));
+    case "filter": return setFilter(st, linkIndex(st, a[0], a[1]), a[2] ?? null);
+    case "fold": return fold(st, a[0]).state;
+    default: throw new Error(`Unknown action ${verb}.`);
+  }
+}
+
+// A saved plan, checked. The tutorial always comes from the code, so it
+// can be improved; a seeded plan is kept as it was made.
+export function cleanPlan(raw) {
+  if (raw === undefined || raw === null) return clone(TUTORIAL); // saved before 1.7.0
+  if (typeof raw !== "object") return null;
+  if (raw.kind === "tutorial") return clone(TUTORIAL);
+  if (raw.kind !== "seeded" || !Number.isInteger(raw.seed) || raw.seed < 0) return null;
+  const turns = Array.isArray(raw.turns) ? raw.turns : [];
+  if (turns.length < 1 || turns.length > MAX_TURNS) return null;
+  const features = [];
+  for (const f of Array.isArray(raw.features) ? raw.features : []) {
+    if (!f || typeof f.id !== "string" || !/^[a-z]{1,12}$/.test(f.id) || typeof f.name !== "string") return null;
+    if (!SITE[f.site] || features.some((g) => g.site === f.site || g.id === f.id)) return null;
+    if (!Number.isInteger(f.from) || f.from < 1 || f.from > turns.length) return null;
+    const base = { id: f.id, name: f.name.slice(0, 20), site: f.site, from: f.from };
+    if (f.kind === "source" && RES[f.res]) features.push({ ...base, kind: "source", res: f.res });
+    else if (f.kind === "terminal" && Array.isArray(f.accepts) && f.accepts.length && f.accepts.every((r) => RES[r])) {
+      features.push({ ...base, kind: "terminal", accepts: [...new Set(f.accepts)] });
+    } else return null;
+  }
+  const plan = { kind: "seeded", seed: raw.seed, features, turns: [] };
+  turns.forEach((t, i) => {
+    if (!t || typeof t !== "object") return;
+    const turn = {
+      name: String(t.name ?? `Turn ${i + 1}`).slice(0, 40),
+      text: String(t.text ?? "").slice(0, 300),
+      supply: {},
+      goals: [],
+    };
+    for (const f of features) {
+      const n = t.supply?.[f.id];
+      if (f.kind === "source" && Number.isInteger(n) && n >= 0 && n <= 9) turn.supply[f.id] = n;
+    }
+    for (const g of Array.isArray(t.goals) ? t.goals : []) {
+      const f = features.find((x) => x.id === g?.at);
+      if (!f || f.kind !== "terminal" || !f.accepts.includes(g.res) || f.from > i + 1) continue;
+      if (!Number.isInteger(g.n) || g.n < 1 || g.n > 30 || !Number.isInteger(g.by) || g.by < 1 || g.by > BEATS) continue;
+      turn.goals.push({ at: g.at, res: g.res, n: g.n, by: g.by, must: g.must === true, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 1 });
+    }
+    if (t.event && EVENTS[t.event.kind]) {
+      turn.event = { kind: t.event.kind };
+      if (typeof t.event.at === "string" && features.some((f) => f.id === t.event.at)) turn.event.at = t.event.at;
+    }
+    if (t.grand === true) turn.grand = true;
+    plan.turns.push(turn);
+  });
+  return plan.turns.length === turns.length ? plan : null;
 }
 
 // Atoms in a multiset of resources: what no fold may create.
@@ -489,13 +588,17 @@ export function atomsOf(m) {
 // A saved run, checked: anything that doesn't fit the rules is dropped.
 export function cleanRun(raw) {
   if (!raw || typeof raw !== "object") return null;
-  const st = newRun();
+  const plan = cleanPlan(raw.plan);
+  if (!plan) return null;
+  const st = newRun(plan);
+  const len = plan.turns.length;
   const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
-  st.turn = int(raw.turn, 1, TURNS.length, 1);
+  st.turn = int(raw.turn, 1, len, 1);
   st.phase = ["play", "won", "lost"].includes(raw.phase) ? raw.phase : "play";
   st.insight = int(raw.insight, 0, 999, START.insight);
   st.stability = int(raw.stability, 0, START.stability, START.stability);
   st.acted = raw.acted === true;
+  st.slots = int(raw.slots, SLOTS, EXPAND_MAX, SLOTS);
   st.uid = int(raw.uid, 1, 1e6, 1);
   const invs = Array.isArray(raw.inventions) ? raw.inventions : [];
   for (const i of invs) {
@@ -505,13 +608,13 @@ export function cleanRun(raw) {
       id: i.id.slice(0, 8), name: i.name.slice(0, 40), in: m(i.in), out: m(i.out),
       parts: i.parts.filter((p) => p && FOLDABLE.has(p.kind)).map((p) => (p.kind === "fold" ? { kind: "fold", inv: String(p.inv) } : { kind: p.kind })),
       links: Array.isArray(i.links) ? i.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
-      turn: int(i.turn, 1, TURNS.length, 1),
+      turn: int(i.turn, 1, len, 1),
     };
     if (Object.keys(inv.in).length && Object.keys(inv.out).length && !st.inventions.some((k) => k.id === inv.id)) st.inventions.push(inv);
   }
   const nodes = raw.nodes && typeof raw.nodes === "object" ? raw.nodes : {};
   for (const [site, n] of Object.entries(nodes)) {
-    if (!SITE[site] || FEATURE_AT[site] || !n) continue;
+    if (!SITE[site] || featureAt(st, site) || !n) continue;
     if (n.kind === "fold" ? !inventionOf(st, n.inv) : !BUILDABLE.includes(n.kind)) continue;
     st.nodes[site] = n.kind === "fold" ? { kind: "fold", inv: n.inv, uid: int(n.uid, 0, 1e6, 0) } : { kind: n.kind, uid: int(n.uid, 0, 1e6, 0) };
   }
@@ -527,7 +630,7 @@ export function cleanRun(raw) {
   if (lr && Array.isArray(lr.ops) && Array.isArray(lr.toks) && lr.toks.every((r) => RES[r])) {
     const okIds = (a) => Array.isArray(a) && a.every((t) => Number.isInteger(t) && t >= 0 && t < lr.toks.length);
     const ops = lr.ops.filter((o) => o && SITE[o.site] && Number.isInteger(o.uid) && okIds(o.ins) && okIds(o.outs));
-    st.lastRun = { turn: int(lr.turn, 1, TURNS.length, 1), ops: ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: lr.toks };
+    st.lastRun = { turn: int(lr.turn, 1, len, 1), ops: ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: lr.toks };
   }
   st.log = (Array.isArray(raw.log) ? raw.log : []).filter((e) => e && Number.isInteger(e.turn) && Array.isArray(e.met))
     .map((e) => ({ turn: e.turn, met: e.met.map(Boolean), gain: int(e.gain, 0, 99, 0), loss: int(e.loss, 0, 9, 0) }));

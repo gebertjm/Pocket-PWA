@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as F from "../../app/fold/sim.js";
 import { FOLD_SOLUTION } from "../unit/fold-solution.js";
+import { generate, seedCode } from "../../app/fold/gen.js";
 
 const problems = new WeakMap();
 test.beforeEach(async ({ page }) => {
@@ -44,7 +45,7 @@ function runAt(n) {
   return st;
 }
 
-const seed = (page, data) => page.addInitScript((d) => {
+const seed_ = (page, data) => page.addInitScript((d) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
   localStorage.setItem("pocket-fold-v1", JSON.stringify(d));
@@ -56,8 +57,9 @@ test("Fold is in the game switcher; build, link, preview and run the first turn"
   await expect(page).toHaveURL(/#\/fold$/);
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#fold-journal")).toContainText("Nothing yet");
-  await page.getByRole("button", { name: "Start a run" }).click();
+  await page.getByRole("button", { name: "Tutorial" }).click();
   await expect(page).toHaveURL(/#\/fold\/play$/);
+  await expect(page.locator("#fold-sub")).toHaveText("Tutorial · turn 1 of 8");
   await expect(page.locator("#fold-name")).toHaveText("First Cell");
   await expect(site(page, "s33")).toHaveClass(/is-coming/);
 
@@ -100,7 +102,7 @@ test("Fold is in the game switcher; build, link, preview and run the first turn"
 });
 
 test("links can be filtered, reordered, reversed and removed, and undo puts things back", async ({ page }) => {
-  await seed(page, { run: runAt(2), journal: [], runs: 1, wins: 0 });
+  await seed_(page, { run: runAt(2), journal: [], runs: 1, wins: 0 });
   await page.goto("./#/fold/play");
   await tap(page, "s12");
   await sheet(page).getByRole("button", { name: "Tuner ◆1" }).click();
@@ -135,7 +137,7 @@ test("links can be filtered, reordered, reversed and removed, and undo puts thin
 });
 
 test("fold the Binder and Tuner that worked into a Signal Loom; it goes in the Journal for good", async ({ page }) => {
-  await seed(page, { run: runAt(3), journal: [], runs: 1, wins: 0 });
+  await seed_(page, { run: runAt(3), journal: [], runs: 1, wins: 0 });
   await page.goto("./#/fold/play");
   await expect(page.locator("#fold-name")).toHaveText("Two Signals");
   await sheet(page).getByRole("button", { name: "Fold…" }).click();
@@ -163,11 +165,13 @@ test("fold the Binder and Tuner that worked into a Signal Loom; it goes in the J
   await expect(page.locator(".fjournal__item")).toHaveCount(1);
   await expect(page.locator(".fjournal__item summary").first()).toContainText("Signal Loom");
   await page.locator(".fjournal__item summary").first().click();
-  await expect(page.locator(".fjournal__parts li")).toHaveText(["Binder", "Tuner"]);
+  // The ancestry tree: the Signal Loom above the Binder and the Tuner.
+  await expect(page.locator(".ftree")).toHaveAttribute("aria-label", "Signal Loom, folded from Binder, Tuner");
+  await expect(page.locator(".ftree__label")).toHaveText(["Binder", "Tuner", "Signal Loom"]);
 });
 
 test("a fold that isn't a real reaction says why, and Cancel leaves the network alone", async ({ page }) => {
-  await seed(page, { run: runAt(5), journal: [], runs: 1, wins: 0 });
+  await seed_(page, { run: runAt(5), journal: [], runs: 1, wins: 0 });
   await page.goto("./#/fold/play");
   await sheet(page).getByRole("button", { name: "Fold…" }).click();
   await tap(page, "s11");
@@ -180,15 +184,69 @@ test("a fold that isn't a real reaction says why, and Cancel leaves the network 
 });
 
 test("missing a must-meet goal costs Stability, and at none the network fails", async ({ page }) => {
-  await seed(page, { run: { ...F.newRun(), stability: 1 }, journal: [], runs: 1, wins: 0 });
+  await seed_(page, { run: { ...F.newRun(), stability: 1 }, journal: [], runs: 1, wins: 0 });
   await page.goto("./#/fold/play");
   await page.locator("#fold-beats").getByRole("button", { name: "Run turn" }).click();
   await expect(page.locator("#fold-result-title")).toHaveText("The network failed");
-  await expect(page.locator("#fold-result-list li")).toHaveText(["A Cell to the Clinic (−1 Stability)"]);
+  await expect(page.locator("#fold-result-list li")).toHaveText(["A Cell to the Clinic (−1 Stability)", "Goals met: 0 of 1. Insight left: ◆2."]);
   await expect(page.locator("#fold-beats").getByRole("button", { name: "Run turn" })).toBeDisabled();
   await page.locator("#fold-result-home").click();
-  await expect(page.locator("#fold-run-card")).toContainText("Your last network failed.");
-  await page.getByRole("button", { name: "Start a run" }).click();
+  await expect(page.locator(".fhistory__item")).toHaveCount(1);
+  await expect(page.locator(".fhistory__item")).toContainText("Tutorial · Failed");
+  await expect(page.locator(".fhistory__item")).toContainText("Turn 1 of 8 · 0/1 goals");
+  await page.getByRole("button", { name: "Tutorial" }).click();
   await expect(page.locator("#fold-name")).toHaveText("First Cell");
   await expect(page.locator("#fold-stats")).toContainText("♥♥♥");
+});
+
+test("a seeded run: 12 to 20 turns, a forecast of two, and a seed that plays the same run again", async ({ page }) => {
+  await page.goto("./#/fold");
+  await page.getByRole("button", { name: "New run" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^Run [2-9A-HJ-NP-Z]{6} · turn 1 of (1[2-9]|20)$/);
+  const code = (await page.locator("#fold-sub").textContent()).slice(4, 10);
+  await expect(page.locator("#fold-name")).toHaveText("First Cell");
+  await expect(sheet(page).locator(".fsheet__forecast")).toHaveCount(2);
+  await expect(sheet(page).locator(".fsheet__forecast").first()).toHaveText(/^Next: /);
+  await expect(sheet(page).locator(".fsheet__forecast").nth(1)).toHaveText(/^Then: /);
+  const layout = await page.locator("#fold-board .is-source, #fold-board .is-terminal").evaluateAll((els) => els.map((e) => e.dataset.site));
+
+  // Abandon it from the home view; the history offers it again.
+  await page.locator("#fold-back").click();
+  await expect(page.locator("#fold-run-card")).toContainText(`Run ${code}`);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Abandon" }).click();
+  await expect(page.locator(".fhistory__item")).toHaveCount(0); // nothing was played: no record
+
+  // Play the same seed by typing it: the same fixtures in the same places.
+  await page.getByLabel("Seed").fill(code.toLowerCase());
+  await page.getByRole("button", { name: "Play seed" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(new RegExp(`^Run ${code} · turn 1`));
+  expect(await page.locator("#fold-board .is-source, #fold-board .is-terminal").evaluateAll((els) => els.map((e) => e.dataset.site))).toEqual(layout);
+});
+
+test("events show on their turn, Expand grows the network, and a played run is kept in the history", async ({ page }) => {
+  // A seed whose turn 3 has an event, played by its ghost to turn 3.
+  let seed = 1;
+  let made;
+  for (;; seed++) {
+    made = generate(seed);
+    if (made.plan.turns[2].event) break;
+  }
+  let st = F.newRun(made.plan);
+  for (let i = 0; i < 2; i++) st = F.runTurn(made.witness[i].reduce(F.applyAction, st)).state;
+  st = { ...st, insight: 9 };
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  const kind = made.plan.turns[2].event.kind;
+  await expect(sheet(page).locator(".fevent")).toHaveText(kind[0].toUpperCase() + kind.slice(1));
+  await expect(page.locator("#fold-stats")).toContainText("/6");
+  await sheet(page).getByRole("button", { name: "Expand ◆3" }).click();
+  await expect(page.locator("#fold-stats")).toContainText("/7");
+  await expect(page.locator("#fold-stats")).toContainText("◆ 6");
+  await page.locator("#fold-back").click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Abandon" }).click();
+  await expect(page.locator(".fhistory__item")).toContainText(`${seedCode(seed)} · Abandoned`);
+  await expect(page.locator(".fhistory__item")).toContainText(`Turn 2 of ${made.plan.turns.length}`);
+  await expect(page.locator(".fhistory__item").getByRole("button", { name: "Play again" })).toBeVisible();
 });

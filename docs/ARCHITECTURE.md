@@ -770,6 +770,41 @@ are untouched.
   two runs is one entry. Backup version 13 adds `fold`; older backups leave
   it alone.
 
+## Game: Fold, seeded runs (1.7.0)
+
+Phase 2 of [FOLD_PLAN.md](FOLD_PLAN.md): runs made from a seed.
+
+- **A run carries its plan.** The fixtures and turns were constants in
+  1.6.0. Now `newRun(plan)` copies a plan into the run (`TUTORIAL` by
+  default), and the sim reads fixtures, supply, goals and events from
+  `st.plan`. One sim serves the tutorial and every seed, and a saved run
+  plays the same after an update that adds content.
+- **The generator is part of the game, not a tool.** `app/fold/gen.js` makes
+  a plan from a seed with its own small RNG (mulberry32), so it is pure and
+  deterministic, and the screen calls it on the phone. The goals aren't
+  random numbers: a ghost engineer plays each turn with the real sim, and
+  the goals are cut from what it delivered. Its moves are the witness, and
+  a unit test replays it for 160 seeds, which is the proof that every seed
+  can be won. If the rules change and a seed can't be won, the test fails.
+- **Seeds are shown, not hidden.** Six characters from a 32-letter alphabet
+  (about a billion runs). The screen picks one with `crypto.getRandomValues`.
+  The sim never does.
+- **Expand** is the first Insight sink: +1 part slot for ◆3, ◆5, ◆7 (up to
+  nine), as the turn's one change. The ghost needs it too: without it, a
+  network with every slot full could stall on a late terminal.
+- **Plans are checked on load.** `cleanPlan` validates a stored plan
+  (fixture ids and sites, resources, turn count, goals that name live
+  fixtures, events) and `cleanRun` drops a run whose plan fails, rather than
+  playing a broken one. A run with no plan (1.6.0) is the tutorial.
+- **Saves.** `pocket-fold-v1` adds `history` (the last 12 runs; a run
+  abandoned before its first turn is played isn't kept), and the run adds
+  `plan` and `slots`. Journal entries may carry `where` (which run). Backup
+  version 14; a version 13 backup imports, and its run reads as the
+  tutorial.
+- **The ancestry tree** is drawn in SVG from the Journal's keys: each
+  folded part points at the entry it came from, so the tree goes all the
+  way down without storing it twice.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -787,7 +822,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 13, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 14, exportedAt, data: {
   preferences, game, lattice, loom, fold } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

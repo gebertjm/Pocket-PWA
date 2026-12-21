@@ -41,8 +41,10 @@ folder is the whole site.
   Route Charge and Matter through Binders, Tuners and Separators to the
   terminals within three beats, with an exact preview of every token; when
   a process works, fold it into an invention that does that work in one
-  part. Eight turns ending in a Grand Work, and a Journal of everything you
-  have invented. See [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
+  part. An eight-turn tutorial, then seeded runs of 12 to 20 turns with a
+  two-turn forecast, events, Expand and a Grand Work at the end; recent
+  runs can be played again by seed, and the Journal draws each invention's
+  family tree. See [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
