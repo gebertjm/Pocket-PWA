@@ -121,7 +121,7 @@ Cell) is kept in `tests/unit/fold-solution.js` and replayed by the tests.
 
 `pocket-fold-v1`: `{ run, journal, runs, wins }`. The run is cleaned on load
 (`cleanRun`); the Journal outlasts runs and gives no bonuses. Backup version
-13 carries it.
+13 carries it (14 from 1.7.0, below).
 
 ### Tuning notes for the playtest
 
@@ -131,11 +131,95 @@ Cell) is kept in `tests/unit/fold-solution.js` and replayed by the tests.
   try is a reach limit, which makes space matter and folds (one site) worth
   more.
 
+## Phase 2: runs (1.7.0)
+
+The tutorial stays as it was. **New run** makes a run from a seed: 12 to 20
+turns, a two-turn forecast, events, and a Grand Work at the end.
+
+### Seeds
+
+A seed is six characters (no 0, O, 1 or I), so it can be read out and typed
+on a phone. The same seed always makes the same run: `generate(seed)` in
+`app/fold/gen.js` is pure and deterministic, like the sim. **Play seed** on
+the home view plays one again, and so does **Play again** on a recent run.
+
+### What a run is made of
+
+- **Fixtures.** Sources along the top row, terminals along the bottom.
+  Charge and Matter come in side by side from turn 1, a Cell spring between
+  turns 4 and 6, and a second Charge or Matter source about 60% of the way
+  in. The terminals: one that wants Cells from turn 1, Signals by turn 2 or
+  3, Charge or Matter by turn 5 to 7, and a fourth about halfway. Names come
+  from small pools (Spark, Ember, Flint; Clinic, Ward, Nursery; Beacon,
+  Tower, Lantern…).
+- **Supply** grows over the run, with a one-in-four chance of an extra token
+  on any turn.
+- **Events**, from turn 3 to the turn before the last, never two in a row,
+  on about 30% of turns:
+
+  | Event | Effect |
+  | --- | --- |
+  | Drought | a source gives nothing this turn |
+  | Surge | a source gives two more |
+  | Rush | a goal must be met by beat 2 |
+  | Windfall | +◆2 as the turn begins |
+  | Respite | a point of Stability back as the turn begins (from turn 5) |
+  | Lull | nothing must be met, and every goal pays one more |
+
+- **Goals come from a ghost engineer.** The generator plays each turn of its
+  own run with the real sim, building the simplest line that feeds each
+  terminal: a Binder for Cells, a direct link, a Binder and Tuner (folded
+  into a Signal Loom once it has run), a Separator with filters. It expands
+  when it runs out of room. The goals are drawn from what the ghost
+  delivered: a share of it is must-meet (more as the run goes on), the rest
+  optional, at most four a turn. The Grand Work asks for everything the ghost
+  delivered on the last turn, all of it must-meet. Its name comes from a
+  pool keyed by what it needs most.
+- **So every seed is winnable.** The ghost's moves are kept as the witness,
+  and a unit test replays it for 160 seeds: every run is won, at most one
+  change a turn, every goal met. Over 400 seeds the ghost folds 1.25 times
+  and expands 0.86 times a run, and must-meet demand grows from about one
+  token a turn early to six late.
+
+### Forecast
+
+The turn sheet shows the next turn in full (its goals, what arrives, its
+event) and the one after in outline (its name, what arrives, its event).
+
+### Expand
+
+The network starts with six part slots. **Expand** buys one more for ◆3,
+then ◆5, then ◆7, up to nine. It is the turn's one change, like a build or a
+fold. Folding frees room; expanding makes it, for Insight that could have
+gone on parts. It works in the tutorial too.
+
+### Recent runs and the Journal tree
+
+The home view keeps the last 12 runs: the seed, the result (Complete,
+Failed or Abandoned), the turn reached, goals met, Insight left and what
+was invented, with **Play again** for a seed. A run abandoned before its
+first turn is played is not kept. The Journal now draws each invention's
+ancestry as a tree: the invention at the top, the parts it was folded from
+below it, all the way down, and notes which run it was first folded in.
+
+### Saves
+
+`pocket-fold-v1` gains `history`, and the run carries its `plan` and
+`slots`. A 1.6.0 run has no plan and loads as the tutorial. A plan is
+checked when it's loaded (`cleanPlan`), and a run whose plan doesn't fit
+the rules is dropped rather than half-loaded. Backup version 14.
+
+### Tuning notes
+
+- Insight runs ahead: the ghost ends a run with ◆48 at the median (18 to
+  77). Expand is the first sink. If it still piles up, trim the rewards on
+  optional goals or make parts cost more later in a run.
+- The ghost is a simple player. Its goals should feel fair but not tight. A
+  rush or Grand Work that feels too easy is the sign to push its share of
+  must-meet goals higher.
+
 ## Later phases
 
-2. **Runs:** seeded runs of 12 to 20 turns, two turns of forecast, optional
-   objectives and events, a Grand Work drawn from a pool, the Journal's
-   ancestry tree drawn as a tree.
 3. **Depth:** Synchronizer and Catalyst parts, edge upgrades (reinforced,
    instantaneous, insulated, filtered, capacitive, two-way), nested folds as
    a goal, a balancing bot for the build styles (Architect, Minimalist,

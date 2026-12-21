@@ -1,14 +1,16 @@
 // Fold: the screen. The home view (#/fold) shows the run and the Journal;
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
-  BEATS, PORTS, SLOTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, FEATURES, TURNS,
+  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
+  runLength, expand, expandCheck, expandCost,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery } from "./save.js";
+import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
+import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const U = 96; // board units to pixels
@@ -36,6 +38,7 @@ const el = {
   resultHome: $("#fold-result-home"),
   runCard: $("#fold-run-card"),
   journal: $("#fold-journal"),
+  history: $("#fold-history"),
 };
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -149,7 +152,7 @@ function render() {
   if (!st) return;
   const turn = turnDef(st);
   el.name.textContent = turn.name;
-  el.sub.textContent = st.phase === "play" ? `Turn ${st.turn} of ${TURNS.length}` : st.phase === "won" ? "Run complete" : "Network failed";
+  el.sub.textContent = st.phase === "play" ? `${runLabel(st)} · turn ${st.turn} of ${runLength(st)}` : st.phase === "won" ? "Run complete" : "Network failed";
   el.undo.disabled = !history.length || ui.playing;
   renderStats();
   renderBoard();
@@ -165,7 +168,7 @@ function renderStats() {
   el.stats.replaceChildren(
     stat("Insight", `◆ ${st.insight}`, "fstat--insight", "insight"),
     stat("Stability", `${"♥".repeat(st.stability)}${"♡".repeat(Math.max(0, 3 - st.stability))}`, "fstat--stability"),
-    stat("Parts", `${slotsUsed(st)}/${SLOTS}`, "fstat--parts", "parts"),
+    stat("Parts", `${slotsUsed(st)}/${st.slots}`, "fstat--parts", "parts"),
     stat("This turn's change", st.acted ? "made" : "ready", st.acted ? "fstat--used" : "fstat--ready", "change"),
   );
 }
@@ -409,43 +412,72 @@ function renderSheet() {
   el.sheet.replaceChildren(...parts);
 }
 
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const runLabel = (run) => (run.plan.kind === "tutorial" ? "Tutorial" : `Run ${seedCode(run.plan.seed)}`);
+const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals" };
+
 function goalList() {
+  if (!turnDef(st).goals.length) return text("Nothing is asked this turn: a turn to build.", "lsheet__fight");
   const counts = goalCounts(st, { delivered: frameAt(BEATS).got });
   return html("ul", { class: "fgoals" }, turnDef(st).goals.map((g, i) => {
     const ok = counts[i] >= g.n;
     return html("li", { class: `fgoal${ok ? " is-ok" : ""}` }, [
       html("span", { class: "fgoal__mark", "aria-hidden": "true", text: ok ? "✓" : "○" }),
-      html("span", { class: "fgoal__text", text: `${goalText(g)[0].toUpperCase()}${goalText(g).slice(1)}` }),
+      html("span", { class: "fgoal__text", text: cap(goalText(st, g)) }),
       html("span", { class: `fgoal__tag${g.must ? " is-must" : ""}`, text: g.must ? "must" : `+◆${g.reward}` }),
       html("span", { class: "fgoal__count", text: `${Math.min(counts[i], g.n)}/${g.n}` }),
     ]);
   }));
 }
 
+// The forecast: the next turn in full, and the one after only in outline.
 function forecast() {
-  const next = TURNS[st.turn];
-  if (!next) return text("This is the last turn.", "lsheet__text fsheet__forecast");
-  const arriving = FEATURES.filter((f) => f.from === st.turn + 1).map((f) => f.name);
-  const goals = next.goals.map((g) => goalText(g)).join("; ");
-  return text(`Next: ${next.name}. ${arriving.length ? `${arriving.join(" and ")} arrive. ` : ""}${goals[0].toUpperCase()}${goals.slice(1)}.`, "lsheet__text fsheet__forecast");
+  const L = runLength(st);
+  if (st.turn >= L) return [text("This is the last turn.", "lsheet__text fsheet__forecast")];
+  const arrivals = (t) => st.plan.features.filter((f) => f.from === t)
+    .map((f) => `the ${f.name} (${f.kind === "source" ? `gives ${RES[f.res].name}` : `takes ${PLURAL[f.accepts[0]]}`})`);
+  const event = (t) => {
+    const e = turnDef(st, t).event;
+    if (!e) return "";
+    const f = st.plan.features.find((x) => x.id === e.at);
+    return ` ${EVENTS[e.kind].name}: ${EVENTS[e.kind].text(f?.name)}`;
+  };
+  const line = (t, full) => {
+    const turn = turnDef(st, t);
+    const come = arrivals(t);
+    const goals = turn.goals.map((g) => goalText(st, g)).join("; ");
+    const label = turn.grand ? `the Grand Work, ${turn.name}` : turn.name;
+    return `${full ? "Next" : "Then"}: ${label}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${full && goals ? ` ${cap(goals)}.` : ""}`;
+  };
+  const out = [text(line(st.turn + 1, true), "lsheet__text fsheet__forecast")];
+  if (st.turn + 2 <= L) out.push(text(line(st.turn + 2, false), "lsheet__text fsheet__forecast"));
+  return out;
 }
 
 function sheetTurn() {
   const turn = turnDef(st);
   const canFold = st.lastRun && !st.acted && Object.keys(st.nodes).length >= 2;
+  const why = expandCheck(st);
+  const grow = !st.acted && st.insight >= 3 ? button(`Expand ◆${expandCost(st)}`, () => tryDo(() => {
+    commit(expand(st));
+    showHint(`Room for ${st.slots} parts.`);
+  }), { disabled: Boolean(why), title: why || "Room for one more processing part." }) : null;
+  const ev = turn.event ? html("span", { class: `fevent fevent--${turn.event.kind}`, text: EVENTS[turn.event.kind].name }) : null;
+  const head = sheetHead(turn.grand ? `Grand Work: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${runLength(st)}` });
+  if (ev) head.insertBefore(ev, head.children[1]);
   return [
-    sheetHead(turn.grand ? `Grand Work: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${TURNS.length}` }),
+    head,
     text(turn.text),
     goalList(),
-    canFold ? actions(button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); })) : null,
-    forecast(),
+    canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
+    ...forecast(),
   ].filter(Boolean);
 }
 
 function changeNote() {
   return st.acted
     ? "You've made this turn's change. Relays and links are still free."
-    : "One change a turn: a part, a fold, or an invention installed.";
+    : "One change a turn: a part, a fold, an invention installed, or Expand.";
 }
 
 function sheetSite(site) {
@@ -516,7 +548,7 @@ function sheetFeature(site, f, live) {
       actions(linkFromButton(site)),
     ].filter(Boolean);
   }
-  const wants = turnDef(st).goals.filter((g) => g.at === f.id).map((g) => goalText(g));
+  const wants = turnDef(st).goals.filter((g) => g.at === f.id).map((g) => goalText(st, g));
   return [
     sheetHead(f.name, { sub: "Terminal" }),
     text(`Takes only ${f.accepts.map((r) => `${RES[r].name}s`).join(" and ")}; anything else sent here is lost.`),
@@ -603,6 +635,7 @@ function doFold() {
   ui.mode = null;
   ui.foldSites = [];
   const disc = recordDiscovery(data.journal, res.state, res.invention, data.runs || 1);
+  if (disc.isNew) disc.journal.at(-1).where = runLabel(st);
   data = { ...data, journal: disc.journal };
   commit(res.state);
   const dropped = res.dropped ? ` ${res.dropped} link${res.dropped > 1 ? "s" : ""} had no room and went.` : "";
@@ -614,7 +647,7 @@ function sheetOver() {
   return [
     sheetHead(won ? "The run is complete" : "The network failed", { close: false }),
     text(won ? "Your inventions are in the Journal for good." : "Stability ran out. Your inventions are in the Journal for good."),
-    actions(button("New run", startNew, { primary: true }), button("Journal", () => location.replace("#/fold"))),
+    actions(button("New run", () => startRun(seededPlan()), { primary: true }), button("Journal", () => location.replace("#/fold"))),
   ];
 }
 
@@ -629,7 +662,7 @@ function runTheTurn() {
     const r = runTurn(st);
     st = r.state;
     history = [];
-    if (st.phase !== "play") data = { ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) };
+    if (st.phase !== "play") data = addRecord({ ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) }, st, st.phase);
     persist();
     refresh();
     showResult(before, r);
@@ -639,8 +672,18 @@ function runTheTurn() {
 function showResult(before, r) {
   const goals = turnDef(before).goals;
   el.resultTitle.textContent = st.phase === "won" ? "The Grand Work stands" : st.phase === "lost" ? "The network failed" : `Turn ${before.turn} done`;
-  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${goalText(g)[0].toUpperCase()}${goalText(g).slice(1)}${r.met[i] ? ` (+◆${g.reward})` : g.must ? " (−1 Stability)" : ""}` }));
-  if (st.phase === "play" && st.lastRun?.ops.length) items.push(html("li", { class: "is-note", text: "What worked can now be folded." }));
+  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? ` (+◆${g.reward})` : g.must ? " (−1 Stability)" : ""}` }));
+  if (!goals.length) items.push(html("li", { class: "is-note", text: "Nothing was asked." }));
+  if (st.phase === "play") {
+    const e = turnDef(st).event;
+    if (e?.kind === "windfall") items.push(html("li", { class: "is-note", text: "Windfall: +◆2 as the next turn begins." }));
+    if (e?.kind === "respite") items.push(html("li", { class: "is-note", text: "Respite: a point of Stability back as the next turn begins." }));
+    if (st.lastRun?.ops.length) items.push(html("li", { class: "is-note", text: "What worked can now be folded." }));
+  } else {
+    const rec = data.history[0];
+    items.push(html("li", { class: "is-note", text: `Goals met: ${rec.met} of ${rec.goals}. Insight left: ◆${rec.insight}.` }));
+    if (rec.inventions.length) items.push(html("li", { class: "is-note", text: `Invented: ${rec.inventions.join(", ")}.` }));
+  }
   el.resultList.replaceChildren(...items);
   el.resultNext.textContent = st.phase === "play" ? "Next turn" : "New run";
   el.resultHome.hidden = st.phase === "play";
@@ -648,10 +691,25 @@ function showResult(before, r) {
   el.resultNext.focus();
 }
 
-function startNew() {
-  st = newRun();
+// A fresh seed: randomness is fine here, outside the rules.
+function freshSeed() {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % SEED_LIMIT;
+}
+
+const seededPlan = (seed = freshSeed()) => generateRun(seed);
+
+// Begin a run on `plan`. A run still under way is recorded as abandoned.
+function beginRun(plan) {
+  if (data.run && data.run.phase === "play" && data.run.log.length) data = addRecord(data, data.run, "abandoned");
+  data = saveFold({ ...data, run: newRun(plan), runs: (data.runs || 0) + 1 });
+  return data.run;
+}
+
+function startRun(plan) {
+  st = beginRun(plan);
   history = [];
-  data = saveFold({ ...data, run: st, runs: (data.runs || 0) + 1 });
   ui = fresh();
   el.result.hidden = true;
   refresh();
@@ -709,37 +767,146 @@ function undo() {
 
 // ---------- Home view and Journal ----------
 
+function play(plan) {
+  beginRun(plan);
+  location.hash = "#/fold/play";
+}
+
+const RESULT = { won: "Complete", lost: "Failed", abandoned: "Abandoned" };
+
 function renderHome() {
   data = loadFold();
   const run = data.run;
   const card = html("div", { class: "card card--accent fold-run" });
   if (run && run.phase === "play") {
     card.append(
-      html("h3", { class: "card__title", text: `Run ${data.runs || 1} · Turn ${run.turn} of ${TURNS.length}` }),
-      html("p", { class: "card__text", text: `${TURNS[run.turn - 1].name}. ◆ ${run.insight} Insight, Stability ${run.stability} of 3.` }),
+      html("h3", { class: "card__title", text: `${runLabel(run)} · Turn ${run.turn} of ${run.plan.turns.length}` }),
+      html("p", { class: "card__text", text: `${run.plan.turns[run.turn - 1].name}. ◆ ${run.insight} Insight, Stability ${run.stability} of ${START.stability}.` }),
       html("div", { class: "button-row" }, [
         html("a", { class: "button", href: "#/fold/play", text: "Continue" }),
-        button("New run", () => {
-          if (confirm("Start a new run? This run's network will be lost; the Journal stays.")) {
-            data = saveFold({ ...data, run: newRun(), runs: (data.runs || 0) + 1 });
-            location.hash = "#/fold/play";
-          }
+        button("Abandon", () => {
+          if (!confirm("Abandon this run? Its network will be lost; the Journal stays.")) return;
+          data = saveFold({ ...(run.log.length ? addRecord(data, run, "abandoned") : data), run: null });
+          renderHome();
         }),
       ]),
     );
   } else {
-    const last = run ? (run.phase === "won" ? "Your last run was complete." : "Your last network failed.") : "Eight turns. Build, route, and fold what works.";
+    const done = data.history.length || data.runs;
     card.append(
-      html("h3", { class: "card__title", text: run ? "Start another run" : "Start a run" }),
-      html("p", { class: "card__text", text: `${last}${data.runs ? ` Runs: ${data.runs}, complete: ${data.wins}.` : ""}` }),
-      html("div", { class: "button-row" }, [button("Start a run", () => {
-        data = saveFold({ ...data, run: newRun(), runs: (data.runs || 0) + 1 });
-        location.hash = "#/fold/play";
-      }, { primary: true })]),
+      html("h3", { class: "card__title", text: "Start a run" }),
+      html("p", { class: "card__text", text: done
+        ? `Each run is made from a seed: 12 to 20 turns, with events and a Grand Work at the end. Runs: ${data.runs}, complete: ${data.wins}.`
+        : "New to Fold? The tutorial is eight turns that teach each idea. Runs are made from a seed: 12 to 20 turns, with events and a Grand Work at the end." }),
+      html("div", { class: "button-row" }, [
+        button("New run", () => play(seededPlan()), { primary: Boolean(done) }),
+        button("Tutorial", () => play(TUTORIAL), { primary: !done }),
+      ]),
     );
+    const input = html("input", {
+      class: "input fold-seed__input", id: "fold-seed", maxlength: "6", autocomplete: "off", autocapitalize: "characters",
+      spellcheck: "false", enterkeyhint: "go", placeholder: "ABC234", "aria-label": "Seed",
+    });
+    const form = html("form", { class: "field-row fold-seed" }, [input, html("button", { type: "submit", class: "button button--ghost", text: "Play seed" })]);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const seed = parseSeed(input.value);
+      if (seed === null) {
+        toastHint("A seed is six letters and digits.");
+        return;
+      }
+      play(seededPlan(seed));
+    });
+    card.append(html("p", { class: "card__text card__text--small", text: "Or play a seed again:" }), form);
   }
   el.runCard.replaceChildren(card);
+  renderHistory();
   renderJournal();
+}
+
+// The home view has no hint bar: say it on the seed field instead.
+function toastHint(message) {
+  const input = $("#fold-seed");
+  input?.setCustomValidity(message);
+  input?.reportValidity();
+  input?.addEventListener("input", () => input.setCustomValidity(""), { once: true });
+}
+
+function renderHistory() {
+  const box = el.history;
+  if (!box) return;
+  box.closest(".card").hidden = !data.history.length;
+  box.replaceChildren(html("ul", { class: "fhistory" }, data.history.map((r) => {
+    const name = r.kind === "tutorial" ? "Tutorial" : seedCode(r.seed);
+    const again = r.kind === "seeded" && r.seed !== null
+      ? button("Play again", () => {
+        if (data.run?.phase === "play" && !confirm("Start this seed again? The run under way will be abandoned.")) return;
+        play(seededPlan(r.seed));
+      }, { cls: "button--chip" })
+      : null;
+    return html("li", { class: `fhistory__item is-${r.result}` }, [
+      html("div", { class: "fhistory__text" }, [
+        html("strong", { text: `${name} · ${RESULT[r.result]}` }),
+        html("span", { class: "fhistory__meta", text: `Turn ${r.turn} of ${r.length} · ${r.met}/${r.goals} goals · ◆${r.insight}${r.inventions.length ? ` · ${r.inventions.length} invented` : ""}` }),
+      ]),
+      again,
+    ]);
+  })));
+}
+
+// An invention's ancestry, drawn as a tree: the invention at the top, the
+// parts it was folded from below, and folded parts opened out in turn.
+function ancestry(entry, byKey) {
+  const SVGNS = SVG;
+  const grow = (e, depth) => ({
+    label: e.name, fold: true,
+    kids: e.parts.map((p) => (p.kind === "fold" && byKey.has(p.sub) && depth < 3
+      ? grow(byKey.get(p.sub), depth + 1)
+      : { label: p.kind === "fold" ? "Invention" : KINDS[p.kind].name, fold: p.kind === "fold", kind: p.kind, kids: [] })),
+  });
+  const root = grow(entry, 0);
+  let leaf = 0;
+  let deepest = 0;
+  const place = (n, depth) => {
+    n.depth = depth;
+    deepest = Math.max(deepest, depth);
+    if (!n.kids.length) n.x = leaf++;
+    else {
+      n.kids.forEach((k) => place(k, depth + 1));
+      n.x = (n.kids[0].x + n.kids.at(-1).x) / 2;
+    }
+  };
+  place(root, 0);
+  const W = 92;
+  const H = 62;
+  const width = Math.max(1, leaf) * W;
+  const height = (deepest + 1) * H;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("class", "ftree");
+  svg.setAttribute("role", "img");
+  const names = [];
+  const pos = (n) => ({ x: n.x * W + W / 2, y: n.depth * H + 22 });
+  const walk = (n) => {
+    const p = pos(n);
+    names.push(n.label);
+    for (const k of n.kids) {
+      const q = pos(k);
+      make("path", { class: "ftree__edge", d: `M${p.x} ${p.y + 14}C${p.x} ${p.y + 34} ${q.x} ${q.y - 34} ${q.x} ${q.y - 14}` }, svg);
+      walk(k);
+    }
+    const g = make("g", { class: `ftree__node${n.fold ? " is-fold" : ""}`, transform: `translate(${p.x} ${p.y})` }, svg);
+    if (n.fold) make("path", { class: "ftree__shape", d: hexPath(14) }, g);
+    else {
+      make("circle", { class: "ftree__shape", r: 12 }, g);
+      if (MARKS[n.kind]) make("path", { class: "ftree__mark", d: MARKS[n.kind], transform: "scale(0.7)" }, g);
+    }
+    make("text", { class: "ftree__label", y: 30 }, g).textContent = n.label;
+  };
+  walk(root);
+  svg.setAttribute("aria-label", `${entry.name}, folded from ${names.slice(1).join(", ")}`);
+  svg.style.setProperty("max-width", `${width * 1.1}px`);
+  return svg;
 }
 
 function renderJournal() {
@@ -748,29 +915,16 @@ function renderJournal() {
     return;
   }
   const byKey = new Map(data.journal.map((e) => [e.key, e]));
-  const entry = (e, depth = 0) => {
-    const parts = e.parts.map((p) => {
-      if (p.kind === "fold" && byKey.has(p.sub) && depth < 4) {
-        return html("li", {}, [html("details", { class: "fjournal__sub" }, [
-          html("summary", { text: byKey.get(p.sub).name }),
-          entry(byKey.get(p.sub), depth + 1),
-        ])]);
-      }
-      return html("li", { text: p.kind === "fold" ? "An invention" : KINDS[p.kind].name });
-    });
-    return html("div", { class: "fjournal__body" }, [
-      html("p", { class: "fjournal__recipe", text: recipeText(e) }),
-      html("p", { class: "card__text card__text--small", text: `Folded from:` }),
-      html("ul", { class: "fjournal__parts" }, parts),
-    ]);
-  };
   el.journal.replaceChildren(html("ul", { class: "fjournal" }, data.journal.map((e) => html("li", { class: "fjournal__item" }, [
     html("details", {}, [
       html("summary", {}, [
         html("strong", { text: e.name }),
-        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)} · run ${e.run}, turn ${e.turn}` }),
+        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)}` }),
       ]),
-      entry(e),
+      html("div", { class: "fjournal__body" }, [
+        ancestry(e, byKey),
+        html("p", { class: "card__text card__text--small", text: `First folded on turn ${e.turn} of ${e.where === "Tutorial" ? "the tutorial" : e.where || `run ${e.run}`}.` }),
+      ]),
     ]),
   ]))));
 }
@@ -779,7 +933,7 @@ function renderJournal() {
 
 function open() {
   data = loadFold();
-  if (!data.run) data = saveFold({ ...data, run: newRun(), runs: (data.runs || 0) + 1 });
+  if (!data.run) beginRun(data.history.length ? seededPlan() : TUTORIAL);
   st = data.run;
   history = [];
   ui = fresh();
@@ -817,7 +971,7 @@ if (el.root) {
   el.undo.addEventListener("click", undo);
   el.resultNext.addEventListener("click", () => {
     el.result.hidden = true;
-    if (st.phase !== "play") startNew();
+    if (st.phase !== "play") startRun(seededPlan());
   });
   el.resultHome.addEventListener("click", () => location.replace("#/fold"));
   window.addEventListener("keydown", (e) => {

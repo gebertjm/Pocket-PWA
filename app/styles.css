@@ -4054,3 +4054,114 @@ body.in-game {
     animation: none;
   }
 }
+
+/* Fold runs (1.7.0): events, seeds, history and the ancestry tree. */
+.fevent {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
+.fevent--drought { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+.fevent--rush { background: color-mix(in srgb, #c27a0e 18%, var(--surface)); color: #9a5f05; }
+:root[data-theme="dark"] .fevent--rush { color: #ffc65c; }
+
+.fold-seed {
+  margin-top: 6px;
+}
+
+.fold-seed .button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.fold-seed__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.fhistory {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fhistory__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.fhistory__text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fhistory__meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fhistory__item.is-won strong { color: var(--accent); }
+
+.fhistory__item .button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.ftree {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px auto 4px;
+  overflow: visible;
+}
+
+.ftree__edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.ftree__shape {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.ftree__node.is-fold .ftree__shape {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.ftree__mark {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ftree__label {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+  text-anchor: middle;
+}

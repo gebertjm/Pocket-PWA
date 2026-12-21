@@ -6,7 +6,8 @@ import { RES, RES_IDS } from "./content.js";
 export const FOLD_KEY = "pocket-fold-v1";
 const PART_KINDS = new Set(["binder", "tuner", "splitter", "relay", "fold"]);
 
-const empty = () => ({ run: null, journal: [], runs: 0, wins: 0 });
+const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [] });
+export const HISTORY_MAX = 12;
 
 function cleanAmounts(m) {
   return Object.fromEntries(RES_IDS.filter((r) => Number.isInteger(m?.[r]) && m[r] > 0 && m[r] < 100).map((r) => [r, m[r]]));
@@ -25,6 +26,7 @@ function cleanEntry(e) {
       .map((p) => (p.kind === "fold" && typeof p.sub === "string" ? { kind: "fold", sub: p.sub.slice(0, 400) } : { kind: p.kind })),
     links: Array.isArray(e.links) ? e.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
     run: Number.isInteger(e.run) && e.run > 0 ? e.run : 1,
+    ...(typeof e.where === "string" ? { where: e.where.slice(0, 20) } : {}),
     turn: Number.isInteger(e.turn) && e.turn > 0 ? e.turn : 1,
   };
   return Object.keys(entry.in).length && Object.keys(entry.out).length ? entry : null;
@@ -44,6 +46,7 @@ export function sanitizeFold(raw) {
   }
   out.runs = Number.isInteger(input.runs) && input.runs >= 0 ? input.runs : 0;
   out.wins = Number.isInteger(input.wins) && input.wins >= 0 ? Math.min(input.wins, out.runs) : 0;
+  out.history = (Array.isArray(input.history) ? input.history : []).map(cleanRecord).filter(Boolean).slice(0, HISTORY_MAX);
   return out;
 }
 
@@ -104,3 +107,42 @@ export function recordDiscovery(journal, run, inv, runNo) {
 }
 
 export const resName = (r) => RES[r]?.name || r;
+
+// A finished (or abandoned) run, newest first in `history`:
+// { kind, seed, length, result, turn, met, goals, insight, inventions }.
+const count = (v, hi) => (Number.isInteger(v) && v >= 0 && v <= hi ? v : 0);
+function cleanRecord(r) {
+  if (!r || !["tutorial", "seeded"].includes(r.kind) || !["won", "lost", "abandoned"].includes(r.result)) return null;
+  return {
+    kind: r.kind,
+    seed: r.kind === "seeded" && Number.isInteger(r.seed) && r.seed >= 0 ? r.seed : null,
+    length: count(r.length, 20),
+    result: r.result,
+    turn: count(r.turn, 20),
+    met: count(r.met, 999),
+    goals: count(r.goals, 999),
+    insight: count(r.insight, 9999),
+    inventions: (Array.isArray(r.inventions) ? r.inventions : []).filter((n) => typeof n === "string").map((n) => n.slice(0, 40)).slice(0, 20),
+  };
+}
+
+// Summarise a run for the history.
+export function runRecord(run, result) {
+  const goals = run.log.reduce((n, e) => n + e.met.length, 0);
+  const met = run.log.reduce((n, e) => n + e.met.filter(Boolean).length, 0);
+  return cleanRecord({
+    kind: run.plan.kind,
+    seed: run.plan.seed,
+    length: run.plan.turns.length,
+    result,
+    turn: run.log.length,
+    met,
+    goals,
+    insight: run.insight,
+    inventions: run.inventions.map((i) => i.name),
+  });
+}
+
+export function addRecord(data, run, result) {
+  return { ...data, history: [runRecord(run, result), ...(data.history || [])].slice(0, HISTORY_MAX) };
+}
