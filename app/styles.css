@@ -4659,3 +4659,749 @@ body.in-guide {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* ==========================================================================
+   Fold: Springworks (1.19.0). The board as a working clockwork: a brass
+   plate with Geneva stripes and perlage, the train behind it (machine.js),
+   brass cogs, mainspring barrels, gauges with needles, chains, and enamel
+   jewels. Light is a daylight workshop (ivory and brass); dark is iron by
+   lamplight. Everything here is scoped to data-fold-style="springworks".
+   ========================================================================== */
+
+.fsw-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+:root[data-fold-style="springworks"] .fold {
+  --f-bg: #efe4c8;
+  --f-ink: #2a1c0a;
+  --f-line: #7a5a26;
+  --f-node: #f6edd6;
+  --f-muted: #8a7652;
+  --f-grid: rgb(90 60 20 / 30%);
+  --f-sel: #b3261e;
+  --sw-chain: #8a6526;
+  --sw-chain-hi: #e2bd6a;
+  --sw-groove: rgb(60 36 10 / 32%);
+  --sw-plate: #d8c08a;
+  --sw-plate-2: #b69654;
+  --text: #2a1c0a;
+  --muted: #6b5634;
+  --surface: #fffaf0;
+  --surface-2: #efe2c4;
+  --sw-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sw-brass: linear-gradient(180deg, #fbe7a6 0%, #dcb35a 38%, #a8792c 76%, #6e4a17 100%);
+  --sw-brass-flat: linear-gradient(180deg, #f2d78d 0%, #c99a43 100%);
+  --sw-iron: linear-gradient(180deg, #4a4137 0%, #2a241d 100%);
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 0%, rgb(255 246 220 / 70%), transparent 70%),
+    linear-gradient(180deg, #e9dcbc, #d9c79c);
+  font-family: var(--sw-serif);
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fold {
+  --f-bg: #120d08;
+  --f-ink: #f6e7c4;
+  --f-line: #b38a45;
+  --f-node: #2a2016;
+  --f-muted: #9c8560;
+  --f-grid: rgb(255 210 140 / 22%);
+  --f-sel: #ff8a5c;
+  --sw-chain: #b98a3e;
+  --sw-chain-hi: #ffe0a0;
+  --sw-groove: rgb(0 0 0 / 55%);
+  --sw-plate: #3a2c1a;
+  --sw-plate-2: #241a0e;
+  --text: #f2e2bf;
+  --muted: #b9a37c;
+  --surface: #2a1c10;
+  --surface-2: #3a2816;
+  --r-charge: #ffbf4a;
+  --r-matter: #7fb0ff;
+  --r-cell: #6ce09c;
+  --r-signal: #f08cff;
+  --r-core: #ff7a62;
+  background:
+    radial-gradient(ellipse 110% 60% at 50% 18%, rgb(255 170 70 / 16%), transparent 70%),
+    linear-gradient(180deg, #1a130c, #0b0805);
+}
+
+/* The plate: Geneva stripes, grain, and a bevel where it meets the frame. */
+:root[data-fold-style="springworks"] .fold__stage {
+  isolation: isolate; /* the works, board and lamp layer inside; the result dialog stays on top */
+  margin: 0 calc(var(--safe-right) + 6px) 6px calc(var(--safe-left) + 6px);
+  border-radius: 14px;
+  background:
+    url("fold/art/grain.svg"),
+    repeating-linear-gradient(112deg, rgb(255 255 255 / 0%) 0 9px, rgb(255 255 255 / 16%) 13px, rgb(255 255 255 / 0%) 17px 26px),
+    radial-gradient(ellipse 90% 80% at 40% 30%, color-mix(in srgb, var(--sw-plate) 70%, #fff) 0%, var(--sw-plate) 45%, var(--sw-plate-2) 100%);
+  background-size: 160px 160px, auto, auto;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 35%),
+    inset 0 -3px 6px rgb(0 0 0 / 30%),
+    inset 0 0 0 2px rgb(90 60 20 / 50%),
+    0 3px 10px rgb(0 0 0 / 35%);
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fold__stage {
+  background:
+    url("fold/art/grain.svg"),
+    repeating-linear-gradient(112deg, rgb(255 220 160 / 0%) 0 9px, rgb(255 220 160 / 6%) 13px, rgb(255 220 160 / 0%) 17px 26px),
+    radial-gradient(ellipse 90% 80% at 40% 26%, #4a3720 0%, #2a1f12 50%, #120c06 100%);
+  background-size: 160px 160px, auto, auto;
+  box-shadow:
+    inset 0 1px 0 rgb(255 220 160 / 18%),
+    inset 0 -4px 10px rgb(0 0 0 / 60%),
+    inset 0 0 0 2px rgb(150 110 50 / 45%),
+    0 4px 16px rgb(0 0 0 / 60%);
+}
+
+/* Corner screws on the plate. */
+:root[data-fold-style="springworks"] .fold__stage::before,
+:root[data-fold-style="springworks"] .fold__stage::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  bottom: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background:
+    linear-gradient(35deg, transparent 44%, rgb(40 25 8 / 85%) 45% 55%, transparent 56%),
+    radial-gradient(circle at 35% 30%, #fff4cc, #c89a45 55%, #5e3f14);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
+:root[data-fold-style="springworks"] .fold__stage::before { left: 8px; }
+:root[data-fold-style="springworks"] .fold__stage::after { right: 8px; transform: rotate(70deg); }
+
+/* The board sits on the works, the lamp and dust above it. */
+:root[data-fold-style="springworks"] .fold .fold__board {
+  position: relative;
+  z-index: 1;
+}
+
+.fsw-works,
+.fsw-glass,
+.fsw-lamp,
+.fsw-motes,
+.fsw-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fsw-works {
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0.62;
+  /* The train shows at the edges and fades under the network. */
+  mask-image: radial-gradient(ellipse 62% 58% at 52% 54%, rgb(0 0 0 / 22%) 30%, #000 92%);
+  -webkit-mask-image: radial-gradient(ellipse 62% 58% at 52% 54%, rgb(0 0 0 / 22%) 30%, #000 92%);
+}
+
+:root[data-theme="dark"] .fsw-works {
+  opacity: 0.78;
+}
+
+.fsw-part {
+  position: absolute;
+  max-width: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  filter: drop-shadow(0 5px 6px rgb(40 20 0 / 45%));
+}
+
+:root[data-theme="dark"] .fsw-part {
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 70%)) brightness(0.82) sepia(0.15);
+}
+
+.fsw-hair {
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+}
+
+/* A vignette: the plate darkens toward its edges. */
+.fsw-glass {
+  z-index: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 85% 80% at 50% 48%, transparent 55%, rgb(60 35 5 / 28%) 100%);
+}
+
+:root[data-theme="dark"] .fsw-glass {
+  background: radial-gradient(ellipse 80% 75% at 50% 42%, transparent 40%, rgb(0 0 0 / 62%) 100%);
+}
+
+/* The lamp: warm light from above that flickers, and flares on a slam. */
+.fsw-lamp {
+  z-index: 2;
+  background: radial-gradient(ellipse 70% 55% at 50% 8%, rgb(255 230 170 / 22%), transparent 70%);
+  mix-blend-mode: soft-light;
+  animation: sw-flicker 7.3s steps(1, end) infinite;
+}
+
+:root[data-theme="dark"] .fsw-lamp {
+  background: radial-gradient(ellipse 75% 60% at 48% 6%, rgb(255 180 90 / 30%), transparent 72%);
+  mix-blend-mode: screen;
+}
+
+.fsw-lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgb(255 220 150 / 55%), transparent 65%);
+  opacity: var(--sw-glow, 0);
+}
+
+@keyframes sw-flicker {
+  0%, 100% { opacity: 1; }
+  12% { opacity: 0.88; }
+  13% { opacity: 1; }
+  41% { opacity: 0.93; }
+  42% { opacity: 0.8; }
+  43% { opacity: 1; }
+  77% { opacity: 0.9; }
+  79% { opacity: 1; }
+}
+
+/* Dust in the lamplight. */
+.fsw-motes {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.fsw-mote {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgb(255 236 190 / 70%);
+  box-shadow: 0 0 4px rgb(255 220 150 / 60%);
+  opacity: 0;
+  animation: sw-mote 14s linear infinite;
+}
+
+:root:not([data-theme="dark"]) .fsw-mote {
+  background: rgb(255 255 240 / 90%);
+  box-shadow: 0 0 3px rgb(255 250 220 / 80%);
+}
+
+.fsw-mote--0 { left: 12%; top: 20%; animation-duration: 17s; }
+.fsw-mote--1 { left: 31%; top: 62%; animation-duration: 13s; animation-delay: -4s; }
+.fsw-mote--2 { left: 48%; top: 12%; animation-duration: 19s; animation-delay: -9s; width: 2px; height: 2px; }
+.fsw-mote--3 { left: 66%; top: 44%; animation-duration: 15s; animation-delay: -2s; }
+.fsw-mote--4 { left: 82%; top: 28%; animation-duration: 21s; animation-delay: -12s; width: 4px; height: 4px; }
+.fsw-mote--5 { left: 22%; top: 82%; animation-duration: 18s; animation-delay: -6s; width: 2px; height: 2px; }
+.fsw-mote--6 { left: 57%; top: 76%; animation-duration: 16s; animation-delay: -11s; }
+.fsw-mote--7 { left: 90%; top: 66%; animation-duration: 20s; animation-delay: -3s; width: 2px; height: 2px; }
+.fsw-mote--8 { left: 6%; top: 50%; animation-duration: 22s; animation-delay: -15s; }
+
+@keyframes sw-mote {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15% { opacity: 0.9; }
+  50% { transform: translate(18px, -30px); }
+  85% { opacity: 0.6; }
+  100% { opacity: 0; transform: translate(-6px, -64px); }
+}
+
+/* Sparks and flashes from the press, over the board. */
+.fsw-fx {
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fsw-spark {
+  stroke: #ffa52e;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 2px #ff7a00) drop-shadow(0 0 5px rgb(255 140 0 / 80%));
+}
+
+.fsw-spark.is-gold {
+  stroke: #ffe27a;
+  filter: drop-shadow(0 0 2px #ffb000) drop-shadow(0 0 6px rgb(255 200 40 / 85%));
+}
+
+.fsw-flash {
+  fill: none;
+  stroke: #ffd98a;
+  stroke-width: 7;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.fsw-flash.is-gold {
+  stroke: #fff4c2;
+}
+
+.fold__stage.is-winding .fsw-works {
+  translate: 0 0.6px;
+}
+
+/* ---------- Board pieces ---------- */
+
+:root[data-fold-style="springworks"] .fb-label,
+:root[data-fold-style="springworks"] .fb-kept,
+:root[data-fold-style="springworks"] .fb-more {
+  font-family: var(--sw-serif);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  stroke: color-mix(in srgb, var(--f-bg) 88%, transparent);
+  stroke-width: 4.5;
+}
+
+:root[data-fold-style="springworks"] .fb-label--part,
+:root[data-fold-style="springworks"] .fb-kept {
+  fill: #9a2a12;
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fb-label--part,
+:root[data-theme="dark"][data-fold-style="springworks"] .fb-kept {
+  fill: #ffb27a;
+}
+
+:root[data-fold-style="springworks"] .fb-site__ring {
+  stroke: var(--f-grid);
+  stroke-dasharray: 1 4;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+:root[data-fold-style="springworks"] .fb-site__dot {
+  fill: color-mix(in srgb, var(--f-line) 55%, transparent);
+}
+
+/* Parts: brass hubs on cogs that turn. */
+.fsw-cog {
+  fill: url("#sw-brass");
+  stroke: rgb(60 36 10 / 75%);
+  stroke-width: 1;
+  filter: url("#sw-drop");
+}
+
+.fsw-cog.is-fold {
+  fill: url("#sw-steel");
+}
+
+:root[data-theme="dark"] .fsw-cog {
+  stroke: rgb(0 0 0 / 80%);
+}
+
+:root[data-fold-style="springworks"] .fb-part {
+  fill: url("#sw-ivory");
+  stroke: #6e4a17;
+  stroke-width: 2.4;
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fb-part {
+  fill: url("#sw-enamel");
+  stroke: #c99a43;
+}
+
+:root[data-fold-style="springworks"] .fb-mark {
+  stroke: #3a250b;
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fb-mark {
+  stroke: #f2d78d;
+}
+
+:root[data-fold-style="springworks"] .fb-part--fold {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: url("#sw-blued");
+  stroke: #e2bd6a;
+  stroke-width: 3;
+  filter: url("#sw-drop");
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fb-part--fold {
+  fill: url("#sw-blued");
+  stroke: #e2bd6a;
+}
+
+:root[data-fold-style="springworks"] .fb-fold__inner {
+  stroke: rgb(255 230 160 / 55%);
+}
+
+:root[data-fold-style="springworks"] .fb-part--fold ~ .fb-label,
+:root[data-fold-style="springworks"] .fb-part--fold ~ text {
+  fill: #fff3d0;
+  stroke: rgb(10 15 40 / 85%);
+}
+
+/* Sources: mainspring barrels. */
+.fsw-ratchet {
+  fill: url("#sw-steel");
+  stroke: rgb(30 30 40 / 70%);
+  stroke-width: 0.8;
+  filter: url("#sw-drop");
+}
+
+:root[data-fold-style="springworks"] .fb-source {
+  fill: url("#sw-copper");
+  stroke: #5a2c14;
+  stroke-width: 2;
+}
+
+:root[data-fold-style="springworks"] .fb-source__ring {
+  stroke: rgb(40 25 8 / 60%);
+  stroke-dasharray: none;
+  stroke-width: 1;
+}
+
+.fsw-spring {
+  fill: none;
+  stroke: url("#sw-blued");
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+:root[data-fold-style="springworks"] .is-source .fg {
+  stroke: rgb(30 15 0 / 70%);
+  stroke-width: 1;
+}
+
+/* Terminals: gauges. */
+:root[data-fold-style="springworks"] .fsw-case {
+  fill: url("#sw-brass");
+  stroke: #5e3f14;
+  stroke-width: 1.6;
+  filter: url("#sw-drop");
+}
+
+.fsw-dial {
+  fill: url("#sw-face");
+  stroke: rgb(60 36 10 / 70%);
+  stroke-width: 1;
+}
+
+.fsw-tick {
+  stroke: #3a250b;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.fsw-tick.is-goal {
+  stroke: #b3261e;
+  stroke-width: 2.2;
+}
+
+.fsw-needle {
+  fill: #9a1f12;
+  stroke: rgb(40 0 0 / 50%);
+  stroke-width: 0.5;
+  filter: url("#sw-lift");
+}
+
+.fsw-pivot {
+  fill: url("#sw-brass");
+  stroke: #3a250b;
+  stroke-width: 0.8;
+}
+
+:root[data-fold-style="springworks"] .fb-site.is-served .fsw-case {
+  stroke: #2c8a55;
+  stroke-width: 3;
+}
+
+:root[data-fold-style="springworks"] .fb-site.is-served .fsw-dial {
+  fill: #f3fbe6;
+}
+
+:root[data-fold-style="springworks"] .is-terminal .fg {
+  stroke: rgb(30 15 0 / 60%);
+  stroke-width: 0.8;
+}
+
+/* Selection: a red enamel line, so it reads on brass. */
+:root[data-fold-style="springworks"] .fb-site.is-selected .fb-part,
+:root[data-fold-style="springworks"] .fb-site.is-selected .fb-source,
+:root[data-fold-style="springworks"] .fb-site.is-selected .fb-terminal,
+:root[data-fold-style="springworks"] .fb-site.is-linking .fb-part,
+:root[data-fold-style="springworks"] .fb-site.is-linking .fb-source {
+  stroke: var(--f-sel);
+  stroke-width: 4;
+}
+
+/* Links: chains in machined grooves; a chain runs while tokens cross. */
+.fsw-groove {
+  stroke: var(--sw-groove);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+:root[data-fold-style="springworks"] .fb-link__line {
+  stroke: var(--sw-chain);
+  stroke-width: 4;
+  stroke-linecap: butt;
+  stroke-dasharray: 4 2;
+}
+
+:root[data-fold-style="springworks"] .fb-link__line--strand {
+  stroke-dasharray: none;
+  stroke-width: 1.6;
+  stroke: var(--sw-chain-hi);
+}
+
+:root[data-fold-style="springworks"] .fb-link.is-instant .fb-link__line {
+  stroke-dasharray: 2 4;
+  stroke: #c27a0e;
+}
+
+:root[data-fold-style="springworks"] .fb-link__arrow {
+  stroke: var(--sw-chain);
+  stroke-width: 3;
+}
+
+:root[data-fold-style="springworks"] .fb-link.is-selected .fb-link__line,
+:root[data-fold-style="springworks"] .fb-link.is-selected .fb-link__arrow {
+  stroke: var(--f-sel);
+}
+
+:root[data-fold-style="springworks"] .fb-link.is-running .fb-link__line {
+  stroke: var(--sw-chain-hi);
+  animation: sw-chain 0.32s linear infinite;
+}
+
+@keyframes sw-chain {
+  to { stroke-dashoffset: -6; }
+}
+
+:root[data-fold-style="springworks"] .fb-link__badge-bg,
+:root[data-fold-style="springworks"] .fb-link__filter-bg,
+:root[data-fold-style="springworks"] .fb-link__order circle,
+:root[data-fold-style="springworks"] .fb-link__wait rect {
+  fill: url("#sw-ivory");
+  stroke: #6e4a17;
+}
+
+/* Tokens: cut, enamelled jewels that cast a shadow. */
+:root[data-fold-style="springworks"] .fb-token {
+  stroke: rgb(30 15 0 / 75%);
+  stroke-width: 0.9;
+  filter: url("#sw-lift");
+}
+
+:root[data-fold-style="springworks"] .fb-token.fg--charge { fill: url("#sw-jewel-charge"); }
+:root[data-fold-style="springworks"] .fb-token.fg--matter { fill: url("#sw-jewel-matter"); }
+:root[data-fold-style="springworks"] .fb-token.fg--cell { fill: url("#sw-jewel-cell"); }
+:root[data-fold-style="springworks"] .fb-token.fg--signal { fill: url("#sw-jewel-signal"); }
+:root[data-fold-style="springworks"] .fb-token.fg--core { fill: url("#sw-jewel-core"); }
+
+:root[data-fold-style="springworks"] .fb-token.is-moving {
+  stroke: rgb(255 240 200 / 90%);
+  stroke-width: 1.2;
+}
+
+/* ---------- Chrome ---------- */
+
+:root[data-fold-style="springworks"] .fold .hud-title {
+  font-family: var(--sw-serif);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fold .hud-title {
+  text-shadow: 0 1px 0 rgb(0 0 0 / 90%), 0 0 14px rgb(255 170 70 / 25%);
+}
+
+/* Buttons up top: brass bezels with an iron face. */
+:root[data-fold-style="springworks"] .fold .hud-button {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #3a3128 0 52%, transparent 54%),
+    var(--sw-brass);
+  color: #f2d78d;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), inset 0 -1px 0 rgb(0 0 0 / 40%), 0 2px 5px rgb(0 0 0 / 45%);
+}
+
+:root[data-fold-style="springworks"] .fold .hud-button svg {
+  fill: currentColor;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 70%));
+}
+
+:root[data-fold-style="springworks"] .fold .hud-button:active:not(:disabled) {
+  translate: 0 1px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+/* Stats: riveted brass plaques. */
+:root[data-fold-style="springworks"] .fold .lstat {
+  border-radius: 4px;
+  padding: 0 14px;
+  background:
+    radial-gradient(circle at 6px 50%, #6e4a17 0 1.6px, rgb(255 240 200 / 70%) 2.2px, transparent 2.8px),
+    radial-gradient(circle at calc(100% - 6px) 50%, #6e4a17 0 1.6px, rgb(255 240 200 / 70%) 2.2px, transparent 2.8px),
+    var(--sw-brass);
+  color: #2a1a06;
+  font-family: var(--sw-serif);
+  text-shadow: 0 1px 0 rgb(255 240 200 / 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -1px 0 rgb(60 30 0 / 45%), 0 1px 3px rgb(0 0 0 / 40%);
+}
+
+:root[data-fold-style="springworks"] .fold .lstat .fstat__label {
+  color: #5a3c12;
+}
+
+:root[data-fold-style="springworks"] .fold .lstat strong {
+  color: inherit;
+}
+
+/* The preview rail: an iron track; the beat shown is a brass knob. */
+:root[data-fold-style="springworks"] .fold__scrub {
+  background: var(--sw-iron);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), inset 0 -1px 0 rgb(255 255 255 / 12%), 0 1px 0 rgb(255 255 255 / 40%);
+}
+
+:root[data-fold-style="springworks"] .fold__beat {
+  color: #cdb88a;
+  font-family: var(--sw-serif);
+}
+
+:root[data-fold-style="springworks"] .fold__beat[aria-pressed="true"] {
+  background: radial-gradient(circle at 40% 30%, #fff1c2, #d9ad52 45%, #8a6020 100%);
+  color: #2a1a06;
+  box-shadow: inset 0 -2px 0 rgb(60 30 0 / 40%), 0 2px 4px rgb(0 0 0 / 60%);
+}
+
+:root[data-fold-style="springworks"] .fold__play {
+  color: #ffcf7a;
+}
+
+/* Run: a heavy brass push-button, with a winding key. */
+:root[data-fold-style="springworks"] .fold__run {
+  gap: 8px;
+  border-radius: 14px;
+  background: var(--sw-brass);
+  color: #2a1a06;
+  font-family: var(--sw-serif);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgb(255 240 200 / 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 60%),
+    inset 0 -2px 0 rgb(60 30 0 / 45%),
+    0 4px 0 #4a3010,
+    0 6px 10px rgb(0 0 0 / 45%);
+  transition: translate 0.08s, box-shadow 0.08s;
+}
+
+:root[data-fold-style="springworks"] .fold__run::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("fold/art/key.svg") center / contain no-repeat;
+  -webkit-mask: url("fold/art/key.svg") center / contain no-repeat;
+}
+
+:root[data-fold-style="springworks"] .fold__run:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%), inset 0 -1px 0 rgb(60 30 0 / 45%), 0 1px 0 #4a3010, 0 2px 4px rgb(0 0 0 / 45%);
+}
+
+:root[data-fold-style="springworks"] .fold__run:disabled {
+  opacity: 0.65;
+  filter: saturate(0.5);
+}
+
+/* The sheet: ivory card in a brass edge by day; tooled leather by lamp. */
+:root[data-fold-style="springworks"] .fold .fold__sheet {
+  border-radius: 10px;
+  background:
+    url("fold/art/grain.svg"),
+    linear-gradient(180deg, #fffaf0, #f3e8cf);
+  background-size: 160px 160px, auto;
+  color: #2a1c0a;
+  font-family: var(--sw-serif);
+  box-shadow: inset 0 0 0 2px #c99a43, inset 0 0 0 4px #fff6dc, inset 0 0 0 5px rgb(110 74 23 / 50%), 0 4px 14px rgb(60 30 0 / 30%);
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] .fold .fold__sheet {
+  background:
+    url("fold/art/grain.svg"),
+    radial-gradient(ellipse 120% 90% at 30% 0%, #3a2414, #1e120a 70%);
+  background-size: 160px 160px, auto;
+  color: #f2e2bf;
+  box-shadow: inset 0 0 0 1.5px #a8792c, inset 0 0 0 4px rgb(0 0 0 / 35%), inset 0 0 0 5px rgb(200 150 70 / 30%), 0 6px 18px rgb(0 0 0 / 60%);
+}
+
+:root[data-fold-style="springworks"] .fold .fold__sheet .button:not(.button--ghost, .button--chip) {
+  background: var(--sw-brass);
+  color: #2a1a06;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -1px 0 rgb(60 30 0 / 45%), 0 2px 3px rgb(0 0 0 / 35%);
+}
+
+:root[data-fold-style="springworks"] .fold .fold__sheet .button--ghost,
+:root[data-fold-style="springworks"] .fold .fold__sheet .button--chip {
+  background: rgb(160 120 50 / 14%);
+  color: inherit;
+  box-shadow: inset 0 0 0 1px rgb(160 120 50 / 55%);
+}
+
+:root[data-fold-style="springworks"] .fold .fold__sheet .muted,
+:root[data-fold-style="springworks"] .fold .fold__sheet .card__text--small {
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+/* The result: a brass-framed plaque. */
+:root[data-fold-style="springworks"] #fold-result .dialog-card {
+  border-radius: 12px;
+  background:
+    url("fold/art/grain.svg"),
+    linear-gradient(180deg, #fffaf0, #efe2c4);
+  background-size: 160px 160px, auto;
+  color: #2a1c0a;
+  font-family: var(--sw-serif);
+  box-shadow: inset 0 0 0 3px #c99a43, inset 0 0 0 5px #fff6dc, inset 0 0 0 6px rgb(110 74 23 / 60%), 0 18px 50px rgb(0 0 0 / 55%);
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"] #fold-result .dialog-card {
+  background:
+    url("fold/art/grain.svg"),
+    radial-gradient(ellipse 120% 90% at 30% 0%, #3d2716, #1a1009 75%);
+  background-size: 160px 160px, auto;
+  color: #f4e4c0;
+  box-shadow: inset 0 0 0 2px #c99a43, inset 0 0 0 5px rgb(0 0 0 / 40%), inset 0 0 0 6px rgb(200 150 70 / 40%), 0 18px 50px rgb(0 0 0 / 70%);
+}
+
+:root[data-fold-style="springworks"] #fold-result .dialog-card__title {
+  letter-spacing: 0.03em;
+}
+
+:root[data-fold-style="springworks"] #fold-result .button:not(.button--ghost) {
+  background: var(--sw-brass);
+  color: #2a1a06;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 3px 0 #4a3010, 0 4px 8px rgb(0 0 0 / 40%);
+}
+
+:root[data-fold-style="springworks"] #fold-result:not([hidden]) .dialog-card {
+  animation: sw-drop-in 0.55s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes sw-drop-in {
+  0% { transform: translateY(-40px) scale(0.96); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsw-lamp,
+  .fsw-mote,
+  :root[data-fold-style="springworks"] .fb-link.is-running .fb-link__line,
+  :root[data-fold-style="springworks"] #fold-result:not([hidden]) .dialog-card {
+    animation: none;
+  }
+
+  .fsw-mote {
+    opacity: 0;
+  }
+}

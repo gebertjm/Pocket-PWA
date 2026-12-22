@@ -841,3 +841,66 @@ test("fold a Wonder: the hint names it, the board marks it, its sheet and the Jo
   await page.reload();
   await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 4");
 });
+
+// 1.19.0: the Springworks style, the clockwork board, is the default; Plain
+// is the flat one. Both play the same.
+test("Springworks is the default style: the works turn behind the board, and Plain takes them away, kept", async ({ page }) => {
+  await seed_(page, { run: runAt(3), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold");
+  const style = page.locator("#fold-style");
+  await expect(style.getByRole("button", { name: "Springworks" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-fold-style", "springworks");
+  await page.goto("./#/fold/play");
+  // The train is drawn from its art, and every piece of it loads.
+  const parts = page.locator("#fold-stage .fsw-works img");
+  await expect(parts).toHaveCount(8);
+  await expect.poll(() => parts.evaluateAll((imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0))).toBe(true);
+  // Parts are on cogs, terminals are gauges with needles, sources are barrels.
+  await expect(site(page, "s11").locator(".fsw-cog")).toHaveCount(1);
+  await expect(page.locator("#fold-board .fsw-needle").first()).toBeVisible();
+  await expect(page.locator("#fold-board .fsw-spring").first()).toBeVisible();
+  // It's behind the board: taps still reach the parts.
+  await tap(page, "s11");
+  await expect(sheet(page).locator(".lsheet__title")).toHaveText("Binder");
+  // Nothing on the board is wider than the screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+  await page.locator("#fold-back").click();
+  await style.getByRole("button", { name: "Plain" }).click();
+  await expect(style.getByRole("button", { name: "Plain" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-fold-style", "plain");
+  await page.goto("./#/fold/play");
+  await expect(page.locator("#fold-stage .fsw-works")).toHaveCount(0);
+  await expect(page.locator("#fold-board .fsw-cog, #fold-board .fsw-needle")).toHaveCount(0);
+  await expect(page.locator("#fold-board .fb-terminal").first()).toBeVisible();
+  // Kept, through a reload.
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-fold-style", "plain");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-fold-v1")).style)).toBe("plain");
+});
+
+test("with motion on, Springworks winds, runs and slams a fold without a fault, and cleans up after itself", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await seed_(page, { run: runAt(3), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(page.locator("#fold-name")).toHaveText("Two Signals");
+  // The fold sparks, and the sparks don't stay.
+  await sheet(page).getByRole("button", { name: "Fold…" }).click();
+  await tap(page, "s11");
+  await tap(page, "s22");
+  await sheet(page).getByRole("button", { name: "Fold ◆2" }).click();
+  await expect(page.locator(".fsw-fx .fsw-spark").first()).toBeAttached();
+  await expect(site(page, "s11")).toHaveClass(/is-fold/);
+  await expect(page.locator(".fsw-fx .fsw-spark")).toHaveCount(0, { timeout: 4000 });
+  // The machine keeps time on its own.
+  const angle = () => page.locator(".fsw-gear--great").evaluate((i) => i.style.getPropertyValue("transform"));
+  const before = await angle();
+  await expect.poll(angle, { timeout: 4000 }).not.toBe(before);
+  // Run: the mainspring winds, the preview plays, the turn's result comes.
+  await page.locator(".fold__run").click();
+  await expect(page.locator(".fold__run")).toBeDisabled();
+  await expect(page.locator("#fold-result")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#fold-result-title")).toContainText("done");
+  await page.locator("#fold-result-next").click();
+  await expect(page.locator("#fold-result")).toBeHidden();
+});

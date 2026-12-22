@@ -521,4 +521,14 @@ release each:
    each now asks for the gift used on purpose, and the ghost finds one in
    about one run in ten.
 
+7. **1.19.0, Springworks.** Theming "over the top and dramatic... animated
+   springpunk vibes that feel realistic and weighty". The board as a
+   working clockwork: a gear train behind it that ticks with a balance
+   wheel and lurches on each beat, brass cogs on parts, mainspring barrels
+   for sources, gauges with weighted needles for terminals, chains for
+   links, jewels for tokens, a mainspring wound before each run, a press
+   that slams and sparks on a fold, clockwork sounds, a daylight workshop
+   (light) and iron by lamplight (dark). The default; Plain keeps the flat
+   board. Done.
+
 Online daily scores still need a server, which is the owner's call.

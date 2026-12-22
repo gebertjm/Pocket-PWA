@@ -8,6 +8,10 @@ export function unlockAudio() {
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
 }
 
+// The running context, for synths that need more than a tone (Fold's
+// Springworks sounds). Null until a tap has started audio.
+export const audioContext = () => (ctx && ctx.state === "running" ? ctx : null);
+
 export function tone(freq, dur, { type = "square", to = freq, gain = 0.06, delay = 0 } = {}) {
   if (!ctx || ctx.state !== "running") return;
   const t = ctx.currentTime + delay;

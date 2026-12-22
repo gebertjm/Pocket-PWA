@@ -910,6 +910,48 @@ style.
   `minmax(0, 1fr)` column; a browser test checks the page doesn't scroll
   sideways.
 
+## Fold: Springworks (1.19.0)
+
+- **A style, not a look.** Looks change words; a style changes how the board
+  is drawn and sounds. `data.style` in the Fold save is `springworks` (the
+  default) or `plain`, set on `<html>` as `data-fold-style`. Every
+  Springworks rule in styles.css is scoped to it, and `drawPart` and
+  `drawFeature` add the cogs, barrels and gauges only when it is on, so
+  Plain draws exactly what 1.18.0 drew. Rules, seeds and the Journal don't
+  know about it.
+- **The machine is pure, then driven.** `fold/machine.js` has the physics
+  (an escapement stepped by a swinging balance; the train following each
+  step on an underdamped spring, ζ 0.38, so steps land, overshoot and
+  settle) and the gear layout (centres a pitch-radius sum apart, ratios
+  from tooth counts, phases that put a tooth in a gap), all unit tested.
+  The driver puts the art (`fold/art/*.svg`, made by
+  `scripts/fold-art.mjs` from `machine-specs.js`) behind the board as
+  images, and turns them from one requestAnimationFrame loop with
+  `style.setProperty` (CSP allows CSSOM, not style attributes). The loop
+  runs only while the board is open, the page visible and motion allowed;
+  with reduced motion the works are drawn still and nothing shakes.
+- **Weight from the game's own moments.** A beat kicks the train (harder
+  when something arrives), Run winds the mainspring in three ratchet clicks
+  before the preview, a fold slams (shake, flash, sparks on an overlay SVG
+  that shares the board's viewBox), a won run spins up, a lost one lurches
+  back and jams. Board pieces swing from where they were drawn last (Web
+  Animations, keyed by site): cogs turn two teeth each time their part
+  works, gauge needles swing to the share delivered, barrels click round.
+  Tokens ease with a slow pull-off and a small overshoot (`heavyEase`).
+- **Layering.** The stage is `isolation: isolate`, so the works (z 0),
+  board (z 1), lamp and dust (z 2) and sparks (z 3) stack inside it and the
+  result dialog stays above everything. The works fade out under the
+  middle of the board (a mask), so the network stays readable.
+- **Sound.** `fold/springsound.js` synthesizes clockwork with Web Audio
+  (filtered noise for ticks and ratchets, inharmonic partials for the
+  press, bell partials for deliveries and wins) through a generated room
+  reverb. It shares the app's AudioContext (`audioContext()` from
+  game/audio.js), so it starts only after a tap; any cue it lacks falls
+  back to the plain tones. The idle escapement ticks very quietly while the
+  board is open and sound is on. Haptics are heavier in Springworks.
+- **Saves.** Backup version 25: Fold data may carry `style`. Older saves
+  and backups read as Springworks.
+
 ## Fold: pacing and names (1.17.0)
 
 - **A link's start beat.** `link.wait` (2 or 3, absent for beat 1) is set
