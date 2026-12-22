@@ -879,6 +879,30 @@ test("Springworks is the default style: the works turn behind the board, and Pla
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-fold-v1")).style)).toBe("plain");
 });
 
+test("Springworks sets Fold in Archivo, loaded from the app itself; Plain keeps the system font", async ({ page }) => {
+  await seed_(page, { run: runAt(1), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  const family = (sel) => page.locator(sel).evaluate((e) => getComputedStyle(e).fontFamily);
+  await expect.poll(() => family("#fold-sheet")).toMatch(/^"?Archivo"?,/);
+  // The file itself loads (a wrong path or a missing file would leave the fallback).
+  await expect.poll(() => page.evaluate(async () => {
+    await document.fonts.load('650 16px "Archivo"');
+    return document.fonts.check('650 16px "Archivo"');
+  })).toBe(true);
+  expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Archivo" && f.status === "loaded"))).toBe(true);
+  // Labels are narrower than the body.
+  expect(await page.locator("#fold-board .fb-label").first().evaluate((e) => getComputedStyle(e).fontStretch)).toBe("85%");
+  expect(await page.locator("#fold-sheet").evaluate((e) => getComputedStyle(e).fontStretch)).toBe("100%");
+
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem("pocket-fold-v1"));
+    localStorage.setItem("pocket-fold-v1", JSON.stringify({ ...d, style: "plain" }));
+  });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-fold-style", "plain");
+  expect(await family("#fold-sheet")).not.toMatch(/Archivo/);
+});
+
 test("with motion on, Springworks winds, runs and slams a fold without a fault, and cleans up after itself", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await seed_(page, { run: runAt(3), journal: [], runs: 1, wins: 0, history: [] });
