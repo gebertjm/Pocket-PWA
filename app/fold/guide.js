@@ -3,8 +3,8 @@
 // are real networks, run and folded with the real rules when the guide is
 // drawn, so what the guide shows is what the game does. A unit test checks
 // each example's recipe against what its text says.
-import { UNLOCKABLE } from "./content.js";
-import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf } from "./sim.js";
+import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS } from "./content.js";
+import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf, topology } from "./sim.js";
 
 // The board the examples are drawn on: every kind of source and terminal.
 export const GUIDE_FEATURES = [
@@ -75,8 +75,50 @@ export const EXAMPLES = {
   },
 };
 
+// Examples of the four shapes (topology). Each is run twice with the real
+// rules: as it is, and with that shape not yet unlocked, so the guide can
+// show what the shape changed. `goals` are the turn's goals, if any.
+export const SHAPES = {
+  triad: {
+    title: "A Triad shares what waits",
+    supply: { spark: 2, quarry: 2 },
+    setup: [["build", "s11", "binder"], ["build", "s12", "tuner"], ["build", "s21", "splitter"], ["link", "s01", "s11"], ["link", "s02", "s12"],
+      ["link", "s11", "s12"], ["link", "s12", "s21"], ["link", "s11", "s21"], ["link", "s12", "s32"], ["first", "s12", "s32"]],
+    text: "The Spark feeds the Binder, but the Quarry's Matter goes to the Tuner, which can't use it. A Binder, a Tuner and a Separator, each linked to the other two, make a Triad: the Binder takes the Matter waiting in the Tuner, makes Cells, and the Tuner turns one into a Signal for the Beacon in beat 3.",
+    without: "Without the Triad the Binder never gets its Matter, and nothing reaches the Beacon.",
+  },
+  circuit: {
+    title: "A Circuit keeps what's left",
+    supply: { spark: 3, quarry: 3 },
+    setup: [["build", "s11", "binder"], ["build", "s12", "splitter"], ["link", "s01", "s11"], ["link", "s02", "s11"], ["link", "s11", "s12"], ["upgrade", "s11", "s12", "twoway"]],
+    text: "A Binder and a Separator joined by a Two-way link: Cells go one way, the Charge and Matter split from them come back. That closed loop, with two parts that make things, is a Circuit. What's still inside them when the turn ends stays for the next turn, up to two each.",
+    without: "Without the Circuit, whatever is left inside them at the end of the turn is lost.",
+  },
+  nexus: {
+    title: "A Nexus works twice",
+    needs: "synchronizer",
+    supply: { spring: 6, spark: 2, quarry: 2 },
+    setup: [["build", "s11", "binder"], ["build", "s12", "binder"], ["build", "s21", "tuner"], ["build", "s23", "tuner"], ["build", "s22", "synchronizer"],
+      ["link", "s01", "s11"], ["link", "s02", "s11"], ["link", "s01", "s12"], ["link", "s02", "s12"],
+      ["link", "s11", "s21"], ["link", "s12", "s23"], ["link", "s21", "s22"], ["link", "s23", "s22"],
+      ["upgrade", "s11", "s21", "instant"], ["upgrade", "s12", "s23", "instant"],
+      ["link", "s00", "s22"], ["upgrade", "s00", "s22", "reinforced"], ["link", "s22", "s33"], ["upgrade", "s22", "s33", "insulated"]],
+    text: "The Synchronizer's Signals come from the Spark and the Quarry (through Binders and Tuners), its Cells from the Spring. When its work first draws on all three kinds of source, in beat 2, it becomes a Nexus: from then on it works twice a beat and its links carry two. Two Cores reach the Engine in beat 3.",
+    without: "Without the Nexus it works once a beat, and one Core reaches the Engine.",
+  },
+  redundancy: {
+    title: "Redundancy shields a goal",
+    supply: { spring: 1, spark: 1, quarry: 1 },
+    goals: [{ at: "clinic", res: "cell", n: 3, by: 3, must: true, reward: 2 }],
+    setup: [["build", "s11", "binder"], ["link", "s01", "s11"], ["link", "s02", "s11"], ["link", "s11", "s31"], ["link", "s00", "s31"]],
+    text: "The Clinic must have three Cells, but only two come: one straight from the Spring, one a Binder makes from the Spark's Charge and the Quarry's Matter. Those two routes share no source and no part, so the Clinic is Redundant, and the missed must-goal costs no Stability.",
+    without: "Without Redundancy the miss costs a point of Stability.",
+  },
+};
+
 // The guide's sections. Text may use **bold**. Blocks: p, h (a subhead),
-// list, steps (numbered), table { head, rows }, example (a key of EXAMPLES).
+// list, steps (numbered), table { head, rows }, example (a key of EXAMPLES),
+// shape (a key of SHAPES).
 export const GUIDE = [
   {
     id: "turn",
@@ -205,6 +247,24 @@ export const GUIDE = [
     ],
   },
   {
+    id: "shapes",
+    title: "Shapes in the network",
+    blocks: [
+      { p: "In seeded runs, some ways of linking parts do more than the parts alone. These **shapes** come from what is linked to what, never from where the parts stand: move a part and its shapes go with it. Each unlocks partway through a run (a greyed note says when), and a turn may ask for one, for a bonus." },
+      { table: { head: ["Shape", "What makes one", "What it does"], rows: [
+        [TOPOLOGY.triad.name, "Three different parts that make things (inventions count, each as its own), each linked to the other two, either way round.", "Each works on what waits inside any of the three."],
+        [TOPOLOGY.circuit.name, "Parts in a closed loop, each reaching the others and back, with two or more that make things. A Two-way link between two of them is the smallest. Relays can close the loop.", "What's left inside its parts that make things when the turn ends stays, up to two each."],
+        [TOPOLOGY.nexus.name, "A part whose work draws on a Charge source, a Matter source and a Cell source at once (through any parts on the way).", "From then on that turn it works twice a beat, and its links carry two."],
+        [TOPOLOGY.redundancy.name, "A terminal two deliveries reach by routes that share no source and no part.", "A must-goal there that falls short costs no Stability."],
+      ] } },
+      { p: "The board shows them as they happen: a soft band under a Circuit's links (↻ on its parts), a dotted one under a Triad's (△), a dotted ring round a Nexus, and a shield on a Redundant terminal once the preview reaches the last beat." },
+      { shape: "triad" },
+      { shape: "circuit" },
+      { shape: "nexus" },
+      { shape: "redundancy" },
+    ],
+  },
+  {
     id: "runs",
     title: "Seeded runs",
     blocks: [
@@ -212,7 +272,7 @@ export const GUIDE = [
       { list: [
         "The turn sheet **forecasts** two turns: the next in full, the one after in outline.",
         "**Events** change a turn: Drought (a source gives nothing), Surge (two more), Rush (a goal by beat 2), Windfall (+◆2), Respite (Stability back) and Lull (nothing must be met, and every goal pays one more).",
-        "New sources and terminals arrive as the run goes on, and so do the **Synchronizer**, the **Catalyst** and link **upgrades**. A greyed button says when each comes.",
+        "New sources and terminals arrive as the run goes on, and so do the **Synchronizer**, the **Catalyst**, link **upgrades** and the four **shapes**. A greyed button or note says when each comes.",
         "Halfway through, a terminal for **Cores** opens. Cores cross only Insulated links.",
         "Some turns ask you to **fold an invention that holds an invention**, for a bonus.",
         "The last turn is the **Grand Work**: most of what your network can make, all at once.",
@@ -223,12 +283,29 @@ export const GUIDE = [
 
 export const GUIDE_IDS = GUIDE.map((s) => s.id);
 
+const NO_SHAPES = UNLOCKABLE.filter((k) => !TOPOLOGY_IDS.includes(k));
+
+// Play a shape example: its network with every unlock, and without the
+// shapes. Returns the states, their traces and the turn's results.
+export function runShape(ex) {
+  const make = (keys) => {
+    const plan = guidePlan(ex.supply, keys);
+    if (ex.goals) plan.turns[0].goals = ex.goals.map((g) => ({ ...g }));
+    return apply({ ...newRun(plan), insight: 30, slots: 9 }, ex.setup);
+  };
+  const st = make(UNLOCKABLE);
+  const plain = make(NO_SHAPES);
+  const r = runTurn(st);
+  const p = runTurn(plain);
+  return { st, plain, topo: topology(st), trace: r.trace, plainTrace: p.trace, result: r, plainResult: p };
+}
+
 // The examples' plan: three turns of the same supply on the guide's board,
 // with everything unlocked.
-function guidePlan(supply) {
+function guidePlan(supply, keys = UNLOCKABLE) {
   return {
     kind: "seeded", seed: 0, features: GUIDE_FEATURES,
-    unlocks: Object.fromEntries(UNLOCKABLE.map((k) => [k, 1])),
+    unlocks: Object.fromEntries(keys.map((k) => [k, 1])),
     turns: [1, 2, 3].map((i) => ({ name: `Turn ${i}`, text: "", supply: { ...supply }, goals: [] })),
   };
 }

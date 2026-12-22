@@ -7,10 +7,10 @@
 // Insight, ports, slots), and each turn's goals are set from what the
 // ghost's network really delivered. So every goal, must or not, was met by
 // someone; the tests replay the ghost's actions to check it.
-import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES } from "./content.js";
+import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES, TOPOLOGY, TOPOLOGY_IDS } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
-  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost,
+  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount,
 } from "./sim.js";
 
 export const MIN_TURNS = 12;
@@ -132,13 +132,16 @@ function unlocksFor(length, features) {
   const sync = Math.max(2, core.from - 2);
   return {
     twoway: 3, reinforced: 4, instant: at(0.3), catalyst: at(0.4), capacitive: at(0.45), synchronizer: sync, insulated: sync,
+    // Topology, from a third of the way in: the Nexus last, once Cell
+    // sources and Cores are about.
+    triad: at(0.35), redundancy: at(0.45), circuit: at(0.55), nexus: Math.min(length - 1, Math.max(sync + 1, at(0.65))),
   };
 }
 
 // What a turn brings: fixtures that arrive and parts or upgrades unlocked.
 function newsFor(plan, t) {
   const parts = Object.entries(plan.unlocks).filter(([, at]) => at === t)
-    .map(([key]) => (KINDS[key] ? `the ${KINDS[key].name}` : `${UPGRADES[key].name} links`));
+    .map(([key]) => (KINDS[key] ? `the ${KINDS[key].name}` : TOPOLOGY[key] ? TOPOLOGY[key].news : `${UPGRADES[key].name} links`));
   return parts.length ? `New: ${parts.join(" and ")}.` : "";
 }
 
@@ -406,6 +409,70 @@ function strengthen(g) {
   if (link) attempt(g, [["upgrade", link.from, link.to, "capacitive"]]);
 }
 
+// Topology: link a source into a part so its work draws on all three kinds
+// of source (a Nexus); add the missing link of three parts that make
+// things (a Triad); close a loop of two of them with a Two-way link, the
+// turn's upgrade (a Circuit). A step is kept only if it makes the shape,
+// every must-goal the preview met is still met, and the network delivers no
+// less, weighed as the goals weigh it.
+function look(st) {
+  const trace = execute(st);
+  return { trace, met: goalsMet(st, trace), weight: trace.delivered.reduce((sum, d) => sum + PRIORITY[d.res], 0) };
+}
+function tryShape(g, key, steps) {
+  const before = g.st;
+  const was = look(before);
+  const had = topoCount(was.trace, key);
+  for (const step of steps) {
+    let st;
+    try {
+      st = applyAction(before, step);
+    } catch {
+      continue;
+    }
+    const now = look(st);
+    if (topoCount(now.trace, key) <= had || now.weight < was.weight) continue;
+    if (turnDef(st).goals.some((goal, i) => goal.must && was.met[i] && !now.met[i])) continue;
+    g.st = st;
+    g.log.push(step);
+    return true;
+  }
+  return false;
+}
+const isMaker = (st, x) => st.nodes[x] && (st.nodes[x].kind === "fold" || Boolean(KINDS[st.nodes[x].kind]?.recipe));
+const ins = (st, x) => {
+  const r = st.nodes[x].kind === "fold" ? st.inventions.find((i) => i.id === st.nodes[x].inv) : KINDS[st.nodes[x].kind].recipe;
+  return Object.keys(r?.in || {}).length;
+};
+function shapeStep(g) {
+  const st = g.st;
+  const makers = Object.keys(st.nodes).sort().filter((x) => isMaker(st, x));
+  if (makers.length < 2) return;
+  const linked = (a, b) => st.links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
+  const tech = (x) => (st.nodes[x].kind === "fold" ? st.nodes[x].inv : st.nodes[x].kind);
+  const now = topoCount.bind(null, execute(st));
+  if (isUnlocked(st, "nexus") && !now("nexus")) {
+    const sources = st.plan.features.filter((f) => f.kind === "source" && isActive(f, st.turn));
+    if (sources.some((f) => f.res === "cell")) {
+      tryShape(g, "nexus", makers.filter((m) => ins(st, m) >= 2).flatMap((m) => sources.map((f) => ["link", f.site, m])));
+    }
+  }
+  if (isUnlocked(g.st, "triad") && !now("triad")) {
+    const steps = [];
+    for (const a of makers) {
+      for (const b of makers) {
+        if (a === b || linked(a, b) || tech(a) === tech(b)) continue;
+        if (makers.some((c) => c !== a && c !== b && tech(c) !== tech(a) && tech(c) !== tech(b) && linked(a, c) && linked(b, c))) steps.push(["link", a, b]);
+      }
+    }
+    tryShape(g, "triad", steps);
+  }
+  if (isUnlocked(g.st, "circuit") && isUnlocked(g.st, "twoway") && !g.st.upgraded && !now("circuit")) {
+    const s2 = g.st;
+    tryShape(g, "circuit", s2.links.filter((l) => !l.up && isMaker(s2, l.from) && isMaker(s2, l.to)).map((l) => ["upgrade", l.from, l.to, "twoway"]));
+  }
+}
+
 function recipeOutputs(st, site, res) {
   const n = st.nodes[site];
   if (!n) return false;
@@ -453,6 +520,7 @@ function ghostTurn(g) {
   }
   coreStep(g);
   if (style.boost) strengthen(g);
+  shapeStep(g);
   for (const { f, lines } of terms) {
     if (f.accepts[0] === "core") continue;
     if (lines >= style.lines || portsUsed(st(), f.site) >= 4) continue;
@@ -525,6 +593,14 @@ function deriveGoals(g, trace, t, length, turn) {
   turn.goals = turn.grand ? goals : goals.slice(0, 4);
   // The ghost folded an invention that holds an invention: ask for one.
   if ((st.folded || 0) >= 2 && !turn.grand) turn.goals.push({ fold: 2, n: 1, by: 3, must: false, reward: 2 });
+  // The first time the ghost's network has a shape it has unlocked, ask for
+  // it (an optional goal): the run's way of pointing it out.
+  g.asked = g.asked || new Set();
+  for (const key of TOPOLOGY_IDS) {
+    if (turn.grand || g.asked.has(key) || !isUnlocked(st, key) || !topoCount(trace, key)) continue;
+    g.asked.add(key);
+    turn.goals.push({ topo: key, n: 1, by: 3, must: false, reward: 2 });
+  }
   // Name the turn for what it asks most.
   const lead = turn.goals[0];
   if (turn.grand) turn.name = g.r.pick(GRAND[lead?.res || "signal"]);
@@ -637,7 +713,8 @@ export function playPlan(plan, style = "adaptive", seed = 1, { overtime = false 
     ghostTurn(g);
     if (overtime) overtimeTurn(g);
     const res = runTurn(g.st);
-    turns.push({ turn: g.st.turn, actions: g.log, met: res.met, gain: res.gain, loss: res.loss });
+    const shapes = Object.fromEntries(TOPOLOGY_IDS.map((key) => [key, topoCount(res.trace, key)]));
+    turns.push({ turn: g.st.turn, actions: g.log, met: res.met, gain: res.gain, loss: res.loss, shielded: res.shielded, shapes });
     g.st = res.state;
   }
   return { state: g.st, turns, core: g.core?.stage ?? null };

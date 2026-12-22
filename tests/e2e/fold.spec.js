@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import * as F from "../../app/fold/sim.js";
 import { FOLD_SOLUTION } from "../unit/fold-solution.js";
 import { generate, seedCode } from "../../app/fold/gen.js";
+import { SHAPES, runShape } from "../../app/fold/guide.js";
 
 const problems = new WeakMap();
 test.beforeEach(async ({ page }) => {
@@ -375,10 +376,14 @@ test("the guide opens from the home view, the board and a tutorial turn, shows w
   await expect(guide).toBeVisible();
   await expect(page.locator("#fold-guide-folding-title")).toBeInViewport();
   // The worked examples, folded with the real rules.
-  await expect(guide.locator(".fguide__example")).toHaveCount(5);
+  await expect(guide.locator(".fguide__example:not(.fguide__example--shape)")).toHaveCount(5);
+  await expect(guide.locator(".fguide__example--shape")).toHaveCount(4);
+  await expect(guide.locator(".fguide__example--shape .fb-site.in-triad")).toHaveCount(3);
+  await expect(guide.locator(".fguide__example--shape .fb-site.is-redundant")).toHaveCount(1);
   await expect(guide.locator(".fguide__recipe").first()).toHaveText("Fold 2 parts (◆2) → Signal Loom: Charge + Matter → Signal");
   await expect(guide.locator(".fguide__recipe", { hasText: "Charge Still Works" })).toContainText("Charge + Cell → Charge + Signal");
-  await expect(guide.locator(".fguide__board")).toHaveCount(10);
+  await expect(guide.locator(".fguide__example:not(.fguide__example--shape) .fguide__board")).toHaveCount(10);
+  await expect(guide.locator(".fguide__example--shape .fguide__board")).toHaveCount(4);
   // What's behind it is out of reach.
   const behind = () => page.evaluate(() => [...document.body.children].filter((n) => n.id !== "fold-guide" && n.id !== "toast" && n.tagName !== "SCRIPT").map((n) => n.inert));
   expect((await behind()).every(Boolean)).toBe(true);
@@ -400,7 +405,7 @@ test("the guide opens from the home view, the board and a tutorial turn, shows w
   // From the board's ? button, at the top.
   await page.getByRole("button", { name: "Guide", exact: true }).click();
   await expect(guide).toBeVisible();
-  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(5);
+  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(6);
   await guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link", { name: "Links" }).click();
   await expect(page.locator("#fold-guide-links-title")).toBeInViewport();
   await guide.getByRole("button", { name: "Close the guide" }).click();
@@ -469,4 +474,58 @@ test("Overtime buys a second change for Insight, dearer each time; a part moves 
   await page.reload();
   await tap(page, "s11");
   await expect(sheet(page).getByRole("button", { name: "Move ◆1" })).toBeDisabled();
+});
+
+// A guide example's network as a run at turn 1, with these goals.
+function shapeRun(key, goals) {
+  const { st } = runShape(SHAPES[key]);
+  const plan = { ...st.plan, turns: st.plan.turns.map((t, i) => (i ? t : { ...t, goals: goals ?? t.goals })) };
+  return { ...st, plan, acted: false, upgraded: false };
+}
+
+test("shapes come from the links: a Triad is marked on the board, meets its goal, and moves with its parts", async ({ page }) => {
+  await seed_(page, { run: shapeRun("triad", [{ topo: "triad", n: 1, by: 3, must: false, reward: 2 }]), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  // The turn sheet says what is in the preview, and the goal is met.
+  await expect(sheet(page)).toContainText("Shapes in the preview: a Triad.");
+  await expect(sheet(page).locator(".fgoal")).toHaveClass(/is-ok/);
+  await expect(sheet(page)).toContainText("Make a Triad");
+  // Its three parts are marked, and the links between them.
+  for (const id of ["s11", "s12", "s21"]) await expect(site(page, id)).toHaveClass(/in-triad/);
+  await expect(page.locator("#fold-board .fb-link.is-triad")).toHaveCount(3);
+  await tap(page, "s11");
+  await expect(sheet(page)).toContainText("In a Triad with the Tuner and the Separator: it can work on what waits inside them.");
+
+  // Moving a part keeps its shape.
+  await sheet(page).getByRole("button", { name: "Move ◆1" }).click();
+  await tap(page, "s10");
+  await expect(site(page, "s10")).toHaveClass(/in-triad/);
+  await sheet(page).locator(".fsheet__close").click();
+  await expect(sheet(page)).toContainText("Shapes in the preview: a Triad.");
+});
+
+test("a Nexus is ringed from the beat it forms", async ({ page }) => {
+  await seed_(page, { run: shapeRun("nexus"), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page)).toContainText("a Nexus");
+  await page.getByRole("button", { name: "Beat 1" }).click();
+  await expect(site(page, "s22")).not.toHaveClass(/is-nexus/);
+  await page.getByRole("button", { name: "Beat 2" }).click();
+  await expect(site(page, "s22")).toHaveClass(/is-nexus/);
+  await tap(page, "s22");
+  await expect(sheet(page)).toContainText("A Nexus from beat 2");
+});
+
+test("a Redundant terminal is shielded: its missed must-goal costs no Stability", async ({ page }) => {
+  await seed_(page, { run: shapeRun("redundancy"), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".fgoal__tag")).toHaveText("shielded");
+  await page.getByRole("button", { name: "Beat 3" }).click();
+  await expect(site(page, "s31")).toHaveClass(/is-redundant/);
+  await tap(page, "s31");
+  await expect(sheet(page)).toContainText("Redundant: two deliveries reach it");
+  await sheet(page).locator(".fsheet__close").click();
+  await page.locator("#fold-beats").getByRole("button", { name: "Run turn" }).click();
+  await expect(page.locator("#fold-result")).toContainText("shielded: Redundant, no Stability lost");
+  await expect(page.locator("#fold-stats")).toContainText("♥♥♥");
 });

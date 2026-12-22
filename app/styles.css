@@ -3549,6 +3549,8 @@ body.in-game {
   --r-cell: #2c8a55;
   --r-signal: #a53bb0;
   --r-core: #c0392b;
+  --f-circuit: #1f8a8a;
+  --f-triad: #b0662a;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   background: var(--f-bg);
   color: var(--f-ink);
@@ -3566,6 +3568,8 @@ body.in-game {
   --r-cell: #6fe3a0;
   --r-signal: #f08cff;
   --r-core: #ff7a66;
+  --f-circuit: #5fe0dc;
+  --f-triad: #ffad6b;
   background: radial-gradient(ellipse at 50% 35%, #181c3c 0%, #0e1020 72%);
 }
 
@@ -3807,6 +3811,77 @@ body.in-game {
 
 .fb-site.is-boosted:not(.is-selected, .is-folding, .is-linking) .fb-part {
   stroke: var(--r-signal);
+}
+
+/* Topology (1.11.0): a wide, soft band under the links of a Circuit or a
+   Triad, small marks on their parts, a starred ring round a Nexus and a
+   shield on a Redundant terminal. All come from the links, not the layout. */
+.fb-link__shape {
+  stroke-width: 9;
+  stroke-linecap: round;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.fb-link__shape--circuit {
+  stroke: var(--f-circuit);
+}
+
+.fb-link__shape--triad {
+  stroke: var(--f-triad);
+  stroke-dasharray: 2 6;
+  opacity: 0.6;
+}
+
+.fb-link.is-circuit.is-triad .fb-link__shape--triad {
+  stroke-width: 4;
+}
+
+.fb-shape circle {
+  fill: var(--f-node);
+  stroke-width: 1.5;
+}
+
+.fb-shape text {
+  font-size: 10px;
+  font-weight: 800;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.fb-shape--circuit circle {
+  stroke: var(--f-circuit);
+}
+
+.fb-shape--circuit text {
+  fill: var(--f-circuit);
+}
+
+.fb-shape--triad circle {
+  stroke: var(--f-triad);
+}
+
+.fb-shape--triad text {
+  fill: var(--f-triad);
+}
+
+.fb-nexus {
+  fill: none;
+  stroke: var(--r-core);
+  stroke-width: 2.5;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+
+.fb-shield path {
+  fill: var(--f-node);
+  stroke: var(--f-circuit);
+  stroke-width: 2;
+}
+
+.fgoal__tag.is-shielded,
+.fgoal.is-shielded .fgoal__tag {
+  color: var(--f-circuit);
 }
 
 @keyframes fold-work {
@@ -4383,6 +4458,11 @@ body.in-guide {
   padding: 8px 10px;
   border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.fguide__without {
+  margin: 4px 0 0;
+  color: var(--f-muted);
 }
 
 /* "Change made." beside the Overtime button on the turn sheet. */
