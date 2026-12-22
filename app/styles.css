@@ -4218,6 +4218,7 @@ body.in-game {
 /* Journal */
 .fjournal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* entries never outgrow the card */
   gap: 8px;
   margin: 8px 0 0;
   padding: 0;
@@ -4320,12 +4321,91 @@ body.in-game {
   margin-top: 8px;
 }
 
+/* Wonders (1.18.0): a gold that reads on both themes, on the board and in
+   the Journal (which sits outside .fold). */
+.fold,
+#fold-journal {
+  --f-wonder: #8a5f00;
+}
+
+:root[data-theme="dark"] .fold,
+:root[data-theme="dark"] #fold-journal {
+  --f-wonder: #f2c14e;
+}
+
+.fwonders {
+  margin-bottom: 10px;
+}
+
+.fwonders__head {
+  font-weight: 700;
+}
+
+.fwonders__list {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fwonder {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.fwonder.is-found {
+  color: var(--text);
+}
+
+.fwonder__mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--border);
+  font-size: 15px;
+}
+
+.fwonder.is-found .fwonder__mark {
+  border: 1.5px solid var(--f-wonder);
+  color: var(--f-wonder);
+  background: var(--surface-2);
+}
+
+.fwonder__how {
+  font-size: 13px;
+}
+
+.fjournal__item.is-wonder summary strong,
+.fjournal__wonder {
+  color: var(--f-wonder);
+}
+
+.fb-wonder circle {
+  fill: var(--f-node);
+  stroke: var(--f-wonder);
+  stroke-width: 1.5;
+}
+
+.fb-wonder text {
+  fill: var(--f-wonder);
+  font-size: 12px;
+  text-anchor: middle;
+}
+
 .fname .button {
   flex: none;
 }
 
 .fname__input {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  width: 0; /* no intrinsic width from size=20: it fills the row instead */
   min-width: 0;
   font-size: 16px;
 }

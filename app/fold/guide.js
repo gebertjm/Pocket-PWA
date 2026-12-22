@@ -3,7 +3,7 @@
 // are real networks, run and folded with the real rules when the guide is
 // drawn, so what the guide shows is what the game does. A unit test checks
 // each example's recipe against what its text says.
-import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS } from "./content.js";
+import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS } from "./content.js";
 import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf, topology } from "./sim.js";
 
 // The board the examples are drawn on: every kind of source and terminal.
@@ -277,6 +277,15 @@ export const GUIDE = [
       { shape: "nexus" },
       { shape: "redundancy" },
       { shape: "bridge" },
+    ],
+  },
+  {
+    id: "wonders",
+    title: "Wonders",
+    blocks: [
+      { p: "Some inventions are **Wonders**. A fold earns one by how it was made, using a shape or a link's gift on purpose. The invention keeps the title, with its mark, on the board and in the Journal, and the Journal shows the four, found or not. A Wonder is a title, not a power: the invention works as it did." },
+      { table: { head: ["Wonder", "How to fold one"], rows: WONDER_IDS.map((w) => [`${WONDERS[w].mark} ${WONDERS[w].name}`, WONDERS[w].how]) } },
+      { p: "An invention you already know can earn a Wonder later: fold the same parts the Wonder's way, and its Journal entry gains the title." },
     ],
   },
   {

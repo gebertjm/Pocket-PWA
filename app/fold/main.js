@@ -2,6 +2,7 @@
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
   BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
+  WONDERS, WONDER_IDS,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
@@ -10,7 +11,7 @@ import {
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak } from "./save.js";
+import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 import { cue, wake, beatCues, changeCues, turnCues } from "./sound.js";
@@ -473,6 +474,13 @@ function drawPart(g, node, frame, boosted, run = st, topo = null) {
     const out = inv ? RES_IDS.filter((r) => inv.out[r]) : [];
     out.forEach((r, i) => glyph(r, 6, g, { transform: `translate(${(i - (out.length - 1) / 2) * 14} 0)` }));
     make("text", { class: "fb-label fb-label--part", y: -R - 9 }, g).textContent = inv?.name || "Invention";
+    if (inv?.wonders?.length) {
+      // A Wonder: its mark, top left.
+      g.classList.add("is-wonder");
+      const b = make("g", { class: "fb-wonder", transform: `translate(${-R + 2} ${-R + 4})` }, g);
+      make("circle", { r: 9 }, b);
+      make("text", { y: 4.5 }, b).textContent = WONDERS[inv.wonders[0]].mark;
+    }
     shapeMarks(g, site, topo);
     return;
   }
@@ -855,6 +863,7 @@ function sheetPart(site, node) {
     node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
     boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
+    ...(inv?.wonders || []).map((w) => text(`A Wonder: ${WONDERS[w].name} ${WONDERS[w].mark}. ${WONDERS[w].text}`, "lsheet__fight fsheet__wonder")),
     inv ? actions(button("Rename", () => { ui.mode = "rename"; render(); $("#fold-rename")?.focus(); }, { cls: "button--chip", title: "Give the invention a name of your own." })) : null,
     ...shapesText(site),
     heldText(site),
@@ -1017,10 +1026,11 @@ function doFold() {
   const disc = recordDiscovery(data.journal, res.state, res.invention, data.runs || 1);
   if (disc.isNew) disc.journal.at(-1).where = runLabel(st);
   data = { ...data, journal: disc.journal };
-  commit(res.state, { sound: disc.isNew ? "invent" : "fold" });
+  commit(res.state, { sound: disc.isNew || res.wonders.length ? "invent" : "fold" });
+  const wonder = res.wonders.length ? ` A Wonder: ${res.wonders.map((w) => `${WONDERS[w].name} ${WONDERS[w].mark}`).join(" and ")}!` : "";
   const dropped = res.dropped ? ` ${res.dropped} link${res.dropped > 1 ? "s" : ""} had no room and went.` : "";
   const merged = res.merged ? ` ${res.merged === 1 ? "Two links" : `${res.merged} pairs of links`} became one Reinforced link${res.merged > 1 ? " each" : ""}.` : "";
-  showHint(`${disc.isNew ? "Invented" : "Folded"}: ${res.invention.name}, ${recipeText(res.invention)}.${merged}${dropped}`);
+  showHint(`${disc.isNew ? "Invented" : "Folded"}: ${res.invention.name}, ${recipeText(res.invention)}.${wonder}${merged}${dropped}`);
 }
 
 function sheetOver() {
@@ -1421,20 +1431,36 @@ function ancestry(entry, byKey) {
   return svg;
 }
 
+// The four Wonders (1.18.0), found or not: how to earn the ones still to find.
+function wonderList() {
+  const found = new Set(wondersFound(data.journal));
+  return html("div", { class: "fwonders" }, [
+    html("p", { class: "card__text card__text--small fwonders__head", text: `Wonders: ${found.size} of ${WONDER_IDS.length}` }),
+    html("ul", { class: "fwonders__list" }, WONDER_IDS.map((w) => html("li", { class: `fwonder${found.has(w) ? " is-found" : ""}` }, [
+      html("span", { class: "fwonder__mark", "aria-hidden": "true", text: found.has(w) ? WONDERS[w].mark : "?" }),
+      html("span", {}, [
+        html("strong", { text: WONDERS[w].name }),
+        html("span", { class: "fwonder__how", text: ` ${found.has(w) ? `${WONDERS[w].text} Found: ${data.journal.find((e) => e.wonders?.includes(w)).name}.` : WONDERS[w].how}` }),
+      ]),
+    ]))),
+  ]);
+}
+
 function renderJournal() {
   if (!data.journal.length) {
-    el.journal.replaceChildren(html("p", { class: "card__text", text: "Nothing yet. Fold two parts that worked together, and the invention is written here." }));
+    el.journal.replaceChildren(html("p", { class: "card__text", text: "Nothing yet. Fold two parts that worked together, and the invention is written here." }), wonderList());
     return;
   }
   const byKey = new Map(data.journal.map((e) => [e.key, e]));
-  el.journal.replaceChildren(html("ul", { class: "fjournal" }, data.journal.map((e) => html("li", { class: "fjournal__item" }, [
+  el.journal.replaceChildren(wonderList(), html("ul", { class: "fjournal" }, data.journal.map((e) => html("li", { class: `fjournal__item${e.wonders?.length ? " is-wonder" : ""}` }, [
     html("details", {}, [
       html("summary", {}, [
         html("strong", { text: e.name }),
-        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)}${e.loop ? " ↻" : ""}` }),
+        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)}${e.loop ? " ↻" : ""}${(e.wonders || []).map((w) => ` ${WONDERS[w].mark}`).join("")}` }),
       ]),
       html("div", { class: "fjournal__body" }, [
         ancestry(e, byKey),
+        ...(e.wonders || []).map((w) => html("p", { class: "card__text card__text--small fjournal__wonder", text: `A Wonder: ${WONDERS[w].name}. ${WONDERS[w].text}` })),
         e.loop ? html("p", { class: "card__text card__text--small", text: "Folded from a Circuit: it keeps up to two leftovers, wherever it stands." }) : null,
         html("p", { class: "card__text card__text--small", text: `First folded on turn ${e.turn} of ${e.where === "Tutorial" ? "the tutorial" : e.where || `run ${e.run}`}.` }),
         nameForm(`fold-jname-${data.journal.indexOf(e)}`, e.name, (name) => {

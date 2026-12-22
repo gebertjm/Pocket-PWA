@@ -3,7 +3,7 @@
 // input alone. See docs/FOLD_PLAN.md for the design and the rules in full.
 import {
   BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, TUTORIAL, MAX_TURNS, EVENTS,
-  INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY,
+  INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY, WONDERS, WONDER_IDS,
 } from "./content.js";
 
 export const INSTALL_COST = 1;
@@ -725,6 +725,7 @@ export function execute(st) {
     const boxes = [n, ...n.pool.map((p) => live[p])];
     while (n.worked < (boosted.has(s) ? 2 : 1)) {
       let ins;
+      let shared = false; // drew on what waited in a Triad partner
       let recipe = n.recipe;
       if (recipe) {
         const count = (r) => boxes.reduce((sum, b) => sum + b.inbox.filter((id) => toks[id] === r).length, 0);
@@ -738,6 +739,7 @@ export function execute(st) {
         for (const r of RES_IDS) {
           for (let k = 0; k < (want[r] || 0); k++) {
             const box = boxes.find((b) => b.inbox.some((id) => toks[id] === r));
+            if (box !== n) shared = true;
             const at = box.inbox.findIndex((id) => toks[id] === r);
             ins.push(box.inbox.splice(at, 1)[0]);
           }
@@ -752,7 +754,7 @@ export function execute(st) {
       } else outsMade.push(made(toks[ins[0]], kind, path));
       n.outbox.push(...outsMade);
       n.worked++;
-      ops.push({ site: s, uid: n.node.uid, beat, ins, outs: outsMade });
+      ops.push({ site: s, uid: n.node.uid, beat, ins, outs: outsMade, ...(shared ? { shared: true } : {}) });
       // A Nexus: work that drew on all three kinds of source.
       if (nexusOn && n.recipe && !n.nexus && kind === NEXUS_MASK) {
         n.nexus = true;
@@ -908,7 +910,7 @@ export function runTurn(st) {
   goals.forEach((g, i) => {
     if (g.keep && met[i] && g.keep.k < g.keep.of) next.kept[keptKey(g)] = g.keep.k;
   });
-  next.lastRun = { turn: st.turn, ops: trace.ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: trace.toks };
+  next.lastRun = { turn: st.turn, ops: trace.ops.map(({ site, uid, ins, outs, shared }) => ({ site, uid, ins, outs, ...(shared ? { shared } : {}) })), toks: trace.toks };
   next.log.push({ turn: st.turn, met, gain, loss, ...(shielded ? { shielded } : {}) });
   next.acted = false;
   next.upgraded = false;
@@ -1001,7 +1003,8 @@ export function foldPlan(st, sites) {
   }
   const cost = workers.length;
   if (st.insight < cost) return { ok: false, reason: `Folding these needs ${cost} Insight.`, recipe, cost };
-  return { ok: true, recipe, cost };
+  // `shared`: some of this work drew on what waited in a Triad partner.
+  return { ok: true, recipe, cost, ...(reaction.some((i) => ops[i].shared) ? { shared: true } : {}) };
 }
 
 function inventionName(st, out) {
@@ -1034,12 +1037,16 @@ export function fold(st, sites) {
   // gift, two leftovers, wherever it goes (1.16.0).
   const loop = topology(st).circuits.some((c) => sites.every((x) => c.includes(x)));
   let inv = { in: plan.recipe.in, out: plan.recipe.out, parts, links: inner, ...(loop ? { loop: true } : {}) };
+  const wonders = wondersOf(st, sites, inv, plan);
   const known = next.inventions.find((i) => partsKey(i) === partsKey(inv));
   if (known) inv = known;
   else {
     inv = { id: `i${next.inventions.length + 1}`, name: inventionName(next, inv.out), ...inv, turn: st.turn };
     next.inventions.push(inv);
   }
+  // What this fold earned that the invention hadn't yet.
+  const earned = wonders.filter((w) => !inv.wonders?.includes(w));
+  if (earned.length) inv.wonders = WONDER_IDS.filter((w) => inv.wonders?.includes(w) || earned.includes(w));
   const anchor = sites[0];
   for (const s of sites) {
     delete next.nodes[s];
@@ -1074,7 +1081,24 @@ export function fold(st, sites) {
   next.acted = true;
   // Two folds in a turn (with Overtime): the deeper one counts.
   next.folded = Math.max(st.folded || 0, depthOf(next, inv));
-  return { state: next, invention: inv, dropped, merged };
+  return { state: next, invention: inv, dropped, merged, wonders: earned };
+}
+
+// The Wonders a fold of these sites earns (1.18.0), from the network as it
+// stands before the fold. `inv` is the invention it would make, `plan` its
+// foldPlan. Each asks for a shape's gift used on purpose, not one that
+// formed by chance (the ghost made plain Triads and Core Circuits in most
+// runs).
+export function wondersOf(st, sites, inv, plan = foldPlan(st, sites)) {
+  const set = new Set(sites);
+  const topo = topology(st);
+  const out = [];
+  const spark = sites.some((s) => NEIGHBOURS[s].some((x) => st.nodes[x]?.kind === "catalyst" && st.nodes[x].primed));
+  if (inv.out.core && inv.loop && spark) out.push("life");
+  if (st.links.some((l) => set.has(l.from) && set.has(l.to) && (l.up === "instant" || l.up === "capacitive"))) out.push("time");
+  if (1 + Math.max(0, ...inv.parts.filter((p) => p.kind === "fold").map((p) => depthOf(st, inventionOf(st, p.inv)))) >= 3) out.push("dream");
+  if (plan.shared && topo.triads.some((t) => t.every((x) => set.has(x)))) out.push("ecosystem");
+  return out;
 }
 
 // ---------- Words ----------
@@ -1241,6 +1265,7 @@ export function cleanRun(raw) {
       links: Array.isArray(i.links) ? i.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
       turn: int(i.turn, 1, len, 1),
       ...(i.loop === true ? { loop: true } : {}),
+      ...(Array.isArray(i.wonders) && i.wonders.some((w) => WONDERS[w]) ? { wonders: WONDER_IDS.filter((w) => i.wonders.includes(w)) } : {}),
     };
     if (Object.keys(inv.in).length && Object.keys(inv.out).length && !st.inventions.some((k) => k.id === inv.id)) st.inventions.push(inv);
   }
@@ -1277,7 +1302,7 @@ export function cleanRun(raw) {
   if (lr && Array.isArray(lr.ops) && Array.isArray(lr.toks) && lr.toks.every((r) => RES[r])) {
     const okIds = (a) => Array.isArray(a) && a.every((t) => Number.isInteger(t) && t >= 0 && t < lr.toks.length);
     const ops = lr.ops.filter((o) => o && SITE[o.site] && Number.isInteger(o.uid) && okIds(o.ins) && okIds(o.outs));
-    st.lastRun = { turn: int(lr.turn, 1, len, 1), ops: ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: lr.toks };
+    st.lastRun = { turn: int(lr.turn, 1, len, 1), ops: ops.map(({ site, uid, ins, outs, shared }) => ({ site, uid, ins, outs, ...(shared === true ? { shared } : {}) })), toks: lr.toks };
   }
   st.log = (Array.isArray(raw.log) ? raw.log : []).filter((e) => e && Number.isInteger(e.turn) && Array.isArray(e.met))
     .map((e) => ({ turn: e.turn, met: e.met.map(Boolean), gain: int(e.gain, 0, 99, 0), loss: int(e.loss, 0, 9, 0), ...(int(e.shielded, 0, 9, 0) ? { shielded: e.shielded } : {}) }));
