@@ -574,3 +574,79 @@ test("the Laws of reality look changes the words everywhere in Fold, and only th
   await tap(page, "s22");
   await expect(sheet(page)).toContainText("Joins a Cell and a Signal into a Core");
 });
+
+// A seeded run's first turn with an event of `kind`, played by its ghost up
+// to the turn before (`ahead`) or to the turn itself.
+function eventRun(kind, ok = () => true, ahead = 0) {
+  for (let seed = 1; ; seed++) {
+    const made = generate(seed);
+    const i = made.plan.turns.findIndex((t) => t.event?.kind === kind);
+    if (i < 0 || !ok(made, i)) continue;
+    let st = F.newRun(made.plan);
+    for (let k = 0; k < i - ahead; k++) st = F.runTurn(made.witness[k].reduce(F.applyAction, st)).state;
+    return { st: { ...st, insight: Math.max(st.insight, 6) }, made, i };
+  }
+}
+
+test("a Fault is forecast a turn ahead on its site", async ({ page }) => {
+  const { st: before, made, i } = eventRun("fault", (m, k) => m.witness[k].some((a) => a[0] === "move"), 1);
+  const at = made.plan.turns[i].event.site;
+  await seed_(page, { run: before, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(site(page, at)).toHaveClass(/is-fault-next/);
+  await expect(site(page, at).locator(".fb-weather--next")).toHaveCount(1);
+  await tap(page, at);
+  await expect(sheet(page)).toContainText("Next turn a Fault strikes this site");
+});
+
+test("on a Fault's turn its part and links stop, and moving the part away gets round it", async ({ page }) => {
+  const { st, made, i } = eventRun("fault", (m, k) => m.witness[k].some((a) => a[0] === "move"));
+  const at = made.plan.turns[i].event.site;
+  const to = made.witness[i].find((a) => a[0] === "move")[2];
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".fevent")).toHaveText("Fault");
+  await expect(site(page, at)).toHaveClass(/is-fault(?!-)/);
+  const touching = st.links.filter((l) => l.from === at || l.to === at).length;
+  await expect(page.locator("#fold-board .fb-link.is-blocked")).toHaveCount(touching);
+  await tap(page, at);
+  await expect(sheet(page)).toContainText("Fault: this site fails this turn.");
+  await sheet(page).getByRole("button", { name: "Move ◆1" }).click();
+  await tap(page, to);
+  await expect(page.locator("#fold-board .fb-link.is-blocked")).toHaveCount(0);
+  await expect(site(page, to)).not.toHaveClass(/is-fault/);
+});
+
+test("a Storm over a fixture stops its plain links, and an Insulated link carries through it", async ({ page }) => {
+  const { st, made, i } = eventRun("storm", (m, k) => {
+    let s = F.newRun(m.plan);
+    for (let j = 0; j < k; j++) s = F.runTurn(m.witness[j].reduce(F.applyAction, s)).state;
+    const f = m.plan.features.find((x) => x.id === m.plan.turns[k].event.at);
+    return s.links.some((l) => (l.from === f.site || l.to === f.site) && !l.up);
+  });
+  const f = made.plan.features.find((x) => x.id === made.plan.turns[i].event.at);
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".fevent")).toHaveText("Storm");
+  await expect(sheet(page)).toContainText(`A storm over the ${f.name}`);
+  await expect(site(page, f.site)).toHaveClass(/is-storm/);
+  const plain = st.links.map((l, k) => ({ l, k })).filter(({ l }) => (l.from === f.site || l.to === f.site) && l.up !== "insulated");
+  await expect(page.locator("#fold-board .fb-link.is-blocked")).toHaveCount(plain.length);
+  const { k } = plain[0];
+  await page.locator(`#fold-board .fb-link[data-link="${k}"] .fb-link__hit`).dispatchEvent("click");
+  await expect(sheet(page)).toContainText("In the Storm: it carries nothing this turn unless it's Insulated.");
+  await sheet(page).getByRole("button", { name: "Insulated ◆1" }).click();
+  await expect(page.locator(`#fold-board .fb-link[data-link="${k}"]`)).not.toHaveClass(/is-blocked/);
+  await expect(page.locator("#fold-board .fb-link.is-blocked")).toHaveCount(plain.length - 1);
+});
+
+test("a Boom: the forecast and the turn say what is wanted where, and it pays ◆4", async ({ page }) => {
+  const { st, made, i } = eventRun("boom");
+  const e = made.plan.turns[i].event;
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".fevent")).toHaveText("Boom");
+  const f = made.plan.features.find((x) => x.id === e.at);
+  await expect(sheet(page)).toContainText(`wanted at the ${f.name}: all of it pays ◆4`);
+  await expect(sheet(page).locator(".fgoal").filter({ hasText: "◆4" })).toHaveCount(1);
+});

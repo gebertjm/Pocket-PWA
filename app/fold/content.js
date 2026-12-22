@@ -63,7 +63,7 @@ export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "cataly
 export const UPGRADES = {
   reinforced: { name: "Reinforced", cost: 2, text: "Carries two tokens a beat." },
   twoway: { name: "Two-way", cost: 1, text: "Carries a token each way every beat, on one port at each end." },
-  insulated: { name: "Insulated", cost: 1, text: "Carries Cores, which no other link will." },
+  insulated: { name: "Insulated", cost: 1, text: "Carries Cores, which no other link will, and carries through a Storm." },
   capacitive: { name: "Capacitive", cost: 2, text: "Up to two tokens still waiting to cross it when the turn ends are kept, and cross first next turn." },
   instant: { name: "Instant", cost: 3, text: "Tokens cross at once, so the part at the far end can work on them in the same beat." },
 };
@@ -217,6 +217,7 @@ export const MAX_TURNS = 20;
 // Events change one turn, and are known two turns ahead. Most are written
 // into the turn's supply or goals when the run is made; windfall and
 // respite act as the turn begins.
+export const BOOM_REWARD = 4;
 export const EVENTS = {
   drought: { name: "Drought", text: (f) => `The ${f} is dry this turn.` },
   surge: { name: "Surge", text: (f) => `The ${f} surges: two more this turn.` },
@@ -224,4 +225,10 @@ export const EVENTS = {
   windfall: { name: "Windfall", text: () => "Two Insight as the turn begins." },
   respite: { name: "Respite", text: () => "A point of Stability back as the turn begins." },
   lull: { name: "Lull", text: () => "Nothing must be met this turn, and every goal pays one more." },
+  // 1.13.0: the design's "a connection becomes temporarily unusable",
+  // "protects resources from environmental interference" and "a
+  // previously unimportant product becomes highly valuable".
+  fault: { name: "Fault", text: () => "One site fails this turn (marked on the board): a part there does nothing, and links to it carry nothing. Move it, or go round." },
+  storm: { name: "Storm", text: (f) => `A storm over the ${f}: of its links, only Insulated ones carry anything this turn.` },
+  boom: { name: "Boom", text: (f, res) => `${res ? `${RES[res].name} is` : "Something is"} wanted at the ${f}: all of it pays ◆${BOOM_REWARD}.` },
 };

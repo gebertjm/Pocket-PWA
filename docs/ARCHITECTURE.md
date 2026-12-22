@@ -885,6 +885,37 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: events from the design (1.13.0)
+
+The design's gap list, worked from the top (one release each). This one
+adds three events, so the world pushes back in the second half of a run.
+
+- **Fault, Storm, Boom.** A Fault (`{kind, site}`) kills one site for a
+  turn: in `execute`, its part never operates and every link touching it is
+  left out of the channels, so nothing crosses. A Storm (`{kind, at}`) over
+  a fixture drops its links unless Insulated: Insulated now protects, as
+  the design's "insulated links protect from environmental interference".
+  A Boom (`{kind, at, res}`) is goal-only: an optional goal paying
+  `BOOM_REWARD` (◆4) for everything of `res` delivered at `at`.
+- **Aimed at the ghost's network, decided in advance.** `pickEvent` only
+  chooses the kind; when the ghost reaches the turn, `aimEvent` points a
+  Fault at one of its parts and a Storm at a fixture it links to (with
+  nothing to hit, the event is dropped). The plan, events aimed, is still
+  complete before the player starts, so the forecast shows the site a turn
+  ahead and every run stays winnable: the ghost plays under the event and
+  its goals come from what it delivered. Storms come only after Insulated
+  has unlocked (by at least a turn), Faults and Storms from turn 5.
+- **The ghost weathers it.** `weather` moves a part off a Fault to the free
+  site that delivers most (◆1, not its change), and spends the turn's
+  upgrade on Insulating the Storm's best link. A Boom picks what the ghost
+  made least of over the last three turns.
+- **The board** marks a Fault's site (a crack) and a Storm's fixture (a
+  cloud), solid this turn and dashed for next turn, and fades the links
+  they stop (`.is-blocked`). Sheets say what it means for a site or link.
+- **Saves.** Backup version 19: a turn's event may carry `site` (a
+  site with no fixture) and `res`; `cleanPlan` keeps them only when valid.
+  Older backups import unchanged.
+
 ## Fold: theme and polish (1.12.0)
 
 - **Looks are words only.** The Laws of reality look (`fold/words.js`)

@@ -165,6 +165,9 @@ the home view plays one again, and so does **Play again** on a recent run.
   | Windfall | +◆2 as the turn begins |
   | Respite | a point of Stability back as the turn begins (from turn 5) |
   | Lull | nothing must be met, and every goal pays one more |
+  | Fault | one of the ghost's sites fails: its part and links do nothing (from turn 5, 1.13.0) |
+  | Storm | only Insulated links to one fixture carry (once Insulated is a turn old, 1.13.0) |
+  | Boom | one product at one terminal pays ◆4, an optional goal (1.13.0) |
 
 - **Goals come from a ghost engineer.** The generator plays each turn of its
   own run with the real sim, building the simplest line that feeds each
@@ -459,8 +462,24 @@ the next two years.
 Comparing daily results between players needs a server, which is the
 owner's call (it would be the app's first external service).
 
-## Later phases
+## Phase 6: the design's remaining ideas (1.13.0 onwards)
 
-None planned. Candidates: online daily scores (needs a server), themed
-wonders for the Laws look, and the PDF's own playtest questions once the
-owner has played a few runs.
+A pass over the design for what wasn't built yet, worked from the top, one
+release each:
+
+1. **1.13.0, events.** Fault (a site fails for a turn: "a connection
+   becomes temporarily unusable"), Storm (only Insulated links to a fixture
+   carry: "protects resources from environmental interference") and Boom
+   (one product at one terminal pays ◆4: "a previously unimportant product
+   becomes highly valuable"). Done.
+2. **1.14.0, goals.** Two products in the same beat; sustain a delivery
+   over consecutive turns; a Grand Work over the final turns.
+3. **1.15.0, growth.** Deepen a source (more each turn, for Insight);
+   study an upcoming part early.
+4. **1.16.0, deeper reactions.** A catalysed reaction; inventions folded
+   from a Circuit; a Bridge between separate subnetworks.
+5. **1.17.0.** Source pacing; naming inventions.
+6. **1.18.0, Wonders.** Inventions that meet a wonder's terms get its name
+   in the Journal.
+
+Online daily scores still need a server, which is the owner's call.

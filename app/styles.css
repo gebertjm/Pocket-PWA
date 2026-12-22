@@ -3884,6 +3884,60 @@ body.in-game {
   color: var(--f-circuit);
 }
 
+/* Weather (1.13.0): a Fault's site and a Storm's fixture are marked, this
+   turn's solid and next turn's dashed; links they stop are faded. */
+.fb-link.is-blocked .fb-link__line,
+.fb-link.is-blocked .fb-link__arrow {
+  opacity: 0.3;
+  stroke-dasharray: 3 5;
+}
+
+.fb-weather circle {
+  fill: var(--f-node);
+  stroke-width: 2;
+}
+
+.fb-weather path {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fb-weather--fault circle,
+.fb-weather--fault path {
+  stroke: var(--danger);
+}
+
+.fb-weather--storm circle,
+.fb-weather--storm path {
+  stroke: var(--r-matter);
+}
+
+.fb-weather--next circle {
+  stroke-dasharray: 3 3;
+}
+
+.fb-site.is-fault .fb-part,
+.fb-site.is-fault .fb-mark {
+  opacity: 0.4;
+}
+
+.fb-site.is-fault .fb-site__ring {
+  stroke: var(--danger);
+}
+
+.fb-site.is-storm .fb-source__ring,
+.fb-site.is-storm .fb-terminal {
+  stroke: var(--r-matter);
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+
+.fsheet__weather {
+  color: var(--danger);
+}
+
 @keyframes fold-work {
   0% { stroke-width: 7; }
   100% { stroke-width: 2; }
@@ -4206,7 +4260,12 @@ body.in-game {
   letter-spacing: 0.02em;
 }
 
-.fevent--drought { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+.fevent--drought,
+.fevent--fault { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+.fevent--storm { background: color-mix(in srgb, #3f67a8 16%, var(--surface)); color: #2f5592; }
+:root[data-theme="dark"] .fevent--storm { color: #86b2ff; }
+.fevent--boom { background: color-mix(in srgb, #2c8a55 16%, var(--surface)); color: #22744a; }
+:root[data-theme="dark"] .fevent--boom { color: #6fe3a0; }
 .fevent--rush { background: color-mix(in srgb, #c27a0e 18%, var(--surface)); color: #9a5f05; }
 :root[data-theme="dark"] .fevent--rush { color: #ffc65c; }
 

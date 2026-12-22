@@ -488,10 +488,18 @@ export function execute(st) {
     ...Object.keys(live).filter((x) => !live[x].node).sort(),
     ...sites.slice().sort((a, b) => st.nodes[a].uid - st.nodes[b].uid || a.localeCompare(b)),
   ];
+  // Events on the network: a Fault kills one site (its part does nothing,
+  // its links carry nothing); a Storm over a fixture lets only Insulated
+  // links to it carry anything.
+  const fault = turn.event?.kind === "fault" ? turn.event.site : null;
+  const stormAt = turn.event?.kind === "storm" ? st.plan.features.find((f) => f.id === turn.event.at)?.site : null;
+  if (fault && live[fault]?.node) live[fault].dead = true;
   // Each link is a channel one way; a Two-way link is two.
   const chans = [];
   st.links.forEach((l, i) => {
     if (!live[l.from] || !live[l.to]) return;
+    if (l.from === fault || l.to === fault) return;
+    if (stormAt && (l.from === stormAt || l.to === stormAt) && l.up !== "insulated") return;
     chans.push({ i, from: l.from, to: l.to, filter: l.filter, up: l.up || null, cap: l.up === "reinforced" ? 2 : 1 });
     if (l.up === "twoway") chans.push({ i, from: l.to, to: l.from, filter: l.filter, up: "twoway", cap: 1, back: true });
   });
@@ -558,7 +566,7 @@ export function execute(st) {
 
   function operate(s, beat) {
     const n = live[s];
-    if (!n.node || (!n.inbox.length && !n.pool.some((p) => live[p].inbox.length))) return;
+    if (!n.node || n.dead || (!n.inbox.length && !n.pool.some((p) => live[p].inbox.length))) return;
     if (n.catalyst) {
       for (const id of n.inbox) {
         if (!n.primed && toks[id] === "signal") {
@@ -986,6 +994,8 @@ export function cleanPlan(raw) {
     if (t.event && EVENTS[t.event.kind]) {
       turn.event = { kind: t.event.kind };
       if (typeof t.event.at === "string" && features.some((f) => f.id === t.event.at)) turn.event.at = t.event.at;
+      if (typeof t.event.site === "string" && SITE[t.event.site] && !features.some((f) => f.site === t.event.site)) turn.event.site = t.event.site;
+      if (RES[t.event.res]) turn.event.res = t.event.res;
     }
     if (t.grand === true) turn.grand = true;
     plan.turns.push(turn);

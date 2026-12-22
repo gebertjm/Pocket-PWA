@@ -227,7 +227,9 @@ function renderBoard({ moving = null } = {}) {
     // (to cross first), and at the end what it will keep for next turn.
     kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [],
     topo: trace.topo,
+    blocked: (l) => weatherBlocks(st, l),
   });
+  const wx = weatherSites(st);
 
   // Sites, fixtures and parts.
   for (const site of SITES) {
@@ -256,6 +258,7 @@ function renderBoard({ moving = null } = {}) {
       make("circle", { r: 10 }, b);
       make("text", { y: 4 }, b).textContent = foldIndex + 1;
     }
+    weatherMark(g, site.id, wx);
     // Tokens held here at this beat.
     const held = (frame.hold[site.id] || []).filter((t) => !movingIds.has(t.id));
     held.slice(0, 6).forEach((t, k) => {
@@ -284,7 +287,7 @@ function renderBoard({ moving = null } = {}) {
 // The links of a network, drawn into `parent`: each with its arrow, its
 // upgrade's look, its filter and, where a part has several links out, its
 // place in the order they're sent down.
-function drawLinks(parent, run, { sel = null, kept = () => [], topo = null } = {}) {
+function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, blocked = () => false } = {}) {
   const gLinks = parent;
   // Links inside a Circuit or a Triad show it, under the link itself.
   const inCircuit = (l) => topo?.circuits.some((c) => c.includes(l.from) && c.includes(l.to));
@@ -303,7 +306,7 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null } = {
     const ex = b.x - ux * (R + 5);
     const ey = b.y - uy * (R + 5);
     const isSel = sel === i;
-    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}`, "data-link": i }, gLinks);
+    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}`, "data-link": i }, gLinks);
     make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
     if (inCircuit(l)) {
       g.classList.add("is-circuit");
@@ -384,6 +387,41 @@ function drawFeature(g, f, live, frame) {
     if (ui.beat === BEATS && trace.topo.redundant.includes(f.id)) {
       shieldMark(g);
     }
+  }
+}
+
+// ---------- Weather: Faults and Storms ----------
+
+// Where this turn's and next turn's Fault or Storm land.
+function weatherSites(run) {
+  const at = (t) => {
+    const e = run.turn <= runLength(run) && t <= runLength(run) ? turnDef(run, t).event : null;
+    if (e?.kind === "fault") return { kind: "fault", site: e.site };
+    if (e?.kind === "storm") return { kind: "storm", site: run.plan.features.find((f) => f.id === e.at)?.site };
+    return null;
+  };
+  return { now: at(run.turn), next: run.turn < runLength(run) ? at(run.turn + 1) : null };
+}
+
+// A link this turn's weather stops: one touching the Fault, or a
+// Storm's fixture unless it is Insulated.
+function weatherBlocks(run, l) {
+  const { now } = weatherSites(run);
+  if (!now?.site) return false;
+  if (now.kind === "fault") return l.from === now.site || l.to === now.site;
+  return (l.from === now.site || l.to === now.site) && l.up !== "insulated";
+}
+
+const CRACK = "M-6 -10L1 -3L-3 1L5 10";
+const CLOUD = "M-7 3H6A4 4 0 0 0 5 -5A6 6 0 0 0 -6 -3A3 3 0 0 0 -7 3Z";
+function weatherMark(g, site, wx) {
+  for (const [when, w] of [["now", wx.now], ["next", wx.next]]) {
+    if (!w || w.site !== site) continue;
+    g.classList.add(`is-${w.kind}${when === "next" ? "-next" : ""}`);
+    const b = make("g", { class: `fb-weather fb-weather--${w.kind} fb-weather--${when}`, transform: `translate(${-R + 3} ${-R + 3})` }, g);
+    make("circle", { r: 12 }, b);
+    make("path", { d: w.kind === "fault" ? CRACK : CLOUD, transform: w.kind === "fault" ? "scale(0.8)" : "scale(1.1)" }, b);
+    if (when === "now") break;
   }
 }
 
@@ -575,7 +613,7 @@ function forecast() {
     const e = turnDef(st, t).event;
     if (!e) return "";
     const f = st.plan.features.find((x) => x.id === e.at);
-    return ` ${EVENTS[e.kind].name}: ${EVENTS[e.kind].text(f?.name)}`;
+    return ` ${EVENTS[e.kind].name}: ${EVENTS[e.kind].text(f?.name, e.res)}`;
   };
   const line = (t, full) => {
     const turn = turnDef(st, t);
@@ -652,8 +690,31 @@ function overtimeOffer() {
 // greyed (its button says when it comes) until it does.
 const offered = (key) => unlockTurn(st, key) !== null;
 
+// What this turn's (or next turn's) weather means for a site.
+function weatherText(site) {
+  const { now, next } = weatherSites(st);
+  if (now?.site === site) {
+    return text(now.kind === "fault"
+      ? "Fault: this site fails this turn. A part here does nothing, and its links carry nothing. Move it (◆1) or go round."
+      : "Storm: this turn only Insulated links to or from it carry anything.", "lsheet__fight fsheet__weather");
+  }
+  if (next?.site === site) {
+    return text(next.kind === "fault"
+      ? "Next turn a Fault strikes this site: whatever stands here will do nothing."
+      : "Next turn a Storm comes: only Insulated links to or from it will carry anything.", "lsheet__text fsheet__forecast");
+  }
+  return null;
+}
+
 function sheetSite(site) {
   const info = siteInfo(st, site);
+  const base = sheetSiteBase(site, info);
+  const note = weatherText(site);
+  if (note) base.splice(1, 0, note);
+  return base;
+}
+
+function sheetSiteBase(site, info) {
   if (info.feature) return sheetFeature(site, info.feature, info.live);
   if (info.node) return sheetPart(site, info.node);
   const builds = BUILDABLE.filter((kind) => !KINDS[kind].unlock || offered(kind)).map((kind) => {
@@ -821,6 +882,7 @@ function sheetLink(i) {
   return [
     sheetHead(`${placeName(l.from)} ${l.up === "twoway" ? "⇄" : "→"} ${placeName(l.to)}`),
     text(order + about),
+    weatherBlocks(st, l) ? text(weatherSites(st).now.kind === "fault" ? "A Fault at one end: it carries nothing this turn." : "In the Storm: it carries nothing this turn unless it's Insulated.", "lsheet__fight fsheet__weather") : null,
     html("div", { class: "fchips", role: "group", "aria-label": "Carries" }, chips),
     ups.length ? text(st.upgraded ? "You've upgraded a link this turn." : "Upgrade it (one link a turn, besides your change):") : null,
     ups.length ? actions(...ups) : null,
