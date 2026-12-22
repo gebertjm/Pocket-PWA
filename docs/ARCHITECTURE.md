@@ -885,6 +885,23 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: growth from the design (1.15.0)
+
+- **Deepen** (`deepen(st, id)`, action `["deepen", id]`) adds to
+  `st.deep[id]`; `supplyOf(st, f)` is the plan's supply plus that, capped
+  at `SUPPLY_MAX`, and 0 on the source's Drought. Everything that reads a
+  source's supply (the sim, the board label, the sheet) goes through it.
+  It is the turn's change; its price rises with every Deepen in the run.
+- **Study** (`study(st, key)`) adds an unlock key to `st.studied`, and
+  `isUnlocked` counts it, so every check that gates a part, upgrade or
+  shape lets it through without knowing about Study. It isn't the change.
+- **Bots.** The generator never uses either: goals are set without them,
+  so they can only make a run easier. `playPlan(…, { growth: true })` has a
+  style Deepen when it has no change to make and Insight to spare; the
+  balance report shows the difference.
+- **Saves.** Backup version 21: the run gains `deep` and `studied`, kept
+  only when they name a source or an unlock of the run.
+
 ## Fold: goals from the design (1.14.0)
 
 - **Same beat.** A goal `{pair: [a, b], n, by}` counts the beats up to

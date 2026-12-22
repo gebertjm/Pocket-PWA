@@ -138,6 +138,8 @@ export const GUIDE = [
         "**One change:** build a part, fold, install an invention, or Expand. Undo takes it back until you run the turn.",
         "**One link upgrade**, on top of the change (in seeded runs, once upgrades arrive).",
         "**Overtime:** once you've made the change, buy **one more** change, once a turn. It costs ◆6 the first time in a run, and ◆3 more each time after (◆9, ◆12…).",
+        "**Deepen** a source (on its sheet): it gives **one more every turn** for the rest of the run. It is the turn's change, costs ◆8 the first time and ◆6 more each time after, and a source can be Deepened twice. A Drought still dries it.",
+        "**Study ahead** (on the turn sheet): have a part, upgrade or shape this run brings later, **now**, for ◆2 for each turn early. It isn't your change.",
         "**Free, as often as you like:** links, Relays, filters, Send first, Reverse, and taking parts down (which gives nothing back).",
         "**Moving** a part costs ◆1 each time, and isn't the change.",
       ] },
@@ -145,7 +147,7 @@ export const GUIDE = [
       { p: "Tap a part, then **Move** (◆1), then an empty site. Everything about it goes with it: its links, their upgrades and filters, the order it sends in, what it holds, a Catalyst's Signal, and the work it did last turn, so it can still be folded. Where a part stands changes nothing it does, except which parts are next to a Catalyst. Fixtures can't be moved, and nothing can stand where a fixture will arrive." },
       { h: "Insight and Stability" },
       { p: "Met goals pay **Insight** (◆); parts, folds, installs, Expand and upgrades cost it. Missing a goal marked **must** costs a point of **Stability**, and at none the network fails. Optional goals only pay." },
-      { p: "Insight usually piles up faster than one change a turn can spend it, so the change is the tighter limit. A fold is how one change does more: it turns several parts into one, which works faster and frees their slots. **Overtime** is how Insight buys time: dear, and dearer each time, so save it for a turn where a second change matters." },
+      { p: "Insight usually piles up faster than one change a turn can spend it, so the change is the tighter limit. A fold is how one change does more: it turns several parts into one, which works faster and frees their slots. **Overtime** is how Insight buys time: dear, and dearer each time, so save it for a turn where a second change matters. **Deepen** is how it buys supply, and **Study** how it buys parts early." },
     ],
   },
   {

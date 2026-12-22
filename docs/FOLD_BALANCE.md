@@ -53,6 +53,17 @@ Overtime buys a second change in a turn, once a turn, for ◆6 the first time in
 | Industrialist | 77% | +2 points | 85% of runs | 1.4 | 94% | 39 |
 | Architect | 74% | -3 points | 95% of runs | 1.3 | 93% | 45 |
 
+## With Deepen
+
+Deepen makes a source give one more every turn for the rest of the run, as the turn's change, for ◆8 the first time and ◆6 more each time after (at most 2 a source). Here every style plays the same runs again and Deepens the source that would deliver most more whenever it has no change to make and would still have ◆6 after paying. Study (an unlock early, ◆2 a turn) is for players; no bot uses it.
+
+| Style | Won | Change | Deepened in | Deepens a run | Must-goals met | ◆ left (won runs) |
+|---|---|---|---|---|---|---|
+| Adaptive Engineer | 91% | +2 points | 85% of runs | 1.8 | 96% | 35 |
+| Minimalist | 90% | +11 points | 93% of runs | 1.7 | 96% | 37 |
+| Industrialist | 77% | +2 points | 65% of runs | 1.3 | 94% | 34 |
+| Architect | 86% | +8 points | 82% of runs | 1.7 | 95% | 31 |
+
 ## Flags
 
 - **Adaptive Engineer** ends a won run with ◆58 at the median: Insight piles up.
@@ -62,4 +73,4 @@ Overtime buys a second change in a turn, once a turn, for ◆6 the first time in
 - No style uses the Catalyst much (under once in five runs): it is there for players, not for any line the bots know.
 - No style uses Capacitive links much (under once in five runs): it is there for players, not for any line the bots know.
 
-The runs took 32.2 s.
+The runs took 49.1 s.

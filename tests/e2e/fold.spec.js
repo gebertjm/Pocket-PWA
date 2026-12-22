@@ -694,3 +694,36 @@ test("the first turn of a two-part Grand Work says so, and the forecast says wha
   await expect(sheet(page)).toContainText("The Grand Work begins, part 1 of 2");
   await expect(sheet(page)).toContainText("the Grand Work (part 2 of 2)");
 });
+
+test("Deepen a source from its sheet: one more every turn, as the change, and undo takes it back", async ({ page }) => {
+  const { plan } = generate(1);
+  const st = { ...F.newRun(plan), insight: 20 };
+  const src = plan.features[0];
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  const n = plan.turns[0].supply[src.id];
+  await expect(site(page, src.site).locator(".fb-label")).toHaveText(`${src.name} ×${n}`);
+  await tap(page, src.site);
+  await sheet(page).getByRole("button", { name: `Deepen ◆${F.DEEPEN_COST}` }).click();
+  await expect(site(page, src.site).locator(".fb-label")).toHaveText(`${src.name} ×${n + 1} ↑`);
+  await expect(sheet(page)).toContainText("Deepened: 1 more every turn.");
+  await expect(page.locator("#fold-stats")).toContainText(`◆ ${20 - F.DEEPEN_COST}`);
+  await expect(sheet(page).getByRole("button", { name: `Deepen ◆${F.DEEPEN_COST + F.DEEPEN_STEP}` })).toBeDisabled();
+  await page.locator("#fold-undo").click();
+  await expect(site(page, src.site).locator(".fb-label")).toHaveText(`${src.name} ×${n}`);
+});
+
+test("Study ahead from the turn sheet: an unlock arrives now, and the part can be built", async ({ page }) => {
+  const { plan } = generate(1);
+  const st = { ...F.newRun(plan), insight: 40 };
+  const key = Object.keys(plan.unlocks).filter((k) => plan.unlocks[k] > 1).sort((a, b) => plan.unlocks[a] - plan.unlocks[b] || a.localeCompare(b))[0];
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page)).toContainText("Study ahead");
+  const cost = F.studyCost(st, key);
+  const study = sheet(page).locator(".fsheet__study").getByRole("button").first();
+  await expect(study).toHaveText(new RegExp(`◆${cost}$`));
+  await study.click();
+  await expect(page.locator("#fold-stats")).toContainText(`◆ ${40 - cost}`);
+  await expect(page.locator("#fold-stats")).toContainText("ready");
+});

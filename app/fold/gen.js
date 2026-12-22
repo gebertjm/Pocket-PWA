@@ -10,7 +10,7 @@
 import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES, TOPOLOGY, TOPOLOGY_IDS, BOOM_REWARD } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
-  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount, pairBeats,
+  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount, pairBeats, deepenCheck, deepenCost,
 } from "./sim.js";
 
 export const MIN_TURNS = 12;
@@ -854,16 +854,36 @@ function overtimeTurn(g) {
   g.core = JSON.parse(core) ?? undefined;
 }
 
+// With `growth`, a bot that has no change to make this turn and would keep
+// GROWTH_RESERVE after paying Deepens the source that delivers most more.
+// The generator never does: goals are set without it.
+export const GROWTH_RESERVE = 6;
+function growthTurn(g) {
+  const st = g.st;
+  if (st.acted || st.phase !== "play") return;
+  const cost = deepenCost(st);
+  if (st.insight - cost < GROWTH_RESERVE) return;
+  const was = look(st).weight;
+  let best = null;
+  for (const f of st.plan.features) {
+    if (f.kind !== "source" || deepenCheck(st, f.id)) continue;
+    const w = look(applyAction(st, ["deepen", f.id])).weight;
+    if (w > was && (!best || w > best.w)) best = { id: f.id, w };
+  }
+  if (best) attempt(g, [["deepen", best.id]]);
+}
+
 // Play a plan as one of the styles, with its own dice: what the balancing
 // tool runs. The goals were set by the Adaptive Engineer's own play, so
 // this asks whether another way of building meets them too.
-export function playPlan(plan, style = "adaptive", seed = 1, { overtime = false } = {}) {
+export function playPlan(plan, style = "adaptive", seed = 1, { overtime = false, growth = false } = {}) {
   const g = { r: rng(seed), st: newRun(plan), lines: [], log: [], style: STYLES[style] };
   const turns = [];
   while (g.st.phase === "play") {
     g.log = [];
     ghostTurn(g);
     if (overtime) overtimeTurn(g);
+    if (growth) growthTurn(g);
     const res = runTurn(g.st);
     const shapes = Object.fromEntries(TOPOLOGY_IDS.map((key) => [key, topoCount(res.trace, key)]));
     turns.push({ turn: g.st.turn, actions: g.log, met: res.met, gain: res.gain, loss: res.loss, shielded: res.shielded, shapes });

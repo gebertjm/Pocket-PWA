@@ -23,6 +23,8 @@ export function newRun(plan = TUTORIAL) {
     upgraded: false, // the turn's one link upgrade has been made
     overtime: false, // Overtime was bought this turn
     overtimes: 0, // times Overtime was bought this run
+    deep: {}, // source id -> how many times it was Deepened (1.15.0)
+    studied: [], // unlocks Studied early (1.15.0)
     slots: SLOTS, // processing parts the network holds; Expand adds one
     nodes: {}, // site -> { kind, uid, inv? }
     links: [], // { from, to, filter }, in the order each node sends
@@ -44,7 +46,7 @@ export const runLength = (st) => st.plan.turns.length;
 export const unlockTurn = (st, key) => (Number.isInteger(st.plan.unlocks?.[key]) ? st.plan.unlocks[key] : null);
 export const isUnlocked = (st, key) => {
   const t = unlockTurn(st, key);
-  return t !== null && t <= st.turn;
+  return t !== null && (t <= st.turn || Boolean(st.studied?.includes(key)));
 };
 export function lockedWhy(st, key, name) {
   const t = unlockTurn(st, key);
@@ -201,6 +203,65 @@ export function overtime(st) {
 // it holds, a Catalyst's Signal, and its claim to have worked last turn, so
 // it can still be folded. Where a part stands matters only for the
 // Catalyst's neighbours.
+// ---------- Growth (1.15.0) ----------
+
+// Deepen a source: it gives one more every turn for the rest of the run.
+// It is the turn's change, and dearer each time in a run.
+export const DEEPEN_COST = 8;
+export const DEEPEN_STEP = 6;
+export const DEEPEN_MAX = 2; // a source at most
+export const SUPPLY_MAX = 9;
+export const deepenCost = (st) => DEEPEN_COST + DEEPEN_STEP * Object.values(st.deep || {}).reduce((a, b) => a + b, 0);
+// What a source gives this turn: the plan's supply and what it was
+// Deepened by, unless a Drought dries it.
+export function supplyOf(st, f, t = st.turn) {
+  const turn = turnDef(st, t);
+  const base = turn.supply[f.id] || 0;
+  if (turn.event?.kind === "drought" && turn.event.at === f.id) return 0;
+  return Math.min(SUPPLY_MAX, base + (st.deep?.[f.id] || 0));
+}
+
+export function deepenCheck(st, id) {
+  if (st.phase !== "play") return playing(st);
+  const f = st.plan.features.find((x) => x.id === id);
+  if (!f || f.kind !== "source" || !isActive(f, st.turn)) return "Only a source that's here can be Deepened.";
+  if ((st.deep?.[id] || 0) >= DEEPEN_MAX) return `The ${f.name} is as deep as it goes.`;
+  if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (st.insight < deepenCost(st)) return `Needs ${deepenCost(st)} Insight.`;
+  return null;
+}
+
+export function deepen(st, id) {
+  const why = deepenCheck(st, id);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.insight -= deepenCost(st);
+  next.deep = { ...(st.deep || {}), [id]: (st.deep?.[id] || 0) + 1 };
+  next.acted = true;
+  return next;
+}
+
+// Study ahead: something that arrives later in the run, now. Not the turn's
+// change; it costs STUDY_COST for each turn early.
+export const STUDY_COST = 2;
+export const studyCost = (st, key) => STUDY_COST * Math.max(1, (unlockTurn(st, key) ?? st.turn) - st.turn);
+export function studyCheck(st, key) {
+  if (st.phase !== "play") return playing(st);
+  if (unlockTurn(st, key) === null) return "This run doesn't have it.";
+  if (isUnlocked(st, key)) return "It's here already.";
+  if (st.insight < studyCost(st, key)) return `Needs ${studyCost(st, key)} Insight.`;
+  return null;
+}
+
+export function study(st, key) {
+  const why = studyCheck(st, key);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.insight -= studyCost(st, key);
+  next.studied = [...(st.studied || []), key];
+  return next;
+}
+
 export const MOVE_COST = 1;
 
 export function moveCheck(st, from, to) {
@@ -468,7 +529,7 @@ export function execute(st) {
   for (const f of st.plan.features) {
     if (!isActive(f, st.turn)) continue;
     if (f.kind === "source") {
-      const n = turn.supply[f.id] || 0;
+      const n = supplyOf(st, f);
       live[f.site] = { source: f, inbox: [], outbox: Array.from({ length: n }, () => made(f.res, SOURCE_BIT[f.res] || 0, SITE_BIT[f.site])), rr: 0, rri: 0 };
     } else live[f.site] = { terminal: f };
   }
@@ -953,6 +1014,8 @@ export function applyAction(st, [verb, ...a]) {
     case "expand": return expand(st);
     case "overtime": return overtime(st);
     case "move": return move(st, a[0], a[1]);
+    case "deepen": return deepen(st, a[0]);
+    case "study": return study(st, a[0]);
     case "link": return addLink(st, a[0], a[1]);
     case "unlink": return removeLink(st, linkIndex(st, a[0], a[1]));
     case "first": return sendFirst(st, linkIndex(st, a[0], a[1]));
@@ -1069,6 +1132,11 @@ export function cleanRun(raw) {
   st.upgraded = raw.upgraded === true;
   st.overtime = raw.overtime === true;
   st.overtimes = int(raw.overtimes, 0, 99, 0);
+  st.deep = {};
+  for (const [id, n] of Object.entries(raw.deep && typeof raw.deep === "object" ? raw.deep : {})) {
+    if (plan.features.some((f) => f.id === id && f.kind === "source") && Number.isInteger(n) && n >= 1 && n <= DEEPEN_MAX) st.deep[id] = n;
+  }
+  st.studied = (Array.isArray(raw.studied) ? raw.studied : []).filter((k, i, a) => typeof k === "string" && Number.isInteger(plan.unlocks?.[k]) && a.indexOf(k) === i);
   st.slots = int(raw.slots, SLOTS, EXPAND_MAX, SLOTS);
   st.uid = int(raw.uid, 1, 1e6, 1);
   const invs = Array.isArray(raw.inventions) ? raw.inventions : [];

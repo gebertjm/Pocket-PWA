@@ -481,8 +481,15 @@ release each:
    last asks 75%. Done; win rates rose about five points (the turn before
    a long run's last is now part of the Grand Work, so it has no event and
    more supply), and Insight at the end about ten.
-3. **1.15.0, growth.** Deepen a source (more each turn, for Insight);
-   study an upcoming part early.
+3. **1.15.0, growth.** Deepen a source ("increase resource generation"):
+   one more every turn for the rest of the run, as the turn's change, ◆8
+   and ◆6 more each time, twice a source at most. Study ahead ("discover
+   new fundamental operations" by research): an unlock now, ◆2 a turn
+   early, not the change. Done. The generator's ghost uses neither, so
+   both only make a run easier; the balance report plays every style again
+   with Deepen, and it adds 2 to 11 points to the win rate, because Insight
+   is plentiful (◆52 to ◆58 left at the end of a won run). A later tune
+   might trim Insight income rather than raise these prices.
 4. **1.16.0, deeper reactions.** A catalysed reaction; inventions folded
    from a Circuit; a Bridge between separate subnetworks.
 5. **1.17.0.** Source pacing; naming inventions.

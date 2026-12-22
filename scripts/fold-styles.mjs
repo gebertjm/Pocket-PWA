@@ -12,8 +12,8 @@
 //   node scripts/fold-styles.mjs --style architect --verbose
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { generate, playPlan, STYLES, seedCode, SEED_LIMIT, OVERTIME_RESERVE } from "../app/fold/gen.js";
-import { depthOf, OVERTIME_COST, OVERTIME_STEP } from "../app/fold/sim.js";
+import { generate, playPlan, STYLES, seedCode, SEED_LIMIT, OVERTIME_RESERVE, GROWTH_RESERVE } from "../app/fold/gen.js";
+import { depthOf, OVERTIME_COST, OVERTIME_STEP, DEEPEN_COST, DEEPEN_STEP, DEEPEN_MAX, STUDY_COST } from "../app/fold/sim.js";
 import { UPGRADES, KINDS, SLOTS, TOPOLOGY, TOPOLOGY_IDS } from "../app/fold/content.js";
 
 const args = process.argv.slice(2);
@@ -36,12 +36,12 @@ const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.len
 const pct = (x) => `${Math.round(x * 100)}%`;
 const f1 = (x) => x.toFixed(1);
 
-export function playAll({ overtime = false, plans = seeds.map((seed) => ({ seed, ...generate(seed) })) } = {}) {
+export function playAll({ overtime = false, growth = false, plans = seeds.map((seed) => ({ seed, ...generate(seed) })) } = {}) {
   const styles = Object.keys(STYLES).filter((s) => !only || s === only);
   const out = {};
   for (const style of styles) {
     const runs = plans.map(({ seed, plan }) => {
-      const { state, turns } = playPlan(plan, style, seed ^ 0x5bd1e995, { overtime });
+      const { state, turns } = playPlan(plan, style, seed ^ 0x5bd1e995, { overtime, growth });
       const acts = turns.flatMap((t) => t.actions);
       const count = (verb, test = () => true) => acts.filter((a) => a[0] === verb && test(a)).length;
       const goals = turns.flatMap((t, i) => plan.turns[i].goals.map((g, k) => ({ g, met: t.met[k], grand: plan.turns[i].grand })));
@@ -56,7 +56,7 @@ export function playAll({ overtime = false, plans = seeds.map((seed) => ({ seed,
         folds: count("fold"), nested: state.inventions.filter((inv) => depthOf(state, inv) >= 2).length,
         expands: count("expand"), upgrades: Object.fromEntries(Object.keys(UPGRADES).map((u) => [u, count("upgrade", (a) => a[3] === u)])),
         catalysts: count("build", (a) => a[2] === "catalyst"),
-        overtimes: count("overtime"),
+        overtimes: count("overtime"), deepens: count("deepen"),
         shapes: Object.fromEntries(TOPOLOGY_IDS.map((key) => [key, turns.some((t) => t.shapes[key] > 0) ? 1 : 0])),
         shapeTurns: Object.fromEntries(TOPOLOGY_IDS.map((key) => [key, turns.filter((t) => t.shapes[key] > 0).length])),
         shielded: turns.reduce((n, t) => n + (t.shielded || 0), 0),
@@ -90,6 +90,7 @@ export function summarize(out) {
       folds: mean(runs.map((r) => r.folds)), nested: mean(runs.map((r) => r.nested > 0 ? 1 : 0)),
       expands: mean(runs.map((r) => r.expands)), catalysts: mean(runs.map((r) => r.catalysts)), ups,
       overtimes: mean(runs.map((r) => r.overtimes)), overtimeRuns: mean(runs.map((r) => (r.overtimes > 0 ? 1 : 0))),
+      deepens: mean(runs.map((r) => r.deepens)), deepenRuns: mean(runs.map((r) => (r.deepens > 0 ? 1 : 0))),
       shapes: TOPOLOGY_IDS.map((key) => [key, mean(runs.map((r) => r.shapes[key])), mean(runs.map((r) => r.shapeTurns[key]))]),
       shielded: mean(runs.map((r) => r.shielded)), savedBy: runs.filter((r) => r.shielded > 0).length,
     };
@@ -111,7 +112,7 @@ export function flags(rows) {
   return out;
 }
 
-function report(rows, fl, ms, ot) {
+function report(rows, fl, ms, ot, gr) {
   const lines = [];
   const P = (s = "") => lines.push(s);
   P("# Fold balance report");
@@ -160,6 +161,18 @@ function report(rows, fl, ms, ot) {
     P(`| ${r.name} | ${pct(r.win)} | ${d >= 0 ? "+" : ""}${d} points | ${pct(r.overtimeRuns)} of runs | ${f1(r.overtimes)} | ${pct(r.must)} | ${r.insight} |`);
   }
   P();
+  P("## With Deepen");
+  P();
+  P(`Deepen makes a source give one more every turn for the rest of the run, as the turn's change, for ◆${DEEPEN_COST} the first time and ◆${DEEPEN_STEP} more each time after (at most ${DEEPEN_MAX} a source). Here every style plays the same runs again and Deepens the source that would deliver most more whenever it has no change to make and would still have ◆${GROWTH_RESERVE} after paying. Study (an unlock early, ◆${STUDY_COST} a turn) is for players; no bot uses it.`);
+  P();
+  P("| Style | Won | Change | Deepened in | Deepens a run | Must-goals met | ◆ left (won runs) |");
+  P("|---|---|---|---|---|---|---|");
+  for (const r of gr) {
+    const base = rows.find((x) => x.style === r.style);
+    const d = Math.round((r.win - base.win) * 100);
+    P(`| ${r.name} | ${pct(r.win)} | ${d >= 0 ? "+" : ""}${d} points | ${pct(r.deepenRuns)} of runs | ${f1(r.deepens)} | ${pct(r.must)} | ${r.insight} |`);
+  }
+  P();
   P("## Flags");
   P();
   if (!fl.length) P("None.");
@@ -176,13 +189,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const fl = flags(rows);
   const ot = summarize(playAll({ overtime: true, plans }).out);
   for (const r of ot) console.log(`${r.name.padEnd(18)} OVERTIME won ${pct(r.win)} bought in ${pct(r.overtimeRuns)} x${f1(r.overtimes)} must ${pct(r.must)} ◆${r.insight}`);
+  const gr = summarize(playAll({ growth: true, plans }).out);
+  for (const r of gr) console.log(`${r.name.padEnd(18)} DEEPEN won ${pct(r.win)} in ${pct(r.deepenRuns)} x${f1(r.deepens)} must ${pct(r.must)} ◆${r.insight}`);
   for (const r of rows) {
     console.log(`${r.name.padEnd(18)} won ${pct(r.win).padStart(4)}  grand-lost ${String(r.lostOnGrand).padStart(3)}  early-lost ${String(r.lostBefore).padStart(3)}  must ${pct(r.must)}  opt ${pct(r.optional)}  core ${pct(r.core)}  ◆${r.insight}  parts ${f1(r.parts)} slots ${f1(r.slots)} folds ${f1(r.folds)} nested ${pct(r.nested)} cat ${f1(r.catalysts)} ups ${r.ups.map(([u, n]) => `${u}:${f1(n)}`).join(" ")}`);
   }
   for (const f of fl) console.log("FLAG", f.replace(/\*\*/g, ""));
   if (args.includes("--write")) {
     const path = fileURLToPath(new URL("../docs/FOLD_BALANCE.md", import.meta.url));
-    writeFileSync(path, report(rows, fl, Date.now() - t0, ot));
+    writeFileSync(path, report(rows, fl, Date.now() - t0, ot, gr));
     console.log(`Wrote ${path}`);
   }
 }
