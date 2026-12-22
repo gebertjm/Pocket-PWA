@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
 import { RES, SITE, KINDS, UNLOCKABLE, CAMPAIGN_UNLOCKS, BURST, EVENTS } from "../../app/fold/content.js";
-import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
+import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, CASSIUS, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
 import { CAMPAIGN_SOLUTIONS as SOL } from "./fold-campaign-solutions.js";
 
 function play(id, turns, opts) {
@@ -46,6 +46,39 @@ test("Magda Furnace's own replay delivers what the game says she did", () => {
   assert.equal(st.stats.delivered, MAGDA.delivered);
   assert.deepEqual(starsOf(st), [true, false, false], "matching her isn't beating her");
   assert.ok(play(MAGDA.job, SOL[MAGDA.job].best).stats.delivered >= MAGDA.delivered + 5);
+});
+
+test("Cassius Vane's own replay folds as deep as the game says he did", () => {
+  const st = play(CASSIUS.job, SOL[CASSIUS.job].win);
+  assert.equal(st.phase, "won");
+  assert.equal(Math.max(...st.inventions.map((i) => F.depthOf(st, i))), CASSIUS.depth);
+  assert.deepEqual(starsOf(st), [true, true, false], "matching him earns the second star, not the third");
+});
+
+test("Lantern Row's stars mean what they say", () => {
+  // Fine only: the Lens Grinder's Daughter's best delivers nothing plain.
+  const d = play("c1", SOL.c1.best);
+  assert.equal(d.stats.plain, 0);
+  assert.ok(d.stats.fine > 0);
+  // Lamplight's best lights both Lamps every night, from what Reservoirs kept.
+  const l = play("c2", SOL.c2.best);
+  assert.equal(l.stats.nightLit, l.stats.nights);
+  assert.ok(l.stats.carried >= 8);
+  // Squeak: Wear is real, and the best keeps every part under it.
+  const q = play("c3", SOL.c3.best);
+  assert.equal(q.stats.seized, 0);
+  assert.ok(Object.values(q.wear).some((w) => w >= 4), "parts did wear");
+  assert.ok(play("c3", SOL.c3.win).stats.oiled > q.stats.oiled);
+  // The Nightwatch's best is shielded twice and loses nothing.
+  const n = play("c5b", SOL.c5b.best);
+  assert.equal(n.stability, 3);
+  assert.equal(n.log.reduce((s, e) => s + (e.shielded || 0), 0), 2);
+  // The Lighthouse: a Living Core, and the storms crossed by an Insulated link.
+  const g = play("cg", SOL.cg.best);
+  assert.ok(g.inventions.some((i) => i.wonders?.includes("life")));
+  assert.ok(g.links.some((l) => l.up === "insulated" && l.to === "s34"));
+  // Lantern Row's boards are five wide; the rest of the campaign is four by four.
+  for (const job of JOBS) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, job.act === "lantern" ? 5 : 4, job.id);
 });
 
 test("the Steamworks' stars mean what they say", () => {
@@ -89,8 +122,9 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
     const plan = job.plan;
     const sites = plan.features.map((f) => f.site);
     assert.equal(new Set(sites).size, sites.length, `${job.id}: one fixture a site`);
+    const board = F.newRun(jobPlan(job.id));
     for (const f of plan.features) {
-      assert.ok(SITE[f.site], `${job.id} ${f.id} site`);
+      assert.ok(F.onBoard(board, f.site), `${job.id} ${f.id} site is on its board`);
       assert.ok(f.kind === "source" ? RES[f.res] : f.accepts.every((r) => RES[r]));
     }
     for (const key of Object.keys(plan.unlocks || {})) assert.ok(UNLOCKABLE.includes(key) || CAMPAIGN_UNLOCKS.includes(key), `${job.id} unlocks ${key}`);
@@ -98,7 +132,7 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
     for (const [id, p] of Object.entries(plan.pressure || {})) assert.ok(plan.features.some((f) => f.id === id && f.boiler) && p > 0 && p < BURST, `${job.id} starts ${id} under Pressure`);
     if (plan.noRelays) assert.match(job.letter, /Relay/, `${job.id} says there are no Relays`);
     for (const [site, n] of Object.entries(plan.prebuilt?.nodes || {})) {
-      assert.ok(SITE[site] && !sites.includes(site) && KINDS[n.kind], `${job.id} prebuilt ${site}`);
+      assert.ok(F.onBoard(board, site) && !sites.includes(site) && KINDS[n.kind], `${job.id} prebuilt ${site}`);
     }
     for (const l of plan.prebuilt?.links || []) {
       const at = (s) => plan.features.find((f) => f.site === s) || plan.prebuilt.nodes[s];
@@ -112,7 +146,7 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
         const e = turn.event;
         assert.ok(EVENTS[e.kind], `${job.id} turn ${t + 1} event`);
         if (e.at) assert.ok(plan.features.some((f) => f.id === e.at), `${job.id} turn ${t + 1} event at ${e.at}`);
-        if (e.site) assert.ok(SITE[e.site] && !sites.includes(e.site), `${job.id} turn ${t + 1} Fault at ${e.site}`);
+        if (e.site) assert.ok(F.onBoard(board, e.site) && !sites.includes(e.site), `${job.id} turn ${t + 1} Fault at ${e.site}`);
         assert.deepEqual(F.cleanRun(JSON.parse(JSON.stringify(st)), planOf).plan.turns[t].event, e, `${job.id} turn ${t + 1} event survives a save`);
       }
       for (const g of turn.goals) {
@@ -120,10 +154,18 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
         assert.ok(f && f.kind === "terminal" && f.accepts.includes(g.res) && f.from <= t + 1, `${job.id} turn ${t + 1} goal at ${g.at}`);
         assert.doesNotMatch(F.goalText(st, g), /undefined|NaN/);
         if (g.rhythm) assert.equal(g.rhythm.length, 3);
+        // Lantern Row (1.22.0): a Lamp's goals are for nights; a Fine goal
+        // needs a Lens Grinder by then.
+        if (f.night) assert.equal(turn.night, true, `${job.id} turn ${t + 1}: ${g.at} takes only at night`);
+        if (g.fine) assert.ok((plan.unlocks?.lens ?? 99) <= t + 1, `${job.id} turn ${t + 1}: a Fine goal with a Lens Grinder`);
       }
+      if (turn.night) assert.ok(plan.features.some((x) => x.night), `${job.id} turn ${t + 1}: a night has a Lamp to light`);
     }
     for (const b of plan.books || []) assert.ok(RES[b.res] && b.until <= plan.turns.length && b.n > 0, `${job.id} book`);
     if (job.type === "restoration") assert.ok(plan.budget > 0, `${job.id} has a budget`);
+    if (plan.wear) assert.ok(plan.features.some((f) => f.res === "oil"), `${job.id}: Wear comes with Oil`);
+    for (const f of plan.features.filter((x) => x.day)) assert.ok(f.kind === "source" && plan.turns.some((t) => t.night), `${job.id} ${f.id}: a Skylight goes dark some night`);
+    if (plan.board) assert.ok(F.boardOf(board).cols >= 4 && F.boardOf(board).rows >= 4, `${job.id} board`);
   }
 });
 
@@ -132,7 +174,7 @@ test("the map opens in order: the Prologue, then Brasswick; a branch needs one a
   assert.deepEqual(JOBS.filter((j) => isOpen(j.id, progress)).map((j) => j.id), ["p1"]);
   assert.equal(nextJob(progress), "p1");
   const order = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     const id = nextJob(progress);
     if (!id) break;
     order.push(id);
@@ -141,12 +183,15 @@ test("the map opens in order: the Prologue, then Brasswick; a branch needs one a
   assert.deepEqual(order, [
     "p1", "p2", "p3", "p4", "a1", "a2", "a3", "a4a", "a5", "a6", "a8", "a9", "ag",
     "b1", "b2", "b3", "b4", "b5a", "b6", "b8", "b9", "bg",
+    "c1", "c2", "c3", "c4", "c5a", "c6", "c8", "c9", "cg",
   ], "the main line, one arm of each branch, and not the Trials");
-  for (const id of ["a4b", "b5b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
-  for (const id of ["a7", "b7"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
+  for (const id of ["a4b", "b5b", "c5b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
+  for (const id of ["a7", "b7", "c7"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
   assert.equal(isOpen("a5", { a4b: { stars: 1 } }), true, "either arm opens the Duel");
   assert.equal(isOpen("b6", { b5b: { stars: 1 } }), true, "and Magda's");
   assert.equal(isOpen("b1", { a9: { stars: 3 } }), false, "the Steamworks wait for the Market Clock");
+  assert.equal(isOpen("c6", { c5b: { stars: 1 } }), true, "either arm opens Cassius's Duel");
+  assert.equal(isOpen("c1", { b9: { stars: 3 } }), false, "Lantern Row waits for the Great Furnace");
   assert.equal(isOpen("a5", { a3: { stars: 3 } }), false);
 });
 

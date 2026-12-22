@@ -288,4 +288,69 @@ export const CAMPAIGN_SOLUTIONS = {
       [],
     ],
   },
+  c1: {
+    // The Binder straight to the Clinic on turn 3: a plain Cell costs the third star.
+    win: [[["build", "s20", "lens"], ["link", "s01", "s20"], ["link", "s20", "s30"]], [], [["build", "s12", "binder"], ["link", "s01", "s12"], ["link", "s03", "s12"], ["link", "s12", "s34"]], [["build", "s23", "lens"], ["unlink", "s12", "s34"], ["link", "s12", "s23"], ["link", "s23", "s34"]], [], []],
+    best: [[["build", "s20", "lens"], ["link", "s01", "s20"], ["link", "s20", "s30"]], [["build", "s12", "binder"], ["link", "s01", "s12"], ["link", "s03", "s12"]], [["build", "s23", "lens"], ["link", "s12", "s23"], ["link", "s23", "s34"]], [], [], []],
+  },
+  c2: {
+    // One Reservoir shared by both Lamps: the second night goes short.
+    win: [[["build", "s12", "binder"], ["link", "s01", "s12"], ["link", "s03", "s12"], ["link", "s12", "s32"]], [["build", "s20", "reservoir"], ["link", "s01", "s20"], ["link", "s20", "s30"], ["link", "s20", "s34"]], [], [["build", "s24", "reservoir"], ["link", "s01", "s24"], ["link", "s24", "s34"]], [], [], []],
+    // The Binder's link waits a beat so the Skylight fills the Reservoirs; each Lamp gets its own.
+    best: [[["build", "s12", "binder"], ["link", "s01", "s12"], ["link", "s03", "s12"], ["link", "s12", "s32"]], [["build", "s20", "reservoir"], ["link", "s01", "s20"], ["link", "s20", "s30"], ["link", "s20", "s34"], ["wait", "s01", "s12", 2]], [["build", "s24", "reservoir"], ["link", "s01", "s24"], ["link", "s24", "s34"]], [["unlink", "s20", "s34"]], [], [["wait", "s01", "s12", 1]], []],
+  },
+  c3: {
+    // Oiling the Tuner on the last turn as well: three Oils.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s30"]], [["link", "s02", "s11"]], [["build", "s22", "tuner"], ["unlink", "s02", "s11"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s34"]], [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s04", "s12"], ["link", "s12", "s22"], ["first", "s12", "s22"], ["link", "s12", "s30"], ["unlink", "s00", "s11"], ["unlink", "s04", "s11"], ["link", "s02", "s11"]], [["unlink", "s02", "s11"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["unlink", "s12", "s22"]], [["unlink", "s00", "s12"], ["unlink", "s04", "s12"], ["link", "s02", "s22"]]],
+    // A second Binder takes the work while the first is oiled, idle; then each rests in turn.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s30"]], [["link", "s02", "s11"]], [["build", "s22", "tuner"], ["unlink", "s02", "s11"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s34"]], [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s04", "s12"], ["link", "s12", "s22"], ["first", "s12", "s22"], ["link", "s12", "s30"], ["unlink", "s00", "s11"], ["unlink", "s04", "s11"], ["link", "s02", "s11"]], [["unlink", "s02", "s11"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["unlink", "s12", "s22"]], [["unlink", "s00", "s12"], ["unlink", "s04", "s12"]]],
+  },
+  c4: {
+    // Through the riveted Relay: one Signal a turn, and the optional goals missed.
+    win: [[["link", "s02", "s11"], ["link", "s12", "s23"]], [["fold", ["s11", "s12"]]], [], [], []],
+    // Straight to the Orrery, then fold the Instant pair: the Clockwork of Time.
+    best: [[["link", "s02", "s11"], ["link", "s12", "s34"]], [["fold", ["s11", "s12"]]], [], [], []],
+  },
+  c5a: {
+    // Every window served plain, and no Triad: one star.
+    win: [[["link", "s02", "s30"]], [["build", "s12", "tuner"], ["link", "s02", "s12"], ["link", "s12", "s32"]], [["build", "s13", "splitter"], ["link", "s02", "s13"], ["link", "s13", "s34"], ["filter", "s13", "s34", "charge"]], [], [], []],
+    // One Lens Grinder hops from window to window; then the Tuner gets two Cells a beat, the Separator works the spare, and the three fold into a Thinking Ecosystem.
+    best: [[["build", "s21", "lens"], ["link", "s02", "s21"], ["link", "s21", "s30"]], [["build", "s12", "tuner"], ["link", "s02", "s12"], ["unlink", "s02", "s21"], ["unlink", "s21", "s30"], ["link", "s02", "s30"], ["link", "s12", "s21"], ["link", "s21", "s32"]], [["build", "s13", "splitter"], ["link", "s02", "s13"], ["link", "s13", "s21"], ["unlink", "s12", "s21"], ["unlink", "s21", "s32"], ["link", "s12", "s32"], ["link", "s21", "s34"], ["filter", "s21", "s34", "charge"]], [["build", "s22", "binder"], ["link", "s13", "s22"], ["link", "s22", "s12"], ["link", "s12", "s13"], ["filter", "s12", "s13", "cell"], ["upgrade", "s13", "s22", "reinforced"], ["first", "s13", "s22"]], [["unlink", "s02", "s13"], ["upgrade", "s02", "s12", "reinforced"]], [["fold",  ["s12", "s13", "s22"]]]],
+  },
+  c5b: {
+    // The Spark still feeds the Binder on the last night: the South Post has one route, and a short night costs Stability.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s32"]], [["link", "s00", "s30"]], [["build", "s24", "reservoir"], ["link", "s04", "s24"], ["link", "s24", "s30"], ["link", "s24", "s34"]], [["link", "s00", "s34"]], [], []],
+    // Both Posts reached by the Spark and by the Reservoir: two short nights, both shielded.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s32"]], [["link", "s00", "s30"]], [["build", "s24", "reservoir"], ["link", "s04", "s24"], ["link", "s24", "s30"], ["link", "s24", "s34"]], [["link", "s00", "s34"]], [], [["unlink", "s00", "s11"]]],
+  },
+  c6: {
+    // Cassius Vane's own replay (a test checks it): two folds deep.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s33"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s31"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s33"], ["link", "s04", "s33"]], [["build", "s13", "splitter"], ["link", "s04", "s13"], ["link", "s13", "s11"]], [["fold", ["s13", "s11"]]], [["build", "s23", "binder"], ["unlink", "s00", "s13"], ["unlink", "s02", "s13"], ["link", "s00", "s23"], ["link", "s02", "s23"], ["link", "s23", "s13"]], [], []],
+    // One room more: the Binder that feeds his invention folds in too, three deep.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s33"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s31"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s33"], ["link", "s04", "s33"]], [["build", "s13", "splitter"], ["link", "s04", "s13"], ["link", "s13", "s11"]], [["fold", ["s13", "s11"]]], [["build", "s23", "binder"], ["unlink", "s00", "s13"], ["unlink", "s02", "s13"], ["link", "s00", "s23"], ["link", "s02", "s23"], ["link", "s23", "s13"]], [["fold", ["s23", "s13"]]], []],
+  },
+  c7: {
+    // No Oil for the second Binder: it seizes on turn 6, and the Clinic goes short.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s34"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"]], [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s04", "s21"], ["link", "s21", "s30"]], [], [], []],
+    // Fold the worn Binder and Tuner into a new invention, with no Wear and twice the life; Oil only the Binder that takes over.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s34"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"]], [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s04", "s21"], ["link", "s21", "s30"]], [], [["link", "s02", "s21"]], []],
+  },
+  c8: {
+    // The Bridge taken down on the last turn: the Telescope goes short, and there is no Bridge at the end.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s01", "s11"], ["link", "s11", "s30"]], [["build", "s13", "tuner"], ["link", "s04", "s13"], ["link", "s13", "s34"], ["link", "s04", "s34"], ["filter", "s04", "s34", "signal"]], [["link", "s11", "s13"], ["first", "s11", "s13"]], [], [], [["unlink", "s11", "s13"]]],
+    // The Kiln linked to the Telescope makes the east a network of its own; the Tuner fed by both sides is a Bridge, and works twice a beat.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s01", "s11"], ["link", "s11", "s30"]], [["build", "s13", "tuner"], ["link", "s04", "s13"], ["link", "s13", "s34"], ["link", "s04", "s34"], ["filter", "s04", "s34", "signal"]], [["link", "s11", "s13"], ["first", "s11", "s13"]], [], [], []],
+  },
+  c9: {
+    // One fold, ground Fine: it does the work, but goes no deeper.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s33"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"], ["link", "s04", "s30"]], [["build", "s22", "lens"], ["unlink", "s11", "s33"], ["link", "s11", "s22"], ["link", "s22", "s33"]], [], [], [], []],
+    // Fold the Binder and Tuner, then a Separator that feeds the invention all it works on, then a Binder that feeds that: three deep.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s33"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"], ["link", "s04", "s30"]], [["build", "s22", "lens"], ["unlink", "s11", "s33"], ["link", "s11", "s22"], ["link", "s22", "s33"]], [["build", "s13", "splitter"], ["link", "s04", "s13"], ["link", "s13", "s11"], ["unlink", "s00", "s11"], ["unlink", "s02", "s11"]], [["fold", ["s13", "s11"]]], [["build", "s23", "binder"], ["link", "s00", "s23"], ["link", "s02", "s23"], ["link", "s23", "s13"]], [["fold", ["s23", "s13"]]]],
+  },
+  cg: {
+    // Every night lit, but the Synchronizer's loop is never folded: no Living Core.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s34"]], [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["link", "s21", "s30"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"]], [["build", "s24", "lens"], ["unlink", "s11", "s34"], ["link", "s11", "s24"], ["link", "s24", "s34"]], [["build", "s13", "catalyst"], ["link", "s11", "s13"], ["link", "s04", "s21"]], [["build", "s22", "binder"], ["link", "s00", "s22"], ["link", "s02", "s22"]], [["build", "s32", "tuner"], ["link", "s22", "s32"], ["first", "s22", "s32"], ["unlink", "s00", "s11"], ["unlink", "s02", "s11"], ["first", "s02", "s21"]], [["build", "s23", "synchronizer"], ["link", "s22", "s23"], ["link", "s32", "s23"], ["build", "s33", "relay"], ["link", "s23", "s33"], ["link", "s33", "s32"], ["upgrade", "s24", "s34", "insulated"], ["link", "s00", "s11"], ["link", "s02", "s11"]], [["unlink", "s00", "s11"], ["unlink", "s02", "s11"]], [["link", "s00", "s11"], ["link", "s02", "s11"]], []],
+    // A folded Signal Loom ground Fine for the Lamp, an Insulated link through the storms, and a Tuner and Synchronizer folded in a Circuit beside the primed Catalyst: a Living Core.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s34"]], [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["link", "s21", "s30"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"]], [["build", "s24", "lens"], ["unlink", "s11", "s34"], ["link", "s11", "s24"], ["link", "s24", "s34"]], [["build", "s13", "catalyst"], ["link", "s11", "s13"], ["link", "s04", "s21"]], [["build", "s22", "binder"], ["link", "s00", "s22"], ["link", "s02", "s22"]], [["build", "s32", "tuner"], ["link", "s22", "s32"], ["first", "s22", "s32"], ["unlink", "s00", "s11"], ["unlink", "s02", "s11"], ["first", "s02", "s21"]], [["build", "s23", "synchronizer"], ["link", "s22", "s23"], ["link", "s32", "s23"], ["build", "s33", "relay"], ["link", "s23", "s33"], ["link", "s33", "s32"], ["upgrade", "s24", "s34", "insulated"], ["link", "s00", "s11"], ["link", "s02", "s11"]], [["unlink", "s00", "s11"], ["unlink", "s02", "s11"]], [["fold", ["s32", "s23"]], ["link", "s00", "s11"], ["link", "s02", "s11"]], []],
+  },
 };

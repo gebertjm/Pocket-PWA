@@ -6,7 +6,7 @@
 // tests/unit/fold-campaign-solutions.js, so none of them can be made
 // impossible by a change to the rules.
 
-import { topology } from "./sim.js";
+import { topology, depthOf } from "./sim.js";
 
 // Who writes the letters and speaks in the scenes. Pronouns are given in the
 // plan; the game names people, it doesn't need pronouns for them.
@@ -29,6 +29,15 @@ export const CAST = {
   freight: { name: "Ezra Hale", short: "Ezra", role: "Master of the night freight" },
   tram: { name: "Conductor Pim", short: "Pim", role: "Runs the tram that crosses the Steamworks" },
   vox: { name: "Madame Vox", short: "Vox", role: "Plays the calliope at the Steamworks gate" },
+  // Lantern Row (1.22.0).
+  ida: { name: "Ida Quell", short: "Ida", role: "Daughter of Lantern Row's last lens grinder" },
+  fen: { name: "Fen Lattimer", short: "Fen", role: "Lamplighter of Lantern Row" },
+  gussie: { name: "Gussie Brand", short: "Gussie", role: "Oils every works on the Row, for a fee" },
+  opaline: { name: "Sister Opaline", short: "Opaline", role: "Glazier to the Chapel of Hours" },
+  rhee: { name: "Captain Rhee", short: "Rhee", role: "Commands the Nightwatch" },
+  cassius: { name: "Cassius Vane", short: "Cassius", role: "Chair of Glass: folds inside folds" },
+  penhallow: { name: "Tobias Penhallow", short: "Penhallow", role: "Archivist of the Observatory" },
+  nell: { name: "Nell Marrow", short: "Nell", role: "Keeper of the lighthouse at World's End" },
 };
 
 // The kinds of job, and the mark each has on the map.
@@ -50,6 +59,14 @@ const goal = (at, res, n, { by = 3, must = true, reward = 1 } = {}) => ({ at, re
 const opt = (at, res, n, extra = {}) => goal(at, res, n, { must: false, ...extra });
 const rhythm = (at, res, beats, { must = true, reward = 2 } = {}) => ({ at, res, rhythm: beats, n: 1, by: 3, must, reward });
 const turn = (name, text, supply, goals, extra = {}) => ({ name, text, supply, goals, ...extra });
+// Lantern Row (1.22.0): Lamps take only at night, Skylights give only by
+// day; a Fine goal counts only Fine deliveries. The Row's boards are five
+// sites wide.
+const lamp = (id, res, site, name, from = 1) => ({ ...term(id, res, site, name, from), night: true });
+const skylight = (id, res, site, name, from = 1) => ({ ...src(id, res, site, name, from), day: true });
+const fine = (at, res, n, extra = {}) => ({ ...goal(at, res, n, extra), fine: true });
+const night = (name, text, supply, goals, extra = {}) => turn(name, text, supply, goals, { night: true, ...extra });
+const WIDE = { cols: 5, rows: 4 };
 
 // The Duel's rival: the most parts Wendell Pike had built at once when he
 // finished the job. His own replay (tests/unit/fold-campaign-solutions.js)
@@ -59,12 +76,17 @@ export const PIKE = { job: "a5", parts: 3 };
 // Magda Furnace, the Industrialist: everything she delivered in the Duel of
 // Act II, by her own replay, which a test plays to check the number.
 export const MAGDA = { job: "b6", delivered: 41 };
+// Cassius Vane, the Architect: the deepest invention he folded in the Duel
+// of Act III, by his own replay, which a test plays to check it.
+export const CASSIUS = { job: "c6", depth: 2 };
 
 // Stars: the first is for finishing the job; the other two each have a
 // test on the job's last state, and the words the job card shows.
 const won = (st) => st.phase === "won";
 const parts = (st) => Object.values(st.nodes).filter((n) => n.kind !== "relay").length;
 const allMet = (st) => st.log.every((e) => e.met.every(Boolean));
+const deepest = (st) => Math.max(0, ...st.inventions.map((i) => depthOf(st, i)));
+const hasWonder = (st, w) => st.inventions.some((i) => i.wonders?.includes(w));
 const star = (text, test) => ({ text, test });
 const S = {
   noRelays: star("No Relays", (st) => st.stats.relays === 0),
@@ -96,7 +118,20 @@ const S = {
   delivered: (n, text) => star(text, (st) => st.stats.delivered >= n),
   circuit: star("Finish with a Circuit", (st) => topology(st).circuits.length > 0),
   outdo: (more) => star(`${more} more delivered than Magda's ${MAGDA.delivered}`, (st) => st.stats.delivered >= MAGDA.delivered + more),
-  timeWonder: star("Fold the Clockwork of Time", (st) => st.inventions.some((i) => i.wonders?.includes("time"))),
+  timeWonder: star("Fold the Clockwork of Time", (st) => hasWonder(st, "time")),
+  // Lantern Row (1.22.0).
+  fine: (n) => star(`${n} Fine deliveries`, (st) => st.stats.fine >= n),
+  fineOnly: star("Nothing delivered that isn't Fine", (st) => st.stats.plain === 0 && st.stats.fine > 0),
+  fineAll: star("Something Fine at every terminal", (st) => st.plan.features.filter((f) => f.kind === "terminal").every((f) => st.stats.fineAt.includes(f.id))),
+  carried: (n) => star(`${n} kept from day into night`, (st) => st.stats.carried >= n),
+  nightsLit: star("Every Lamp lit, every night", (st) => st.stats.nights > 0 && st.stats.nightLit === st.stats.nights),
+  noSeize: star("No part ever seized", (st) => st.stats.seized === 0),
+  oiled: (n) => star(`Oiled ${n} times at most`, (st) => st.stats.oiled <= n),
+  shielded: (n) => star(`Shielded ${n} times`, (st) => st.log.reduce((sum, e) => sum + (e.shielded || 0), 0) >= n),
+  depth: (n, text = `An invention ${n} folds deep`) => star(text, (st) => deepest(st) >= n),
+  bridge: star("Finish with a Bridge", (st) => topology(st).bridges.length > 0),
+  ecoWonder: star("Fold a Thinking Ecosystem", (st) => hasWonder(st, "ecosystem")),
+  lifeWonder: star("Fold a Living Core", (st) => hasWonder(st, "life")),
 };
 
 // ---------- The jobs ----------
@@ -650,6 +685,243 @@ export const JOBS = [
     },
     stars: [S.noBurst, S.timeWonder],
   },
+  // ===== Act III: Lantern Row =====
+  {
+    id: "c1", act: "lantern", type: "commission", main: true, client: "ida", needs: ["bg"],
+    name: "The Lens Grinder's Daughter",
+    letter: "My father ground every lens on the Row. His wheel still turns: whatever passes through it comes out Fine, and a Fine piece is worth two plain ones to anyone who knows. Help me keep his customers. — Ida Quell",
+    before: [["ida", "The Guild says hand-ground glass is a waste of hours. Father said the hours were the point."], ["tamsin", "Lantern Row works by day and by night. Mind the clocks."]],
+    after: [["ida", "Fine, every one. Father would have said so."], ["ida", "Professor Ash at the Observatory wants a word with you. They asked for you by name."]],
+    plan: {
+      insight: 5, slots: 7, board: WIDE, unlocks: { lens: 1 },
+      features: [src("spark", "charge", "s01", "Spark"), src("quarry", "matter", "s03", "Quarry"), term("optician", "charge", "s30", "Optician"), term("clinic", "cell", "s34", "Clinic", 3)],
+      turns: [
+        turn("The wheel", "Build a Lens Grinder between the Spark and the Optician. It passes one token a beat, ground Fine, and a Fine delivery counts twice.", { spark: 1 }, [goal("optician", "charge", 2)]),
+        turn("Spectacles", "The Optician wants one Fine Charge, and will take more besides.", { spark: 3, quarry: 1 }, [fine("optician", "charge", 1), opt("optician", "charge", 3)]),
+        turn("The Clinic", "A Clinic opens at the far end of the Row and wants a Cell.", { spark: 3, quarry: 2 }, [goal("clinic", "cell", 1), fine("optician", "charge", 1)]),
+        turn("Two for one", "Two Cells, or one Fine Cell: a part that works a Fine token makes something plain, so grind the Cell after the Binder.", { spark: 3, quarry: 2 }, [goal("clinic", "cell", 2), fine("optician", "charge", 1)]),
+        turn("A busy shop", "Everyone at once.", { spark: 4, quarry: 3 }, [goal("clinic", "cell", 2), goal("optician", "charge", 3), opt("clinic", "cell", 1, { fine: true })]),
+        turn("Ida's own", "The last order of the day: Fine, for the Clinic.", { spark: 4, quarry: 3 }, [fine("clinic", "cell", 1, { reward: 3 }), goal("optician", "charge", 2)]),
+      ],
+    },
+    stars: [S.allGoals, S.fineOnly],
+  },
+  {
+    id: "c2", act: "lantern", type: "commission", main: true, client: "fen", needs: ["c1"],
+    name: "Lamplight",
+    letter: "The Row's Skylights give Charge only while the sun's up, and my Lamps want it only after dark. What you save in the day is what we see by at night. Reservoirs keep two each overnight. — Fen Lattimer, lamplighter",
+    before: [["fen", "Day, night, day, night. The Lamps don't care how you manage it."], ["tamsin", "The nights are getting longer here. Fen says the Guild clock agrees."]],
+    after: [["fen", "Lit, end to end. First time this winter."], ["fen", "The Observatory's lamp too. Ash keeps late hours."]],
+    plan: {
+      insight: 4, slots: 7, board: WIDE,
+      features: [skylight("sky", "charge", "s01", "Skylight"), src("coal", "matter", "s03", "Coal Store"), lamp("west", "charge", "s30", "West Lamp"), term("glass", "cell", "s32", "Glassworks"), lamp("east", "charge", "s34", "East Lamp")],
+      turns: [
+        turn("Afternoon", "Cells for the Glassworks, from the Skylight's Charge and the Coal Store's Matter.", { sky: 3, coal: 1 }, [goal("glass", "cell", 1)]),
+        turn("Dusk", "The Lamps are shut by day: whatever you send them waits. A Reservoir keeps two of whatever's in it overnight.", { sky: 3, coal: 1 }, [goal("glass", "cell", 1)]),
+        night("First night", "The Skylight is dark. The West Lamp wants a Charge from what you kept.", { coal: 1 }, [goal("west", "charge", 1), opt("east", "charge", 1)]),
+        turn("Morning", "Sun again.", { sky: 4, coal: 2 }, [goal("glass", "cell", 1)]),
+        night("Second night", "Both Lamps, and the West wants two.", { coal: 2 }, [goal("west", "charge", 2), goal("east", "charge", 1)]),
+        turn("Bright day", "A long day: save what you can.", { sky: 6, coal: 2 }, [goal("glass", "cell", 2)]),
+        night("Longest night", "Both Lamps, twice.", { coal: 2 }, [goal("west", "charge", 2), goal("east", "charge", 2, { reward: 2 })]),
+      ],
+    },
+    stars: [S.nightsLit, S.carried(8)],
+  },
+  {
+    id: "c3", act: "lantern", type: "commission", main: true, client: "gussie", needs: ["c2"],
+    name: "Squeak",
+    letter: "Every part wears. Six works and it seizes, and stays seized till Oil gets to it. Oil from my can oils the first working part it reaches; Relays and Reservoirs don't wear, so it passes them by. Inventions wear half as fast. — Gussie Brand",
+    before: [["gussie", "Hear that? That's a Binder on its fifth. One more and it's scrap till I've been round."]],
+    after: [["gussie", "Not a squeak. You'll put me out of work."], ["gussie", "The Guild's machines never squeak. Nobody's seen them oiled, either."]],
+    plan: {
+      insight: 4, slots: 7, board: WIDE, wear: true,
+      features: [src("spark", "charge", "s00", "Spark"), src("oil", "oil", "s02", "Oil Can"), src("quarry", "matter", "s04", "Quarry"), term("clinic", "cell", "s30", "Clinic"), term("beacon", "signal", "s34", "Beacon", 3)],
+      turns: [
+        turn("Oiled and ready", "Cells for the Clinic. Each time a part works, it wears.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 2)]),
+        turn("Wearing", "The Oil Can gives one a turn. A part that works three times a turn seizes on its second; one that works twice, on its third.", { spark: 2, quarry: 2, oil: 1 }, [goal("clinic", "cell", 2)]),
+        turn("The Beacon", "The Beacon wants a Signal, and a Tuner wears too.", { spark: 3, quarry: 3, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)]),
+        turn("Grinding", "The same again.", { spark: 3, quarry: 3, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)]),
+        turn("Long hours", "More Cells.", { spark: 3, quarry: 3, oil: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)]),
+        turn("Knocking off", "The last of it.", { spark: 3, quarry: 3, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1, { reward: 2 })]),
+      ],
+    },
+    stars: [S.noSeize, S.oiled(2)],
+  },
+  {
+    id: "c4", act: "lantern", type: "restoration", main: true, client: "ash", needs: ["c3"],
+    name: "The Orrery",
+    letter: "The Observatory's orrery has stood still for a year. Its Binder and Tuner are joined by an Instant link, the old way, so the Tuner works in the beat the Cell is made. Something's missing between them and the world. Three changes: the Guild won't pay for more. — Professor H. Ash",
+    before: [["ash", "Four Wonders, the old texts say. And a fifth they only hint at: a spring that keeps time without taking it."], ["tamsin", "Taking it from where?"], ["ash", "That is the question, isn't it."]],
+    after: [["ash", "It turns. And you folded a Wonder doing it: the Clockwork of Time."], ["ash", "Vance studied here, you know. Her pages are in our archive, or were. Some have gone missing."]],
+    plan: {
+      insight: 4, slots: 7, board: WIDE, budget: 3, unlocks: { instant: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), term("orrery", "signal", "s34", "Orrery")],
+      prebuilt: {
+        nodes: { s11: { kind: "binder" }, s12: { kind: "tuner" }, s23: { kind: "relay", riveted: true } },
+        links: [{ from: "s00", to: "s11" }, { from: "s11", to: "s12", up: "instant" }, { from: "s23", to: "s34", riveted: true }],
+      },
+      turns: [
+        turn("Still", "A Signal for the Orrery, and two if you can. Every edit is a change here: a link, a filter, a part.", { spark: 2, quarry: 2 }, [goal("orrery", "signal", 1), opt("orrery", "signal", 2)]),
+        turn("A Wonder", "Fold the two parts the Instant link joins, and see what you have.", { spark: 2, quarry: 2 }, [goal("orrery", "signal", 1), opt("orrery", "signal", 2)]),
+        turn("The planets", "Two, if you can.", { spark: 2, quarry: 2 }, [goal("orrery", "signal", 1), opt("orrery", "signal", 2)]),
+        turn("The moons", "Again.", { spark: 3, quarry: 3 }, [goal("orrery", "signal", 1), opt("orrery", "signal", 2)]),
+        turn("Turning", "The Orrery turns for Ash.", { spark: 3, quarry: 3 }, [goal("orrery", "signal", 1, { reward: 3 }), opt("orrery", "signal", 2)]),
+      ],
+    },
+    stars: [S.allGoals, S.wonder],
+  },
+  {
+    id: "c5a", act: "lantern", type: "commission", main: true, client: "opaline", needs: ["c4"], branch: "c5",
+    name: "Stained Glass",
+    letter: "Three windows for the Chapel of Hours: the Rose wants Cells, the Saint wants Signals, the Lily wants Charge. Each should have something Fine before we're done. And if three parts share their work as one, a Triad, fold them: the chapel would have a mind. — Sister Opaline",
+    before: [["opaline", "Every pane catches the light a different way. So should every part."], ["tamsin", "A Triad's three parts, each linked to the other two."]],
+    after: [["opaline", "The windows sing. Fine light, all three."], ["opaline", "The Chair of Glass came to see them. Cassius Vane. He asked who taught you to fold."]],
+    plan: {
+      insight: 6, slots: 7, board: WIDE, unlocks: { lens: 1, triad: 1, reinforced: 3 },
+      features: [src("kiln", "cell", "s02", "Kiln"), term("rose", "cell", "s30", "Rose Window"), term("saint", "signal", "s32", "Saint's Window"), term("lily", "charge", "s34", "Lily Window")],
+      turns: [
+        turn("The Rose", "A Cell for the Rose Window, straight from the Kiln.", { kiln: 2 }, [goal("rose", "cell", 1)]),
+        turn("The Saint", "A Signal for the Saint's Window: a Tuner makes one from a Cell.", { kiln: 2 }, [goal("saint", "signal", 1), goal("rose", "cell", 1)]),
+        turn("The Lily", "Charge for the Lily Window: a Separator splits a Cell into Charge and Matter. A Binder can put them back together. Link those three each to each, and they make a Triad.", { kiln: 3 }, [goal("lily", "charge", 1), goal("saint", "signal", 1), opt("rose", "cell", 1)]),
+        turn("Fine light", "Something Fine for each window before the end: one Lens Grinder can serve them all, a turn at a time.", { kiln: 5 }, [goal("saint", "signal", 1), goal("rose", "cell", 1), opt("lily", "charge", 1)]),
+        turn("Evensong", "Two for the Saint.", { kiln: 5 }, [goal("saint", "signal", 2), goal("rose", "cell", 1), opt("lily", "charge", 1)]),
+        turn("Consecration", "The chapel opens.", { kiln: 6 }, [goal("saint", "signal", 1, { reward: 2 }), goal("rose", "cell", 2), opt("lily", "charge", 1)]),
+      ],
+    },
+    stars: [S.fineAll, S.ecoWonder],
+  },
+  {
+    id: "c5b", act: "lantern", type: "commission", main: true, client: "rhee", needs: ["c4"], branch: "c5",
+    name: "The Nightwatch",
+    letter: "My watch posts want Charge after dark, more than the Row can always give. If two deliveries reach a post by routes that share no source and no part, it's Redundant, and a short night there costs us nothing. Twice would be a fine record. — Captain Rhee, the Nightwatch",
+    before: [["rhee", "Someone's been at the street lamps. Not thieves. They take nothing but the light."], ["tamsin", "The Guild says it's anarchists."], ["rhee", "The Guild says a lot."]],
+    after: [["rhee", "Not a post dark, and not a point of Stability lost. My watch thanks you."], ["rhee", "A Guild carriage stops at the Observatory archive every night. It leaves heavier."]],
+    plan: {
+      insight: 5, slots: 7, board: WIDE, unlocks: { redundancy: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), skylight("sky", "charge", "s04", "Skylight"), lamp("north", "charge", "s30", "North Post"), term("house", "cell", "s32", "Watch House"), lamp("south", "charge", "s34", "South Post")],
+      turns: [
+        turn("The day watch", "A Cell for the Watch House. The Posts are shut by day.", { spark: 2, quarry: 2, sky: 2 }, [goal("house", "cell", 1)]),
+        night("First watch", "Charge for the North Post: the Spark still gives at night, the Skylight doesn't.", { spark: 2, quarry: 1 }, [goal("north", "charge", 1), opt("south", "charge", 1)]),
+        turn("Rounds", "Keep some of the Skylight's Charge for tonight: what a Reservoir keeps comes from the Reservoir, not the Spark, so it's a second route.", { spark: 2, quarry: 2, sky: 3 }, [goal("house", "cell", 1)]),
+        night("Long watch", "Three for the North Post. Short of it, a Redundant post costs nothing.", { spark: 2, quarry: 1 }, [goal("north", "charge", 3), goal("south", "charge", 1)]),
+        turn("Changing the guard", "Two Cells.", { spark: 3, quarry: 3, sky: 4 }, [goal("house", "cell", 2)]),
+        night("Dead of night", "A Fault in the middle of the Row, and three for the South Post.", { spark: 2, quarry: 1 }, [goal("north", "charge", 1), goal("south", "charge", 3, { reward: 2 })], { event: { kind: "fault", site: "s22" } }),
+      ],
+    },
+    stars: [S.full(3), S.shielded(2)],
+  },
+  {
+    id: "c6", act: "lantern", type: "duel", main: true, client: "cassius", needs: ["c5a", "c5b"],
+    name: "Cassius Vane",
+    letter: "They tell me you fold. So do I: inventions inside inventions, rooms inside rooms. The same works, the same eight turns, and we'll compare the deepest thing each of us made. — Cassius Vane, Chair of Glass",
+    before: [["cassius", "Anyone can build. Folding is understanding."], ["tamsin", "He's folded two deep on this floor. Nobody's done better."]],
+    after: [["cassius", "Deeper than mine. I didn't think the Commons had it in them."], ["cassius", "Ask Penhallow in the archive what Vance was folding when she left the Guild. Ask what's missing."]],
+    plan: {
+      insight: 5, slots: 7, board: WIDE,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("glass", "signal", "s31", "Glassworks"), term("clinic", "cell", "s33", "Clinic")],
+      turns: [
+        turn("The challenge", "A Cell for the Clinic, to begin. The deepest invention wins.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("Glass", "A Signal for the Glassworks.", { spark: 2, quarry: 2, kiln: 1 }, [goal("glass", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("The first fold", "Fold what works: two parts that worked together become one that works in a beat.", { spark: 2, quarry: 2, kiln: 2 }, [goal("glass", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Rooms", "An invention can be folded again, with a part that feeds it or one it feeds.", { spark: 2, quarry: 2, kiln: 2 }, [goal("glass", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Rooms in rooms", "Cassius folds his second.", { spark: 3, quarry: 3, kiln: 2 }, [goal("glass", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("Galleries", "More.", { spark: 3, quarry: 3, kiln: 3 }, [goal("glass", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("The vault", "Deeper, if you can.", { spark: 3, quarry: 3, kiln: 3 }, [goal("glass", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("The judging", "The last turn. Then the comparison.", { spark: 3, quarry: 3, kiln: 3 }, [goal("glass", "signal", 2, { reward: 3 }), goal("clinic", "cell", 1)]),
+      ],
+    },
+    stars: [S.depth(CASSIUS.depth, `As deep as Cassius's: ${CASSIUS.depth} folds`), S.depth(CASSIUS.depth + 1, "One fold deeper than Cassius")],
+  },
+  {
+    id: "c7", act: "lantern", type: "trial", main: false, client: "gussie", needs: ["c6"],
+    name: "Oil Shortage",
+    letter: "A Guild trial, and a mean one: the Oil Can gives one a turn, the works run hard, and every part wears. Nothing seizes, and ◆10 left in the purse at the end. Inventions wear half as fast, if that helps. — Gussie",
+    before: [["gussie", "The Guild bought up the Row's oil. Every drop. Ask them why."]],
+    after: [["gussie", "Not one seized. I'll write it up for the Guild, and send them the bill."], ["tamsin", "Ash wants us at the Observatory. Now. Something's been found in the archive."]],
+    plan: {
+      insight: 5, slots: 7, board: WIDE, wear: true,
+      features: [src("spark", "charge", "s00", "Spark"), src("oil", "oil", "s02", "Oil Can"), src("quarry", "matter", "s04", "Quarry"), term("clinic", "cell", "s30", "Clinic"), term("beacon", "signal", "s34", "Beacon")],
+      turns: [
+        turn("Dry", "A Cell for the Clinic. No Oil yet.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        turn("A drop", "One Oil a turn from here on. A Signal for the Beacon.", { spark: 3, quarry: 3, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)]),
+        turn("Hard running", "Two Signals. A new invention is a new part: it starts with no Wear at all.", { spark: 3, quarry: 3, oil: 1 }, [goal("beacon", "signal", 2), opt("clinic", "cell", 1)]),
+        turn("Harder", "Two of each.", { spark: 4, quarry: 4, oil: 1 }, [goal("beacon", "signal", 2), goal("clinic", "cell", 2)]),
+        turn("Grinding on", "The same.", { spark: 4, quarry: 4, oil: 1 }, [goal("beacon", "signal", 2), goal("clinic", "cell", 2)]),
+        turn("Squealing", "Again.", { spark: 4, quarry: 4, oil: 1 }, [goal("beacon", "signal", 2), goal("clinic", "cell", 2)]),
+        turn("Last drops", "The end of the trial.", { spark: 4, quarry: 4, oil: 1 }, [goal("beacon", "signal", 2, { reward: 2 }), goal("clinic", "cell", 2)]),
+      ],
+    },
+    stars: [S.noSeize, S.left(10)],
+  },
+  {
+    id: "c8", act: "lantern", type: "commission", main: true, client: "penhallow", needs: ["c6"],
+    name: "The Missing Pages",
+    letter: "Two works share this floor and nothing else: my archive's reading room on the west side, Professor Ash's telescope on the east. One part, fed by both and the only thing joining them, works twice as hard: a Bridge. And while you work, read what we found in the stacks. — T. Penhallow, Archivist",
+    before: [["penhallow", "Vance's missing pages. They were filed under the wrong year, by someone who meant them to be lost."], ["ash", "Read them aloud. Slowly."]],
+    after: [["penhallow", "\"The Regulator does not keep time. It takes it. It is wound by drawing hours from the districts, and the Guild sells what it takes as Guild Time.\""], ["ash", "Brasswick runs slow because it is being drained. The Steamworks' short hours, the Row's long nights. All of it, wound into one clock."], ["tamsin", "And Vance found out."], ["ash", "And then Vance disappeared."]],
+    plan: {
+      insight: 5, slots: 7, board: WIDE, unlocks: { bridge: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s01", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("reading", "cell", "s30", "Reading Room"), term("telescope", "signal", "s34", "Telescope")],
+      turns: [
+        turn("The reading room", "Cells for the archive's reading room, on the west side.", { spark: 2, quarry: 2 }, [goal("reading", "cell", 1)]),
+        turn("The telescope", "A Signal for Ash's telescope, on the east side. The Kiln gives Cells.", { spark: 2, quarry: 2, kiln: 2 }, [goal("telescope", "signal", 1), goal("reading", "cell", 1)]),
+        turn("A Bridge", "Bridges arrive. A part fed by both sides that is the only join between them works twice a beat all turn, and its links carry two.", { spark: 2, quarry: 2, kiln: 2 }, [goal("telescope", "signal", 2), goal("reading", "cell", 1)]),
+        turn("Filed wrongly", "Three Signals.", { spark: 3, quarry: 3, kiln: 2 }, [goal("telescope", "signal", 3), goal("reading", "cell", 1)]),
+        turn("The wrong year", "Four.", { spark: 3, quarry: 3, kiln: 3 }, [goal("telescope", "signal", 4), goal("reading", "cell", 1)]),
+        turn("Read aloud", "The last pages.", { spark: 3, quarry: 3, kiln: 3 }, [goal("telescope", "signal", 4, { reward: 3 }), goal("reading", "cell", 1)]),
+      ],
+    },
+    stars: [S.allGoals, S.bridge],
+  },
+  {
+    id: "c9", act: "lantern", type: "commission", main: true, client: "ida", needs: ["c8"],
+    name: "The Kaleidoscope",
+    letter: "Father's last commission: a kaleidoscope for the Observatory, Fine Signals only, and fast, because each must pass my wheel and still arrive in time. Fold what works, then fold it again. Rooms in rooms, he called it. — Ida Quell",
+    before: [["ida", "A Signal made the long way is too slow to grind. A folded one isn't."], ["ash", "If the Regulator takes time, we must learn to make things that need less of it."]],
+    after: [["ida", "Look through it. Every piece Fine."], ["ash", "The lighthouse at World's End keeps the Row's last free hours. The Guild wants it dark by the Festival. Will you go?"]],
+    plan: {
+      insight: 5, slots: 7, board: WIDE, unlocks: { lens: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s30", "Clinic"), term("scope", "signal", "s33", "Kaleidoscope")],
+      turns: [
+        turn("Father's bench", "A Cell for the Clinic.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("The first piece", "A Signal for the Kaleidoscope.", { spark: 2, quarry: 2, kiln: 1 }, [goal("scope", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Too slow", "Binder, Tuner, Lens Grinder: three beats, and a Signal made that way arrives too late. Fold the Binder and Tuner into one.", { spark: 2, quarry: 2, kiln: 1 }, [goal("scope", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Fine pieces", "A Fine Signal from here on. A Lens Grinder passes one a beat, and a Fine piece counts twice.", { spark: 2, quarry: 2, kiln: 2 }, [fine("scope", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Turning", "Fold again, with a part that feeds your invention: it must give it everything it works on.", { spark: 3, quarry: 3, kiln: 2 }, [goal("clinic", "cell", 1), opt("scope", "signal", 1, { fine: true })]),
+        turn("Patterns", "Two pieces, or one Fine.", { spark: 3, quarry: 3, kiln: 2 }, [fine("scope", "signal", 1), goal("scope", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("Rooms in rooms", "And again.", { spark: 3, quarry: 3, kiln: 3 }, [fine("scope", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("For the Observatory", "The last turn, and three pieces' worth if you can.", { spark: 3, quarry: 3, kiln: 3 }, [fine("scope", "signal", 1, { reward: 3 }), goal("clinic", "cell", 1), opt("scope", "signal", 3)]),
+      ],
+    },
+    stars: [S.depth(2), S.depth(3)],
+  },
+  {
+    id: "cg", act: "lantern", type: "grand", main: true, client: "nell", needs: ["c9"],
+    name: "The Lighthouse at World's End",
+    letter: "The lighthouse keeps the Row's last free hours: it runs on nobody's clock but its own. The Guild wants it dark by the Festival. Build by day, light it Fine by night, then hold it through the storms. Twelve turns, in three movements. — Nell Marrow, keeper",
+    before: [["nell", "My lamp has never once gone dark. Not in forty years."], ["ash", "The old texts say a Living Core is a loop that makes the heart of things, with a spark beside it. If anything could keep time without taking it..."], ["tamsin", "Storms coming in off the sea. And Guild boats."]],
+    after: [["nell", "Lit, every night, storm or none."], ["ash", "Vance's last page, in Nell's log: she came here before she vanished. She was going down, under the city, to the Regulator's roots."], ["tamsin", "Then so are we."]],
+    plan: {
+      insight: 6, slots: 7, board: WIDE, movements: [1, 5, 9],
+      unlocks: { lens: 1, synchronizer: 5, catalyst: 5, circuit: 5, insulated: 9 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), skylight("sky", "charge", "s04", "Skylight"), term("house", "cell", "s30", "Keeper's House"), lamp("lamp", "signal", "s34", "Great Lamp")],
+      turns: [
+        turn("I. Landfall", "A Cell for the Keeper's House.", { spark: 2, quarry: 2, sky: 2 }, [goal("house", "cell", 1)]),
+        turn("I. The tower", "The Great Lamp is shut by day. Make Signals now and keep them: a Reservoir keeps two overnight.", { spark: 2, quarry: 2, sky: 2 }, [goal("house", "cell", 1)]),
+        night("I. First light", "Night: a Signal for the Great Lamp.", { spark: 2, quarry: 2 }, [goal("lamp", "signal", 1), opt("house", "cell", 1)]),
+        turn("I. Morning", "The first movement ends.", { spark: 3, quarry: 3, sky: 3 }, [goal("house", "cell", 1)]),
+        night("II. Fine light", "The second movement: the Lamp wants its Signal Fine. Synchronizers, Catalysts and Circuits arrive.", { spark: 3, quarry: 3 }, [fine("lamp", "signal", 1), opt("house", "cell", 1)]),
+        turn("II. Mending", "Two Cells.", { spark: 3, quarry: 4, sky: 3 }, [goal("house", "cell", 2)]),
+        night("II. Long night", "Fine, and two pieces' worth.", { spark: 3, quarry: 3 }, [fine("lamp", "signal", 1), goal("lamp", "signal", 2), opt("house", "cell", 1)]),
+        turn("II. Last calm", "The second movement ends. Storms are coming.", { spark: 3, quarry: 4, sky: 4 }, [goal("house", "cell", 2)]),
+        night("III. The storm", "The third movement: a Storm over the Great Lamp. Only Insulated links reach it, and they arrive now.", { spark: 3, quarry: 3 }, [fine("lamp", "signal", 1), opt("house", "cell", 1)], { event: { kind: "storm", at: "lamp" } }),
+        turn("III. Lull", "A grey day.", { spark: 4, quarry: 4, sky: 2 }, [goal("house", "cell", 2)]),
+        night("III. Gale", "The storm again.", { spark: 3, quarry: 3 }, [fine("lamp", "signal", 1), goal("lamp", "signal", 2), opt("house", "cell", 1)], { event: { kind: "storm", at: "lamp" } }),
+        night("III. World's End", "The Grand Work: the longest night, and the worst of the storm.", { spark: 4, quarry: 4 }, [fine("lamp", "signal", 1, { reward: 3 }), goal("lamp", "signal", 2), goal("house", "cell", 1)], { event: { kind: "storm", at: "lamp" }, grand: true }),
+      ],
+    },
+    stars: [S.nightsLit, S.lifeWonder],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
@@ -659,12 +931,12 @@ export const ACTS = [
   { id: "prologue", name: "Prologue", place: "Vance's Workshop", hours: "XII", text: "Coilhaven, the city of springs. Its Great Regulator keeps every clock in time. You are Master Vance's new apprentice.", jobs: JOBS.filter((j) => j.act === "prologue").map((j) => j.id) },
   { id: "brasswick", name: "Act I", place: "Brasswick", hours: "I–II", text: "The market district, where the springs run slowest. The Market Clock has stopped, and Brasswick with it.", jobs: JOBS.filter((j) => j.act === "brasswick").map((j) => j.id) },
   { id: "steamworks", name: "Act II", place: "The Steamworks", hours: "III–IV", text: "The furnaces that heat the city. The shifts run long, the stokers say the hours are shorter than they were, and a strike is coming.", jobs: JOBS.filter((j) => j.act === "steamworks").map((j) => j.id) },
+  { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI", text: "The glassworks, the lens grinders and the Observatory, where the Row works by day and by night. The nights are getting longer, and only the Guild's clock agrees.", jobs: JOBS.filter((j) => j.act === "lantern").map((j) => j.id) },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 // The districts still to come, shown dark on the dial.
 export const LATER = [
-  { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI" },
   { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX" },
   { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI" },
   { id: "heart", name: "Finale", place: "The Heartspring", hours: "◎" },

@@ -4,6 +4,7 @@
 import {
   BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, TUTORIAL, MAX_TURNS, EVENTS,
   INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY, WONDERS, WONDER_IDS, CAMPAIGN_UNLOCKS, BURST,
+  ALL_SITES, COLS, ROWS, MAX_COLS, MAX_ROWS, WEAR,
 } from "./content.js";
 
 export const INSTALL_COST = 1;
@@ -48,6 +49,8 @@ export function newRun(plan = TUTORIAL) {
   st.pressure = {};
   st.cold = {};
   for (const f of boilersOf(st)) if (Number.isInteger(plan.pressure?.[f.id])) st.pressure[f.id] = Math.min(BURST - 1, plan.pressure[f.id]);
+  // Lantern Row (1.22.0): each part's Wear, by uid.
+  st.wear = {};
   const pre = plan.prebuilt;
   if (pre) {
     for (const [site, n] of Object.entries(pre.nodes || {})) st.nodes[site] = { kind: n.kind, uid: st.uid++, ...(n.riveted ? { riveted: true } : {}) };
@@ -62,7 +65,31 @@ export function newRun(plan = TUTORIAL) {
 export const freshStats = () => ({
   peak: 0, relays: 0, lost: 0, rejected: 0, missed: 0, rhythmMissed: 0, sold: 0, stalls: [], moves: 0, linksAdded: 0, firstFold: 0, books: {},
   delivered: 0, steamLost: 0, steamLeft: 0, pressurePeak: 0, bursts: 0,
+  fine: 0, plain: 0, seized: 0, oiled: 0, carried: 0, nightLit: 0, nights: 0, fineAt: [],
 });
+// The board a run is played on (1.22.0): a campaign job may be wider or
+// deeper than four by four. Every other run keeps the standard board.
+export function boardOf(st) {
+  const b = st.plan.board || {};
+  const fit = (v, d, max) => (Number.isInteger(v) && v >= d && v <= max ? v : d);
+  return { cols: fit(b.cols, COLS, MAX_COLS), rows: fit(b.rows, ROWS, MAX_ROWS) };
+}
+export const onBoard = (st, site) => {
+  const s = SITE[site];
+  if (!s) return false;
+  const b = boardOf(st);
+  return s.c < b.cols && s.r < b.rows;
+};
+export const boardSites = (st) => ALL_SITES.filter((s) => onBoard(st, s.id));
+// Day and Night (1.22.0): a campaign turn may be a night. Lanterns take only
+// at night, Skylights give only by day.
+export const isNight = (st, t = st.turn) => Boolean(turnDef(st, t)?.night);
+// Wear (1.22.0): each part's wear, by its uid, in a job that has Wear.
+export const wearOf = (st, node) => (st.plan.wear && node ? st.wear?.[node.uid] || 0 : 0);
+export const wears = (node) => Boolean(node) && (node.kind === "fold" || Boolean(KINDS[node.kind]?.recipe) || Boolean(KINDS[node.kind]?.grind));
+// An invention is well made: it seizes at twice the Wear.
+export const wearLimit = (node) => (node?.kind === "fold" ? WEAR * 2 : WEAR);
+export const isSeized = (st, node) => Boolean(st.plan.wear) && wears(node) && wearOf(st, node) >= wearLimit(node);
 // Where a run's network starts: a campaign job may hold more parts (1.21.0).
 export const baseSlots = (st) => (Number.isInteger(st.plan.slots) ? st.plan.slots : SLOTS);
 // The Boilers on the board (1.21.0, campaign only).
@@ -74,6 +101,7 @@ export const pressureAfter = (st, f, left) => (left > 0 ? pressureOf(st, f.id) +
 export function resInPlay(st, res) {
   if (res === "steam") return st.plan.features.some((f) => f.res === "steam" || f.accepts?.includes("steam"));
   if (res === "alloy") return unlockTurn(st, "press") !== null || st.plan.features.some((f) => f.accepts?.includes("alloy"));
+  if (res === "oil") return st.plan.features.some((f) => f.res === "oil");
   return Boolean(RES[res]);
 }
 
@@ -197,7 +225,7 @@ export function buildCheck(st, site, kind) {
   if (!k || !BUILDABLE.includes(kind)) return "Unknown part.";
   if (k.unlock && !isUnlocked(st, kind)) return lockedWhy(st, kind, k.name);
   if (kind === "relay" && st.plan.noRelays) return "This job has no Relays.";
-  if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
+  if (!onBoard(st, site) || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
   if (k.minor ? editWhy(st) : changeWhy(st)) return k.minor ? editWhy(st) : changeWhy(st);
   if (st.insight < k.cost) return `Needs ${k.cost} Insight.`;
@@ -218,7 +246,7 @@ export function build(st, site, kind) {
 
 export function installCheck(st, site, invId) {
   if (!inventionOf(st, invId)) return "Unknown invention.";
-  if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
+  if (!onBoard(st, site) || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
   if (changeWhy(st)) return changeWhy(st);
   if (st.insight < INSTALL_COST) return `Needs ${INSTALL_COST} Insight.`;
@@ -307,6 +335,7 @@ export function supplyOf(st, f, t = st.turn) {
   const base = turn.supply[f.id] || 0;
   if (turn.event?.kind === "drought" && turn.event.at === f.id) return 0;
   if (f.boiler && st.cold?.[f.id] === t) return 0; // burst last turn
+  if (f.day && isNight(st, t)) return 0; // a Skylight, at night
   return Math.min(SUPPLY_MAX, base + (st.deep?.[f.id] || 0));
 }
 
@@ -358,7 +387,7 @@ export function moveCheck(st, from, to) {
   if (heldWhy(st, from)) return heldWhy(st, from);
   if (editWhy(st)) return editWhy(st);
   if (from === to) return "It's there already.";
-  if (!SITE[to] || featureAt(st, to)) return "Nothing can stand there.";
+  if (!onBoard(st, to) || featureAt(st, to)) return "Nothing can stand there.";
   if (st.nodes[to]) return "That site is taken.";
   if (st.phase !== "play") return playing(st);
   if (st.insight < MOVE_COST) return `Needs ${MOVE_COST} Insight.`;
@@ -406,7 +435,9 @@ function dropCharge(st, test) {
 }
 
 // Sites next to each other on the board, for the Catalyst.
-export const NEIGHBOURS = Object.fromEntries(SITES.map((a) => [a.id, SITES.filter((b) => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < 1.1).map((b) => b.id)]));
+// Every site's neighbours, on any board (1.22.0: ALL_SITES, in the order
+// the standard board always had them, so a 4×4 run sees the same lists).
+export const NEIGHBOURS = Object.fromEntries(ALL_SITES.map((a) => [a.id, ALL_SITES.filter((b) => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < 1.1).map((b) => b.id)]));
 
 // ---------- Wiring (free) ----------
 
@@ -681,7 +712,7 @@ function keepOf(st, site, topo) {
 // The kinds of source a Nexus needs, as bits.
 const SOURCE_BIT = { charge: 1, matter: 2, cell: 4 };
 const NEXUS_MASK = 7;
-const SITE_BIT = Object.fromEntries(SITES.map((x, i) => [x.id, 2 ** i]));
+const SITE_BIT = Object.fromEntries([...SITES, ...ALL_SITES.filter((x) => !SITES.includes(x))].map((x, i) => [x.id, 2 ** i]));
 
 // ---------- Execution ----------
 
@@ -709,11 +740,18 @@ export function execute(st) {
   // through (for Redundancy), as bits.
   const kinds = [];
   const route = [];
-  const made = (res, kind = 0, path = 0) => {
+  const fine = []; // token id -> ground Fine by a Lens Grinder (1.22.0)
+  const made = (res, kind = 0, path = 0, isFine = false) => {
     kinds.push(kind);
     route.push(path);
+    fine.push(isFine);
     return toks.push(res) - 1;
   };
+  // Lantern Row (1.22.0): Wear, and whether this turn is a night.
+  const wearOn = Boolean(st.plan.wear);
+  const night = isNight(st);
+  const seized = []; // sites whose part seized this turn
+  const oiled = []; // { site, beat }
   const ops = [];
   const lost = []; // { site, beat, res }: dropped by a Synchronizer or a Catalyst
   const live = {};
@@ -732,7 +770,8 @@ export function execute(st) {
     live[site] = {
       node, recipe: recipeOf(st, node), pass: Boolean(k.pass), sync: Boolean(k.sync), catalyst: Boolean(k.catalyst),
       primed: Boolean(k.catalyst && node.primed), inbox: [], outbox: kept, rr: 0, rri: 0, worked: 0,
-      pool: topo.pool[site] || [], nexus: false,
+      pool: topo.pool[site] || [], nexus: false, grind: Boolean(k.grind),
+      wears: wearOn && wears(node), wear: wearOf(st, node), wearMax: wearLimit(node),
     };
   }
   // Fixtures, then parts in the order they were built: a part's place on
@@ -753,6 +792,9 @@ export function execute(st) {
     if (!live[l.from] || !live[l.to]) return;
     if (l.from === fault || l.to === fault) return;
     if (stormAt && (l.from === stormAt || l.to === stormAt) && l.up !== "insulated") return;
+    // A Lamp (a night terminal, 1.22.0) is shut by day: links to it carry
+    // nothing, and what would have crossed waits.
+    if (!night && live[l.to].terminal?.night) return;
     const wait = l.wait || 1;
     chans.push({ i, from: l.from, to: l.to, filter: l.filter, up: l.up || null, cap: l.up === "reinforced" ? 2 : 1, wait });
     if (l.up === "twoway") chans.push({ i, from: l.to, to: l.from, filter: l.filter, up: "twoway", cap: 1, back: true, wait });
@@ -782,7 +824,8 @@ export function execute(st) {
     for (const s of order) {
       const n = live[s];
       if (n.terminal) continue;
-      const list = [...n.inbox.map((id) => ({ id, res: toks[id] })), ...n.outbox.map((id) => ({ id, res: toks[id], ready: true }))];
+      const tag = (id) => (fine[id] ? { fine: true } : {});
+      const list = [...n.inbox.map((id) => ({ id, res: toks[id], ...tag(id) })), ...n.outbox.map((id) => ({ id, res: toks[id], ready: true, ...tag(id) }))];
       if (list.length) hold[s] = list;
     }
     return {
@@ -815,7 +858,7 @@ export function execute(st) {
         const at = n.outbox.findIndex((id) => carries(c, toks[id]) && !(heavyGone && RES[toks[id]].heavy));
         if (at < 0) break;
         const [id] = n.outbox.splice(at, 1);
-        moves.push({ id, res: toks[id], from: s, to: c.to, link: c.i, ...(c.up === "instant" ? { instant: true } : {}) });
+        moves.push({ id, res: toks[id], from: s, to: c.to, link: c.i, ...(c.up === "instant" ? { instant: true } : {}), ...(fine[id] ? { fine: true } : {}) });
         used.set(c, (used.get(c) || 0) + 1);
         if (RES[toks[id]].heavy) used.set(heavyKey(c), 1);
         last = i;
@@ -829,7 +872,7 @@ export function execute(st) {
       const dest = live[m.to];
       if (dest.terminal) {
         const ok = dest.terminal.accepts.includes(m.res);
-        (ok ? delivered : rejected).push({ at: dest.terminal.id, res: m.res, beat, id: m.id });
+        (ok ? delivered : rejected).push({ at: dest.terminal.id, res: m.res, beat, id: m.id, ...(fine[m.id] ? { fine: true } : {}) });
       } else dest.inbox.push(m.id);
     }
   }
@@ -837,6 +880,14 @@ export function execute(st) {
   function operate(s, beat) {
     const n = live[s];
     if (!n.node || n.dead || (!n.inbox.length && !n.pool.some((p) => live[p].inbox.length))) return;
+    // Oil oils the first part that wears to reach it: its Wear goes back
+    // to nothing, and it can work again at once.
+    if (n.wears && n.inbox.some((id) => RES[toks[id]].oil)) {
+      n.inbox = n.inbox.filter((id) => !RES[toks[id]].oil);
+      n.wear = 0;
+      oiled.push({ site: s, beat });
+      if (!n.inbox.length && !n.pool.some((p) => live[p].inbox.length)) return;
+    }
     if (n.catalyst) {
       for (const id of n.inbox) {
         if (!n.primed && toks[id] === "signal") {
@@ -851,6 +902,7 @@ export function execute(st) {
     // In a Triad, a part may work on what waits inside its partners too.
     const boxes = [n, ...n.pool.map((p) => live[p])];
     while (n.worked < (boosted.has(s) ? 2 : 1)) {
+      if (n.wears && n.wear >= n.wearMax) break; // seized
       let ins;
       let shared = false; // drew on what waited in a Triad partner
       let recipe = n.recipe;
@@ -871,16 +923,22 @@ export function execute(st) {
             ins.push(box.inbox.splice(at, 1)[0]);
           }
         }
-      } else if (n.pass && n.inbox.length) ins = [n.inbox.shift()];
-      else break;
+      } else if (n.pass && n.inbox.length) {
+        // Oil only oils a part that wears: past a Relay it carries on.
+        ins = [n.inbox.shift()];
+      } else break;
       const kind = ins.reduce((m, id) => m | kinds[id], 0);
       const path = ins.reduce((m, id) => m | route[id], SITE_BIT[s]);
       const outsMade = [];
       if (recipe) {
         for (const r of RES_IDS) for (let k = 0; k < (recipe.out[r] || 0); k++) outsMade.push(made(r, kind, path));
-      } else outsMade.push(made(toks[ins[0]], kind, path));
+      } else outsMade.push(made(toks[ins[0]], kind, path, n.grind || fine[ins[0]]));
       n.outbox.push(...outsMade);
       n.worked++;
+      if (n.wears) {
+        n.wear++;
+        if (n.wear === n.wearMax) seized.push(s);
+      }
       ops.push({ site: s, uid: n.node.uid, beat, ins, outs: outsMade, ...(shared ? { shared: true } : {}) });
       // A Nexus: work that drew on all three kinds of source.
       if (nexusOn && n.recipe && !n.nexus && kind === NEXUS_MASK) {
@@ -978,8 +1036,11 @@ export function execute(st) {
   // What each Boiler still holds: it adds to the Pressure.
   const left = {};
   for (const f of st.plan.features) if (f.boiler && live[f.site]) left[f.id] = live[f.site].outbox.length;
+  // Each part's Wear after the turn, by uid.
+  const wear = {};
+  if (wearOn) for (const s of sites) if (live[s].wears && live[s].wear) wear[st.nodes[s].uid] = live[s].wear;
   return {
-    frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow, left,
+    frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow, left, fine, wear, seized, oiled,
     topo: { circuits: topo.circuits, triads: topo.triads, nexus: [...nexusNow].sort(), redundant, bridges: topo.bridges },
   };
 }
@@ -992,9 +1053,15 @@ export function goalCounts(st, trace) {
     if (g.topo) return topoCount(trace, g.topo);
     if (g.pair) return pairBeats(trace, g.pair, g.by).length;
     if (g.rhythm) return Number(rhythmKept(trace, g));
-    return trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length;
+    // Fine work (1.22.0): a Fine goal counts only Fine deliveries; any
+    // other counts a Fine one twice.
+    const got = trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by);
+    return g.fine ? got.filter((d) => d.fine).length : got.reduce((n, d) => n + worth(d), 0);
   });
 }
+
+// What a delivery counts for: a Fine one counts twice (1.22.0).
+export const worth = (d) => (d.fine ? 2 : 1);
 
 // How many of a topology a turn's execution has: Circuits, Triads, parts
 // that became a Nexus, or Redundant terminals.
@@ -1016,7 +1083,7 @@ export function stallPay(st, trace) {
   for (const f of st.plan.features) {
     if (!f.stall) continue;
     const got = trace.delivered.filter((d) => d.at === f.id).sort((a, b) => a.beat - b.beat || a.id - b.id);
-    by[f.id] = { n: got.length, pay: got.reduce((sum, d, k) => sum + (f.stall[k] || 0), 0) };
+    by[f.id] = { n: got.length, pay: got.reduce((sum, d, k) => sum + (f.stall[k] || 0) * worth(d), 0) };
   }
   return by;
 }
@@ -1028,7 +1095,7 @@ export const bookOpen = (st, b) => b.from <= st.turn && st.turn <= b.until && (s
 export function bookProgress(st, trace) {
   return (st.plan.books || []).map((b) => {
     const before = st.books?.[b.id] || 0;
-    const add = bookOpen(st, b) ? trace.delivered.filter((d) => d.res === b.res && (!b.at || d.at === b.at)).length : 0;
+    const add = bookOpen(st, b) ? trace.delivered.filter((d) => d.res === b.res && (!b.at || d.at === b.at)).reduce((n, d) => n + worth(d), 0) : 0;
     return { book: b, before, now: Math.min(b.n, before + add), add };
   });
 }
@@ -1105,6 +1172,18 @@ export function runTurn(st) {
     s.sold += sold;
     s.delivered += trace.delivered.length;
     s.steamLost += trace.lost.filter((x) => x.fleeting).length;
+    // Lantern Row (1.22.0): Fine work, Wear, and the nights.
+    s.fine += trace.delivered.filter((d) => d.fine).length;
+    for (const d of trace.delivered) if (d.fine && !s.fineAt.includes(d.at)) s.fineAt.push(d.at);
+    s.plain += trace.delivered.filter((d) => !d.fine).length;
+    s.seized += trace.seized.length;
+    s.oiled += trace.oiled.length;
+    if (!isNight(st) && st.turn < runLength(st) && isNight(st, st.turn + 1)) s.carried += Object.values(trace.held).reduce((n, h) => n + h.length, 0);
+    if (isNight(st)) {
+      s.nights += 1;
+      const lanterns = st.plan.features.filter((f) => f.night && isActive(f, st.turn));
+      if (lanterns.every((f) => trace.delivered.some((d) => d.at === f.id))) s.nightLit += 1;
+    }
     // A Boiler's Pressure: what it still holds adds to it, a turn that
     // draws it dry lets one off, and at BURST it bursts.
     for (const f of boilersOf(st)) {
@@ -1130,6 +1209,7 @@ export function runTurn(st) {
   next.stability = Math.max(st.plan.safe ? 1 : 0, st.stability - loss);
   next.held = trace.held;
   next.charged = trace.charged;
+  if (st.plan.wear) next.wear = trace.wear;
   for (const s of trace.primed) next.nodes[s].primed = true;
   next.folded = 0;
   // Kept-up goals: what's still running carries on to the next turn.
@@ -1515,7 +1595,7 @@ export function cleanRun(raw, planOf = null) {
   }
   const nodes = raw.nodes && typeof raw.nodes === "object" ? raw.nodes : {};
   for (const [site, n] of Object.entries(nodes)) {
-    if (!SITE[site] || featureAt(st, site) || !n) continue;
+    if (!onBoard(st, site) || featureAt(st, site) || !n) continue;
     if (n.kind === "fold" ? !inventionOf(st, n.inv) : !BUILDABLE.includes(n.kind)) continue;
     if (CAMPAIGN_UNLOCKS.includes(n.kind) && unlockTurn(st, n.kind) === null) continue;
     st.nodes[site] = n.kind === "fold" ? { kind: "fold", inv: n.inv, uid: int(n.uid, 0, 1e6, 0) } : { kind: n.kind, uid: int(n.uid, 0, 1e6, 0) };
@@ -1563,14 +1643,22 @@ export function cleanRun(raw, planOf = null) {
     }
     const r = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
     const stats = freshStats();
-    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts"]) stats[key] = int(r[key], 0, 9999, 0);
+    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts", "fine", "plain", "seized", "oiled", "carried", "nightLit", "nights"]) stats[key] = int(r[key], 0, 9999, 0);
     stats.stalls = (Array.isArray(r.stalls) ? r.stalls : []).filter((id, i, a) => plan.features.some((f) => f.id === id && f.stall) && a.indexOf(id) === i);
+    stats.fineAt = (Array.isArray(r.fineAt) ? r.fineAt : []).filter((id, i, a) => plan.features.some((f) => f.id === id && f.kind === "terminal") && a.indexOf(id) === i);
     for (const b of plan.books || []) if (st.books[b.id] >= b.n) stats.books[b.id] = int(r.books?.[b.id], 1, len, 1);
     st.stats = stats;
     for (const f of boilersOf(st)) {
       const p = int(raw.pressure?.[f.id], 0, BURST - 1, 0);
       if (p) st.pressure[f.id] = p;
       if (raw.cold?.[f.id] === st.turn) st.cold[f.id] = st.turn;
+    }
+    // Wear, only for parts still on the board.
+    if (plan.wear) {
+      for (const n of Object.values(st.nodes)) {
+        const w = int(raw.wear?.[n.uid], 1, wearLimit(n), 0);
+        if (w && wears(n)) st.wear[n.uid] = w;
+      }
     }
   }
   return st;
