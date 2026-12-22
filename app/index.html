@@ -140,6 +140,7 @@
       </nav>
       <h2 class="view__title" id="fold-title">Fold <span class="tag">Prototype</span></h2>
       <p class="view__lead">Build a network that turns Charge and Matter into what the world needs. When a process works, fold it into a part of its own.</p>
+      <div id="fold-campaign-card"></div>
       <div id="fold-run-card"></div>
 
       <div class="card" hidden>
@@ -426,8 +427,20 @@
         <ul class="win-list" id="fold-result-list"></ul>
         <button type="button" class="button" id="fold-result-next">Next turn</button>
         <button type="button" class="button button--ghost" id="fold-result-home" hidden>Journal</button>
+        <button type="button" class="button button--ghost" id="fold-result-more" hidden>Begin the movement again</button>
       </div>
     </div>
+  </div>
+
+  <div class="fguide fold fcamp" id="fold-campaign" role="dialog" aria-modal="true" aria-labelledby="fold-campaign-heading" hidden>
+    <div class="fguide__top">
+      <button type="button" class="hud-button" id="fold-campaign-back" aria-label="Back to Fold">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7 1.4-1.4L10.8 12l5.6-5.6z"/></svg>
+      </button>
+      <h2 class="fguide__heading" id="fold-campaign-heading">The Regulator</h2>
+    </div>
+    <div class="fguide__body fcamp__body" id="fold-campaign-body"></div>
+    <div class="fscene" id="fold-scene" role="dialog" aria-modal="true" aria-labelledby="fold-scene-name" hidden></div>
   </div>
 
   <div class="fguide fold" id="fold-guide" role="dialog" aria-modal="true" aria-labelledby="fold-guide-heading" hidden>

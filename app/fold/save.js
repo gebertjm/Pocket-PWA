@@ -1,12 +1,48 @@
 // Fold on this device: the run under way, and the Journal of everything ever
 // invented, which outlasts runs. Included in the backup file.
 import { cleanRun } from "./sim.js";
+import { JOB, JOBS, planOf } from "./campaign.js";
 import { RES, RES_IDS, WONDERS, WONDER_IDS } from "./content.js";
 
 export const FOLD_KEY = "pocket-fold-v1";
 const PART_KINDS = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
 
-const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering", style: "springworks" });
+const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering", style: "springworks", campaign: emptyCampaign() });
+
+// The campaign (1.20.0): each job's stars (the best it has had, each star
+// kept once earned), the job under way in its own slot, so a run of the
+// roguelite is never lost to it, the start of the Grand Work's movement
+// under way, the scenes seen, and whether the assist is on.
+export const emptyCampaign = () => ({ jobs: {}, run: null, checkpoint: null, seen: [], assist: false });
+const SCENE = /^[a-z0-9]+:(before|after)$/;
+export function cleanCampaign(raw) {
+  const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const out = emptyCampaign();
+  const jobs = input.jobs && typeof input.jobs === "object" ? input.jobs : {};
+  for (const j of JOBS) {
+    const r = jobs[j.id];
+    if (!r || !Array.isArray(r.got)) continue;
+    const got = [0, 1, 2].map((i) => r.got[i] === true);
+    if (!got[0]) continue; // a star is earned by finishing
+    out.jobs[j.id] = { got, stars: got.filter(Boolean).length, plays: Number.isInteger(r.plays) && r.plays > 0 ? Math.min(r.plays, 9999) : 1 };
+  }
+  const run = cleanRun(input.run, planOf);
+  out.run = run && run.plan.kind === "campaign" ? run : null;
+  const cp = out.run ? cleanRun(input.checkpoint, planOf) : null;
+  out.checkpoint = cp && cp.plan.job === out.run.plan.job && cp.turn <= out.run.turn ? cp : null;
+  out.seen = (Array.isArray(input.seen) ? input.seen : []).filter((k, i, a) => typeof k === "string" && SCENE.test(k) && JOB[k.split(":")[0]] && a.indexOf(k) === i);
+  out.assist = input.assist === true;
+  return out;
+}
+
+// A finished job's stars, kept with the best it had: each star stays once
+// it is earned, even if a later play misses it.
+export function recordJob(campaign, id, stars) {
+  const had = campaign.jobs[id];
+  const got = [0, 1, 2].map((i) => Boolean(stars[i] || had?.got[i]));
+  if (!got[0]) return campaign;
+  return { ...campaign, jobs: { ...campaign.jobs, [id]: { got, stars: got.filter(Boolean).length, plays: (had?.plays || 0) + 1 } } };
+}
 // The board's style (1.19.0): Springworks (the clockwork) or Plain.
 export const STYLES = Object.freeze({ springworks: "Springworks", plain: "Plain" });
 const LOOKS = new Set(["engineering", "laws"]);
@@ -56,6 +92,7 @@ export function sanitizeFold(raw) {
   out.history = (Array.isArray(input.history) ? input.history : []).map(cleanRecord).filter(Boolean).slice(0, HISTORY_MAX);
   if (LOOKS.has(input.look)) out.look = input.look;
   if (Object.hasOwn(STYLES, input.style)) out.style = input.style;
+  out.campaign = cleanCampaign(input.campaign);
   const days = input.daily && typeof input.daily === "object" && !Array.isArray(input.daily) ? input.daily : {};
   const kept = Object.keys(days).filter((d) => DAY.test(d) && ["won", "lost"].includes(days[d]?.result)).sort().reverse().slice(0, DAILY_MAX);
   for (const day of kept) {
