@@ -41,11 +41,11 @@ export const KINDS = {
   synchronizer: {
     name: "Synchronizer", cost: 2, slot: true, sync: true, unlock: true,
     recipe: { in: { cell: 1, signal: 1 }, out: { core: 1 } },
-    text: "Joins a Cell and a Signal into a Core, but only if they arrive in the same beat. Whatever is left at the end of a beat is lost.",
+    text: "Joins a Cell and a Signal into a Core, but only if they arrive in the same beat. Whatever is left at the end of a beat is lost. Next to a Catalyst that holds a Signal, it also fuses two Cells into a Core.",
   },
   catalyst: {
     name: "Catalyst", cost: 2, slot: true, catalyst: true, unlock: true,
-    text: "Takes in one Signal and keeps it for good. While it holds one, the parts next to it work twice a beat, and their links carry two.",
+    text: "Takes in one Signal and keeps it for good. While it holds one, the parts next to it work twice a beat, and their links carry two; a Synchronizer next to it can fuse two Cells into a Core.",
   },
   reservoir: {
     name: "Reservoir", cost: 1, slot: true, pass: true, keep: 2,
@@ -85,6 +85,10 @@ export const TOPOLOGY = {
   redundancy: {
     name: "Redundancy", news: "Redundancy", goal: "make a terminal Redundant",
     text: "A terminal that two deliveries reached by routes sharing no source and no part. A must-goal there that falls short costs no Stability.",
+  },
+  bridge: {
+    name: "Bridge", news: "Bridges", goal: "make a Bridge",
+    text: "A part that is the only join between two networks that would otherwise be separate, each with a source and a terminal of its own. Powered by both, it works twice a beat all turn, and its links carry two.",
   },
   nexus: {
     name: "Nexus", news: "the Nexus", goal: "make a Nexus",

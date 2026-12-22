@@ -28,6 +28,7 @@ function cleanEntry(e) {
     parts: e.parts.filter((p) => p && PART_KINDS.has(p.kind))
       .map((p) => (p.kind === "fold" && typeof p.sub === "string" ? { kind: "fold", sub: p.sub.slice(0, 400) } : { kind: p.kind })),
     links: Array.isArray(e.links) ? e.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
+    ...(e.loop === true ? { loop: true } : {}),
     run: Number.isInteger(e.run) && e.run > 0 ? e.run : 1,
     ...(typeof e.where === "string" ? { where: e.where.slice(0, 20) } : {}),
     turn: Number.isInteger(e.turn) && e.turn > 0 ? e.turn : 1,
@@ -91,7 +92,7 @@ export function clearFold() {
 export function inventionKey(run, inv) {
   const part = (p) => (p.kind === "fold" ? `[${inventionKey(run, run.inventions.find((i) => i.id === p.inv) || { in: {}, out: {}, parts: [] })}]` : p.kind);
   const side = (m) => RES_IDS.filter((r) => m[r]).map((r) => `${m[r]}${r}`).join("+");
-  return `${side(inv.in)}>${side(inv.out)}:${inv.parts.map(part).join(",")}`;
+  return `${side(inv.in)}>${side(inv.out)}:${inv.parts.map(part).join(",")}${inv.loop ? "|loop" : ""}`;
 }
 
 // Write an invention into the Journal the first time it is made. Returns the
@@ -110,6 +111,7 @@ export function recordDiscovery(journal, run, inv, runNo) {
       return sub ? { kind: "fold", sub: inventionKey(run, sub) } : { kind: "fold" };
     }),
     links: inv.links,
+    ...(inv.loop ? { loop: true } : {}),
     run: runNo,
     turn: inv.turn,
   };

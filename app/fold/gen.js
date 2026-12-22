@@ -151,7 +151,7 @@ function unlocksFor(length, features) {
     twoway: 3, reinforced: 4, instant: at(0.3), catalyst: at(0.4), capacitive: at(0.45), synchronizer: sync, insulated: sync,
     // Topology, from a third of the way in: the Nexus last, once Cell
     // sources and Cores are about.
-    triad: at(0.35), redundancy: at(0.45), circuit: at(0.55), nexus: Math.min(length - 1, Math.max(sync + 1, at(0.65))),
+    triad: at(0.35), redundancy: at(0.45), bridge: at(0.5), circuit: at(0.55), nexus: Math.min(length - 1, Math.max(sync + 1, at(0.65))),
   };
 }
 

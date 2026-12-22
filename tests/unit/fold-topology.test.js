@@ -232,7 +232,7 @@ test("topology goals count shapes, and a plan keeps them; the tutorial has no to
   for (const key of TOPOLOGY_IDS) assert.equal(F.unlockTurn(F.newRun(TUTORIAL), key), null);
   // A run made before 1.11.0 has no topology either.
   const old = setUp(TRIAD, plan({ unlocks: NONE }));
-  assert.deepEqual(F.topology(old), { circuits: [], triads: [], pool: {}, keeps: new Set() });
+  assert.deepEqual(F.topology(old), { circuits: [], triads: [], pool: {}, keeps: new Set(), bridges: [] });
 });
 
 test("topology waits for its turn", () => {

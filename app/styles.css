@@ -3865,6 +3865,14 @@ body.in-game {
   fill: var(--f-triad);
 }
 
+.fb-shape--bridge circle {
+  stroke: var(--r-signal);
+}
+
+.fb-shape--bridge text {
+  fill: var(--r-signal);
+}
+
 .fb-nexus {
   fill: none;
   stroke: var(--r-core);
