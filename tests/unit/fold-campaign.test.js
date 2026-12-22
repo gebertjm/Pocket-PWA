@@ -4,8 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
-import { RES, SITE, KINDS, UNLOCKABLE } from "../../app/fold/content.js";
-import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
+import { RES, SITE, KINDS, UNLOCKABLE, CAMPAIGN_UNLOCKS, BURST, EVENTS } from "../../app/fold/content.js";
+import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
 import { CAMPAIGN_SOLUTIONS as SOL } from "./fold-campaign-solutions.js";
 
 function play(id, turns, opts) {
@@ -40,6 +40,31 @@ test("Wendell Pike's own replay finishes the Duel with the parts the game says h
   assert.deepEqual(starsOf(st), [true, false, false], "matching him isn't beating him");
 });
 
+test("Magda Furnace's own replay delivers what the game says she did", () => {
+  const st = play(MAGDA.job, SOL[MAGDA.job].win);
+  assert.equal(st.phase, "won");
+  assert.equal(st.stats.delivered, MAGDA.delivered);
+  assert.deepEqual(starsOf(st), [true, false, false], "matching her isn't beating her");
+  assert.ok(play(MAGDA.job, SOL[MAGDA.job].best).stats.delivered >= MAGDA.delivered + 5);
+});
+
+test("the Steamworks' stars mean what they say", () => {
+  // The Great Furnace's best holds Pressure under a burst through both Faults, and folds across an Instant link.
+  const g = play("bg", SOL.bg.best);
+  assert.equal(g.stats.bursts, 0);
+  assert.ok(g.stats.pressurePeak > 0, "the Faults put Pressure on the Furnace");
+  // Strike!'s quota is filled by the best, and Overtime is never needed.
+  const k = play("b8", SOL.b8.best);
+  assert.ok(k.stats.books.quota <= 6);
+  assert.equal(k.overtimes || 0, 0);
+  // The Burst Main starts at four on the gauge, and the best holds it there or under.
+  assert.equal(F.newRun(jobPlan("b4")).pressure.boiler, 4);
+  assert.ok(play("b4", SOL.b4.best).stats.pressurePeak < BURST);
+  // No Relays means none can be built.
+  const t = F.newRun(jobPlan("b7"));
+  assert.match(F.buildCheck(t, "s11", "relay"), /no Relays/);
+});
+
 test("the assist gives one more Stability, and costs no star", () => {
   for (const job of JOBS) {
     const plan = jobPlan(job.id, { assist: true });
@@ -68,7 +93,10 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
       assert.ok(SITE[f.site], `${job.id} ${f.id} site`);
       assert.ok(f.kind === "source" ? RES[f.res] : f.accepts.every((r) => RES[r]));
     }
-    for (const key of Object.keys(plan.unlocks || {})) assert.ok(UNLOCKABLE.includes(key), `${job.id} unlocks ${key}`);
+    for (const key of Object.keys(plan.unlocks || {})) assert.ok(UNLOCKABLE.includes(key) || CAMPAIGN_UNLOCKS.includes(key), `${job.id} unlocks ${key}`);
+    for (const f of plan.features.filter((x) => x.boiler)) assert.ok(f.kind === "source" && f.res === "steam", `${job.id} ${f.id} is a Boiler of Steam`);
+    for (const [id, p] of Object.entries(plan.pressure || {})) assert.ok(plan.features.some((f) => f.id === id && f.boiler) && p > 0 && p < BURST, `${job.id} starts ${id} under Pressure`);
+    if (plan.noRelays) assert.match(job.letter, /Relay/, `${job.id} says there are no Relays`);
     for (const [site, n] of Object.entries(plan.prebuilt?.nodes || {})) {
       assert.ok(SITE[site] && !sites.includes(site) && KINDS[n.kind], `${job.id} prebuilt ${site}`);
     }
@@ -80,6 +108,13 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
     for (const [t, turn] of plan.turns.entries()) {
       assert.ok(turn.name && turn.text, `${job.id} turn ${t + 1} words`);
       for (const id of Object.keys(turn.supply)) assert.ok(plan.features.some((f) => f.id === id && f.kind === "source"), `${job.id} supply ${id}`);
+      if (turn.event) {
+        const e = turn.event;
+        assert.ok(EVENTS[e.kind], `${job.id} turn ${t + 1} event`);
+        if (e.at) assert.ok(plan.features.some((f) => f.id === e.at), `${job.id} turn ${t + 1} event at ${e.at}`);
+        if (e.site) assert.ok(SITE[e.site] && !sites.includes(e.site), `${job.id} turn ${t + 1} Fault at ${e.site}`);
+        assert.deepEqual(F.cleanRun(JSON.parse(JSON.stringify(st)), planOf).plan.turns[t].event, e, `${job.id} turn ${t + 1} event survives a save`);
+      }
       for (const g of turn.goals) {
         const f = plan.features.find((x) => x.id === g.at);
         assert.ok(f && f.kind === "terminal" && f.accepts.includes(g.res) && f.from <= t + 1, `${job.id} turn ${t + 1} goal at ${g.at}`);
@@ -103,10 +138,15 @@ test("the map opens in order: the Prologue, then Brasswick; a branch needs one a
     order.push(id);
     progress[id] = { stars: 1 };
   }
-  assert.deepEqual(order, ["p1", "p2", "p3", "p4", "a1", "a2", "a3", "a4a", "a5", "a6", "a8", "a9", "ag"], "the main line, one arm of the branch, and not the Trial");
-  assert.equal(isOpen("a4b", progress), true, "the other arm stays open to play");
-  assert.equal(isOpen("a7", progress), true, "and so does the Trial");
+  assert.deepEqual(order, [
+    "p1", "p2", "p3", "p4", "a1", "a2", "a3", "a4a", "a5", "a6", "a8", "a9", "ag",
+    "b1", "b2", "b3", "b4", "b5a", "b6", "b8", "b9", "bg",
+  ], "the main line, one arm of each branch, and not the Trials");
+  for (const id of ["a4b", "b5b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
+  for (const id of ["a7", "b7"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
   assert.equal(isOpen("a5", { a4b: { stars: 1 } }), true, "either arm opens the Duel");
+  assert.equal(isOpen("b6", { b5b: { stars: 1 } }), true, "and Magda's");
+  assert.equal(isOpen("b1", { a9: { stars: 3 } }), false, "the Steamworks wait for the Market Clock");
   assert.equal(isOpen("a5", { a3: { stars: 3 } }), false);
 });
 

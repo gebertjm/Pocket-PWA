@@ -814,7 +814,7 @@ function today() {
 }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
-const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores" };
+const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores", steam: "Steam", alloy: "Alloy" };
 
 function goalList() {
   if (!turnDef(st).goals.length) return text("Nothing is asked this turn: a turn to build.", "lsheet__fight");

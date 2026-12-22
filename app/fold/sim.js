@@ -3,11 +3,11 @@
 // input alone. See docs/FOLD_PLAN.md for the design and the rules in full.
 import {
   BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, TUTORIAL, MAX_TURNS, EVENTS,
-  INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY, WONDERS, WONDER_IDS,
+  INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY, WONDERS, WONDER_IDS, CAMPAIGN_UNLOCKS, BURST,
 } from "./content.js";
 
 export const INSTALL_COST = 1;
-const FOLDABLE = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
+const FOLDABLE = new Set(["binder", "tuner", "splitter", "synchronizer", "press", "relay", "fold"]);
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -25,7 +25,7 @@ export function newRun(plan = TUTORIAL) {
     overtimes: 0, // times Overtime was bought this run
     deep: {}, // source id -> how many times it was Deepened (1.15.0)
     studied: [], // unlocks Studied early (1.15.0)
-    slots: SLOTS, // processing parts the network holds; Expand adds one
+    slots: baseSlots({ plan }), // processing parts the network holds; Expand adds one
     nodes: {}, // site -> { kind, uid, inv? }
     links: [], // { from, to, filter }, in the order each node sends
     held: {}, // site -> [res], what Reservoirs kept from the last turn
@@ -43,6 +43,11 @@ export function newRun(plan = TUTORIAL) {
   st.books = {};
   st.changes = 0;
   st.stats = freshStats();
+  // The Steamworks (1.21.0): each Boiler's Pressure, and the turn a burst
+  // Boiler stays cold.
+  st.pressure = {};
+  st.cold = {};
+  for (const f of boilersOf(st)) if (Number.isInteger(plan.pressure?.[f.id])) st.pressure[f.id] = Math.min(BURST - 1, plan.pressure[f.id]);
   const pre = plan.prebuilt;
   if (pre) {
     for (const [site, n] of Object.entries(pre.nodes || {})) st.nodes[site] = { kind: n.kind, uid: st.uid++, ...(n.riveted ? { riveted: true } : {}) };
@@ -54,7 +59,23 @@ export function newRun(plan = TUTORIAL) {
 }
 
 // What a campaign job's stars are judged on (1.20.0).
-export const freshStats = () => ({ peak: 0, relays: 0, lost: 0, rejected: 0, missed: 0, rhythmMissed: 0, sold: 0, stalls: [], moves: 0, linksAdded: 0, firstFold: 0, books: {} });
+export const freshStats = () => ({
+  peak: 0, relays: 0, lost: 0, rejected: 0, missed: 0, rhythmMissed: 0, sold: 0, stalls: [], moves: 0, linksAdded: 0, firstFold: 0, books: {},
+  delivered: 0, steamLost: 0, steamLeft: 0, pressurePeak: 0, bursts: 0,
+});
+// Where a run's network starts: a campaign job may hold more parts (1.21.0).
+export const baseSlots = (st) => (Number.isInteger(st.plan.slots) ? st.plan.slots : SLOTS);
+// The Boilers on the board (1.21.0, campaign only).
+export const boilersOf = (st) => st.plan.features.filter((f) => f.boiler);
+export const pressureOf = (st, id) => st.pressure?.[id] || 0;
+// Whether a resource can turn up in this run at all: Steam only with a
+// Boiler, Alloy only with a Press. Seeded runs never have either.
+export const pressureAfter = (st, f, left) => (left > 0 ? pressureOf(st, f.id) + left : Math.max(0, pressureOf(st, f.id) - 1));
+export function resInPlay(st, res) {
+  if (res === "steam") return st.plan.features.some((f) => f.res === "steam" || f.accepts?.includes("steam"));
+  if (res === "alloy") return unlockTurn(st, "press") !== null || st.plan.features.some((f) => f.accepts?.includes("alloy"));
+  return Boolean(RES[res]);
+}
 
 // The most Stability a run can have: a campaign job may give more (the
 // assist), or less.
@@ -175,6 +196,7 @@ export function buildCheck(st, site, kind) {
   const k = KINDS[kind];
   if (!k || !BUILDABLE.includes(kind)) return "Unknown part.";
   if (k.unlock && !isUnlocked(st, kind)) return lockedWhy(st, kind, k.name);
+  if (kind === "relay" && st.plan.noRelays) return "This job has no Relays.";
   if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
   if (k.minor ? editWhy(st) : changeWhy(st)) return k.minor ? editWhy(st) : changeWhy(st);
@@ -217,12 +239,13 @@ export function install(st, site, invId) {
 // Expand: room for one more processing part. Growing wider costs more each
 // time; growing deeper (folding) frees slots instead.
 export const EXPAND_MAX = SLOTS + 3;
-export const expandCost = (st) => 3 + 2 * (st.slots - SLOTS);
+export const expandMax = (st) => baseSlots(st) + 3;
+export const expandCost = (st) => 3 + 2 * (st.slots - baseSlots(st));
 
 export function expandCheck(st) {
   if (st.plan.noExpand) return "This job can't grow wider.";
   if (changeWhy(st)) return changeWhy(st);
-  if (st.slots >= EXPAND_MAX) return `The network can't grow past ${EXPAND_MAX} parts.`;
+  if (st.slots >= expandMax(st)) return `The network can't grow past ${expandMax(st)} parts.`;
   if (st.insight < expandCost(st)) return `Needs ${expandCost(st)} Insight.`;
   return playing(st);
 }
@@ -283,6 +306,7 @@ export function supplyOf(st, f, t = st.turn) {
   const turn = turnDef(st, t);
   const base = turn.supply[f.id] || 0;
   if (turn.event?.kind === "drought" && turn.event.at === f.id) return 0;
+  if (f.boiler && st.cold?.[f.id] === t) return 0; // burst last turn
   return Math.min(SUPPLY_MAX, base + (st.deep?.[f.id] || 0));
 }
 
@@ -735,7 +759,7 @@ export function execute(st) {
   });
   const outs = Object.fromEntries(order.map((s) => [s, chans.filter((c) => c.from === s && c.up !== "instant")]));
   const instOuts = Object.fromEntries(order.map((s) => [s, chans.filter((c) => c.from === s && c.up === "instant")]));
-  const carries = (c, res) => (!c.filter || res === c.filter) && (!RES[res].volatile || c.up === "insulated");
+  const carries = (c, res) => (!c.filter || res === c.filter) && (!RES[res].volatile || c.up === "insulated") && (!RES[res].heavy || c.up === "reinforced");
   // Catalysed parts: built parts next to a Catalyst that holds a Signal.
   const boosted = new Set();
   const catalysed = new Set(); // next to a primed Catalyst: a Synchronizer there can fuse
@@ -770,6 +794,11 @@ export function execute(st) {
     };
   }
 
+  const heavyKeys = new Map();
+  const heavyKey = (c) => {
+    if (!heavyKeys.has(c)) heavyKeys.set(c, {});
+    return heavyKeys.get(c);
+  };
   // A node sends down its channels in turn, as many as each carries.
   function send(s, list, moves, used, rrKey, beat) {
     const n = live[s];
@@ -781,11 +810,14 @@ export function execute(st) {
       if (beat < c.wait) continue; // a link that waits carries nothing yet
       const cap = c.cap === 1 && (boosted.has(c.from) || boosted.has(c.to)) ? 2 : c.cap;
       while ((used.get(c) || 0) < cap) {
-        const at = n.outbox.findIndex((id) => carries(c, toks[id]));
+        // Alloy is heavy: one a beat, even down a Reinforced link.
+        const heavyGone = used.get(heavyKey(c)) > 0;
+        const at = n.outbox.findIndex((id) => carries(c, toks[id]) && !(heavyGone && RES[toks[id]].heavy));
         if (at < 0) break;
         const [id] = n.outbox.splice(at, 1);
         moves.push({ id, res: toks[id], from: s, to: c.to, link: c.i, ...(c.up === "instant" ? { instant: true } : {}) });
         used.set(c, (used.get(c) || 0) + 1);
+        if (RES[toks[id]].heavy) used.set(heavyKey(c), 1);
         last = i;
       }
     }
@@ -897,6 +929,19 @@ export function execute(st) {
       n.inbox.forEach((id) => lost.push({ site: s, beat, res: toks[id] }));
       n.inbox = [];
     }
+    // 6. Steam outside its Boiler is gone at the end of the beat.
+    for (const s of order) {
+      const n = live[s];
+      if (!n.node) continue;
+      for (const box of ["inbox", "outbox"]) {
+        if (!n[box].some((id) => RES[toks[id]].fleeting)) continue;
+        n[box] = n[box].filter((id) => {
+          if (!RES[toks[id]].fleeting) return true;
+          lost.push({ site: s, beat, res: toks[id], fleeting: true });
+          return false;
+        });
+      }
+    }
     frames.push(frame(beat, moves));
   }
 
@@ -907,7 +952,7 @@ export function execute(st) {
     const n = live[c.from];
     const keep = [];
     while (keep.length < 2) {
-      const at = n.outbox.findIndex((id) => carries(c, toks[id]));
+      const at = n.outbox.findIndex((id) => carries(c, toks[id]) && !RES[toks[id]].fleeting);
       if (at < 0) break;
       keep.push(toks[n.outbox.splice(at, 1)[0]]);
     }
@@ -930,8 +975,11 @@ export function execute(st) {
       if (paths.some((a, i) => paths.some((b, j) => j > i && (a & b) === 0))) redundant.push(f.id);
     }
   }
+  // What each Boiler still holds: it adds to the Pressure.
+  const left = {};
+  for (const f of st.plan.features) if (f.boiler && live[f.site]) left[f.id] = live[f.site].outbox.length;
   return {
-    frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow,
+    frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow, left,
     topo: { circuits: topo.circuits, triads: topo.triads, nexus: [...nexusNow].sort(), redundant, bridges: topo.bridges },
   };
 }
@@ -1029,6 +1077,7 @@ export function runTurn(st) {
   // the stars are judged on is kept.
   let sold = 0;
   let booked = [];
+  const burst = [];
   if (st.plan.kind === "campaign") {
     const stalls = stallPay(st, trace);
     for (const [id, x] of Object.entries(stalls)) {
@@ -1054,6 +1103,26 @@ export function runTurn(st) {
     s.missed += met.filter((m) => !m).length;
     s.rhythmMissed += goals.filter((g, i) => g.rhythm && !met[i]).length;
     s.sold += sold;
+    s.delivered += trace.delivered.length;
+    s.steamLost += trace.lost.filter((x) => x.fleeting).length;
+    // A Boiler's Pressure: what it still holds adds to it, a turn that
+    // draws it dry lets one off, and at BURST it bursts.
+    for (const f of boilersOf(st)) {
+      const left = trace.left[f.id] || 0;
+      s.steamLeft += left;
+      const p = pressureAfter(st, f, left);
+      if (p >= BURST) {
+        loss += 1;
+        s.bursts += 1;
+        next.pressure[f.id] = 0;
+        next.cold[f.id] = st.turn + 1;
+        burst.push(f.id);
+        s.pressurePeak = Math.max(s.pressurePeak, BURST);
+      } else {
+        next.pressure[f.id] = p;
+        s.pressurePeak = Math.max(s.pressurePeak, p);
+      }
+    }
   }
   const bookGain = booked.reduce((sum, p) => sum + (p.filled ? p.book.reward : 0), 0);
   next.insight += gain + sold + bookGain;
@@ -1082,7 +1151,7 @@ export function runTurn(st) {
     if (event === "windfall") next.insight += 2;
     if (event === "respite") next.stability = Math.min(maxStability(next), next.stability + 1);
   }
-  return { state: next, trace, met, gain, loss, shielded, sold, books: booked, bookGain };
+  return { state: next, trace, met, gain, loss, shielded, sold, books: booked, bookGain, burst };
 }
 
 // ---------- Folding ----------
@@ -1428,7 +1497,7 @@ export function cleanRun(raw, planOf = null) {
     if (plan.features.some((f) => f.id === id && f.kind === "source") && Number.isInteger(n) && n >= 1 && n <= DEEPEN_MAX) st.deep[id] = n;
   }
   st.studied = (Array.isArray(raw.studied) ? raw.studied : []).filter((k, i, a) => typeof k === "string" && Number.isInteger(plan.unlocks?.[k]) && a.indexOf(k) === i);
-  st.slots = int(raw.slots, SLOTS, EXPAND_MAX, SLOTS);
+  st.slots = int(raw.slots, baseSlots(st), expandMax(st), baseSlots(st));
   st.uid = int(raw.uid, 1, 1e6, 1);
   const invs = Array.isArray(raw.inventions) ? raw.inventions : [];
   for (const i of invs) {
@@ -1448,6 +1517,7 @@ export function cleanRun(raw, planOf = null) {
   for (const [site, n] of Object.entries(nodes)) {
     if (!SITE[site] || featureAt(st, site) || !n) continue;
     if (n.kind === "fold" ? !inventionOf(st, n.inv) : !BUILDABLE.includes(n.kind)) continue;
+    if (CAMPAIGN_UNLOCKS.includes(n.kind) && unlockTurn(st, n.kind) === null) continue;
     st.nodes[site] = n.kind === "fold" ? { kind: "fold", inv: n.inv, uid: int(n.uid, 0, 1e6, 0) } : { kind: n.kind, uid: int(n.uid, 0, 1e6, 0) };
     if (n.kind === "catalyst" && n.primed === true) st.nodes[site].primed = true;
     // Riveted only where the job riveted it.
@@ -1493,10 +1563,15 @@ export function cleanRun(raw, planOf = null) {
     }
     const r = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
     const stats = freshStats();
-    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold"]) stats[key] = int(r[key], 0, 9999, 0);
+    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts"]) stats[key] = int(r[key], 0, 9999, 0);
     stats.stalls = (Array.isArray(r.stalls) ? r.stalls : []).filter((id, i, a) => plan.features.some((f) => f.id === id && f.stall) && a.indexOf(id) === i);
     for (const b of plan.books || []) if (st.books[b.id] >= b.n) stats.books[b.id] = int(r.books?.[b.id], 1, len, 1);
     st.stats = stats;
+    for (const f of boilersOf(st)) {
+      const p = int(raw.pressure?.[f.id], 0, BURST - 1, 0);
+      if (p) st.pressure[f.id] = p;
+      if (raw.cold?.[f.id] === st.turn) st.cold[f.id] = st.turn;
+    }
   }
   return st;
 }

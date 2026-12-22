@@ -9,7 +9,8 @@ test("every resource and part has a word in the Laws look, and its plural", () =
   for (const r of Object.values(RES)) assert.ok(LAWS[r.name], r.name);
   for (const k of Object.values(KINDS)) {
     assert.ok(LAWS[k.name], k.name);
-    assert.ok(LAWS[`${k.name}s`], `${k.name}s`);
+    const plural = k.plural || `${k.name}s`;
+    assert.ok(LAWS[plural], plural);
   }
   const targets = Object.values(LAWS);
   assert.equal(new Set(targets).size, targets.length, "no two words become one");

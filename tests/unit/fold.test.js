@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
-import { TURNS, FEATURE, FEATURES, SITES, PORTS, SLOTS, BEATS, RES, KINDS, BUILDABLE } from "../../app/fold/content.js";
+import { TURNS, FEATURE, FEATURES, SITES, PORTS, SLOTS, BEATS, RES, KINDS, BUILDABLE, CAMPAIGN_UNLOCKS } from "../../app/fold/content.js";
 import { FOLD_SOLUTION } from "./fold-solution.js";
 
 function act(st, a) {
@@ -255,7 +255,8 @@ test("property: folds conserve, and no network delivers more than it was given",
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return (((t ^ (t >>> 14)) >>> 0) % n);
   };
-  const kinds = [...BUILDABLE, "binder", "tuner", "splitter"];
+  // Parts the tutorial can build: the campaign's own (the Press) never are.
+  const kinds = [...BUILDABLE.filter((k) => !CAMPAIGN_UNLOCKS.includes(k)), "binder", "tuner", "splitter"];
   const free = SITES.map((s) => s.id).filter((s) => !FEATURES.some((f) => f.site === s));
   const supplied = (st) => {
     const m = {};

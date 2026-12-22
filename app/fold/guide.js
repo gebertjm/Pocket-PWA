@@ -169,6 +169,7 @@ export const GUIDE = [
         ["Separator", "◆1", "Cell → Charge + Matter", "Two outputs: filter its links."],
         ["Synchronizer", "◆2", "Cell + Signal → Core", "Both in the same beat. What it can't join is lost at the end of each beat."],
         ["Catalyst", "◆2", "Signal → (kept)", "Keeps the first Signal it gets for good; anything else sent to it is lost. Then the parts next to it work twice a beat, and their links carry two."],
+        ["Press", "◆2", "2 Matter + Steam → Alloy", "Steamworks jobs only. The Steam must arrive in the beat it works; only Reinforced links carry Alloy, one a beat."],
         ["Reservoir", "◆1", "passes one a beat", "Up to 2 tokens left inside at the end of a turn are kept for the next."],
         ["Relay", "free", "passes one a beat", "Not a change, and takes no slot."],
         ["Invention", "◆1 to install", "its recipe", "Works in one beat. See Folding."],

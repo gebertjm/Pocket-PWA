@@ -34,6 +34,11 @@ export const LAWS = {
   Reservoirs: "Hearths",
   Relay: "Conduit",
   Relays: "Conduits",
+  // The Steamworks (1.21.0).
+  Steam: "Breath",
+  Alloy: "Iron",
+  Press: "Anvil",
+  Presses: "Anvils",
 };
 
 // Whole lines that read better rewritten than word for word: what each

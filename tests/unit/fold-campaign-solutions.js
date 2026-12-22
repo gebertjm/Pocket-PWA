@@ -125,4 +125,167 @@ export const CAMPAIGN_SOLUTIONS = {
       [],
     ],
   },
+  // Act II, the Steamworks (1.21.0).
+  b1: {
+    // Leaving the Engine House last in the Boiler's link order: Steam goes elsewhere first and goals are missed.
+    win: [
+      [["link", "s01", "s32"]],
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"], ["link", "s01", "s03"]],
+      [["link", "s01", "s33"]], [], [], [],
+    ],
+    best: [
+      [["link", "s01", "s32"]],
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"], ["link", "s01", "s03"]],
+      [["link", "s01", "s33"], ["first", "s01", "s33"]], [], [], [["first", "s01", "s32"]],
+    ],
+  },
+  b2: {
+    // Venting through the Binder until a spare Splitter takes it over, a turn late: Pressure reaches 3.
+    win: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"], ["link", "s11", "s31"], ["link", "s02", "s20"], ["link", "s02", "s11"]],
+      [],
+      [["build", "s22", "tuner"], ["unlink", "s02", "s11"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s33"], ["link", "s02", "s22"]],
+      [], [["build", "s21", "splitter"], ["link", "s02", "s21"]], [],
+    ],
+    best: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"], ["link", "s11", "s31"], ["link", "s02", "s20"], ["link", "s02", "s11"]],
+      [],
+      [["build", "s22", "tuner"], ["unlink", "s02", "s11"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s33"], ["link", "s02", "s22"]],
+      [["build", "s21", "splitter"], ["link", "s02", "s21"]], [], [],
+    ],
+  },
+  b3: {
+    // A second Reinforced link, to feed the Press faster: the first star goes.
+    win: [
+      [["build", "s12", "press"], ["link", "s02", "s12"], ["link", "s01", "s12"], ["link", "s12", "s32"], ["upgrade", "s12", "s32", "reinforced"]],
+      [["link", "s01", "s30"], ["upgrade", "s02", "s12", "reinforced"]], [["link", "s03", "s12"]], [], [], [],
+    ],
+    best: [
+      [["build", "s12", "press"], ["link", "s02", "s12"], ["link", "s01", "s12"], ["link", "s12", "s32"], ["upgrade", "s12", "s32", "reinforced"]],
+      [["link", "s01", "s30"]], [["link", "s03", "s12"]], [], [], [],
+    ],
+  },
+  b4: {
+    // Reordering the Boiler's links costs a third change.
+    win: [[["link", "s01", "s30"], ["upgrade", "s12", "s33", "reinforced"]], [["first", "s01", "s30"]], [], []],
+    best: [[["link", "s01", "s30"], ["upgrade", "s12", "s33", "reinforced"]], [], [], []],
+  },
+  b5a: {
+    // One Press: two bars a turn, and the book fills on turn 5, not 4.
+    win: [
+      [["build", "s12", "press"], ["link", "s02", "s12"], ["link", "s01", "s12"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "reinforced"]],
+      [["link", "s03", "s12"], ["link", "s01", "s31"]], [], [], [], [],
+    ],
+    best: [
+      [["build", "s12", "press"], ["link", "s02", "s12"], ["link", "s01", "s12"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "reinforced"]],
+      [["link", "s03", "s12"], ["link", "s01", "s31"], ["build", "s13", "press"], ["link", "s02", "s13"], ["link", "s03", "s13"], ["link", "s01", "s13"], ["link", "s13", "s30"]],
+      [["upgrade", "s13", "s30", "reinforced"]], [], [], [],
+    ],
+  },
+  b5b: {
+    // No Instant link on turn 2: its early Signal is missed. The best makes the
+    // Binder's link to the Tuner Instant, and the fold takes it away again.
+    win: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"], ["link", "s01", "s20"]],
+      [["build", "s22", "tuner"], ["link", "s11", "s22"], ["link", "s22", "s33"]],
+      [["fold", ["s11", "s22"]]], [["upgrade", "s11", "s33", "instant"]], [], [],
+    ],
+    best: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"], ["link", "s01", "s20"]],
+      [["build", "s22", "tuner"], ["link", "s11", "s22"], ["link", "s22", "s33"], ["upgrade", "s11", "s22", "instant"]],
+      [["fold", ["s11", "s22"]]], [["upgrade", "s11", "s33", "instant"]], [], [],
+    ],
+  },
+  b6: {
+    // Magda's own shift, the one MAGDA counts: the Engine House link Reinforced only on turn 5.
+    win: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s31"], ["link", "s01", "s30"]],
+      [["build", "s12", "press"], ["link", "s03", "s12"], ["link", "s01", "s12"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "reinforced"]],
+      [["link", "s02", "s12"]], [], [["upgrade", "s01", "s30", "reinforced"]], [],
+    ],
+    // Hold the Press's Steam to beat 2 on its first turn, a second Binder, and every source link that feeds the Press Reinforced.
+    best: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s31"], ["link", "s01", "s30"]],
+      [["build", "s12", "press"], ["link", "s03", "s12"], ["link", "s01", "s12"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "reinforced"], ["wait", "s01", "s12", 2]],
+      [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["link", "s21", "s31"], ["upgrade", "s03", "s12", "reinforced"], ["wait", "s01", "s12", 1]],
+      [["upgrade", "s01", "s30", "reinforced"], ["link", "s02", "s12"]], [], [],
+    ],
+  },
+  b7: {
+    // No fold: the Beacon's Signals come a beat too late.
+    win: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"], ["link", "s11", "s30"], ["link", "s01", "s31"]],
+      [["build", "s22", "tuner"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s33"]],
+      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s03", "s12"], ["link", "s12", "s30"], ["unlink", "s11", "s30"], ["link", "s01", "s32"]],
+      [], [], [],
+    ],
+    best: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"], ["link", "s11", "s30"], ["link", "s01", "s31"]],
+      [["build", "s22", "tuner"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s33"]],
+      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s03", "s12"], ["link", "s12", "s30"], ["unlink", "s11", "s30"], ["link", "s01", "s32"]],
+      [["fold", ["s11", "s22"]]], [], [],
+    ],
+  },
+  b8: {
+    // One Press: the quota fills, but the kitchen goes short when the quarrymen walk.
+    win: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"], ["link", "s01", "s31"]],
+      [["build", "s12", "press"], ["link", "s03", "s12"], ["link", "s01", "s12"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "reinforced"]],
+      [["link", "s02", "s12"]], [], [], [], [],
+    ],
+    // A second Press built while the Boiler is cold, and the links moved as the strike moves.
+    best: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"], ["link", "s01", "s31"]],
+      [["build", "s12", "press"], ["link", "s03", "s12"], ["link", "s01", "s12"], ["first", "s01", "s12"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "reinforced"], ["link", "s02", "s12"]],
+      [["build", "s13", "press"], ["link", "s03", "s13"], ["link", "s01", "s13"], ["link", "s13", "s33"], ["first", "s01", "s13"]],
+      [["upgrade", "s13", "s33", "reinforced"], ["link", "s02", "s13"]],
+      [["link", "s03", "s11"], ["first", "s03", "s11"]],
+      [["unlink", "s03", "s11"]],
+      [["unlink", "s02", "s13"], ["first", "s01", "s31"]],
+    ],
+  },
+  b9: {
+    // One Binder, no Circuit, and the finale's low notes from one Boiler: a rhythm missed.
+    win: [
+      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s03", "s12"], ["link", "s12", "s31"], ["link", "s01", "s30"]],
+      [["link", "s02", "s33"], ["wait", "s02", "s33", 3]],
+      [["link", "s02", "s30"], ["wait", "s02", "s30", 3], ["first", "s02", "s30"]],
+      [["unlink", "s02", "s30"], ["wait", "s02", "s33", 2]],
+      [["wait", "s01", "s30", 2], ["link", "s01", "s33"], ["first", "s01", "s30"], ["wait", "s02", "s33", 3]],
+      [["unlink", "s01", "s33"], ["wait", "s02", "s33", 1], ["link", "s02", "s30"], ["wait", "s02", "s30", 3]],
+    ],
+    best: [
+      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s03", "s12"], ["link", "s12", "s31"], ["link", "s01", "s30"]],
+      [["link", "s02", "s33"], ["wait", "s02", "s33", 3]],
+      [["link", "s02", "s30"], ["wait", "s02", "s30", 3], ["first", "s02", "s30"]],
+      [["unlink", "s02", "s30"], ["wait", "s02", "s33", 2], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"]],
+      [["wait", "s01", "s30", 2], ["link", "s01", "s33"], ["first", "s01", "s30"], ["wait", "s02", "s33", 3], ["build", "s22", "tuner"], ["link", "s11", "s22"]],
+      [["unlink", "s01", "s33"], ["wait", "s01", "s30", 1], ["wait", "s02", "s33", 1], ["link", "s02", "s30"], ["wait", "s02", "s30", 3], ["build", "s21", "splitter"], ["link", "s22", "s21"], ["link", "s21", "s11"]],
+    ],
+  },
+  bg: {
+    // No fold, and the second Fault takes out the Beacon's Binder.
+    win: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s31"], ["link", "s01", "s30"]],
+      [["build", "s12", "press"], ["link", "s03", "s12"], ["link", "s01", "s12"], ["first", "s01", "s12"], ["wait", "s01", "s12", 2], ["link", "s12", "s32"], ["upgrade", "s12", "s32", "reinforced"]],
+      [["link", "s02", "s12"], ["upgrade", "s01", "s30", "reinforced"]],
+      [["wait", "s01", "s12", 1], ["upgrade", "s03", "s12", "reinforced"]],
+      [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["link", "s21", "s31"]],
+      [["build", "s22", "tuner"], ["link", "s11", "s22"], ["link", "s22", "s33"], ["first", "s11", "s22"], ["unlink", "s11", "s31"], ["upgrade", "s01", "s12", "reinforced"]],
+      [], [], [], [],
+    ],
+    // Fold the Binder and Tuner across an Instant link for the Clockwork of Time, then move it out of the second Fault's way.
+    best: [
+      [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s31"], ["link", "s01", "s30"]],
+      [["build", "s12", "press"], ["link", "s03", "s12"], ["link", "s01", "s12"], ["first", "s01", "s12"], ["wait", "s01", "s12", 2], ["link", "s12", "s32"], ["upgrade", "s12", "s32", "reinforced"]],
+      [["link", "s02", "s12"], ["upgrade", "s01", "s30", "reinforced"]],
+      [["wait", "s01", "s12", 1], ["upgrade", "s03", "s12", "reinforced"]],
+      [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["link", "s21", "s31"]],
+      [["build", "s22", "tuner"], ["link", "s11", "s22"], ["link", "s22", "s33"], ["first", "s11", "s22"], ["unlink", "s11", "s31"], ["upgrade", "s01", "s12", "reinforced"]],
+      [["upgrade", "s11", "s22", "instant"]],
+      [["fold", ["s11", "s22"]]],
+      [["move", "s11", "s13"]],
+      [],
+    ],
+  },
 };
