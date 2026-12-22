@@ -195,16 +195,21 @@ export function overtime(st) {
   return next;
 }
 
-// Moving a part to an empty site is free, like wiring: it keeps its links
-// (and their upgrades and filters), what it holds, a Catalyst's Signal, and
-// its claim to have worked last turn, so it can still be folded. Where a
-// part stands matters only for the Catalyst's neighbours.
+// Moving a part to an empty site costs a little Insight and isn't the
+// turn's change: it keeps its links (and their upgrades and filters), what
+// it holds, a Catalyst's Signal, and its claim to have worked last turn, so
+// it can still be folded. Where a part stands matters only for the
+// Catalyst's neighbours.
+export const MOVE_COST = 1;
+
 export function moveCheck(st, from, to) {
   if (!st.nodes[from]) return "Nothing to move.";
   if (from === to) return "It's there already.";
   if (!SITE[to] || featureAt(st, to)) return "Nothing can stand there.";
   if (st.nodes[to]) return "That site is taken.";
-  return playing(st);
+  if (st.phase !== "play") return playing(st);
+  if (st.insight < MOVE_COST) return `Needs ${MOVE_COST} Insight.`;
+  return null;
 }
 
 export function move(st, from, to) {
@@ -212,6 +217,7 @@ export function move(st, from, to) {
   if (why) throw new Error(why);
   const next = clone(st);
   const at = (s) => (s === from ? to : s);
+  next.insight -= MOVE_COST;
   next.nodes[to] = next.nodes[from];
   delete next.nodes[from];
   if (next.held[from]) {

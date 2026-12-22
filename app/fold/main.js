@@ -7,7 +7,7 @@ import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
-  runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
+  runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
@@ -545,8 +545,8 @@ function sheetTurn() {
 }
 
 function changeNote() {
-  if (st.acted && st.overtime) return "You've made this turn's two changes. Relays, links and moves are still free.";
-  if (st.acted) return `You've made this turn's change. Relays, links and moves are still free; Overtime buys one more change for ◆${overtimeCost(st)}.`;
+  if (st.acted && st.overtime) return `You've made this turn's two changes. Relays and links are still free, and moving a part costs ◆${MOVE_COST}.`;
+  if (st.acted) return `You've made this turn's change. Relays and links are still free, moving a part costs ◆${MOVE_COST}, and Overtime buys one more change for ◆${overtimeCost(st)}.`;
   if (st.overtime) return "Overtime: one more change this turn.";
   return "One change a turn: a part, a fold, an invention installed, or Expand.";
 }
@@ -663,7 +663,8 @@ function sheetPart(site, node) {
     linkButtons(site),
     actions(
       linkFromButton(site),
-      button("Move", () => { ui.mode = "move"; ui.sel = { site }; render(); showHint(`Tap an empty site to move the ${name} there.`); }),
+      button(`Move ◆${MOVE_COST}`, () => { ui.mode = "move"; ui.sel = { site }; render(); showHint(`Tap an empty site to move the ${name} there.`); },
+        { disabled: st.insight < MOVE_COST, title: st.insight < MOVE_COST ? `Needs ${MOVE_COST} Insight.` : "Move it, with its links, to an empty site." }),
       button("Take down", () => tryDo(() => commit(demolish(st, site)))),
     ),
   ].filter(Boolean);
@@ -676,7 +677,7 @@ function partsText(inv) {
 function sheetMoving() {
   return [
     sheetHead(`Move the ${placeName(ui.sel.site)}`, { close: false }),
-    text("Tap an empty site. Moving is free and isn't the turn's change: its links, their upgrades and what it holds go with it, and it can still be folded with what it worked with."),
+    text(`Tap an empty site. Moving costs ◆${MOVE_COST} and isn't the turn's change: its links, their upgrades and what it holds go with it, and it can still be folded with what it worked with.`),
     actions(button("Cancel", () => { ui.mode = null; render(); })),
   ];
 }
