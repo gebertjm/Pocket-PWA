@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as F from "../../app/fold/sim.js";
 import { FOLD_SOLUTION } from "../unit/fold-solution.js";
-import { generate, seedCode } from "../../app/fold/gen.js";
+import { generate, seedCode, dailySeed } from "../../app/fold/gen.js";
 import { SHAPES, runShape } from "../../app/fold/guide.js";
 
 const problems = new WeakMap();
@@ -528,4 +528,49 @@ test("a Redundant terminal is shielded: its missed must-goal costs no Stability"
   await page.locator("#fold-beats").getByRole("button", { name: "Run turn" }).click();
   await expect(page.locator("#fold-result")).toContainText("shielded: Redundant, no Stability lost");
   await expect(page.locator("#fold-stats")).toContainText("♥♥♥");
+});
+
+test("today's run: one seed from the date, the first finish is the day's result, and a streak", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-22T10:00:00"));
+  await seed_(page, { run: null, journal: [], runs: 2, wins: 1, history: [], daily: { "2026-12-20": { result: "won", met: 9, goals: 10, insight: 4, turn: 14 }, "2026-12-21": { result: "won", met: 8, goals: 9, insight: 2, turn: 12 } } });
+  await page.goto("./#/fold");
+  const card = page.locator("#fold-daily");
+  await expect(card).toContainText("Today's run · 22 Dec");
+  await expect(card).toContainText(`Seed ${seedCode(dailySeed("2026-12-22"))}`);
+  await expect(card).toContainText("Not played yet. Won 2 days in a row: keep it going.");
+  await card.getByRole("button", { name: "Play today's run" }).click();
+  await expect(page).toHaveURL(/#\/fold\/play$/);
+  await expect(page.locator("#fold-sub")).toContainText("Daily 22 Dec");
+  // Back home, it's under way.
+  await page.locator("#fold-back").click();
+  await expect(card).toContainText("Under way: turn 1 of");
+  await expect(card.getByRole("link", { name: "Continue" })).toBeVisible();
+});
+
+test("the Laws of reality look changes the words everywhere in Fold, and only the words, and switching back restores them", async ({ page }) => {
+  await seed_(page, { run: shapeRun("nexus"), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold");
+  await expect(page.locator(".view__lead").filter({ hasText: "Charge and Matter" })).toBeVisible();
+  await page.locator("#fold-look").getByRole("button", { name: "Laws of reality" }).click();
+  await expect(page.locator("#fold-look").getByRole("button", { name: "Laws of reality" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-view="fold"]')).toContainText("strike Motion against Stone");
+  await expect(page.locator('[data-view="fold"]')).not.toContainText("Synchronizer");
+  // The board, drawn after the switch, speaks it too, and keeps its rules.
+  await page.goto("./#/fold/play");
+  await tap(page, "s22");
+  await expect(sheet(page).locator(".lsheet__title")).toHaveText("Cradle");
+  await expect(sheet(page)).toContainText("Where Flame and Light meet in the same beat, a Seed takes root.");
+  await expect(sheet(page)).toContainText("A Nexus from beat 2");
+  await page.locator("#fold-guide-open").click();
+  await expect(page.locator("#fold-guide")).toContainText("Striker");
+  await expect(page.locator("#fold-guide")).not.toContainText("Binder");
+  await page.locator("#fold-guide").getByRole("button", { name: "Close the guide" }).click();
+  // Back home and back to Engineering: every word returns.
+  await page.locator("#fold-back").click();
+  await page.locator("#fold-look").getByRole("button", { name: "Engineering" }).click();
+  await expect(page.locator(".view__lead").filter({ hasText: "Charge and Matter" })).toBeVisible();
+  await expect(page.locator('[data-view="fold"]')).toContainText("the Synchronizer makes Cores from a Cell and a Signal");
+  await page.goto("./#/fold/play");
+  await tap(page, "s22");
+  await expect(sheet(page)).toContainText("Joins a Cell and a Signal into a Core");
 });

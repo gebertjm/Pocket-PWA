@@ -48,6 +48,23 @@ export function seedCode(seed) {
   return out;
 }
 
+// Today's run: the same seed for everyone on the same calendar day, from
+// the date alone, so it needs no server and works offline. `day` is a
+// local date as "YYYY-MM-DD". FNV-1a, then a mix, so neighbouring days
+// land far apart.
+export const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+export function dailySeed(day) {
+  if (!DAY_RE.test(day)) throw new Error(`Not a day: ${day}`);
+  let h = 0x811c9dc5;
+  for (const ch of `fold-daily:${day}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) % SEED_LIMIT;
+}
+
+// The daily run's plan: an ordinary seeded run, marked with its day.
+export const dailyPlan = (day) => ({ ...generateRun(dailySeed(day)), daily: day });
+
 export function parseSeed(code) {
   const s = String(code || "").trim().toUpperCase();
   if (!/^[2-9A-HJ-NP-Z]{6}$/.test(s)) return null;

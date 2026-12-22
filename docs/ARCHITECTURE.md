@@ -885,6 +885,29 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: theme and polish (1.12.0)
+
+- **Looks are words only.** The Laws of reality look (`fold/words.js`)
+  maps whole capitalised words (and a few whole lines) to new ones. It is
+  applied to the DOM, not the data: a MutationObserver on Fold's home
+  view, board and guide passes every text node, title and aria-label
+  through `say()` as it is drawn, before it is painted, and remembers what
+  it replaced so switching back restores it. `say()` never produces a word
+  it would change, so the observer's own edits settle at once (a unit test
+  checks this on every part, tutorial and guide text). Nothing saved
+  changes, so seeds, backups and the Journal are look-free.
+- **Sound.** `fold/sound.js` decides cues with pure functions (tested) and
+  plays them with the shared `tone()` from `game/audio.js`, on the same
+  Sound and Vibration settings as the other games. Audio starts on the
+  first tap on Fold, as browsers require.
+- **Today's run** is `dailySeed(day)` in `gen.js`: FNV-1a over the local
+  date and a mix, so it needs no server, and the plan carries `daily`
+  through saves. The day comes from the phone's clock in `main.js`, never
+  in the rules. Results live in the Fold save (`daily`, the last 60 days).
+- **Saves.** Backup version 18 (the Fold save gains `daily` and `look`); a
+  version 17 backup imports, with no daily results and the Engineering
+  look.
+
 ## Fold: topology (1.11.0)
 
 Four effects from the graph's shape (Triad, Circuit, Nexus, Redundancy;

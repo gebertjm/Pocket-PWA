@@ -269,6 +269,7 @@ export const GUIDE = [
     title: "Seeded runs",
     blocks: [
       { p: "**New run** makes a run of 12 to 20 turns from a six-letter seed. The same seed always makes the same run, so **Play seed** or **Play again** plays it once more." },
+      { p: "**Today's run**, on the home view, is a seed made from the date: the same for everyone that day, with no connection needed. Your first finish is the day's result, and winning days in a row makes a streak." },
       { list: [
         "The turn sheet **forecasts** two turns: the next in full, the one after in outline.",
         "**Events** change a turn: Drought (a source gives nothing), Surge (two more), Rush (a goal by beat 2), Windfall (+◆2), Respite (Stability back) and Lull (nothing must be met, and every goal pays one more).",

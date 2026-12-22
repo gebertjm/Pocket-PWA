@@ -405,7 +405,62 @@ tokens actually came from) every time the turn is previewed.
 - **Balance.** Win rates barely move (71% to 84% across styles); the
   report counts how often each style's networks have each shape.
 
+## Phase 5: theme and polish (1.12.0)
+
+### Laws of reality
+
+The PDF's "Possible theming" (section 11): "You aren't necessarily
+constructing machines. You are discovering how the universe operates."
+Fold now has two looks, chosen on its home view: **Engineering** (the game
+as it was) and **Laws of reality**, built from the PDF's Heat, Stone,
+Motion and Light.
+
+| Engineering | Laws of reality |
+|---|---|
+| Charge, Matter | Motion, Stone |
+| Cell, Signal, Core | Flame, Light, Seed |
+| Binder, Tuner, Separator | Striker, Lamp, Damper |
+| Synchronizer, Catalyst | Cradle, Mirror |
+| Reservoir, Relay | Hearth, Conduit |
+
+Each part's line is said as a law ("Strikes Motion against Stone, and a
+Flame catches."), and inventions follow their words (a Signal Loom is a
+Light Loom). Only words change: the rules, saves, seeds and Journal are
+the same, so the look can be switched at any time and back. Places keep
+their names (the Spark, the Beacon); the PDF's later wonders (artificial
+life, time, dream architecture) would need new mechanics, not new words,
+and are left for the owner to choose.
+
+### Sound and haptics
+
+Synthesized tones (no audio files), on the shared **Sound** and
+**Vibration** switches in Settings (now titled "Games"): a tick each beat
+of the preview, a note for each kind of resource delivered (on a
+pentatonic scale, so a busy beat is a chord), a low note for anything
+lost, a sound for each kind of change, an arpeggio for a fold (a longer
+one for a new invention), a sparkle when a change makes a new shape, a
+chime for goals met, a low note for a must-goal missed (softer when
+shielded), and the run's end. Android phones also buzz for builds, folds,
+missed goals and the end of a run (iPhones have no vibration for web
+pages).
+
+### Today's run
+
+A seed from the phone's own date, the same for everyone that day and
+needing no connection (nothing is sent anywhere). The home view shows it,
+its seed code and its result: the first finish (won or lost; giving up
+doesn't count) is the day's result, and playing again never changes it. A
+streak counts days won in a row, standing from yesterday until today ends.
+A unit test checks the ghost wins a sample of every week's daily runs for
+the next two years.
+
+### Not done: online scores
+
+Comparing daily results between players needs a server, which is the
+owner's call (it would be the app's first external service).
+
 ## Later phases
 
-5. **Theme and polish:** the laws of reality, sound and haptics, a daily
-   seed offline. Online scores would need a server, so the owner decides.
+None planned. Candidates: online daily scores (needs a server), themed
+wonders for the Laws look, and the PDF's own playtest questions once the
+owner has played a few runs.
