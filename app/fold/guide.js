@@ -149,7 +149,7 @@ export const GUIDE = [
         "**Overtime:** once you've made the change, buy **one more** change, once a turn. It costs ◆6 the first time in a run, and ◆3 more each time after (◆9, ◆12…).",
         "**Deepen** a source (on its sheet): it gives **one more every turn** for the rest of the run. It is the turn's change, costs ◆8 the first time and ◆6 more each time after, and a source can be Deepened twice. A Drought still dries it.",
         "**Study ahead** (on the turn sheet): have a part, upgrade or shape this run brings later, **now**, for ◆2 for each turn early. It isn't your change.",
-        "**Free, as often as you like:** links, Relays, filters, Send first, Reverse, and taking parts down (which gives nothing back).",
+        "**Free, as often as you like:** links, Relays, filters, Send first, a link's start beat, Reverse, naming inventions, and taking parts down (which gives nothing back).",
         "**Moving** a part costs ◆1 each time, and isn't the change.",
       ] },
       { h: "Moving a part" },
@@ -189,7 +189,8 @@ export const GUIDE = [
         "To link, tap a part or source, then **Link from here**, then where it goes. A link carries **one token a beat**, one way.",
         "A part with several links out sends down them **in turn**, one each, starting with the first; the numbers on the links show the order. **Send first** moves a link to the front.",
         "A **filter** lets only one resource through. A token that no link will carry waits inside, and is lost at the end of the turn.",
-        "**Reverse** turns a link round. Tap a link to filter, reorder, reverse, upgrade or remove it.",
+        "**Starts** holds a link back: set it to beat 2 or 3 and it carries nothing until then, so what would have gone down it goes down the others first (a small b2 or b3 marks it). A source with one Cell to spare and two links can feed the line that needs it early, and the other later.",
+        "**Reverse** turns a link round. Tap a link to filter, reorder, hold back, reverse, upgrade or remove it.",
       ] },
       { h: "Upgrades" },
       { p: "In seeded runs, upgrades arrive turn by turn (the turn's text says when). One link a turn, besides your change; a link has one upgrade at a time." },
@@ -206,7 +207,7 @@ export const GUIDE = [
     id: "folding",
     title: "Folding",
     blocks: [
-      { p: "Folding turns parts that worked together into one **invention**. It does the same work in **one beat**, takes **one slot**, and is written in the Journal for good." },
+      { p: "Folding turns parts that worked together into one **invention**. It does the same work in **one beat**, takes **one slot**, and is written in the Journal for good. Tap it and **Rename** to give it a name of your own; the Journal keeps it, and you can rename it there too." },
       { h: "How to fold" },
       { steps: [
         "Run a turn with the parts working together.",

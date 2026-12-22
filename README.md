@@ -50,7 +50,8 @@ folder is the whole site.
   family tree. Runs bring Cores, the Synchronizer and Catalyst, five link
   upgrades (Reinforced, Two-way, Insulated, Capacitive, Instant) and goals
   for folds that hold folds. Overtime buys a second change for Insight, and
-  parts can be moved for ◆1. Later in a run, four shapes in the links pay
+  parts can be moved for ◆1; a link can be held back to start on a later
+  beat, and inventions can be named. Later in a run, five shapes in the links pay
   off: Triads, Circuits, Bridges, the Nexus and Redundancy (a Circuit can be
   folded, and keeps its leftovers; a Catalyst lets a Synchronizer fuse two
   Cells), and the world pushes

@@ -885,6 +885,23 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: pacing and names (1.17.0)
+
+- **A link's start beat.** `link.wait` (2 or 3, absent for beat 1) is set
+  by `setWait` (the `wait` action, free). `send` skips a channel before its
+  beat, so round-robin moves on to the next link; tokens stay in the
+  outbox, which is what makes it pacing rather than a loss. Capacitive
+  stores carry the link's `wait` and cross on that beat instead of beat 1.
+  `wait` survives Reverse, folding (moved links) and `cleanRun`, which drops
+  any other value. Chosen over holding tokens back at a source: it uses the
+  existing link sheet and round-robin, and needs no new kind of state.
+- **Names.** `renameInvention` (the `name` action, free) and
+  `renameDiscovery` in save.js. `cleanName` trims, folds spaces, strips
+  control characters and `<>`, and caps at `NAME_MAX` (24). The Journal key
+  doesn't use the name, so a renamed invention is still the same discovery.
+  Renaming in a run renames its Journal entry too.
+- **Saves.** Backup version 23: links may carry `wait`.
+
 ## Fold: deeper reactions from the design (1.16.0)
 
 - **Fusion.** `execute` keeps a `catalysed` set (parts next to a primed

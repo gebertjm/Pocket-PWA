@@ -3,6 +3,7 @@ import * as F from "../../app/fold/sim.js";
 import { FOLD_SOLUTION } from "../unit/fold-solution.js";
 import { generate, seedCode, dailySeed } from "../../app/fold/gen.js";
 import { SHAPES, runShape } from "../../app/fold/guide.js";
+import { recordDiscovery } from "../../app/fold/save.js";
 
 const problems = new WeakMap();
 test.beforeEach(async ({ page }) => {
@@ -755,4 +756,60 @@ test("a Synchronizer next to a primed Catalyst fuses two Cells, and its sheet sa
   await page.goto("./#/fold/play");
   await tap(page, "s11");
   await expect(sheet(page)).toContainText("Catalysed: next to the Catalyst it fuses two Cells into a Core");
+});
+
+// A run on the guide's board, turn 1, with this supply, goals and network.
+function guideRun(supply, actions, goals = []) {
+  const base = runShape(SHAPES.bridge).st.plan;
+  const plan = { ...base, turns: base.turns.map((t) => ({ ...t, supply: { ...supply }, goals })) };
+  let st = { ...F.newRun(plan), insight: 40, slots: 9 };
+  for (const a of actions) st = { ...F.applyAction(st, a), acted: false, upgraded: false };
+  return st;
+}
+const PACE = [["link", "s00", "s31"], ["build", "s21", "tuner"], ["link", "s00", "s21"], ["link", "s21", "s32"]];
+
+test("holding a link back to beat 3 sends the Spring's Cells down the other first", async ({ page }) => {
+  const goals = [{ at: "beacon", res: "signal", n: 2, by: 3, must: true, reward: 2 }];
+  await seed_(page, { run: guideRun({ spring: 2 }, PACE, goals), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".fgoal").first()).not.toHaveClass(/is-ok/);
+  await page.locator('#fold-board .fb-link[data-link="0"] .fb-link__hit').dispatchEvent("click");
+  await expect(sheet(page)).toContainText("Starts on beat 1");
+  await sheet(page).getByRole("button", { name: "Start on beat 3" }).click();
+  await expect(sheet(page).getByRole("button", { name: "Start on beat 3" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet(page)).toContainText("It waits: it carries nothing until beat 3");
+  await expect(page.locator('#fold-board .fb-link[data-link="0"] .fb-link__wait')).toHaveText("b3");
+  await page.reload();
+  await expect(sheet(page).locator(".fgoal").first()).toHaveClass(/is-ok/);
+  await expect(page.locator('#fold-board .fb-link[data-link="0"] .fb-link__wait')).toHaveText("b3");
+});
+
+test("rename an invention on the board and in the Journal; the name is kept", async ({ page }) => {
+  const net = [["build", "s11", "binder"], ["build", "s21", "tuner"], ["link", "s01", "s11"], ["link", "s02", "s11"], ["link", "s11", "s21"], ["link", "s21", "s32"]];
+  const ran = F.runTurn(guideRun({ spark: 2, quarry: 2 }, net)).state;
+  const { state, invention } = F.fold(ran, ["s11", "s21"]);
+  const { journal } = recordDiscovery([], state, invention, 1);
+  await seed_(page, { run: { ...state, acted: false }, journal, runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await tap(page, "s11");
+  await sheet(page).getByRole("button", { name: "Rename" }).click();
+  await expect(page.locator("#fold-rename")).toBeFocused();
+  await expect(page.locator("#fold-rename")).toHaveAttribute("maxlength", "24");
+  // The form fits the sheet, and the board's no-select rule doesn't reach it.
+  await expect(sheet(page).getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
+  expect(await page.locator("#fold-rename").evaluate((e) => getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect)).toBe("text");
+  await page.locator("#fold-rename").fill("  The   Lantern ");
+  await sheet(page).getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#fold-hint")).toContainText("Renamed: The Lantern.");
+  await expect(sheet(page).locator("h2, .lsheet__title").first()).toContainText("The Lantern");
+  await page.locator("#fold-back").click();
+  await expect(page.locator(".fjournal__item summary").first()).toContainText("The Lantern");
+  await page.locator(".fjournal__item summary").first().click();
+  const input = page.locator(".fjournal__item .fname__input");
+  await expect(input).toHaveValue("The Lantern");
+  await input.fill("Lamp");
+  await page.locator(".fjournal__item").getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".fjournal__item summary").first()).toContainText("Lamp");
+  await page.reload();
+  await expect(page.locator(".fjournal__item summary").first()).toContainText("Lamp");
 });
