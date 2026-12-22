@@ -1,17 +1,18 @@
 // Fold: the screen. The home view (#/fold) shows the run and the Journal;
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
-  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS,
+  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
+  isUnlocked, shieldedGoals,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
-import { GUIDE, EXAMPLES, runExample } from "./guide.js";
+import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const U = 96; // board units to pixels
@@ -213,6 +214,7 @@ function renderBoard({ moving = null } = {}) {
     // A Capacitive link shows, at the start, what it kept from last turn
     // (to cross first), and at the end what it will keep for next turn.
     kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [],
+    topo: trace.topo,
   });
 
   // Sites, fixtures and parts.
@@ -231,7 +233,7 @@ function renderBoard({ moving = null } = {}) {
     const g = make("g", { class: cls.join(" "), "data-site": site.id, transform: `translate(${x} ${y})` }, gNodes);
     make("circle", { class: "fb-site__hit", r: 40 }, g);
     if (info.feature) drawFeature(g, info.feature, info.live, frame);
-    else if (info.node) drawPart(g, info.node, frame, boosted);
+    else if (info.node) drawPart(g, info.node, frame, boosted, st, trace.topo);
     else {
       g.classList.add("is-empty");
       make("circle", { class: "fb-site__dot", r: 7 }, g);
@@ -270,8 +272,11 @@ function renderBoard({ moving = null } = {}) {
 // The links of a network, drawn into `parent`: each with its arrow, its
 // upgrade's look, its filter and, where a part has several links out, its
 // place in the order they're sent down.
-function drawLinks(parent, run, { sel = null, kept = () => [] } = {}) {
+function drawLinks(parent, run, { sel = null, kept = () => [], topo = null } = {}) {
   const gLinks = parent;
+  // Links inside a Circuit or a Triad show it, under the link itself.
+  const inCircuit = (l) => topo?.circuits.some((c) => c.includes(l.from) && c.includes(l.to));
+  const inTriad = (l) => topo?.triads.some((t) => t.includes(l.from) && t.includes(l.to));
   const outCount = {};
   run.links.forEach((l) => (outCount[l.from] = (outCount[l.from] || 0) + 1));
   const outRank = {};
@@ -288,6 +293,14 @@ function drawLinks(parent, run, { sel = null, kept = () => [] } = {}) {
     const isSel = sel === i;
     const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}`, "data-link": i }, gLinks);
     make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    if (inCircuit(l)) {
+      g.classList.add("is-circuit");
+      make("line", { class: "fb-link__shape fb-link__shape--circuit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    }
+    if (inTriad(l)) {
+      g.classList.add("is-triad");
+      make("line", { class: "fb-link__shape fb-link__shape--triad", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    }
     if (l.up === "insulated") make("line", { class: "fb-link__sheath", x1: sx, y1: sy, x2: ex, y2: ey }, g);
     if (l.up === "reinforced") {
       // Two strands side by side: it carries two a beat.
@@ -355,13 +368,42 @@ function drawFeature(g, f, live, frame) {
     const got = frame.got.filter((d) => d.at === f.id).length;
     label.textContent = want ? `${f.name} ${got}/${want}` : f.name;
     if (want && got >= want) g.classList.add("is-served");
+    // Redundant: drawn once the turn's deliveries prove it.
+    if (ui.beat === BEATS && trace.topo.redundant.includes(f.id)) {
+      shieldMark(g);
+    }
   }
 }
 
-function drawPart(g, node, frame, boosted, run = st) {
+// Small marks on a part for the shapes it belongs to: ↻ a Circuit, △ a
+// Triad; and a starred ring while it is a Nexus.
+const SHAPE_MARKS = { circuit: "↻", triad: "△" };
+function shapeMarks(g, site, topo) {
+  const marks = [];
+  if (topo?.circuits.some((c) => c.includes(site))) marks.push("circuit");
+  if (topo?.triads.some((t) => t.includes(site))) marks.push("triad");
+  marks.forEach((m, i) => {
+    g.classList.add(`in-${m}`);
+    const b = make("g", { class: `fb-shape fb-shape--${m}`, transform: `translate(${-R + 1 + i * 17} ${R - 1})` }, g);
+    make("circle", { r: 8 }, b);
+    make("text", { y: 4 }, b).textContent = SHAPE_MARKS[m];
+  });
+}
+
+function shieldMark(g) {
+  g.classList.add("is-redundant");
+  const b = make("g", { class: "fb-shield", transform: `translate(${R - 2} ${R - 2})` }, g);
+  make("path", { d: "M0 -9L7 -6V0C7 5 4 8 0 9C-4 8 -7 5 -7 0V-6Z" }, b);
+}
+
+function drawPart(g, node, frame, boosted, run = st, topo = null) {
   const site = g.dataset.site;
   g.classList.add("is-part", `is-${node.kind}`);
   if (boosted.has(site)) g.classList.add("is-boosted");
+  if (frame.nexus?.includes(site)) {
+    g.classList.add("is-nexus");
+    make("circle", { class: "fb-nexus", r: R + 8 }, g);
+  }
   if (node.kind === "catalyst" && frame.primed.includes(site)) {
     g.classList.add("is-primed");
     make("circle", { class: "fb-halo", r: R + 7 }, g);
@@ -373,6 +415,7 @@ function drawPart(g, node, frame, boosted, run = st) {
     const out = inv ? RES_IDS.filter((r) => inv.out[r]) : [];
     out.forEach((r, i) => glyph(r, 6, g, { transform: `translate(${(i - (out.length - 1) / 2) * 14} 0)` }));
     make("text", { class: "fb-label fb-label--part", y: -R - 9 }, g).textContent = inv?.name || "Invention";
+    shapeMarks(g, site, topo);
     return;
   }
   if (node.kind === "relay") {
@@ -385,6 +428,7 @@ function drawPart(g, node, frame, boosted, run = st) {
     make("circle", { class: "fb-part", r: R }, g);
   }
   make("path", { class: "fb-mark", d: MARKS[node.kind] }, g);
+  shapeMarks(g, site, topo);
 }
 
 function renderBeats() {
@@ -485,13 +529,14 @@ const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Sig
 
 function goalList() {
   if (!turnDef(st).goals.length) return text("Nothing is asked this turn: a turn to build.", "lsheet__fight");
-  const counts = goalCounts(st, { delivered: frameAt(BEATS).got });
+  const counts = goalCounts(st, trace);
+  const shield = shieldedGoals(st, trace);
   return html("ul", { class: "fgoals" }, turnDef(st).goals.map((g, i) => {
     const ok = counts[i] >= g.n;
-    return html("li", { class: `fgoal${ok ? " is-ok" : ""}` }, [
+    return html("li", { class: `fgoal${ok ? " is-ok" : ""}${shield[i] ? " is-shielded" : ""}` }, [
       html("span", { class: "fgoal__mark", "aria-hidden": "true", text: ok ? "✓" : "○" }),
       html("span", { class: "fgoal__text", text: cap(goalText(st, g)) }),
-      html("span", { class: `fgoal__tag${g.must ? " is-must" : ""}`, text: g.must ? "must" : `+◆${g.reward}` }),
+      html("span", { class: `fgoal__tag${g.must && !shield[i] ? " is-must" : ""}`, text: shield[i] ? "shielded" : g.must ? "must" : `+◆${g.reward}`, title: shield[i] ? "Redundant: missing it costs no Stability." : undefined }),
       html("span", { class: "fgoal__count", text: `${Math.min(counts[i], g.n)}/${g.n}` }),
     ]);
   }));
@@ -533,15 +578,33 @@ function sheetTurn() {
   const head = sheetHead(turn.grand ? `Grand Work: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${runLength(st)}` });
   if (ev) head.insertBefore(ev, head.children[1]);
   const topic = turn.guide && GUIDE.find((g) => g.id === turn.guide);
+  // A shape that unlocks this turn is explained here, with the guide a tap away.
+  const fresh = Object.keys(TOPOLOGY).filter((key) => st.plan.unlocks?.[key] === st.turn);
+  const shapes = GUIDE.find((g) => g.id === "shapes");
   return [
     head,
     text(turn.text),
     overtimeOffer(),
     topic ? actions(button(`Guide: ${topic.title}`, () => openGuide(topic.id), { cls: "button--chip fsheet__guide" })) : null,
+    ...fresh.map((key) => text(`${TOPOLOGY[key].name}: ${TOPOLOGY[key].text}`, "lsheet__text fsheet__shape")),
+    fresh.length ? actions(button(`Guide: ${shapes.title}`, () => openGuide("shapes"), { cls: "button--chip fsheet__guide" })) : null,
+    shapeSummary(),
     goalList(),
     canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
     ...forecast(),
   ].filter(Boolean);
+}
+
+// The shapes the previewed network has this turn, in one line.
+function shapeSummary() {
+  const t = trace.topo;
+  const bits = [];
+  const n = (count, one, many) => (count === 1 ? one : `${count} ${many}`);
+  if (t.triads.length) bits.push(n(t.triads.length, "a Triad", "Triads"));
+  if (t.circuits.length) bits.push(n(t.circuits.length, "a Circuit", "Circuits"));
+  if (t.nexus.length) bits.push(n(t.nexus.length, "a Nexus", "Nexuses"));
+  for (const id of t.redundant) bits.push(`the ${st.plan.features.find((f) => f.id === id).name} Redundant`);
+  return bits.length ? text(`Shapes in the preview: ${andList(bits)}.`, "lsheet__text fsheet__shapes") : null;
 }
 
 function changeNote() {
@@ -614,9 +677,9 @@ function linkButtons(site) {
   return list.length ? actions(...list) : null;
 }
 
-function placeName(site) {
-  const i = siteInfo(st, site);
-  return i.feature ? i.feature.name : i.node ? nodeName(st, i.node) : "site";
+function placeName(site, run = st) {
+  const i = siteInfo(run, site);
+  return i.feature ? i.feature.name : i.node ? nodeName(run, i.node) : "site";
 }
 
 function linkFromButton(site) {
@@ -636,10 +699,13 @@ function sheetFeature(site, f, live) {
     ].filter(Boolean);
   }
   const wants = turnDef(st).goals.filter((g) => g.at === f.id).map((g) => goalText(st, g));
+  const redundant = trace.topo.redundant.includes(f.id);
   return [
     sheetHead(f.name, { sub: "Terminal" }),
     text(`Takes only ${f.accepts.map((r) => PLURAL[r]).join(" and ")}; anything else sent here is lost.${f.accepts.includes("core") ? " Cores cross only Insulated links." : ""}`),
     text(wants.length ? `This turn: ${wants.join("; ")}.` : "Nothing wanted this turn."),
+    redundant ? text("Redundant: two deliveries reach it by routes that share no source and no part. A must-goal here that falls short costs no Stability.", "lsheet__fight fsheet__shape") : null,
+    !redundant && isUnlocked(st, "redundancy") && wants.length ? text("Feed it by two routes that share no source and no part, and it becomes Redundant: a must-goal here that falls short then costs no Stability.", "lsheet__text fsheet__forecast") : null,
     linkButtons(site),
   ].filter(Boolean);
 }
@@ -659,6 +725,7 @@ function sheetPart(site, node) {
     node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
     boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
+    ...shapesText(site),
     heldText(site),
     linkButtons(site),
     actions(
@@ -668,6 +735,25 @@ function sheetPart(site, node) {
       button("Take down", () => tryDo(() => commit(demolish(st, site)))),
     ),
   ].filter(Boolean);
+}
+
+// What the network's shape does for a part: a Circuit, a Triad, a Nexus.
+const theName = (site) => `the ${placeName(site)}`;
+const andList = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
+function shapesText(site) {
+  const t = trace.topo;
+  const out = [];
+  const circuit = t.circuits.find((c) => c.includes(site));
+  if (circuit) {
+    const others = circuit.filter((x) => x !== site).map(theName);
+    const keeps = st.nodes[site].kind !== "relay";
+    out.push(text(`On a Circuit with ${andList(others)}: ${keeps ? "what's left inside it at the end of the turn stays, up to two." : "it closes the loop (a Relay keeps nothing)."}`, "lsheet__fight fsheet__shape"));
+  }
+  const partners = [...new Set(t.triads.filter((x) => x.includes(site)).flat().filter((x) => x !== site))];
+  if (partners.length) out.push(text(`In a Triad with ${andList(partners.map(theName))}: it can work on what waits inside them.`, "lsheet__fight fsheet__shape"));
+  const from = trace.frames.findIndex((f) => f.nexus?.includes(site));
+  if (from > 0) out.push(text(`A Nexus from beat ${from}: a Charge, a Matter and a Cell source met in its work, so it works twice a beat and its links carry two.`, "lsheet__fight fsheet__shape"));
+  return out;
 }
 
 function partsText(inv) {
@@ -786,7 +872,8 @@ function runTheTurn() {
 function showResult(before, r) {
   const goals = turnDef(before).goals;
   el.resultTitle.textContent = st.phase === "won" ? "The Grand Work stands" : st.phase === "lost" ? "The network failed" : `Turn ${before.turn} done`;
-  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? ` (+◆${g.reward})` : g.must ? " (−1 Stability)" : ""}` }));
+  const shield = shieldedGoals(before, r.trace, r.met);
+  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? ` (+◆${g.reward})` : shield[i] ? " (shielded: Redundant, no Stability lost)" : g.must ? " (−1 Stability)" : ""}` }));
   if (!goals.length) items.push(html("li", { class: "is-note", text: "Nothing was asked." }));
   if (st.phase === "play") {
     const e = turnDef(st).event;
@@ -1122,7 +1209,26 @@ function guideBlock(b) {
     ])]);
   }
   if (b.example) return guideExample(EXAMPLES[b.example]);
+  if (b.shape) return guideShape(SHAPES[b.shape]);
   return null;
+}
+
+// A shape example: the network as it runs, with the shape drawn, and in
+// words what it would do without that shape.
+function guideShape(ex) {
+  const r = runShape(ex);
+  const kept = Object.entries(r.result.state.held).flatMap(([site, list]) => list.map((res) => `${RES[res].name} in the ${placeName(site, r.st)}`));
+  const notes = [deliveredText(r.st, r.trace)];
+  if (kept.length) notes.push(`Kept for next turn: ${kept.join(", ")}.`);
+  if (r.result.shielded) notes.push(`Missed must-goals shielded: ${r.result.shielded}. Stability lost: ${r.result.loss}.`);
+  return html("div", { class: "fguide__example fguide__example--shape" }, [
+    html("h4", { class: "fguide__h", text: `Example: ${ex.title}` }),
+    html("figure", { class: "fguide__fig" }, [
+      miniBoard(r.st, r.trace, [], ex.title),
+      html("figcaption", {}, [...rich(ex.text), " ", html("span", { class: "fguide__delivered", text: notes.join(" ") })]),
+    ]),
+    html("p", { class: "fguide__p fguide__without" }, rich(ex.without)),
+  ]);
 }
 
 const deliveredText = (run, tr) => {
@@ -1157,7 +1263,7 @@ function miniBoard(run, tr, foldSites, label) {
   const h = PAD_Y * 2 + 3 * ROW * U + 8;
   const svg = make("svg", { class: "fold__board fguide__board", viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label });
   const used = new Set(run.links.flatMap((l) => [l.from, l.to]));
-  drawLinks(make("g", { class: "fb-links" }, svg), run);
+  drawLinks(make("g", { class: "fb-links" }, svg), run, { topo: tr.topo });
   const frame = tr.frames[BEATS];
   const boosted = new Set(frame.primed.flatMap((s) => NEIGHBOURS[s]));
   for (const site of SITES) {
@@ -1174,10 +1280,11 @@ function miniBoard(run, tr, foldSites, label) {
       } else {
         make("rect", { class: "fb-terminal", x: -R, y: -R, width: R * 2, height: R * 2, rx: 7 }, g);
         glyph(f.accepts[0], 8, g);
+        if (tr.topo.redundant.includes(f.id)) shieldMark(g);
       }
       make("text", { class: "fb-label", y: f.kind === "source" ? -R - 9 : R + 19 }, g).textContent = f.name;
     } else if (node) {
-      drawPart(g, node, frame, boosted, run);
+      drawPart(g, node, frame, boosted, run, tr.topo);
       if (node.kind !== "fold") make("text", { class: "fb-label fb-label--small", y: R + 17 }, g).textContent = KINDS[node.kind].name;
     } else if (!f) {
       make("circle", { class: "fb-site__dot", r: 5 }, g);

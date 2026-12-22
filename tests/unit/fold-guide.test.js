@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GUIDE, GUIDE_IDS, EXAMPLES, runExample } from "../../app/fold/guide.js";
-import { KINDS, UPGRADES, TURNS } from "../../app/fold/content.js";
+import { GUIDE, GUIDE_IDS, EXAMPLES, SHAPES, runExample, runShape } from "../../app/fold/guide.js";
+import { KINDS, UPGRADES, TURNS, TOPOLOGY } from "../../app/fold/content.js";
 import { recipeText, atomsOf } from "../../app/fold/sim.js";
 
 const res = (trace) => trace.delivered.map((d) => `${d.res}@${d.at}:${d.beat}`).sort();
@@ -47,12 +47,15 @@ test("the examples do what their text says", () => {
 test("the guide is well formed: unique sections, known examples, and a row for every part and upgrade", () => {
   assert.equal(new Set(GUIDE_IDS).size, GUIDE_IDS.length);
   const blocks = GUIDE.flatMap((s) => s.blocks);
+  const tables = blocks.filter((b) => b.table).flatMap((b) => b.table.rows.map((r) => r[0]));
   for (const b of blocks) {
     assert.equal(Object.keys(b).length, 1, JSON.stringify(b));
     if (b.example) assert.ok(EXAMPLES[b.example], b.example);
+    if (b.shape) assert.ok(SHAPES[b.shape], b.shape);
   }
+  assert.deepEqual(blocks.filter((b) => b.shape).map((b) => b.shape).sort(), Object.keys(TOPOLOGY).sort(), "every shape has an example");
+  for (const t of Object.values(TOPOLOGY)) assert.ok(tables.includes(t.name), t.name);
   assert.deepEqual(blocks.filter((b) => b.example).map((b) => b.example).sort(), Object.keys(EXAMPLES).sort(), "every example is shown");
-  const tables = blocks.filter((b) => b.table).flatMap((b) => b.table.rows.map((r) => r[0]));
   for (const k of Object.values(KINDS)) assert.ok(tables.includes(k.name), k.name);
   for (const u of Object.values(UPGRADES)) assert.ok(tables.includes(u.name), u.name);
   // Costs in the tables match the rules.
@@ -61,4 +64,32 @@ test("the guide is well formed: unique sections, known examples, and a row for e
   for (const u of Object.values(UPGRADES)) assert.equal(rows.find((r) => r[0] === u.name)[1], `◆${u.cost}`, u.name);
   // Tutorial turns point at real sections.
   for (const t of TURNS) if (t.guide) assert.ok(GUIDE_IDS.includes(t.guide), t.guide);
+});
+
+test("each shape example makes its shape and does what its text says, and not without the shape", () => {
+  const triad = runShape(SHAPES.triad);
+  assert.deepEqual(triad.trace.topo.triads, [["s11", "s12", "s21"]]);
+  assert.deepEqual(res(triad.trace), ["signal@beacon:3"]);
+  assert.deepEqual(res(triad.plainTrace), []);
+
+  const circuit = runShape(SHAPES.circuit);
+  assert.deepEqual(circuit.trace.topo.circuits, [["s11", "s12"]]);
+  const kept = Object.values(circuit.result.state.held);
+  assert.ok(kept.length === 2 && kept.every((list) => list.length === 2), "two kept in each, at most");
+  assert.deepEqual(circuit.plainResult.state.held, {});
+
+  const nexus = runShape(SHAPES.nexus);
+  assert.deepEqual(nexus.trace.topo.nexus, ["s22"]);
+  assert.deepEqual(nexus.trace.frames[2].nexus, ["s22"], "a Nexus from beat 2");
+  assert.deepEqual(nexus.trace.frames[1].nexus, []);
+  assert.deepEqual(res(nexus.trace), ["core@engine:3", "core@engine:3"]);
+  assert.deepEqual(res(nexus.plainTrace), ["core@engine:3"]);
+
+  const red = runShape(SHAPES.redundancy);
+  assert.deepEqual(red.trace.topo.redundant, ["clinic"]);
+  assert.deepEqual(res(red.trace), ["cell@clinic:1", "cell@clinic:2"], "two of the three");
+  assert.deepEqual(red.result.met, [false]);
+  assert.equal(red.result.shielded, 1);
+  assert.equal(red.result.loss, 0);
+  assert.equal(red.plainResult.loss, 1);
 });

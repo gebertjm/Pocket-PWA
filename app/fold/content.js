@@ -70,7 +70,29 @@ export const UPGRADES = {
 export const UPGRADE_IDS = Object.keys(UPGRADES);
 // The new parts and upgrades are unlocked turn by turn in a seeded run
 // (its plan's `unlocks`). The tutorial unlocks none of them.
-export const UNLOCKABLE = ["synchronizer", "catalyst", ...UPGRADE_IDS];
+// Topology (1.11.0): effects that come from the shape of the network, the
+// links between parts, never where the parts stand. Each is unlocked turn
+// by turn in a seeded run, like the parts and upgrades.
+export const TOPOLOGY = {
+  triad: {
+    name: "Triad", news: "Triads", goal: "make a Triad",
+    text: "Three different parts that make things, each linked to the other two (either way round). Each can work on what waits inside any of the three.",
+  },
+  circuit: {
+    name: "Circuit", news: "Circuits", goal: "close a Circuit",
+    text: "Parts linked in a closed loop, so that each can reach the others and back, with two or more that make things (a Two-way link between two of them is the smallest). What's left inside the parts that make things at the end of a turn stays, up to two each.",
+  },
+  redundancy: {
+    name: "Redundancy", news: "Redundancy", goal: "make a terminal Redundant",
+    text: "A terminal that two deliveries reached by routes sharing no source and no part. A must-goal there that falls short costs no Stability.",
+  },
+  nexus: {
+    name: "Nexus", news: "the Nexus", goal: "make a Nexus",
+    text: "A part whose work draws on a Charge source, a Matter source and a Cell source at once. From then on this turn it works twice a beat, and its links carry two.",
+  },
+};
+export const TOPOLOGY_IDS = Object.keys(TOPOLOGY);
+export const UNLOCKABLE = ["synchronizer", "catalyst", ...UPGRADE_IDS, ...TOPOLOGY_IDS];
 
 // The board: four rows of four sites, every other row set half a step in.
 export const COLS = 4;

@@ -359,9 +359,53 @@ from outside, what it makes and doesn't use) with five worked examples run
 by the real rules: a chain, work that didn't join, two outputs, two inputs
 that must meet, and a fold inside a fold.
 
+## Phase 4: topology (1.11.0)
+
+The PDF's "Topology Mechanics" (section 9): effects that come from the
+real shape of the graph, not where the nodes stand on the screen. Each is
+worked out from the links (and, for the Nexus and Redundancy, from where
+tokens actually came from) every time the turn is previewed.
+
+| Shape | What makes one | What it does |
+|---|---|---|
+| Triad | Three parts that make things, of three different kinds (each invention is its own kind), each linked to the other two, either way round | Each works on what waits inside any of the three |
+| Circuit | A closed loop (a strongly connected group) of two or more parts, with two or more that make things; a Two-way link between two is the smallest | What's left inside its makers at the end of the turn stays, up to two each |
+| Nexus | A part with a recipe whose work draws, through any parts on the way, on a Charge, a Matter and a Cell source at once | From then on that turn it works twice a beat; its links carry two |
+| Redundancy | A terminal two accepted deliveries reached by routes sharing no source and no part | A must-goal there that falls short costs no Stability |
+
+- **The PDF's words and what was built.** "A closed loop recycles a
+  particular resource": a Circuit keeps leftovers, so nothing made late in
+  a turn is wasted. "Different connected resource types enhance a central
+  node": the Nexus. "Three interconnected technologies unlock a shared
+  reaction": a Triad's parts share their inputs. "Multiple independent
+  routes increase resilience": Redundancy.
+- **Circuit was first three makers in a loop.** In play (and for the
+  ghost) that almost never happened: four ports a part, and loops waste
+  tokens. Two makers joined both ways is a real choice (a Two-way upgrade,
+  or a link back) and already rare enough to ask for.
+- **Arrivals.** Seeded runs unlock the Triad about a third of the way in,
+  Redundancy, then the Circuit, and the Nexus after the Synchronizer. The
+  tutorial has none of them, and runs saved before 1.11.0 keep their plan
+  (no shapes).
+- **Goals.** The first turn after a shape unlocks on which the ghost's
+  network has it (never the Grand Work) asks for it once: optional, +◆2.
+  Over 200 seeds every run asks for a Triad, about nine in ten for a
+  Circuit and Redundancy, and about one in five for a Nexus.
+- **The ghost.** After its usual work it tries a free link (or a Two-way
+  upgrade) that makes a shape, and keeps it only if that costs no
+  deliveries and no must-goal.
+- **The screen.** A soft band under a Circuit's links and ↻ on its parts,
+  a dotted band under a Triad's and △, a dotted ring round a Nexus from the
+  beat it forms, and a shield on a Redundant terminal at the last beat. The
+  part and terminal sheets say what the shape does for them; the turn
+  sheet lists the shapes in the preview, and explains a shape on the turn
+  it arrives, with the guide's new "Shapes in the network" section (four
+  examples run by the real rules) a tap away. A shielded goal says so in
+  the goal list and the turn's result.
+- **Balance.** Win rates barely move (71% to 84% across styles); the
+  report counts how often each style's networks have each shape.
+
 ## Later phases
 
-4. **Topology:** effects from the real shape of the graph: Circuit, Nexus,
-   Triad, Redundancy.
 5. **Theme and polish:** the laws of reality, sound and haptics, a daily
    seed offline. Online scores would need a server, so the owner decides.

@@ -14,7 +14,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generate, playPlan, STYLES, seedCode, SEED_LIMIT, OVERTIME_RESERVE } from "../app/fold/gen.js";
 import { depthOf, OVERTIME_COST, OVERTIME_STEP } from "../app/fold/sim.js";
-import { UPGRADES, KINDS, SLOTS } from "../app/fold/content.js";
+import { UPGRADES, KINDS, SLOTS, TOPOLOGY, TOPOLOGY_IDS } from "../app/fold/content.js";
 
 const args = process.argv.slice(2);
 const arg = (name, d) => {
@@ -57,6 +57,9 @@ export function playAll({ overtime = false, plans = seeds.map((seed) => ({ seed,
         expands: count("expand"), upgrades: Object.fromEntries(Object.keys(UPGRADES).map((u) => [u, count("upgrade", (a) => a[3] === u)])),
         catalysts: count("build", (a) => a[2] === "catalyst"),
         overtimes: count("overtime"),
+        shapes: Object.fromEntries(TOPOLOGY_IDS.map((key) => [key, turns.some((t) => t.shapes[key] > 0) ? 1 : 0])),
+        shapeTurns: Object.fromEntries(TOPOLOGY_IDS.map((key) => [key, turns.filter((t) => t.shapes[key] > 0).length])),
+        shielded: turns.reduce((n, t) => n + (t.shielded || 0), 0),
         cores: turns.reduce((n, t, i) => n + (plan.turns[i].goals.some((g) => g.res === "core") ? 1 : 0), 0),
         coresMet: goals.filter((x) => x.g.res === "core" && x.met).length,
         coreGoals: goals.filter((x) => x.g.res === "core").length,
@@ -87,6 +90,8 @@ export function summarize(out) {
       folds: mean(runs.map((r) => r.folds)), nested: mean(runs.map((r) => r.nested > 0 ? 1 : 0)),
       expands: mean(runs.map((r) => r.expands)), catalysts: mean(runs.map((r) => r.catalysts)), ups,
       overtimes: mean(runs.map((r) => r.overtimes)), overtimeRuns: mean(runs.map((r) => (r.overtimes > 0 ? 1 : 0))),
+      shapes: TOPOLOGY_IDS.map((key) => [key, mean(runs.map((r) => r.shapes[key])), mean(runs.map((r) => r.shapeTurns[key]))]),
+      shielded: mean(runs.map((r) => r.shielded)), savedBy: runs.filter((r) => r.shielded > 0).length,
     };
   });
 }
@@ -134,6 +139,14 @@ function report(rows, fl, ms, ot) {
   }
   P();
   P(`Slots start at ${SLOTS}. Upgrade costs: ${Object.values(UPGRADES).map((u) => `${u.name} ◆${u.cost}`).join(", ")}; Catalyst ◆${KINDS.catalyst.cost}, Synchronizer ◆${KINDS.synchronizer.cost}.`);
+  P();
+  P("## Topology");
+  P();
+  P("How often each style's network has each shape: in how many runs at all, and on how many turns of a run on average. The bots make Triads, Circuits and the Nexus with a free link (or a Two-way upgrade) when it costs them nothing; Redundancy comes of feeding a terminal from two sources. A shielded goal is a must-goal missed at a Redundant terminal, which cost no Stability.");
+  P();
+  P(`| Style | ${TOPOLOGY_IDS.map((k) => TOPOLOGY[k].name).join(" | ")} | Shielded goals a run |`);
+  P(`|---|${TOPOLOGY_IDS.map(() => "---").join("|")}|---|`);
+  for (const r of rows) P(`| ${r.name} | ${r.shapes.map(([, runs, turns]) => `${pct(runs)} (${f1(turns)} turns)`).join(" | ")} | ${r.shielded.toFixed(2)} |`);
   P();
   P("## With Overtime");
   P();

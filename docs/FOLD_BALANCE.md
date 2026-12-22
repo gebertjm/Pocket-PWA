@@ -15,21 +15,32 @@ The styles, as the bots play them:
 
 | Style | Won | Lost on the Grand Work | Lost before | Must-goals met | Optional met | Core goals met | ◆ left (won runs) |
 |---|---|---|---|---|---|---|---|
-| Adaptive Engineer | 82% | 1 | 35 | 95% | 86% | 93% | 42 |
-| Minimalist | 73% | 8 | 47 | 93% | 81% | 93% | 41 |
-| Industrialist | 72% | 2 | 55 | 92% | 81% | 76% | 36 |
-| Architect | 68% | 3 | 62 | 92% | 82% | 80% | 37 |
+| Adaptive Engineer | 84% | 4 | 28 | 95% | 86% | 92% | 46 |
+| Minimalist | 73% | 10 | 45 | 93% | 81% | 91% | 45 |
+| Industrialist | 74% | 4 | 48 | 92% | 79% | 75% | 39 |
+| Architect | 71% | 4 | 55 | 92% | 81% | 78% | 41 |
 
 ## What each style built, per run
 
 | Style | Parts at the end | Slots | Expands | Folds | Folded a fold | Catalysts | Reinforced | Two-way | Insulated | Capacitive | Instant |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Adaptive Engineer | 5.6 | 6.7 | 0.7 | 2.1 | 94% | 0.0 | 0.0 | 0.0 | 1.0 | 0.0 | 0.0 |
-| Minimalist | 4.8 | 6.0 | 0.0 | 2.1 | 95% | 0.0 | 0.0 | 0.0 | 1.0 | 0.0 | 0.0 |
-| Industrialist | 5.4 | 6.6 | 0.6 | 2.4 | 85% | 0.0 | 0.0 | 0.0 | 0.9 | 0.0 | 1.1 |
-| Architect | 5.2 | 6.6 | 0.6 | 2.1 | 86% | 0.1 | 1.1 | 0.0 | 1.0 | 0.1 | 0.0 |
+| Adaptive Engineer | 5.7 | 6.7 | 0.7 | 2.1 | 87% | 0.0 | 0.0 | 0.8 | 1.0 | 0.0 | 0.0 |
+| Minimalist | 4.8 | 6.0 | 0.0 | 2.1 | 89% | 0.0 | 0.0 | 0.7 | 1.0 | 0.0 | 0.0 |
+| Industrialist | 5.6 | 6.7 | 0.7 | 2.3 | 75% | 0.0 | 0.0 | 1.0 | 0.9 | 0.0 | 1.1 |
+| Architect | 5.3 | 6.7 | 0.7 | 2.0 | 77% | 0.1 | 1.1 | 0.9 | 1.0 | 0.1 | 0.0 |
 
 Slots start at 6. Upgrade costs: Reinforced ◆2, Two-way ◆1, Insulated ◆1, Capacitive ◆2, Instant ◆3; Catalyst ◆2, Synchronizer ◆2.
+
+## Topology
+
+How often each style's network has each shape: in how many runs at all, and on how many turns of a run on average. The bots make Triads, Circuits and the Nexus with a free link (or a Two-way upgrade) when it costs them nothing; Redundancy comes of feeding a terminal from two sources. A shielded goal is a must-goal missed at a Redundant terminal, which cost no Stability.
+
+| Style | Triad | Circuit | Redundancy | Nexus | Shielded goals a run |
+|---|---|---|---|---|---|
+| Adaptive Engineer | 100% (2.8 turns) | 83% (2.7 turns) | 92% (5.1 turns) | 19% (0.6 turns) | 0.03 |
+| Minimalist | 99% (2.4 turns) | 69% (2.1 turns) | 68% (3.6 turns) | 16% (0.5 turns) | 0.05 |
+| Industrialist | 99% (2.8 turns) | 97% (3.4 turns) | 86% (4.3 turns) | 28% (0.8 turns) | 0.04 |
+| Architect | 99% (3.0 turns) | 87% (2.8 turns) | 90% (4.2 turns) | 19% (0.6 turns) | 0.09 |
 
 ## With Overtime
 
@@ -37,17 +48,17 @@ Overtime buys a second change in a turn, once a turn, for ◆6 the first time in
 
 | Style | Won | Change | Bought Overtime in | Overtimes a run | Must-goals met | ◆ left (won runs) |
 |---|---|---|---|---|---|---|
-| Adaptive Engineer | 86% | +4 points | 85% of runs | 1.1 | 95% | 31 |
-| Minimalist | 70% | -3 points | 82% of runs | 0.9 | 93% | 33 |
-| Industrialist | 72% | +1 points | 69% of runs | 0.8 | 93% | 29 |
-| Architect | 71% | +3 points | 78% of runs | 0.9 | 92% | 30 |
+| Adaptive Engineer | 88% | +4 points | 95% of runs | 1.3 | 95% | 33 |
+| Minimalist | 73% | +0 points | 94% of runs | 1.0 | 93% | 36 |
+| Industrialist | 74% | +0 points | 78% of runs | 1.0 | 92% | 30 |
+| Architect | 73% | +2 points | 89% of runs | 1.0 | 92% | 33 |
 
 ## Flags
 
-- **Adaptive Engineer** ends a won run with ◆42 at the median: Insight piles up.
-- **Minimalist** ends a won run with ◆41 at the median: Insight piles up.
+- **Adaptive Engineer** ends a won run with ◆46 at the median: Insight piles up.
+- **Minimalist** ends a won run with ◆45 at the median: Insight piles up.
+- **Architect** ends a won run with ◆41 at the median: Insight piles up.
 - No style uses the Catalyst much (under once in five runs): it is there for players, not for any line the bots know.
-- No style uses Two-way links much (under once in five runs): it is there for players, not for any line the bots know.
 - No style uses Capacitive links much (under once in five runs): it is there for players, not for any line the bots know.
 
-The runs took 8.5 s.
+The runs took 24.1 s.

@@ -3,7 +3,7 @@
 // input alone. See docs/FOLD_PLAN.md for the design and the rules in full.
 import {
   BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, TUTORIAL, MAX_TURNS, EVENTS,
-  INVENTION_NAMES, UPGRADES, UNLOCKABLE,
+  INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY,
 } from "./content.js";
 
 export const INSTALL_COST = 1;
@@ -342,6 +342,94 @@ export function sendFirst(st, index) {
   return next;
 }
 
+// ---------- Topology ----------
+
+// Parts that make things: the ones that count towards a Circuit or a Triad.
+const makes = (node) => node.kind === "fold" || Boolean(KINDS[node.kind]?.recipe);
+const techOf = (node) => (node.kind === "fold" ? `fold:${node.inv}` : node.kind);
+
+// The shape of the network as it stands, from its links alone (never from
+// where parts stand). Circuits: groups of parts that can each reach every
+// other along links and back (a strongly connected group), with two or more
+// parts that make things (a Two-way link between two of them is a loop). Triads: three different parts that make
+// things, each linked to the other two. Only what this run has unlocked.
+export function topology(st) {
+  const out = { circuits: [], triads: [], pool: {}, keeps: new Set() };
+  const sites = Object.keys(st.nodes).sort();
+  if (isUnlocked(st, "circuit")) {
+    const next = Object.fromEntries(sites.map((x) => [x, []]));
+    for (const l of st.links) {
+      if (!st.nodes[l.from] || !st.nodes[l.to]) continue;
+      next[l.from].push(l.to);
+      if (l.up === "twoway") next[l.to].push(l.from);
+    }
+    // Tarjan's strongly connected components.
+    let index = 0;
+    const idx = {};
+    const low = {};
+    const on = new Set();
+    const stack = [];
+    const visit = (v) => {
+      idx[v] = low[v] = index++;
+      stack.push(v);
+      on.add(v);
+      for (const w of next[v]) {
+        if (idx[w] === undefined) {
+          visit(w);
+          low[v] = Math.min(low[v], low[w]);
+        } else if (on.has(w)) low[v] = Math.min(low[v], idx[w]);
+      }
+      if (low[v] === idx[v]) {
+        const group = [];
+        let w;
+        do {
+          w = stack.pop();
+          on.delete(w);
+          group.push(w);
+        } while (w !== v);
+        if (group.length >= 2 && group.filter((x) => makes(st.nodes[x])).length >= 2) out.circuits.push(group.sort());
+      }
+    };
+    for (const v of sites) if (idx[v] === undefined) visit(v);
+    out.circuits.sort((a, b) => a[0].localeCompare(b[0]));
+    for (const c of out.circuits) for (const x of c) if (makes(st.nodes[x])) out.keeps.add(x);
+  }
+  if (isUnlocked(st, "triad")) {
+    const makers = sites.filter((x) => makes(st.nodes[x]));
+    const linked = (a, b) => st.links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
+    for (let i = 0; i < makers.length; i++) {
+      for (let j = i + 1; j < makers.length; j++) {
+        if (!linked(makers[i], makers[j])) continue;
+        for (let k = j + 1; k < makers.length; k++) {
+          const t = [makers[i], makers[j], makers[k]];
+          if (new Set(t.map((x) => techOf(st.nodes[x]))).size < 3) continue;
+          if (linked(t[0], t[2]) && linked(t[1], t[2])) out.triads.push(t);
+        }
+      }
+    }
+    for (const t of out.triads) {
+      for (const x of t) out.pool[x] = [...new Set([...(out.pool[x] || []), ...t.filter((y) => y !== x)])];
+    }
+    // Partners are drawn on in the order they were built, so where they
+    // stand never matters.
+    for (const x of Object.keys(out.pool)) out.pool[x].sort((a, b) => st.nodes[a].uid - st.nodes[b].uid);
+  }
+  return out;
+}
+
+// How many tokens a part keeps at the end of a turn: a Reservoir's two, or
+// two for any part that makes things on a Circuit.
+function keepOf(st, site, topo) {
+  const n = st.nodes[site];
+  if (!n) return 0;
+  return Math.max(KINDS[n.kind]?.keep || 0, topo.keeps.has(site) ? 2 : 0);
+}
+
+// The kinds of source a Nexus needs, as bits.
+const SOURCE_BIT = { charge: 1, matter: 2, cell: 4 };
+const NEXUS_MASK = 7;
+const SITE_BIT = Object.fromEntries(SITES.map((x, i) => [x.id, 2 ** i]));
+
 // ---------- Execution ----------
 
 // Run three beats on the network as it stands. Each beat:
@@ -360,8 +448,19 @@ export function sendFirst(st, index) {
 // Capacitive links keep.
 export function execute(st) {
   const turn = turnDef(st);
+  const topo = topology(st);
+  const nexusOn = isUnlocked(st, "nexus");
   const toks = []; // token id -> res
-  const made = (res) => toks.push(res) - 1;
+  // Where each token came from: the kinds of source behind it (for the
+  // Nexus) and every source and part it, or what it was made from, passed
+  // through (for Redundancy), as bits.
+  const kinds = [];
+  const route = [];
+  const made = (res, kind = 0, path = 0) => {
+    kinds.push(kind);
+    route.push(path);
+    return toks.push(res) - 1;
+  };
   const ops = [];
   const lost = []; // { site, beat, res }: dropped by a Synchronizer or a Catalyst
   const live = {};
@@ -369,20 +468,26 @@ export function execute(st) {
     if (!isActive(f, st.turn)) continue;
     if (f.kind === "source") {
       const n = turn.supply[f.id] || 0;
-      live[f.site] = { source: f, inbox: [], outbox: Array.from({ length: n }, () => made(f.res)), rr: 0, rri: 0 };
+      live[f.site] = { source: f, inbox: [], outbox: Array.from({ length: n }, () => made(f.res, SOURCE_BIT[f.res] || 0, SITE_BIT[f.site])), rr: 0, rri: 0 };
     } else live[f.site] = { terminal: f };
   }
   const sites = Object.keys(st.nodes).sort();
   for (const site of sites) {
     const node = st.nodes[site];
-    const kept = (st.held[site] || []).map((res) => made(res));
+    const kept = (st.held[site] || []).map((res) => made(res, 0, SITE_BIT[site]));
     const k = KINDS[node.kind] || {};
     live[site] = {
       node, recipe: recipeOf(st, node), pass: Boolean(k.pass), sync: Boolean(k.sync), catalyst: Boolean(k.catalyst),
       primed: Boolean(k.catalyst && node.primed), inbox: [], outbox: kept, rr: 0, rri: 0, worked: 0,
+      pool: topo.pool[site] || [], nexus: false,
     };
   }
-  const order = Object.keys(live).sort();
+  // Fixtures, then parts in the order they were built: a part's place on
+  // the board never changes what it does.
+  const order = [
+    ...Object.keys(live).filter((x) => !live[x].node).sort(),
+    ...sites.slice().sort((a, b) => st.nodes[a].uid - st.nodes[b].uid || a.localeCompare(b)),
+  ];
   // Each link is a channel one way; a Two-way link is two.
   const chans = [];
   st.links.forEach((l, i) => {
@@ -398,6 +503,7 @@ export function execute(st) {
   const boost = (site) => NEIGHBOURS[site].forEach((s) => live[s]?.node && boosted.add(s));
   order.forEach((s) => live[s].primed && boost(s));
   const primedNow = [];
+  const nexusNow = [];
   const delivered = [];
   const rejected = [];
   const frames = [frame(0, [])];
@@ -414,7 +520,8 @@ export function execute(st) {
       beat, moves, hold,
       got: delivered.filter((d) => d.beat <= beat).map((d) => ({ ...d })),
       lost: lost.filter((d) => d.beat === beat).map((d) => ({ ...d })),
-      primed: order.filter((s) => live[s].primed),
+      primed: order.filter((s) => live[s].primed).sort(),
+      nexus: order.filter((s) => live[s].nexus).sort(),
     };
   }
 
@@ -451,7 +558,7 @@ export function execute(st) {
 
   function operate(s, beat) {
     const n = live[s];
-    if (!n.node || !n.inbox.length) return;
+    if (!n.node || (!n.inbox.length && !n.pool.some((p) => live[p].inbox.length))) return;
     if (n.catalyst) {
       for (const id of n.inbox) {
         if (!n.primed && toks[id] === "signal") {
@@ -463,28 +570,39 @@ export function execute(st) {
       n.inbox = [];
       return;
     }
-    const cap = boosted.has(s) ? 2 : 1;
-    while (n.worked < cap && n.inbox.length) {
+    // In a Triad, a part may work on what waits inside its partners too.
+    const boxes = [n, ...n.pool.map((p) => live[p])];
+    while (n.worked < (boosted.has(s) ? 2 : 1)) {
       let ins;
       if (n.recipe) {
         const want = n.recipe.in;
-        if (!RES_IDS.every((r) => n.inbox.filter((id) => toks[id] === r).length >= (want[r] || 0))) break;
+        const count = (r) => boxes.reduce((sum, b) => sum + b.inbox.filter((id) => toks[id] === r).length, 0);
+        if (!RES_IDS.every((r) => count(r) >= (want[r] || 0))) break;
         ins = [];
         for (const r of RES_IDS) {
           for (let k = 0; k < (want[r] || 0); k++) {
-            const at = n.inbox.findIndex((id) => toks[id] === r);
-            ins.push(n.inbox.splice(at, 1)[0]);
+            const box = boxes.find((b) => b.inbox.some((id) => toks[id] === r));
+            const at = box.inbox.findIndex((id) => toks[id] === r);
+            ins.push(box.inbox.splice(at, 1)[0]);
           }
         }
-      } else if (n.pass) ins = [n.inbox.shift()];
+      } else if (n.pass && n.inbox.length) ins = [n.inbox.shift()];
       else break;
+      const kind = ins.reduce((m, id) => m | kinds[id], 0);
+      const path = ins.reduce((m, id) => m | route[id], SITE_BIT[s]);
       const outsMade = [];
       if (n.recipe) {
-        for (const r of RES_IDS) for (let k = 0; k < (n.recipe.out[r] || 0); k++) outsMade.push(made(r));
-      } else outsMade.push(made(toks[ins[0]]));
+        for (const r of RES_IDS) for (let k = 0; k < (n.recipe.out[r] || 0); k++) outsMade.push(made(r, kind, path));
+      } else outsMade.push(made(toks[ins[0]], kind, path));
       n.outbox.push(...outsMade);
       n.worked++;
       ops.push({ site: s, uid: n.node.uid, beat, ins, outs: outsMade });
+      // A Nexus: work that drew on all three kinds of source.
+      if (nexusOn && n.recipe && !n.nexus && kind === NEXUS_MASK) {
+        n.nexus = true;
+        boosted.add(s);
+        nexusNow.push(s);
+      }
     }
   }
 
@@ -493,7 +611,7 @@ export function execute(st) {
   for (const c of chans) {
     if (c.up !== "capacitive") continue;
     for (const res of st.charged?.[`${c.from}>${c.to}`] || []) {
-      if (carries(c, res)) stored.push({ id: made(res), res, from: c.from, to: c.to, link: c.i, stored: true });
+      if (carries(c, res)) stored.push({ id: made(res, 0, SITE_BIT[c.from]), res, from: c.from, to: c.to, link: c.i, stored: true });
     }
   }
 
@@ -543,20 +661,47 @@ export function execute(st) {
   }
   const held = {};
   for (const s of sites) {
-    const keep = KINDS[st.nodes[s].kind]?.keep;
+    const keep = keepOf(st, s, topo);
     if (!keep) continue;
     const left = [...live[s].outbox, ...live[s].inbox].slice(0, keep).map((id) => toks[id]);
     if (left.length) held[s] = left;
   }
-  return { frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow };
+  // Redundancy: two deliveries a terminal accepted by routes that share no
+  // source and no part.
+  const redundant = [];
+  if (isUnlocked(st, "redundancy")) {
+    for (const f of st.plan.features) {
+      if (f.kind !== "terminal") continue;
+      const paths = [...new Set(delivered.filter((d) => d.at === f.id).map((d) => route[d.id]))];
+      if (paths.some((a, i) => paths.some((b, j) => j > i && (a & b) === 0))) redundant.push(f.id);
+    }
+  }
+  return {
+    frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow,
+    topo: { circuits: topo.circuits, triads: topo.triads, nexus: [...nexusNow].sort(), redundant },
+  };
 }
 
 // How many of each goal's resource arrived in time. A fold goal (`fold`:
 // how deep) counts 1 once an invention that deep is folded this turn.
 export function goalCounts(st, trace) {
-  return turnDef(st).goals.map((g) => (g.fold
-    ? Number((st.folded || 0) >= g.fold)
-    : trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length));
+  return turnDef(st).goals.map((g) => {
+    if (g.fold) return Number((st.folded || 0) >= g.fold);
+    if (g.topo) return topoCount(trace, g.topo);
+    return trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length;
+  });
+}
+
+// How many of a topology a turn's execution has: Circuits, Triads, parts
+// that became a Nexus, or Redundant terminals.
+export function topoCount(trace, key) {
+  const t = trace.topo;
+  return { circuit: t.circuits.length, triad: t.triads.length, nexus: t.nexus.length, redundancy: t.redundant.length }[key] || 0;
+}
+
+// The must-goals a Redundant terminal shields: missed, but costing nothing.
+export function shieldedGoals(st, trace, met = goalsMet(st, trace)) {
+  return turnDef(st).goals.map((g, i) => Boolean(g.must && !met[i] && g.at && trace.topo.redundant.includes(g.at)));
 }
 
 export function goalsMet(st, trace) {
@@ -572,7 +717,9 @@ export function runTurn(st) {
   const goals = turnDef(st).goals;
   const met = goalsMet(st, trace);
   const gain = goals.reduce((sum, g, i) => sum + (met[i] ? g.reward : 0), 0);
-  const loss = goals.filter((g, i) => g.must && !met[i]).length;
+  const shield = shieldedGoals(st, trace, met);
+  const shielded = shield.filter(Boolean).length;
+  const loss = goals.filter((g, i) => g.must && !met[i] && !shield[i]).length;
   const next = clone(st);
   next.insight += gain;
   next.stability = Math.max(0, st.stability - loss);
@@ -581,7 +728,7 @@ export function runTurn(st) {
   for (const s of trace.primed) next.nodes[s].primed = true;
   next.folded = 0;
   next.lastRun = { turn: st.turn, ops: trace.ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: trace.toks };
-  next.log.push({ turn: st.turn, met, gain, loss });
+  next.log.push({ turn: st.turn, met, gain, loss, ...(shielded ? { shielded } : {}) });
   next.acted = false;
   next.upgraded = false;
   next.overtime = false;
@@ -594,7 +741,7 @@ export function runTurn(st) {
     if (event === "windfall") next.insight += 2;
     if (event === "respite") next.stability = Math.min(START.stability, next.stability + 1);
   }
-  return { state: next, trace, met, gain, loss };
+  return { state: next, trace, met, gain, loss, shielded };
 }
 
 // ---------- Folding ----------
@@ -754,6 +901,7 @@ export function recipeText(recipe) {
 }
 
 export function goalText(st, g) {
+  if (g.topo) return TOPOLOGY[g.topo]?.goal || "shape the network";
   if (g.fold) return g.fold >= 3 ? "fold an invention three folds deep" : "fold an invention that holds an invention";
   const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : `a ${RES[g.res].name}`;
   return `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
@@ -820,6 +968,10 @@ export function cleanPlan(raw) {
       if (f.kind === "source" && Number.isInteger(n) && n >= 0 && n <= 9) turn.supply[f.id] = n;
     }
     for (const g of Array.isArray(t.goals) ? t.goals : []) {
+      if (g && TOPOLOGY[g.topo]) {
+        turn.goals.push({ topo: g.topo, n: 1, by: BEATS, must: false, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 2 });
+        continue;
+      }
       if (g && (g.fold === 2 || g.fold === 3)) {
         turn.goals.push({ fold: g.fold, n: 1, by: BEATS, must: false, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 2 });
         continue;
@@ -899,8 +1051,9 @@ export function cleanRun(raw) {
     }
   }
   st.folded = int(raw.folded, 0, 9, 0);
+  const topo = topology(st);
   for (const [site, list] of Object.entries(raw.held && typeof raw.held === "object" ? raw.held : {})) {
-    const keep = KINDS[st.nodes[site]?.kind]?.keep;
+    const keep = keepOf(st, site, topo);
     if (keep && Array.isArray(list)) st.held[site] = list.filter((r) => RES[r]).slice(0, keep);
   }
   const lr = raw.lastRun;
@@ -910,6 +1063,6 @@ export function cleanRun(raw) {
     st.lastRun = { turn: int(lr.turn, 1, len, 1), ops: ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: lr.toks };
   }
   st.log = (Array.isArray(raw.log) ? raw.log : []).filter((e) => e && Number.isInteger(e.turn) && Array.isArray(e.met))
-    .map((e) => ({ turn: e.turn, met: e.met.map(Boolean), gain: int(e.gain, 0, 99, 0), loss: int(e.loss, 0, 9, 0) }));
+    .map((e) => ({ turn: e.turn, met: e.met.map(Boolean), gain: int(e.gain, 0, 99, 0), loss: int(e.loss, 0, 9, 0), ...(int(e.shielded, 0, 9, 0) ? { shielded: e.shielded } : {}) }));
   return st;
 }

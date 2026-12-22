@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
 import { generate, generateRun, playPlan, STYLES, seedCode, parseSeed, rng, MIN_TURNS, MAX_RUN, SEED_LIMIT } from "../../app/fold/gen.js";
-import { SITE, SLOTS, EVENTS, BEATS, TUTORIAL, UNLOCKABLE } from "../../app/fold/content.js";
+import { SITE, SLOTS, EVENTS, BEATS, TUTORIAL, UNLOCKABLE, TOPOLOGY } from "../../app/fold/content.js";
 
 const SEEDS = Array.from({ length: 160 }, (_, i) => (i * 2654435761) % SEED_LIMIT);
 const MAJOR = new Set(["build", "install", "fold", "expand"]);
@@ -40,6 +40,11 @@ test("every plan is well formed: 12 to 20 turns, sources on top, terminals below
       for (const g of t.goals) {
         if (g.fold) {
           assert.ok(g.fold === 2 && !g.must && g.n === 1, `${seed} turn ${i + 1}: a fold goal is optional`);
+          continue;
+        }
+        if (g.topo) {
+          assert.ok(TOPOLOGY[g.topo] && !g.must && g.n === 1 && plan.unlocks[g.topo] <= i + 1, `${seed} turn ${i + 1}: a topology goal is optional, once it's unlocked`);
+          assert.ok(!t.grand, `${seed}: the Grand Work asks for no shape`);
           continue;
         }
         const f = plan.features.find((x) => x.id === g.at);

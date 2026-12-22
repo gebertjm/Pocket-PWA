@@ -885,6 +885,37 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: topology (1.11.0)
+
+Four effects from the graph's shape (Triad, Circuit, Nexus, Redundancy;
+see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
+
+- **Graph, not layout.** `topology(st)` works from the links alone: Tarjan's
+  strongly connected components (a Two-way link counts both ways) for
+  Circuits, and every set of three linked makers of different kinds for
+  Triads. Its lists are sorted by site so they are stable.
+- **Where tokens came from.** Each token carries two bitmasks through
+  `execute`: the kinds of source it came from and the sites it passed. A
+  part's work ORs those of what it takes (and adds its own site), so a
+  Nexus is a recipe part whose work's mask covers all three kinds of
+  source, and two deliveries to a terminal are independent when their
+  route masks share no bit. Tokens kept or stored overnight start with an
+  empty source mask and their site's bit.
+- **Order by uid.** Parts now act in the order they were built (fixtures
+  first, by site), not by where they stand. With Triads sharing inputs,
+  the order decides who takes a waiting token; tying it to the board
+  position would make moving a part change what happens, which the
+  topology section of the PDF rules out. The Catalyst's neighbours are
+  still the one thing position decides.
+- **Unlocks and saves.** Shapes are unlock keys (`TOPOLOGY_IDS` in
+  `UNLOCKABLE`), so the tutorial and runs saved before 1.11.0 have none.
+  A shape goal is `{ topo, n: 1, by: 3, must: false, reward }`; the log
+  records goals `shielded` by Redundancy. Backup version 17; a version 16
+  backup imports unchanged.
+- **The guide's shape examples** are run with every unlock and again
+  without the shapes, so the guide can say what each changed; a unit test
+  holds each to its text.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
