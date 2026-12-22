@@ -46,7 +46,9 @@ folder is the whole site.
   runs can be played again by seed, and the Journal draws each invention's
   family tree. Runs bring Cores, the Synchronizer and Catalyst, five link
   upgrades (Reinforced, Two-way, Insulated, Capacitive, Instant) and goals
-  for folds that hold folds. See [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
+  for folds that hold folds. An in-game guide (home view, the board's ?
+  button, or the tutorial) explains every rule, with worked folds. See
+  [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

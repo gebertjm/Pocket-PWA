@@ -328,6 +328,21 @@ from a 1.7.0 history makes a different run now.
   later bot can try.
 - The board has 8 middle sites and 4 ports a source, and a Core line takes
   four of them. If late runs feel cramped, a fifth row is the lever.
+- The owner's playtest of the tutorial (1.8.0): Insight is a lot less
+  restrictive than the one change a turn. This matches the bots (◆36 to ◆42
+  left in a won run). No change yet; the levers, if it should bite, are
+  Insight sinks that buy tempo (say, a second change for Insight) rather
+  than higher prices, which would only slow the same plan down.
+
+### The guide (1.9.0)
+
+How a turn works, the parts, links and upgrades, folding and seeded runs,
+in the game: from a card on the Fold home view, the ? button on the board,
+or a button on the tutorial turns that teach each topic. The folding
+section explains how a recipe is worked out (the reaction, what it takes
+from outside, what it makes and doesn't use) with five worked examples run
+by the real rules: a chain, work that didn't join, two outputs, two inputs
+that must meet, and a fold inside a fold.
 
 ## Later phases
 

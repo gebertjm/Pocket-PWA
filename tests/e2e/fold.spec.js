@@ -367,3 +367,42 @@ test("a fold goal asks for an invention that holds an invention, and the goal li
   await expect(row.locator(".fgoal__count")).toHaveText("1/1");
   await expect(row).toHaveClass(/is-ok/);
 });
+
+test("the guide opens from the home view, the board and a tutorial turn, shows worked folds, and closes back to where you were", async ({ page }) => {
+  await page.goto("./#/fold");
+  const guide = page.locator("#fold-guide");
+  await page.locator("#fold-guide-card").getByRole("button", { name: "Folding" }).click();
+  await expect(guide).toBeVisible();
+  await expect(page.locator("#fold-guide-folding-title")).toBeInViewport();
+  // The worked examples, folded with the real rules.
+  await expect(guide.locator(".fguide__example")).toHaveCount(5);
+  await expect(guide.locator(".fguide__recipe").first()).toHaveText("Fold 2 parts (◆2) → Signal Loom: Charge + Matter → Signal");
+  await expect(guide.locator(".fguide__recipe", { hasText: "Charge Still Works" })).toContainText("Charge + Cell → Charge + Signal");
+  await expect(guide.locator(".fguide__board")).toHaveCount(10);
+  // What's behind it is out of reach.
+  const behind = () => page.evaluate(() => [...document.body.children].filter((n) => n.id !== "fold-guide" && n.id !== "toast" && n.tagName !== "SCRIPT").map((n) => n.inert));
+  expect((await behind()).every(Boolean)).toBe(true);
+  await guide.getByRole("button", { name: "Close the guide" }).click();
+  await expect(guide).toBeHidden();
+  expect((await behind()).some(Boolean)).toBe(false);
+
+  // From a tutorial turn, at its topic; Escape closes it, and the board is as it was.
+  await page.getByRole("button", { name: "Tutorial" }).click();
+  await tap(page, "s11");
+  await sheet(page).getByRole("button", { name: "Binder ◆1" }).click();
+  await page.locator("#fold-sheet .fsheet__close").click();
+  await sheet(page).getByRole("button", { name: "Guide: How a turn works" }).click();
+  await expect(page.locator("#fold-guide-turn-title")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
+  await expect(site(page, "s11")).toHaveClass(/is-binder/);
+
+  // From the board's ? button, at the top.
+  await page.getByRole("button", { name: "Guide", exact: true }).click();
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(5);
+  await guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link", { name: "Links" }).click();
+  await expect(page.locator("#fold-guide-links-title")).toBeInViewport();
+  await guide.getByRole("button", { name: "Close the guide" }).click();
+  await expect(page.getByRole("button", { name: "Guide", exact: true })).toBeFocused();
+});
