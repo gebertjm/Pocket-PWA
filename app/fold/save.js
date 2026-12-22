@@ -118,6 +118,11 @@ export function recordDiscovery(journal, run, inv, runNo) {
   return { journal: [...journal, entry], isNew: true };
 }
 
+// Rename a Journal entry (1.17.0): the name a player gave it.
+export function renameDiscovery(journal, key, name) {
+  return journal.map((e) => (e.key === key ? { ...e, name } : e));
+}
+
 export const resName = (r) => RES[r]?.name || r;
 
 // A finished (or abandoned) run, newest first in `history`:

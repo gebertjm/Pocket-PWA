@@ -502,7 +502,13 @@ release each:
    joined two networks, came in a quarter of all turns and pushed the
    Architect below half its runs (the ghost made them by accident, so goals
    rose); it now must be fed by both, which comes in about 4% of turns.
-5. **1.17.0.** Source pacing; naming inventions.
+5. **1.17.0, pacing and names.** "Control how quickly resources are
+   released": a link's **Starts** beat (1, 2 or 3, free, like a filter). A
+   link that waits carries nothing until then, so a source's tokens go down
+   its other links first; what a Capacitive link kept crosses when it
+   opens. "Name your inventions": Rename on an invention's sheet and in the
+   Journal, up to 24 letters, saved with the run and the Journal entry (the
+   name isn't part of its identity). Done.
 6. **1.18.0, Wonders.** Inventions that meet a wonder's terms get its name
    in the Journal.
 

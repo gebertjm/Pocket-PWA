@@ -385,7 +385,7 @@ export function reverseLink(st, index) {
   const next = clone(st);
   const l = next.links[index];
   delete next.charged[linkKey(l)];
-  next.links[index] = { from: l.to, to: l.from, filter: l.filter, up: l.up };
+  next.links[index] = { from: l.to, to: l.from, filter: l.filter, up: l.up, ...(l.wait ? { wait: l.wait } : {}) };
   return next;
 }
 
@@ -393,6 +393,32 @@ export function setFilter(st, index, filter) {
   if (filter !== null && !RES[filter]) throw new Error("Unknown resource.");
   const next = clone(st);
   next.links[index].filter = filter;
+  return next;
+}
+
+// Pacing (1.17.0): a link may wait for a beat before it carries anything,
+// so a source's tokens can be spent across the turn. Free, like a filter.
+export function setWait(st, index, beat) {
+  if (![1, 2, 3].includes(beat)) throw new Error("A link can wait until beat 2 or 3.");
+  const next = clone(st);
+  if (beat === 1) delete next.links[index].wait;
+  else next.links[index].wait = beat;
+  return next;
+}
+
+// What a turn's names may be: printable, trimmed, at most NAME_MAX long.
+export const NAME_MAX = 24;
+export function cleanName(name) {
+  const s = String(name ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
+  return s || null;
+}
+// Name an invention (1.17.0). Not the turn's change, and free.
+export function renameInvention(st, id, name) {
+  const clean = cleanName(name);
+  if (!clean) throw new Error("A name needs a letter or two.");
+  if (!inventionOf(st, id)) throw new Error("No such invention.");
+  const next = clone(st);
+  inventionOf(next, id).name = clean;
   return next;
 }
 
@@ -608,8 +634,9 @@ export function execute(st) {
     if (!live[l.from] || !live[l.to]) return;
     if (l.from === fault || l.to === fault) return;
     if (stormAt && (l.from === stormAt || l.to === stormAt) && l.up !== "insulated") return;
-    chans.push({ i, from: l.from, to: l.to, filter: l.filter, up: l.up || null, cap: l.up === "reinforced" ? 2 : 1 });
-    if (l.up === "twoway") chans.push({ i, from: l.to, to: l.from, filter: l.filter, up: "twoway", cap: 1, back: true });
+    const wait = l.wait || 1;
+    chans.push({ i, from: l.from, to: l.to, filter: l.filter, up: l.up || null, cap: l.up === "reinforced" ? 2 : 1, wait });
+    if (l.up === "twoway") chans.push({ i, from: l.to, to: l.from, filter: l.filter, up: "twoway", cap: 1, back: true, wait });
   });
   const outs = Object.fromEntries(order.map((s) => [s, chans.filter((c) => c.from === s && c.up !== "instant")]));
   const instOuts = Object.fromEntries(order.map((s) => [s, chans.filter((c) => c.from === s && c.up === "instant")]));
@@ -649,13 +676,14 @@ export function execute(st) {
   }
 
   // A node sends down its channels in turn, as many as each carries.
-  function send(s, list, moves, used, rrKey) {
+  function send(s, list, moves, used, rrKey, beat) {
     const n = live[s];
     if (n.terminal || !list.length || !n.outbox.length) return;
     let last = -1;
     for (let k = 0; k < list.length; k++) {
       const i = (n[rrKey] + k) % list.length;
       const c = list[i];
+      if (beat < c.wait) continue; // a link that waits carries nothing yet
       const cap = c.cap === 1 && (boosted.has(c.from) || boosted.has(c.to)) ? 2 : c.cap;
       while ((used.get(c) || 0) < cap) {
         const at = n.outbox.findIndex((id) => carries(c, toks[id]));
@@ -739,17 +767,18 @@ export function execute(st) {
   for (const c of chans) {
     if (c.up !== "capacitive") continue;
     for (const res of st.charged?.[`${c.from}>${c.to}`] || []) {
-      if (carries(c, res)) stored.push({ id: made(res, 0, SITE_BIT[c.from]), res, from: c.from, to: c.to, link: c.i, stored: true });
+      if (carries(c, res)) stored.push({ id: made(res, 0, SITE_BIT[c.from]), res, from: c.from, to: c.to, link: c.i, stored: true, wait: c.wait });
     }
   }
 
   for (let beat = 1; beat <= BEATS; beat++) {
     for (const s of order) live[s].worked = 0;
-    const moves = beat === 1 ? [...stored] : [];
+    // What Capacitive links kept crosses as soon as the link opens.
+    const moves = stored.filter((m) => m.wait === beat);
     // 1. Send, and 2. arrive.
     const used = new Map();
     const sent = [];
-    for (const s of order) send(s, outs[s], sent, used, "rr");
+    for (const s of order) send(s, outs[s], sent, used, "rr", beat);
     moves.push(...sent);
     arrive(moves, beat);
     // 3. Operate.
@@ -758,7 +787,7 @@ export function execute(st) {
     const usedInstant = new Map();
     for (;;) {
       const quick = [];
-      for (const s of order) send(s, instOuts[s], quick, usedInstant, "rri");
+      for (const s of order) send(s, instOuts[s], quick, usedInstant, "rri", beat);
       if (!quick.length) break;
       arrive(quick, beat);
       moves.push(...quick);
@@ -1022,7 +1051,7 @@ export function fold(st, sites) {
   let merged = 0;
   for (const l of st.links) {
     if (set.has(l.from) && set.has(l.to)) continue;
-    const moved = { from: set.has(l.from) ? anchor : l.from, to: set.has(l.to) ? anchor : l.to, filter: l.filter, up: l.up || null };
+    const moved = { from: set.has(l.from) ? anchor : l.from, to: set.has(l.to) ? anchor : l.to, filter: l.filter, up: l.up || null, ...(l.wait ? { wait: l.wait } : {}) };
     if (moved.up === "twoway" && (featureAt(st, moved.from) || featureAt(st, moved.to))) moved.up = null;
     // Two links that become one, the same way round, become one Reinforced
     // link, so the invention keeps what fed it (unless the first has an
@@ -1081,6 +1110,8 @@ export function applyAction(st, [verb, ...a]) {
     case "unlink": return removeLink(st, linkIndex(st, a[0], a[1]));
     case "first": return sendFirst(st, linkIndex(st, a[0], a[1]));
     case "filter": return setFilter(st, linkIndex(st, a[0], a[1]), a[2] ?? null);
+    case "wait": return setWait(st, linkIndex(st, a[0], a[1]), a[2]);
+    case "name": return renameInvention(st, a[0], a[1]);
     case "upgrade": return upgradeLink(st, linkIndex(st, a[0], a[1]), a[2]);
     case "fold": return fold(st, a[0]).state;
     default: throw new Error(`Unknown action ${verb}.`);
@@ -1224,7 +1255,7 @@ export function cleanRun(raw) {
     if (!l || linkCheck({ ...st, phase: "play" }, l.from, l.to)) continue;
     let up = UPGRADES[l.up] ? l.up : null;
     if (up === "twoway" && (featureAt(st, l.from) || featureAt(st, l.to))) up = null;
-    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null, up });
+    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null, up, ...(l.wait === 2 || l.wait === 3 ? { wait: l.wait } : {}) });
   }
   for (const [key, list] of Object.entries(raw.charged && typeof raw.charged === "object" ? raw.charged : {})) {
     if (st.links.some((l) => l.up === "capacitive" && linkKey(l) === key) && Array.isArray(list)) {

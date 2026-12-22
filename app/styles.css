@@ -3651,6 +3651,20 @@ body.in-game {
   stroke-linecap: round;
 }
 
+.fb-link__wait rect {
+  fill: var(--f-node);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+.fb-link__wait text {
+  fill: var(--accent);
+  font-size: 12px;
+  font-weight: 750;
+  text-anchor: middle;
+}
+
 .fb-link__filter-bg,
 .fb-link__order circle {
   fill: var(--f-node);
@@ -4046,6 +4060,7 @@ body.in-game {
 /* Sheet */
 .fold .fold__sheet {
   height: 200px;
+  grid-template-columns: minmax(0, 1fr); /* a form can't widen the sheet */
 }
 
 .fstat {
@@ -4299,6 +4314,26 @@ body.in-game {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.fname {
+  margin-top: 8px;
+}
+
+.fname .button {
+  flex: none;
+}
+
+.fname__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+}
+
+/* The board turns off text selection; a name field needs it to type in. */
+.fold .fname__input {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .fhistory {

@@ -8,9 +8,9 @@ import {
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
-  isUnlocked, shieldedGoals, goalsMet, keptSoFar, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
+  isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery, addRecord, dailyStreak } from "./save.js";
+import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 import { cue, wake, beatCues, changeCues, turnCues } from "./sound.js";
@@ -353,6 +353,13 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
       make("circle", { class: "fb-link__filter-bg", r: 9 }, fg);
       glyph(l.filter, 5, fg);
     }
+    if (l.wait) {
+      // A link that waits: the beat it starts, by its far end.
+      const at = 0.5;
+      const wg = make("g", { class: "fb-link__wait", transform: `translate(${sx + (ex - sx) * at} ${sy + (ey - sy) * at})` }, g);
+      make("rect", { x: -14, y: -10, width: 28, height: 20, rx: 6 }, wg);
+      make("text", { y: 4.5 }, wg).textContent = `b${l.wait}`;
+    }
     if (outCount[l.from] > 1) {
       outRank[l.from] = (outRank[l.from] || 0) + 1;
       const ox = sx + (ex - sx) * 0.2;
@@ -570,6 +577,7 @@ function renderSheet() {
   else if (ui.mode === "fold") parts = sheetFold();
   else if (ui.mode === "link") parts = sheetLinking();
   else if (ui.mode === "move") parts = sheetMoving();
+  else if (ui.mode === "rename" && ui.sel?.site) parts = sheetRename(ui.sel.site);
   else if (ui.sel?.link !== undefined && st.links[ui.sel.link]) parts = sheetLink(ui.sel.link);
   else if (ui.sel?.site) parts = sheetSite(ui.sel.site);
   else parts = sheetTurn();
@@ -847,6 +855,7 @@ function sheetPart(site, node) {
     node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
     boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
+    inv ? actions(button("Rename", () => { ui.mode = "rename"; render(); $("#fold-rename")?.focus(); }, { cls: "button--chip", title: "Give the invention a name of your own." })) : null,
     ...shapesText(site),
     heldText(site),
     linkButtons(site),
@@ -886,6 +895,44 @@ function shapesText(site) {
 
 function partsText(inv) {
   return inv.parts.map((p) => (p.kind === "fold" ? inventionOf(st, p.inv)?.name || "an invention" : KINDS[p.kind].name)).join(" + ");
+}
+
+// A name a player types (1.17.0): one short line, saved to the run and
+// the Journal.
+function nameForm(id, current, onSave) {
+  const input = html("input", {
+    class: "input fname__input", id, maxlength: String(NAME_MAX), autocomplete: "off", spellcheck: "false",
+    enterkeyhint: "done", value: current, "aria-label": "Name",
+  });
+  const form = html("form", { class: "field-row fname" }, [input, html("button", { type: "submit", class: "button", text: "Save" })]);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = cleanName(input.value);
+    if (!name) {
+      showHint("A name needs a letter or two.");
+      return;
+    }
+    onSave(name);
+  });
+  return form;
+}
+
+function sheetRename(site) {
+  const node = st.nodes[site];
+  const inv = node?.kind === "fold" ? inventionOf(st, node.inv) : null;
+  if (!inv) return sheetSite(site);
+  return [
+    sheetHead(`Rename the ${inv.name}`, { close: false }),
+    text(`Up to ${NAME_MAX} letters. The Journal keeps the new name. Not the turn's change, and free.`),
+    nameForm("fold-rename", inv.name, (name) => {
+      const key = inventionKey(st, inv);
+      data = { ...data, journal: renameDiscovery(data.journal, key, name) };
+      ui.mode = null;
+      commit(renameInvention(st, inv.id, name), { keepSel: true });
+      showHint(`Renamed: ${name}.`);
+    }),
+    actions(button("Cancel", () => { ui.mode = null; render(); })),
+  ];
 }
 
 function sheetMoving() {
@@ -928,6 +975,11 @@ function sheetLink(i) {
     text(order + about),
     weatherBlocks(st, l) ? text(weatherSites(st).now.kind === "fault" ? "A Fault at one end: it carries nothing this turn." : "In the Storm: it carries nothing this turn unless it's Insulated.", "lsheet__fight fsheet__weather") : null,
     html("div", { class: "fchips", role: "group", "aria-label": "Carries" }, chips),
+    text(l.wait ? `It waits: it carries nothing until beat ${l.wait}, so what would go down it goes down the others first.` : "Starts on beat 1. Make it wait to spend what's sent across the turn:", "lsheet__text fsheet__pace"),
+    html("div", { class: "fchips", role: "group", "aria-label": "Starts" }, [1, 2, 3].map((b) => html("button", {
+      type: "button", class: "fchip", text: `Beat ${b}`, "aria-label": `Start on beat ${b}`, "aria-pressed": String((l.wait || 1) === b),
+      onclick: () => commit(setWait(st, i, b), { keepSel: true }),
+    }))),
     ups.length ? text(st.upgraded ? "You've upgraded a link this turn." : "Upgrade it (one link a turn, besides your change):") : null,
     ups.length ? actions(...ups) : null,
     actions(
@@ -1385,6 +1437,11 @@ function renderJournal() {
         ancestry(e, byKey),
         e.loop ? html("p", { class: "card__text card__text--small", text: "Folded from a Circuit: it keeps up to two leftovers, wherever it stands." }) : null,
         html("p", { class: "card__text card__text--small", text: `First folded on turn ${e.turn} of ${e.where === "Tutorial" ? "the tutorial" : e.where || `run ${e.run}`}.` }),
+        nameForm(`fold-jname-${data.journal.indexOf(e)}`, e.name, (name) => {
+          data = saveFold({ ...data, journal: renameDiscovery(data.journal, e.key, name) });
+          renderJournal();
+          toastHint(`Renamed: ${name}.`);
+        }),
       ]),
     ]),
   ]))));
