@@ -867,7 +867,10 @@ style.
   rising price keeps it from replacing the limit. The run keeps `overtime`
   (bought this turn) and `overtimes` (bought this run). With two folds in a
   turn, `folded` keeps the deeper, so a fold goal met by the first stays met.
-- **Moving a part** is free and isn't a change, like wiring. It keeps
+- **Moving a part** costs ◆1 (`MOVE_COST`, 1.10.1; it was free in 1.10.0)
+  and isn't a change. The owner asked for a small cost: enough that moving
+  is a choice, not a fidget, and that a primed Catalyst roaming the board
+  each turn has a price. It keeps
   everything about the part: links (rewritten to the new site, in the same
   order, with upgrades and filters), `held`, Capacitive `charged` keys, a
   Catalyst's `primed`, and its `uid`, with last turn's ops rewritten to the

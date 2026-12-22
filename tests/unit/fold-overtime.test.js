@@ -126,7 +126,7 @@ test("Overtime survives a save, and junk in it doesn't", () => {
 
 // ---------- Moving a part ----------
 
-test("moving a part is free, isn't the turn's change, and keeps its links with their upgrades and filters", () => {
+test("moving a part costs ◆1, isn't the turn's change, and keeps its links with their upgrades and filters", () => {
   let st = setUp([
     ["build", "s11", "binder"], ["build", "s21", "tuner"],
     ["link", "s01", "s11"], ["link", "s02", "s11"], ["link", "s11", "s21"], ["link", "s21", "s32"],
@@ -135,7 +135,8 @@ test("moving a part is free, isn't the turn's change, and keeps its links with t
   st = { ...F.build(st, "s13", "relay"), acted: true, insight: 9 };
   const before = F.execute(st);
   const moved = F.move(st, "s11", "s12");
-  assert.equal(moved.insight, 9);
+  assert.equal(F.MOVE_COST, 1);
+  assert.equal(moved.insight, 8);
   assert.equal(moved.acted, true);
   assert.equal(moved.nodes.s11, undefined);
   assert.deepEqual(moved.nodes.s12, st.nodes.s11);
@@ -187,6 +188,9 @@ test("a part can only move to an empty site that no fixture holds, now or later"
   assert.equal(F.moveCheck(st, "s01", "s21"), "Nothing to move.");
   assert.equal(F.moveCheck({ ...st, phase: "lost" }, "s11", "s21"), "This run is over.");
   assert.throws(() => F.move(st, "s11", "s12"), /taken/);
+  // It costs Insight, so with none left nothing moves.
+  assert.equal(F.moveCheck({ ...st, insight: 0 }, "s11", "s21"), "Needs 1 Insight.");
+  assert.equal(F.moveCheck({ ...st, insight: 1 }, "s11", "s21"), null);
 });
 
 test("property: moving parts around (without a Catalyst) never changes what a network delivers", () => {

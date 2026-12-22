@@ -340,7 +340,8 @@ from a 1.7.0 history makes a different run now.
   it in about four runs in five, about once a run, and still end with ◆29
   to ◆33. The goals are still set by one change a turn, so it is a way to
   get ahead or catch up, never a requirement.
-- **Move:** tap a part, Move, then an empty site. Free, not a change, and
+- **Move:** tap a part, Move, then an empty site. ◆1 (free in 1.10.0; the
+  owner asked for a small cost in 1.10.1), not a change, and
   the part keeps everything (links and their upgrades, what it holds, a
   Catalyst's Signal, its claim to be folded). Before, the only way was to
   take it down and build it again, which lost all of that and cost the

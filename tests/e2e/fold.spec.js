@@ -407,7 +407,7 @@ test("the guide opens from the home view, the board and a tutorial turn, shows w
   await expect(page.getByRole("button", { name: "Guide", exact: true })).toBeFocused();
 });
 
-test("Overtime buys a second change for Insight, dearer each time; a part moves with its links, and can still be folded", async ({ page }) => {
+test("Overtime buys a second change for Insight, dearer each time; a part moves with its links for ◆1, and can still be folded", async ({ page }) => {
   // Turn 3 of the tutorial, with Insight to spare.
   await seed_(page, { run: { ...runAt(3), insight: 20 }, journal: [], runs: 1, wins: 0 });
   await page.goto("./#/fold/play");
@@ -415,9 +415,9 @@ test("Overtime buys a second change for Insight, dearer each time; a part moves 
   // No Overtime before the turn's change.
   await expect(sheet(page).getByRole("button", { name: /Overtime/ })).toHaveCount(0);
 
-  // Move the Tuner: free, not the change, and its links go with it.
+  // Move the Tuner: ◆1, not the change, and its links go with it.
   await tap(page, "s22");
-  await sheet(page).getByRole("button", { name: "Move" }).click();
+  await sheet(page).getByRole("button", { name: "Move ◆1" }).click();
   await expect(sheet(page)).toContainText("Move the Tuner");
   await expect(site(page, "s21")).toHaveClass(/is-target/);
   await expect(site(page, "s31")).not.toHaveClass(/is-target/);
@@ -429,7 +429,7 @@ test("Overtime buys a second change for Insight, dearer each time; a part moves 
   await expect(site(page, "s22")).toHaveClass(/is-empty/);
   await expect(sheet(page).getByRole("button", { name: "← Binder" })).toBeVisible();
   await expect(sheet(page).getByRole("button", { name: "→ Beacon" })).toBeVisible();
-  await expect(page.locator("#fold-stats")).toContainText("◆ 20");
+  await expect(page.locator("#fold-stats")).toContainText("◆ 19");
   await expect(page.locator("#fold-stats")).toContainText("ready");
 
   // It still folds with the Binder it worked with last turn.
@@ -439,12 +439,12 @@ test("Overtime buys a second change for Insight, dearer each time; a part moves 
   await tap(page, "s21");
   await expect(sheet(page)).toContainText("Invention: Charge + Matter → Signal");
   await sheet(page).getByRole("button", { name: "Fold ◆2" }).click();
-  await expect(page.locator("#fold-stats")).toContainText("◆ 18");
+  await expect(page.locator("#fold-stats")).toContainText("◆ 17");
 
   // The change is made: Overtime offers one more, for ◆6.
   await sheet(page).getByRole("button", { name: "Overtime ◆6" }).click();
   await expect(page.locator("#fold-hint")).toContainText("The next costs ◆9.");
-  await expect(page.locator("#fold-stats")).toContainText("◆ 12");
+  await expect(page.locator("#fold-stats")).toContainText("◆ 11");
   await expect(page.locator("#fold-stats").getByLabel(/second change/)).toContainText("ready");
   await expect(sheet(page).getByRole("button", { name: /Overtime/ })).toHaveCount(0);
   await tap(page, "s12");
@@ -458,6 +458,15 @@ test("Overtime buys a second change for Insight, dearer each time; a part moves 
   // Undo takes the second change back, then Overtime, with its Insight.
   await page.locator("#fold-undo").click();
   await page.locator("#fold-undo").click();
-  await expect(page.locator("#fold-stats")).toContainText("◆ 18");
+  await expect(page.locator("#fold-stats")).toContainText("◆ 17");
   await expect(sheet(page).getByRole("button", { name: "Overtime ◆6" })).toBeEnabled();
+  // With no Insight, a part can't be moved.
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem("pocket-fold-v1"));
+    d.run.insight = 0;
+    localStorage.setItem("pocket-fold-v1", JSON.stringify(d));
+  });
+  await page.reload();
+  await tap(page, "s11");
+  await expect(sheet(page).getByRole("button", { name: "Move ◆1" })).toBeDisabled();
 });
