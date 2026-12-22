@@ -7,7 +7,7 @@
 // Insight, ports, slots), and each turn's goals are set from what the
 // ghost's network really delivered. So every goal, must or not, was met by
 // someone; the tests replay the ghost's actions to check it.
-import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES, TOPOLOGY, TOPOLOGY_IDS } from "./content.js";
+import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES, TOPOLOGY, TOPOLOGY_IDS, BOOM_REWARD } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
   expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount,
@@ -497,9 +497,72 @@ function recipeOutputs(st, site, res) {
   return Boolean(r?.out?.[res]);
 }
 
+// ---------- Weather ----------
+
+// A Fault or a Storm lands on the ghost's own network: it picks the site
+// or fixture when the turn comes (the plan is still made in advance, so
+// the forecast shows it a turn ahead). With nothing to land on, there's
+// no event.
+function aimEvent(g, turn) {
+  const e = turn.event;
+  if (!e || (e.kind !== "fault" && e.kind !== "storm")) return;
+  const st = g.st;
+  if (e.kind === "fault") {
+    const parts = Object.keys(st.nodes).sort();
+    if (parts.length) e.site = g.r.pick(parts);
+    else delete turn.event;
+    return;
+  }
+  const used = st.plan.features.filter((f) => isActive(f, st.turn) && st.links.some((l) => l.from === f.site || l.to === f.site))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (used.length) e.at = g.r.pick(used).id;
+  else delete turn.event;
+}
+
+// How the ghost weathers it: a part on a Fault moves to the best free site
+// (◆1, not its change), and a Storm gets one of its links Insulated.
+function weather(g) {
+  const st = g.st;
+  const e = turnDef(st).event;
+  if (e?.kind === "fault" && st.nodes[e.site]) {
+    let best = null;
+    for (const to of freeSites(st)) {
+      let next;
+      try {
+        next = applyAction(st, ["move", e.site, to]);
+      } catch {
+        continue;
+      }
+      const w = look(next).weight;
+      if (!best || w > best.w) best = { to, w };
+    }
+    if (best && best.w > look(st).weight && attempt(g, [["move", e.site, best.to]])) {
+      for (const line of g.lines) line.parts = line.parts.map((p) => (p === e.site ? best.to : p));
+    }
+  }
+  if (e?.kind === "storm" && !st.upgraded && isUnlocked(st, "insulated")) {
+    const at = st.plan.features.find((f) => f.id === e.at)?.site;
+    const was = look(st).weight;
+    let best = null;
+    for (const l of st.links) {
+      if ((l.from !== at && l.to !== at) || l.up) continue;
+      let next;
+      try {
+        next = applyAction(st, ["upgrade", l.from, l.to, "insulated"]);
+      } catch {
+        continue;
+      }
+      const w = look(next).weight;
+      if (w > was && (!best || w > best.w)) best = { l, w };
+    }
+    if (best) attempt(g, [["upgrade", best.l.from, best.l.to, "insulated"]]);
+  }
+}
+
 function ghostTurn(g) {
   const st = () => g.st;
   const style = g.style;
+  weather(g);
   // 1. Finish a Binder waiting for its Tuner.
   const waiting = g.lines.find((l) => l.then === "tuner");
   if (waiting) {
@@ -608,6 +671,20 @@ function deriveGoals(g, trace, t, length, turn) {
     }
   });
   turn.goals = turn.grand ? goals : goals.slice(0, 4);
+  // A Boom: something the ghost made little of lately is suddenly wanted.
+  // All of this turn's, delivered anywhere it went, pays BOOM_REWARD.
+  if (turn.event?.kind === "boom") {
+    const recent = (res) => (g.made || []).slice(-3).reduce((n, m) => n + (m[res] || 0), 0);
+    const pick = entries.slice().sort((a, b) => recent(a.res) - recent(b.res) || PRIORITY[b.res] - PRIORITY[a.res] || a.at.localeCompare(b.at))[0];
+    if (pick) {
+      turn.event.at = pick.at;
+      turn.event.res = pick.res;
+      turn.goals = turn.goals.filter((x) => !(x.at === pick.at && x.res === pick.res && !x.must));
+      turn.goals.push({ at: pick.at, res: pick.res, n: pick.beats.length, by: 3, must: false, reward: BOOM_REWARD });
+    } else delete turn.event;
+  }
+  // What it made, for a later Boom.
+  g.made = [...(g.made || []), Object.fromEntries(entries.map((e) => [e.res, e.beats.length]))];
   // The ghost folded an invention that holds an invention: ask for one.
   if ((st.folded || 0) >= 2 && !turn.grand) turn.goals.push({ fold: 2, n: 1, by: 3, must: false, reward: 2 });
   // The first time the ghost's network has a shape it has unlocked, ask for
@@ -628,7 +705,7 @@ function deriveGoals(g, trace, t, length, turn) {
   } else turn.name = "A Quiet Turn";
   const arrivals = st.plan.features.filter((f) => f.from === t && t > 1)
     .map((f) => (f.kind === "source" ? `The ${f.name} rises: it gives ${RES[f.res].name}.` : `The ${f.name} opens: it takes ${PLURAL[f.accepts[0]]}.`));
-  const ev = turn.event ? EVENTS[turn.event.kind].text(feat(turn.event.at)?.name) : "";
+  const ev = turn.event ? EVENTS[turn.event.kind].text(feat(turn.event.at)?.name, turn.event.res) : "";
   const news = newsFor(st.plan, t);
   turn.text = (turn.grand
     ? ["The Grand Work: everything your network can make, all at once.", ...arrivals, news]
@@ -639,8 +716,10 @@ function deriveGoals(g, trace, t, length, turn) {
 
 function pickEvent(r, plan, t, length, prev) {
   if (t < 3 || t >= length || prev || !r.chance(0.3)) return null;
-  const kinds = ["drought", "drought", "surge", "surge", "rush", "rush", "windfall", "lull"];
-  if (t >= 5) kinds.push("respite");
+  const kinds = ["drought", "drought", "surge", "surge", "rush", "rush", "windfall", "lull", "boom", "boom"];
+  if (t >= 5) kinds.push("respite", "fault", "fault");
+  // A Storm comes only once there's been a turn to make Insulated links.
+  if (plan.unlocks?.insulated && plan.unlocks.insulated < t) kinds.push("storm", "storm");
   const kind = r.pick(kinds);
   const turn = plan.turns[t - 1];
   const sources = plan.features.filter((f) => f.kind === "source" && isActive(f, t));
@@ -680,6 +759,7 @@ export function generate(seed) {
   const witness = [];
   for (let t = 1; t <= length; t++) {
     g.log = [];
+    aimEvent(g, g.st.plan.turns[t - 1]);
     ghostTurn(g);
     const trace = execute(g.st);
     deriveGoals(g, trace, t, length, g.st.plan.turns[t - 1]);

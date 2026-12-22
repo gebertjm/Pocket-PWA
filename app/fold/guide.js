@@ -185,7 +185,7 @@ export const GUIDE = [
       { table: { head: ["Upgrade", "Cost", "What it does"], rows: [
         ["Reinforced", "◆2", "Carries two tokens a beat. Drawn as two strands."],
         ["Two-way", "◆1", "Carries a token each way every beat. Only between two parts."],
-        ["Insulated", "◆1", "Carries Cores, which no other link will. Drawn with a sheath."],
+        ["Insulated", "◆1", "Carries Cores, which no other link will, and carries through a Storm. Drawn with a sheath."],
         ["Capacitive", "◆2", "Up to two tokens still waiting to cross when the turn ends are kept, and cross first next turn."],
         ["Instant", "◆3", "Tokens cross at once, so the part at the far end can work on them in the same beat. Drawn dotted."],
       ] } },
@@ -273,6 +273,7 @@ export const GUIDE = [
       { list: [
         "The turn sheet **forecasts** two turns: the next in full, the one after in outline.",
         "**Events** change a turn: Drought (a source gives nothing), Surge (two more), Rush (a goal by beat 2), Windfall (+◆2), Respite (Stability back) and Lull (nothing must be met, and every goal pays one more).",
+        "Later in a run the world pushes back. A **Fault** knocks out one site for a turn: its part does nothing and its links carry nothing, so Move the part (◆1) or go round. A **Storm** over a source or terminal lets only Insulated links to it carry anything. A **Boom** makes something wanted at one terminal: everything of it delivered there pays ◆4. All three are forecast a turn ahead, and the board marks a Fault's site and a Storm's fixture.",
         "New sources and terminals arrive as the run goes on, and so do the **Synchronizer**, the **Catalyst**, link **upgrades** and the four **shapes**. A greyed button or note says when each comes.",
         "Halfway through, a terminal for **Cores** opens. Cores cross only Insulated links.",
         "Some turns ask you to **fold an invention that holds an invention**, for a bonus.",
