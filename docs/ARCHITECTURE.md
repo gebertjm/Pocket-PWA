@@ -885,6 +885,27 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: goals from the design (1.14.0)
+
+- **Same beat.** A goal `{pair: [a, b], n, by}` counts the beats up to
+  `by` in which both arrived anywhere (`pairBeats`). The generator asks for
+  the ghost's best pair (by priority) on a quarter of turns from turn 4.
+- **Kept up.** A kept-up goal is an ordinary delivery goal with
+  `keep: {from, k, of}`, written on each of its `of` turns. `goalsMet`
+  needs this turn's count and `st.kept[from:at:res] >= k - 1`; `runTurn`
+  writes the new run, and drops any that end or slip. Only the last pays
+  (`KEEP_REWARD`). They're laid in a pass after the ghost has played the
+  whole run (`keepGoals`), over three non-Grand turns where it made the same
+  delivery each time, so they stay winnable; their Insight comes after the
+  ghost's actions and can't make one fail.
+- **A Grand Work over the final turns.** Runs of `GRAND_TWO` (15) turns or
+  more mark their last two turns `grand`. `grandPart(plan, t)` says which
+  part a turn is; the first asks `GRAND_EARLY` (70%) of each delivery, the
+  last `GRAND_SHARE` (75%). Both have the extra supply and no event.
+- **Saves.** Backup version 20: the run gains `kept`, and goals may carry
+  `pair` or `keep`; `cleanPlan` and `cleanRun` keep them only when valid.
+  An older run reads as nothing kept up.
+
 ## Fold: events from the design (1.13.0)
 
 The design's gap list, worked from the top (one release each). This one

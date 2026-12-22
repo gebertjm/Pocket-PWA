@@ -42,6 +42,20 @@ test("every plan is well formed: 12 to 20 turns, sources on top, terminals below
           assert.ok(g.fold === 2 && !g.must && g.n === 1, `${seed} turn ${i + 1}: a fold goal is optional`);
           continue;
         }
+        if (g.pair) {
+          assert.ok(g.pair[0] !== g.pair[1] && !g.must && g.n >= 1 && g.n <= 2 && !t.grand, `${seed} turn ${i + 1}: a same-beat goal is optional, for two products`);
+          continue;
+        }
+        if (g.keep) {
+          // Kept up: the same delivery on each of its turns, paying on the last.
+          const { from, k, of } = g.keep;
+          assert.equal(from + k - 1, i + 1);
+          assert.ok(!g.must && g.reward === (k === of ? 3 : 0), `${seed} turn ${i + 1}: a kept-up goal pays on its last turn`);
+          for (let j = 1; j <= of; j++) {
+            assert.ok(plan.turns[from + j - 2].goals.some((x) => x.keep?.from === from && x.keep.k === j && x.at === g.at && x.res === g.res && x.n === g.n), `${seed}: kept-up goal ${j} of ${of}`);
+            assert.ok(!plan.turns[from + j - 2].grand);
+          }
+        }
         if (g.topo) {
           assert.ok(TOPOLOGY[g.topo] && !g.must && g.n === 1 && plan.unlocks[g.topo] <= i + 1, `${seed} turn ${i + 1}: a topology goal is optional, once it's unlocked`);
           assert.ok(!t.grand, `${seed}: the Grand Work asks for no shape`);
@@ -54,7 +68,7 @@ test("every plan is well formed: 12 to 20 turns, sources on top, terminals below
       assert.ok(t.name && t.text, `${seed} turn ${i + 1} has words`);
       if (t.event) {
         assert.ok(EVENTS[t.event.kind]);
-        assert.ok(i >= 2 && i < L - 1, "no events on the first two turns or the Grand Work");
+        assert.ok(i >= 2 && !t.grand, "no events on the first two turns or the Grand Work");
         assert.ok(!plan.turns[i - 1].event, "never two events in a row");
         if (t.event.kind === "drought") assert.equal(t.supply[t.event.at], 0);
         if (t.event.kind === "lull") assert.ok(t.goals.every((g) => !g.must));
@@ -63,6 +77,8 @@ test("every plan is well formed: 12 to 20 turns, sources on top, terminals below
     });
     const grand = plan.turns[L - 1];
     assert.equal(grand.grand, true);
+    // A long run's Grand Work is its last two turns; the first asks for less.
+    assert.deepEqual(plan.turns.map((x, i) => (x.grand ? i + 1 : 0)).filter(Boolean), L >= 15 ? [L - 1, L] : [L], `${seed}: the Grand Work's turns`);
     // The Grand Work: most of everything the ghost made, must; all of it, optional.
     const must = grand.goals.filter((g) => g.must);
     assert.ok(must.length >= 2, `${seed}: the Grand Work asks for everything`);

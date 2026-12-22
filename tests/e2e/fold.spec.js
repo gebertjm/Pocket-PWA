@@ -650,3 +650,47 @@ test("a Boom: the forecast and the turn say what is wanted where, and it pays �
   await expect(sheet(page)).toContainText(`wanted at the ${f.name}: all of it pays ◆4`);
   await expect(sheet(page).locator(".fgoal").filter({ hasText: "◆4" })).toHaveCount(1);
 });
+
+// A seeded run played by its ghost to the first turn where `ok(turn)`.
+function turnRun(ok) {
+  for (let seed = 1; ; seed++) {
+    const made = generate(seed);
+    const i = made.plan.turns.findIndex(ok);
+    if (i < 0) continue;
+    let st = F.newRun(made.plan);
+    for (let k = 0; k < i; k++) st = F.runTurn(made.witness[k].reduce(F.applyAction, st)).state;
+    return { st, made, i };
+  }
+}
+
+test("a kept-up goal shows which turn of three it is, and pays only on the last", async ({ page }) => {
+  const { st, made, i } = turnRun((t) => t.goals.some((g) => g.keep?.k === 2));
+  const g = made.plan.turns[i].goals.find((x) => x.keep?.k === 2);
+  // The turn's change made as the ghost made it.
+  await seed_(page, { run: made.witness[i].reduce(F.applyAction, st), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  const row = sheet(page).locator(".fgoal").filter({ hasText: "three turns running (2 of 3)" });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".fgoal__tag")).toHaveText("keep 2/3");
+  await expect(row).toHaveClass(/is-ok/);
+  expect(g.reward).toBe(0);
+  // Run, it is met and keeps going: it pays nothing yet.
+  await page.locator("#fold-beats").getByRole("button", { name: "Run turn" }).click();
+  await expect(page.locator("#fold-result")).toContainText("three turns running (2 of 3) (kept up: keep going)");
+});
+
+test("a same-beat goal says so", async ({ page }) => {
+  const { st } = turnRun((t) => t.goals.some((g) => g.pair));
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".fgoal").filter({ hasText: "delivered in the same beat" })).toHaveCount(1);
+});
+
+test("the first turn of a two-part Grand Work says so, and the forecast says what comes after", async ({ page }) => {
+  const { st, made, i } = turnRun((t, k, all) => t.grand && all[k + 1]?.grand);
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page).locator(".lsheet__title, h2").first()).toContainText(`Grand Work 1/2: ${made.plan.turns[i].name}`);
+  await expect(sheet(page)).toContainText("The Grand Work begins, part 1 of 2");
+  await expect(sheet(page)).toContainText("the Grand Work (part 2 of 2)");
+});

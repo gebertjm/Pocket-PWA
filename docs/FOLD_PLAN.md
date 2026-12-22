@@ -472,8 +472,15 @@ release each:
    carry: "protects resources from environmental interference") and Boom
    (one product at one terminal pays ◆4: "a previously unimportant product
    becomes highly valuable"). Done.
-2. **1.14.0, goals.** Two products in the same beat; sustain a delivery
-   over consecutive turns; a Grand Work over the final turns.
+2. **1.14.0, goals.** Two products in the same beat ("deliver two
+   different products simultaneously"): optional, +◆2, on a quarter of
+   turns from turn 4. A delivery kept up three turns running ("sustain a
+   reaction over three consecutive turns"): asked on each of the three,
+   paying ◆3 on the last if met on all. A Grand Work over the final turns:
+   a run of 15 or more turns ends with two, the first asking 70% where the
+   last asks 75%. Done; win rates rose about five points (the turn before
+   a long run's last is now part of the Grand Work, so it has no event and
+   more supply), and Insight at the end about ten.
 3. **1.15.0, growth.** Deepen a source (more each turn, for Insight);
    study an upcoming part early.
 4. **1.16.0, deeper reactions.** A catalysed reaction; inventions folded

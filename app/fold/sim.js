@@ -29,6 +29,7 @@ export function newRun(plan = TUTORIAL) {
     held: {}, // site -> [res], what Reservoirs kept from the last turn
     charged: {}, // "from>to" -> [res], what Capacitive links kept from the last turn
     folded: 0, // how deep the invention folded this turn is (0: no fold)
+    kept: {}, // "from:at:res" -> how many turns running a kept-up goal has been met
     inventions: [], // folded this run
     lastRun: null, // the last execution, for folding: { turn, ops, toks }
     log: [], // one entry per turn played
@@ -696,6 +697,7 @@ export function goalCounts(st, trace) {
   return turnDef(st).goals.map((g) => {
     if (g.fold) return Number((st.folded || 0) >= g.fold);
     if (g.topo) return topoCount(trace, g.topo);
+    if (g.pair) return pairBeats(trace, g.pair, g.by).length;
     return trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length;
   });
 }
@@ -712,9 +714,27 @@ export function shieldedGoals(st, trace, met = goalsMet(st, trace)) {
   return turnDef(st).goals.map((g, i) => Boolean(g.must && !met[i] && g.at && trace.topo.redundant.includes(g.at)));
 }
 
+// The beats, up to `by`, in which both resources of a pair were delivered
+// (to any terminal that takes them).
+export function pairBeats(trace, [a, b], by = BEATS) {
+  const beats = [];
+  for (let beat = 1; beat <= by; beat++) {
+    const got = trace.delivered.filter((d) => d.beat === beat);
+    if (got.some((d) => d.res === a) && got.some((d) => d.res === b)) beats.push(beat);
+  }
+  return beats;
+}
+
+// A goal kept up over turns: which turn of how many it is, and its key in
+// `st.kept`.
+export const keptKey = (g) => `${g.keep.from}:${g.at}:${g.res}`;
+// How many turns running it has been met before this one.
+export const keptSoFar = (st, g) => (st.kept?.[keptKey(g)] || 0);
+
 export function goalsMet(st, trace) {
   const counts = goalCounts(st, trace);
-  return turnDef(st).goals.map((g, i) => counts[i] >= g.n);
+  // A kept-up goal is met only if it was met on each turn before it too.
+  return turnDef(st).goals.map((g, i) => counts[i] >= g.n && (!g.keep || keptSoFar(st, g) >= g.keep.k - 1));
 }
 
 // Execute the turn for real: score the goals, keep the trace for folding,
@@ -735,6 +755,11 @@ export function runTurn(st) {
   next.charged = trace.charged;
   for (const s of trace.primed) next.nodes[s].primed = true;
   next.folded = 0;
+  // Kept-up goals: what's still running carries on to the next turn.
+  next.kept = {};
+  goals.forEach((g, i) => {
+    if (g.keep && met[i] && g.keep.k < g.keep.of) next.kept[keptKey(g)] = g.keep.k;
+  });
   next.lastRun = { turn: st.turn, ops: trace.ops.map(({ site, uid, ins, outs }) => ({ site, uid, ins, outs })), toks: trace.toks };
   next.log.push({ turn: st.turn, met, gain, loss, ...(shielded ? { shielded } : {}) });
   next.acted = false;
@@ -908,11 +933,15 @@ export function recipeText(recipe) {
   return `${side(recipe.in)} → ${side(recipe.out)}`;
 }
 
+const KEEP_WORDS = { 2: "two", 3: "three", 4: "four" };
 export function goalText(st, g) {
   if (g.topo) return TOPOLOGY[g.topo]?.goal || "shape the network";
   if (g.fold) return g.fold >= 3 ? "fold an invention three folds deep" : "fold an invention that holds an invention";
-  const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : `a ${RES[g.res].name}`;
-  return `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
+  const one = (r) => `${/^[AEIOU]/.test(RES[r].name) ? "an" : "a"} ${RES[r].name}`;
+  if (g.pair) return `${one(g.pair[0])} and ${one(g.pair[1])} delivered in the same beat${g.n > 1 ? `, in ${g.n} beats` : ""}`;
+  const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : one(g.res);
+  const base = `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
+  return g.keep ? `${base}, ${KEEP_WORDS[g.keep.of] || `${g.keep.of}`} turns running (${g.keep.k} of ${g.keep.of})` : base;
 }
 
 // One action, as the tests, the generator's witness and replays write it.
@@ -982,6 +1011,11 @@ export function cleanPlan(raw) {
         turn.goals.push({ topo: g.topo, n: 1, by: BEATS, must: false, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 2 });
         continue;
       }
+      if (g && Array.isArray(g.pair) && g.pair.length === 2 && g.pair.every((r) => RES[r]) && g.pair[0] !== g.pair[1]) {
+        if (!Number.isInteger(g.n) || g.n < 1 || g.n > BEATS || !Number.isInteger(g.by) || g.by < 1 || g.by > BEATS) continue;
+        turn.goals.push({ pair: [g.pair[0], g.pair[1]], n: g.n, by: g.by, must: false, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 2 });
+        continue;
+      }
       if (g && (g.fold === 2 || g.fold === 3)) {
         turn.goals.push({ fold: g.fold, n: 1, by: BEATS, must: false, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 2 });
         continue;
@@ -989,7 +1023,13 @@ export function cleanPlan(raw) {
       const f = features.find((x) => x.id === g?.at);
       if (!f || f.kind !== "terminal" || !f.accepts.includes(g.res) || f.from > i + 1) continue;
       if (!Number.isInteger(g.n) || g.n < 1 || g.n > 30 || !Number.isInteger(g.by) || g.by < 1 || g.by > BEATS) continue;
-      turn.goals.push({ at: g.at, res: g.res, n: g.n, by: g.by, must: g.must === true, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 1 });
+      const goal = { at: g.at, res: g.res, n: g.n, by: g.by, must: g.must === true, reward: Number.isInteger(g.reward) && g.reward >= 0 && g.reward <= 9 ? g.reward : 1 };
+      const k = g.keep;
+      if (k && Number.isInteger(k.of) && k.of >= 2 && k.of <= 4 && Number.isInteger(k.k) && k.k >= 1 && k.k <= k.of && k.from === i + 2 - k.k) {
+        goal.keep = { from: k.from, k: k.k, of: k.of };
+        goal.must = false;
+      }
+      turn.goals.push(goal);
     }
     if (t.event && EVENTS[t.event.kind]) {
       turn.event = { kind: t.event.kind };
@@ -1063,6 +1103,10 @@ export function cleanRun(raw) {
     }
   }
   st.folded = int(raw.folded, 0, 9, 0);
+  st.kept = {};
+  for (const [key, n] of Object.entries(raw.kept && typeof raw.kept === "object" ? raw.kept : {})) {
+    if (/^\d+:[a-z0-9-]+:[a-z]+$/.test(key) && Number.isInteger(n) && n >= 1 && n <= 4) st.kept[key] = n;
+  }
   const topo = topology(st);
   for (const [site, list] of Object.entries(raw.held && typeof raw.held === "object" ? raw.held : {})) {
     const keep = keepOf(st, site, topo);

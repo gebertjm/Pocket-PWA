@@ -4141,6 +4141,11 @@ body.in-game {
   color: var(--danger);
 }
 
+.fgoal__tag.is-keep {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
 .fgoal__count {
   min-width: 30px;
   font-variant-numeric: tabular-nums;

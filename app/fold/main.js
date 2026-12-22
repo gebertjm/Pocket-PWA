@@ -8,10 +8,10 @@ import {
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
-  isUnlocked, shieldedGoals,
+  isUnlocked, shieldedGoals, goalsMet, keptSoFar,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord, dailyStreak } from "./save.js";
-import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan } from "./gen.js";
+import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 import { cue, wake, beatCues, changeCues, turnCues } from "./sound.js";
 import { say, LOOKS, LOOK_IDS } from "./words.js";
@@ -591,13 +591,17 @@ const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Sig
 function goalList() {
   if (!turnDef(st).goals.length) return text("Nothing is asked this turn: a turn to build.", "lsheet__fight");
   const counts = goalCounts(st, trace);
+  const met = goalsMet(st, trace);
   const shield = shieldedGoals(st, trace);
   return html("ul", { class: "fgoals" }, turnDef(st).goals.map((g, i) => {
-    const ok = counts[i] >= g.n;
+    const ok = met[i];
+    // A kept-up goal that has already slipped can't be met this run.
+    const broken = g.keep && keptSoFar(st, g) < g.keep.k - 1;
+    const tag = shield[i] ? "shielded" : g.must ? "must" : g.keep && g.keep.k < g.keep.of ? `keep ${g.keep.k}/${g.keep.of}` : `+◆${g.reward}`;
     return html("li", { class: `fgoal${ok ? " is-ok" : ""}${shield[i] ? " is-shielded" : ""}` }, [
       html("span", { class: "fgoal__mark", "aria-hidden": "true", text: ok ? "✓" : "○" }),
       html("span", { class: "fgoal__text", text: cap(goalText(st, g)) }),
-      html("span", { class: `fgoal__tag${g.must && !shield[i] ? " is-must" : ""}`, text: shield[i] ? "shielded" : g.must ? "must" : `+◆${g.reward}`, title: shield[i] ? "Redundant: missing it costs no Stability." : undefined }),
+      html("span", { class: `fgoal__tag${g.must && !shield[i] ? " is-must" : ""}${g.keep ? " is-keep" : ""}`, text: broken ? "slipped" : tag, title: shield[i] ? "Redundant: missing it costs no Stability." : g.keep ? `Met ${g.keep.of} turns running, it pays ◆${KEEP_PAY} on the last.${broken ? " It slipped on an earlier turn." : ""}` : undefined }),
       html("span", { class: "fgoal__count", text: `${Math.min(counts[i], g.n)}/${g.n}` }),
     ]);
   }));
@@ -619,7 +623,8 @@ function forecast() {
     const turn = turnDef(st, t);
     const come = arrivals(t);
     const goals = turn.goals.map((g) => goalText(st, g)).join("; ");
-    const label = turn.grand ? `the Grand Work, ${turn.name}` : turn.name;
+    const part = grandPart(st.plan, t);
+    const label = turn.grand ? `the Grand Work${part.of > 1 ? ` (part ${part.k} of ${part.of})` : ""}, ${turn.name}` : turn.name;
     return `${full ? "Next" : "Then"}: ${label}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${full && goals ? ` ${cap(goals)}.` : ""}`;
   };
   const out = [text(line(st.turn + 1, true), "lsheet__text fsheet__forecast")];
@@ -636,7 +641,8 @@ function sheetTurn() {
     showHint(`Room for ${st.slots} parts.`);
   }), { disabled: Boolean(why), title: why || "Room for one more processing part." }) : null;
   const ev = turn.event ? html("span", { class: `fevent fevent--${turn.event.kind}`, text: EVENTS[turn.event.kind].name }) : null;
-  const head = sheetHead(turn.grand ? `Grand Work: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${runLength(st)}` });
+  const part = grandPart(st.plan, st.turn);
+  const head = sheetHead(turn.grand ? `Grand Work${part.of > 1 ? ` ${part.k}/${part.of}` : ""}: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${runLength(st)}` });
   if (ev) head.insertBefore(ev, head.children[1]);
   const topic = turn.guide && GUIDE.find((g) => g.id === turn.guide);
   // A shape that unlocks this turn is explained here, with the guide a tap away.
@@ -959,7 +965,7 @@ function showResult(before, r) {
   const goals = turnDef(before).goals;
   el.resultTitle.textContent = st.phase === "won" ? "The Grand Work stands" : st.phase === "lost" ? "The network failed" : `Turn ${before.turn} done`;
   const shield = shieldedGoals(before, r.trace, r.met);
-  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? ` (+◆${g.reward})` : shield[i] ? " (shielded: Redundant, no Stability lost)" : g.must ? " (−1 Stability)" : ""}` }));
+  const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? (g.keep && g.keep.k < g.keep.of ? " (kept up: keep going)" : ` (+◆${g.reward})`) : g.keep ? " (slipped)" : shield[i] ? " (shielded: Redundant, no Stability lost)" : g.must ? " (−1 Stability)" : ""}` }));
   if (!goals.length) items.push(html("li", { class: "is-note", text: "Nothing was asked." }));
   if (st.phase === "play") {
     const e = turnDef(st).event;
