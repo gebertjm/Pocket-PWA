@@ -407,7 +407,7 @@ test("the guide opens from the home view, the board and a tutorial turn, shows w
   // From the board's ? button, at the top.
   await page.getByRole("button", { name: "Guide", exact: true }).click();
   await expect(guide).toBeVisible();
-  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(6);
+  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(7);
   await guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link", { name: "Links" }).click();
   await expect(page.locator("#fold-guide-links-title")).toBeInViewport();
   await guide.getByRole("button", { name: "Close the guide" }).click();
@@ -807,9 +807,37 @@ test("rename an invention on the board and in the Journal; the name is kept", as
   await page.locator(".fjournal__item summary").first().click();
   const input = page.locator(".fjournal__item .fname__input");
   await expect(input).toHaveValue("The Lantern");
+  // The name field can't widen the Journal past the screen (it did in 1.17.0).
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await input.fill("Lamp");
   await page.locator(".fjournal__item").getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".fjournal__item summary").first()).toContainText("Lamp");
   await page.reload();
   await expect(page.locator(".fjournal__item summary").first()).toContainText("Lamp");
+});
+
+test("fold a Wonder: the hint names it, the board marks it, its sheet and the Journal keep it", async ({ page }) => {
+  const net = [["build", "s11", "tuner"], ["link", "s00", "s11"], ["build", "s12", "synchronizer"], ["link", "s00", "s12"], ["link", "s11", "s12"],
+    ["upgrade", "s11", "s12", "instant"], ["link", "s12", "s33"], ["upgrade", "s12", "s33", "insulated"]];
+  const ran = F.runTurn(guideRun({ spring: 3 }, net)).state;
+  await seed_(page, { run: ran, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold");
+  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 0 of 4");
+  await expect(page.locator(".fwonder.is-found")).toHaveCount(0);
+  await page.goto("./#/fold/play");
+  await sheet(page).getByRole("button", { name: "Fold…" }).click();
+  await tap(page, "s11");
+  await tap(page, "s12");
+  await sheet(page).getByRole("button", { name: /^Fold ◆/ }).click();
+  await expect(page.locator("#fold-hint")).toContainText("A Wonder: Clockwork of Time ⧗!");
+  await expect(site(page, "s11")).toHaveClass(/is-wonder/);
+  await expect(site(page, "s11").locator(".fb-wonder")).toHaveText("⧗");
+  await tap(page, "s11");
+  await expect(sheet(page)).toContainText("A Wonder: Clockwork of Time ⧗.");
+  await page.locator("#fold-back").click();
+  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 4");
+  await expect(page.locator(".fwonder.is-found")).toContainText("Clockwork of Time");
+  await expect(page.locator(".fjournal__item.is-wonder summary")).toContainText("⧗");
+  await page.reload();
+  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 4");
 });

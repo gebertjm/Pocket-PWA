@@ -1,7 +1,7 @@
 // Fold on this device: the run under way, and the Journal of everything ever
 // invented, which outlasts runs. Included in the backup file.
 import { cleanRun } from "./sim.js";
-import { RES, RES_IDS } from "./content.js";
+import { RES, RES_IDS, WONDERS, WONDER_IDS } from "./content.js";
 
 export const FOLD_KEY = "pocket-fold-v1";
 const PART_KINDS = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
@@ -29,6 +29,7 @@ function cleanEntry(e) {
       .map((p) => (p.kind === "fold" && typeof p.sub === "string" ? { kind: "fold", sub: p.sub.slice(0, 400) } : { kind: p.kind })),
     links: Array.isArray(e.links) ? e.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
     ...(e.loop === true ? { loop: true } : {}),
+    ...(Array.isArray(e.wonders) && e.wonders.some((w) => WONDERS[w]) ? { wonders: WONDER_IDS.filter((w) => e.wonders.includes(w)) } : {}),
     run: Number.isInteger(e.run) && e.run > 0 ? e.run : 1,
     ...(typeof e.where === "string" ? { where: e.where.slice(0, 20) } : {}),
     turn: Number.isInteger(e.turn) && e.turn > 0 ? e.turn : 1,
@@ -99,7 +100,14 @@ export function inventionKey(run, inv) {
 // Journal and whether this was a new discovery.
 export function recordDiscovery(journal, run, inv, runNo) {
   const key = inventionKey(run, inv);
-  if (journal.some((e) => e.key === key)) return { journal, isNew: false };
+  const had = journal.find((e) => e.key === key);
+  if (had) {
+    // Known already: it may have earned a Wonder this time (1.18.0).
+    const more = (inv.wonders || []).filter((w) => !had.wonders?.includes(w));
+    if (!more.length) return { journal, isNew: false };
+    const wonders = WONDER_IDS.filter((w) => had.wonders?.includes(w) || more.includes(w));
+    return { journal: journal.map((e) => (e === had ? { ...e, wonders } : e)), isNew: false };
+  }
   const entry = {
     key,
     name: inv.name,
@@ -112,6 +120,7 @@ export function recordDiscovery(journal, run, inv, runNo) {
     }),
     links: inv.links,
     ...(inv.loop ? { loop: true } : {}),
+    ...(inv.wonders?.length ? { wonders: [...inv.wonders] } : {}),
     run: runNo,
     turn: inv.turn,
   };
@@ -122,6 +131,9 @@ export function recordDiscovery(journal, run, inv, runNo) {
 export function renameDiscovery(journal, key, name) {
   return journal.map((e) => (e.key === key ? { ...e, name } : e));
 }
+
+// The Wonders the Journal holds, in their order.
+export const wondersFound = (journal) => WONDER_IDS.filter((w) => journal.some((e) => e.wonders?.includes(w)));
 
 export const resName = (r) => RES[r]?.name || r;
 

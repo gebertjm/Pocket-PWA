@@ -1,6 +1,6 @@
 {
   "name": "pocket-pwa",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "description": "Pocket: a mobile-first, offline-first PWA in plain HTML, CSS and JavaScript. No build step.",
   "type": "module",

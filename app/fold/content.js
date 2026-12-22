@@ -96,6 +96,17 @@ export const TOPOLOGY = {
   },
 };
 export const TOPOLOGY_IDS = Object.keys(TOPOLOGY);
+
+// Wonders (1.18.0): the design's "extraordinary inventions like artificial
+// life, time manipulation, dream architecture, or intelligent ecosystems".
+// An invention earns one by how it was folded; the Journal keeps the title.
+export const WONDERS = {
+  life: { name: "Living Core", mark: "❦", how: "Fold parts that make a Core while they form one Circuit, beside a Catalyst that holds a Signal.", text: "A loop that makes the heart of things, with a spark beside it: artificial life." },
+  time: { name: "Clockwork of Time", mark: "⧗", how: "Fold parts joined by an Instant or Capacitive link.", text: "It bends the beat: what it makes arrives before, or after, its time." },
+  dream: { name: "Dream Architecture", mark: "◈", how: "Fold an invention three folds deep.", text: "Rooms inside rooms inside rooms." },
+  ecosystem: { name: "Thinking Ecosystem", mark: "✿", how: "Fold the three parts of a Triad together, once one has worked on what waited in another.", text: "Three that share what they hold, now one mind." },
+};
+export const WONDER_IDS = Object.keys(WONDERS);
 export const UNLOCKABLE = ["synchronizer", "catalyst", ...UPGRADE_IDS, ...TOPOLOGY_IDS];
 
 // The board: four rows of four sites, every other row set half a step in.

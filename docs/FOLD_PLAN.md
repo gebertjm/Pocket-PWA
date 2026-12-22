@@ -509,7 +509,16 @@ release each:
    opens. "Name your inventions": Rename on an invention's sheet and in the
    Journal, up to 24 letters, saved with the run and the Journal entry (the
    name isn't part of its identity). Done.
-6. **1.18.0, Wonders.** Inventions that meet a wonder's terms get its name
-   in the Journal.
+6. **1.18.0, Wonders.** "Extraordinary inventions like artificial life,
+   time manipulation, dream architecture, or intelligent ecosystems": four
+   Wonders, each earned by how an invention is folded. Living Core (a Core
+   made in a Circuit, beside a primed Catalyst), Clockwork of Time (parts
+   joined by an Instant or Capacitive link), Dream Architecture (three folds
+   deep), Thinking Ecosystem (a Triad's three parts, once one worked on what
+   waited in another). A title and a mark, not a power. The Journal lists all
+   four, found or not, with how to fold the rest. Done. First terms (any Core
+   Circuit, any Triad) came in 44% and 91% of the ghost's runs, by accident;
+   each now asks for the gift used on purpose, and the ghost finds one in
+   about one run in ten.
 
 Online daily scores still need a server, which is the owner's call.

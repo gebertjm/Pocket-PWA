@@ -885,6 +885,31 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: Wonders (1.18.0)
+
+- **Terms.** `wondersOf(st, sites, inv, plan)` in sim.js, run by `fold` on
+  the network as it stands before the fold. `WONDERS` in content.js has each
+  Wonder's name, mark, how and words. A Triad's sharing is read from the
+  trace: `operate` marks an op `shared` when it drew on a partner's hold,
+  `lastRun` keeps the mark, and `foldPlan` says whether the folded reaction
+  had one. A Living Core needs a primed Catalyst beside one of the parts.
+- **Not identity.** A Wonder is stored on the invention (`wonders`, in
+  `WONDER_IDS` order) and its Journal entry, but isn't in `partsKey` or the
+  Journal key: the same parts folded the Wonder's way later add the title
+  to the known invention and entry (`recordDiscovery` merges it).
+- **No power.** A Wonder changes nothing about what an invention does, so
+  balance is untouched; the unit test holds the ghost to at most a quarter
+  of runs with one, so they stay earned.
+- **Saves.** Backup version 24: inventions and Journal entries may carry
+  `wonders`, and `lastRun` ops `shared`.
+- **Fix: the Journal's name field widened the page (1.17.0).** An `<input>`
+  keeps an intrinsic width (its `size`, 20 characters) even with
+  `min-width: 0`, and the Journal's list is a grid whose items grew to fit
+  it: on an iPhone the home view scrolled 28px sideways once an entry was
+  open. The field now has `width: 0; flex: 1 1 0` and the list a
+  `minmax(0, 1fr)` column; a browser test checks the page doesn't scroll
+  sideways.
+
 ## Fold: pacing and names (1.17.0)
 
 - **A link's start beat.** `link.wait` (2 or 3, absent for beat 1) is set
