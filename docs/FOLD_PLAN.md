@@ -532,3 +532,5 @@ release each:
    board. Done.
 
 Online daily scores still need a server, which is the owner's call.
+
+The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).

@@ -1,0 +1,549 @@
+# Fold: The Regulator, a campaign
+
+A plan for Fold's single-player campaign. It is a story told in hand-made
+jobs on a map. It gets harder as it goes, and it brings new mechanics act by
+act. The roguelite (a route map of random jobs that carry over between runs)
+is a separate build and isn't part of this plan.
+
+Status: **proposal**. Nothing here is built yet.
+
+---
+
+## 1. What it is
+
+- **A story with an ending.** A prologue, five acts and an epilogue, set in
+  Coilhaven: a springpunk city that runs on a clock the size of a cathedral.
+  It has a cast, a mystery, a twist and a choice at the end.
+- **Made by hand, and proven.** Every job is designed, not seeded. Each one
+  keeps a winning replay and a three-star replay in the tests, the same rule
+  Stash & Dash levels follow, so no job can become impossible.
+- **Harder as it goes, and measured.** Difficulty rises act by act: bigger
+  boards, more turns, tighter budgets, more mechanics in play at once, and
+  less slack in the goals. A tool checks this (section 7), so the ramp isn't
+  just a feeling.
+- **New mechanics.** Each act brings two to four mechanics Fold doesn't have
+  yet: about fifteen in all (section 5), each taught by a job before it's
+  combined with others.
+- **About 70 jobs.** 58 in the story and 12 more after it. Most are 4 to 10
+  turns; each act ends in a long Grand Work.
+- **Separate from normal runs.** The campaign has its own save slot, so a
+  seeded run, the daily run and the Journal are never touched by it.
+  Inventions folded in the campaign still go in the Journal.
+
+---
+
+## 2. The story
+
+### Setting
+
+**Coilhaven** is a city of brass and steam built round the **Great
+Regulator**, a clock as big as a cathedral under the Belltower. The Regulator
+keeps the city's time, and here that's literal: each district's clocks are
+geared to it, and when it slips, so do they. The **Horologists' Guild**
+licenses every clock in the city and sells "Guild Time", a tidy, efficient
+schedule, to anyone who can pay.
+
+### Cast
+
+- **You.** The apprentice. You have no name and no face, so it reads as you.
+- **Master Odile Vance** (she). A clockmaker and your teacher. She's missing
+  when the story opens and has left her workshop and her Ledger to you. She's
+  sharp, warm and secretive. You learn who she was from the Ledger pages you
+  find.
+- **Tamsin Rook** (they). A courier who brings you your commissions on a
+  bicycle with a sidecar full of parcels. They know everyone, they're on the
+  Commons' side, and they're funny when things are grim.
+- **Professor Halloran Ash** (they). An astronomer at the Observatory and the
+  city's scholar of the Wonders. Ash knows the old texts about a fifth.
+- **The Four Chairs of the Guild**, your rivals. Each plays like one of Fold's
+  style bots, so they can be dueled on the same seed:
+  - **Wendell Pike** (he), the Guild's clerk in Brasswick. A cautious
+    Minimalist, and your first rival.
+  - **Magda Furnace** (she), Chair of the Steamworks. An Industrialist:
+    output above all.
+  - **Cassius Vane** (he), Chair of Glass. An Architect who folds folds
+    inside folds.
+  - **Ines Lark** (she), Chair of the Undercroft surveys. A Topologist who
+    sees shapes in everything.
+- **Guildmaster Aurelian Pell** (he). Head of the Guild and the true
+  Minimalist: the fewest parts and the cleanest lines. He's charming, patient
+  and wrong.
+- **The Unwinder.** Someone is sabotaging the city's clocks, and clockwork
+  mites are turning up in the walls. You're told it's anarchists.
+
+### The plot, act by act
+
+- **Prologue, "The Ledger."** Your master's workshop, the morning after she
+  vanished. Her note reads: *"Keep the Ledger. Answer every commission. And
+  whatever they offer you, don't help them wind the Regulator."* You learn
+  the bench, and then Tamsin knocks with your first job.
+- **Act I, "Brasswick."** The market ward: honest work for cobblers, bakers
+  and lamplighters. Brasswick's clocks are running slow, and nobody can say
+  why. The market's tower bell rings thirteen. Wendell Pike tells you to stop
+  doing unlicensed repairs. You restore the Market Clock in time for the
+  Festival, and in its works you find the first Ledger page: a sketch of the
+  Regulator with Brasswick's name crossed out.
+- **Act II, "The Steamworks."** The furnaces that heat the city. A strike is
+  brewing because shifts keep running long: the workers swear the hours are
+  shorter than they used to be. Magda Furnace thinks you're a Commons
+  agitator, and you beat her on her own terms. Relighting the Great Furnace
+  shows the Steamworks' hours being piped somewhere under the city. Magda
+  hands you a Ledger page and a warning.
+- **Act III, "Lantern Row."** The glassworks, the lens grinders and the
+  Observatory. Work by day and by night. Professor Ash tells you the old texts
+  name four Wonders and hint at a fifth, "a spring that keeps time without
+  taking it." **The midpoint reveal:** the Ledger's missing pages show that
+  the Regulator doesn't keep time. It *takes* it. It is wound by drawing hours
+  from the districts, and the Guild sells what it takes as Guild Time.
+  Brasswick runs slow because it's being drained.
+- **Act IV, "The Undercroft."** Below the city: flooded pumps, two-storey
+  works in the dark, and mites everywhere. Ines Lark maps the roots of the
+  Regulator for the Guild. **The twist:** the Unwinder is Master Vance. She's
+  been slowing the Regulator on purpose, mite by mite, to starve it, because
+  Pell plans to overwind it for the Festival of Hours. That would freeze
+  Brasswick's time entirely. She asks you to finish what she can't: not stop
+  the Regulator, and not wind it, but rebuild it.
+- **Act V, "The Belltower."** Inside the Regulator itself, where beats run
+  long, and echoes and borrowed moments are real things you build with. You
+  duel Guildmaster Pell, then make the **Heartspring**, the fifth Wonder: a
+  regulator that keeps time without taking it.
+- **The Choice.** Who holds the Heartspring's key? The Guild (order, reform
+  from inside), the Commons (the districts keep their own time), or nobody
+  (the key goes into the furnace and the Regulator runs free). Each choice
+  leads to its own epilogue. None of them changes the gameplay.
+- **Epilogue, "Coilhaven Keeps Time."** The city after your choice, Master
+  Vance's last page, and the post-game (section 6).
+
+### How the story is told
+
+On a phone the text needs to be short, so it's spread across a few kinds of
+moment:
+
+- **Letters.** Each job opens with a short commission letter, two or three
+  lines in the client's voice. The brief is the letter.
+- **Scenes.** At key moments, there's a short exchange: two to six lines with
+  cameo portraits drawn as brass silhouettes in the Springworks style. You
+  tap to advance, and you can skip.
+- **Ledger pages.** Master Vance's notes, found as side-job rewards. They're
+  optional and tell the backstory. Anyone who collects all 20 reads the full
+  story of the Regulator before Act V says it.
+- **Newspaper clippings.** On the map, headlines change after each act
+  ("BRASSWICK CLOCKS SLOW BY A QUARTER HOUR", "FURNACE RELIT: WHO PAID?").
+- **The Laws of reality look** still works: story text goes through the same
+  word swap, so it never says "Charge" in the Laws look.
+
+---
+
+## 3. The map
+
+### The dial (world map)
+
+The world map is the **face of the Great Regulator**. Its twelve hours are
+the districts:
+
+| Hours | District | Act |
+| --- | --- | --- |
+| XII | The Workshop | Prologue |
+| I–II | Brasswick | Act I |
+| III–IV | The Steamworks | Act II |
+| V–VI | Lantern Row | Act III |
+| VII–IX | The Undercroft | Act IV |
+| X–XI | The Belltower | Act V |
+| (centre) | The Heartspring | Finale |
+
+- **The hand:** a heavy minute hand points at the act you're in. Finishing
+  an act sweeps it to the next with Springworks weight: a wind-up, a lurch,
+  an overshoot and a settle, then a bell.
+- **What the dial shows:** each district shows your stars, Ledger pages and
+  Curios. Districts you haven't reached are tarnished and dark, and the
+  Undercroft is drawn *below* the dial face, seen through a cut-away.
+- **The middle:** the Great Machine (section 6) sits at the centre and grows
+  as you play.
+
+### District maps
+
+Tapping a district zooms into its map: a street plan drawn as an engraved
+brass plate. Jobs are rivets joined by tram rails.
+
+- **The main line:** 6 to 7 jobs in order, ending in the Grand Work, which
+  is drawn as a large gear.
+- **One branch:** the line splits into two jobs and rejoins. Either one opens
+  the way on, and the other stays playable as a side job.
+- **Spurs:** 2 to 3 side jobs off the line (a duel, a restoration, a trial).
+  They're optional and give Ledger pages and Curios.
+- **What a job shows:** dark rivets are locked; open ones glint; finished
+  ones have their stars engraved.
+- **Job types:**
+
+| Mark | Type | What it is |
+| --- | --- | --- |
+| ⚙ | **Commission** | A hand-made run of 4 to 10 turns with a story brief. The backbone. |
+| ⚒ | **Restoration** | A broken machine: a network already built, with some parts **riveted** in place, and only N changes allowed to make it work. A precise puzzle. |
+| ⚔ | **Duel** | A Guild Chair plays the same seed and you see their recorded result. Beat them at their own measure: fewer parts than the Minimalist, more output than the Industrialist, a deeper invention than the Architect, more shapes than the Topologist. |
+| ⧖ | **Trial** | A constraint on a known kind of job: "no Relays", "six parts, no more", "no Overtime", "one Stability". |
+| ✉ | **Scene** | Story, no board. These are short and only on the main line. |
+| ⛭ | **Grand Work** | The act's finale: 8 to 18 turns in movements (phases). You can restart from the start of any movement. |
+
+### Stars, and what gates what
+
+- **Stars:**
+  - ★: finish the job.
+  - ★★: its budget (parts, Insight spent, Stability kept, or turns).
+  - ★★★: its mastery condition, which is unique to each job and named on
+    its rivet ("fold a Bridge", "never let the Boiler pass 4",
+    "deliver only Fine").
+- **Opening the way on** needs only ★ on the main line, so the story never
+  locks anyone out.
+- **Stars buy extras:** Curios for the Great Machine, the post-game, and a
+  Ledger page per act for 3★ on its Grand Work.
+- **Failing** a job means trying again from its start, or from the last
+  movement in a Grand Work. Your best stars are kept.
+
+---
+
+## 4. The acts, job by job
+
+The parts each act uses: the core set (Binder, Tuner, Separator, Reservoir,
+Relay, filters, send-first, wait, folds), then Synchronizer and Catalyst,
+link upgrades, shapes and weather. These are introduced as they are in
+seeded runs now, but spread out by the story. **New** marks a mechanic from
+section 5.
+
+### Prologue: The Ledger (the Workshop, XII)
+
+Board 4×4 · 6 slots · 3 to 5 turns · Stability can't fall below 1.
+
+| # | Job | Type | Teaches | ★★ / ★★★ |
+| --- | --- | --- | --- | --- |
+| P1 | Sweeping Up | ⚙ | Build a Binder; a Cell to the Clinic | No Relays / done in 2 turns |
+| P2 | The Second Hand | ⚙ | Tuner; a chain to Signal | 2 parts / Signal by beat 2 |
+| P3 | A Note in the Drawer | ⚙ ✉ | The first fold, and the Journal | ◆2 left / fold on turn 2 |
+| P4 | The Knock at the Door | ⚙ | Separator, filters; Tamsin's first job | No undo / every goal met |
+
+### Act I: Brasswick (I–II)
+
+Board 4×4 · 6 slots · 4 to 7 turns · Grand Work 8.
+**New:** Order Books, Riveted parts (Restorations), Market Stalls, Rhythm
+goals.
+
+| # | Job | Type | Focus | ★★ / ★★★ |
+| --- | --- | --- | --- | --- |
+| I-1 | The Lamplighter's Errand | ⚙ | **Order Book**: 6 Signals by turn 4, any beats | 4 parts / book filled on turn 3 |
+| I-2 | The Cobbler's Clock | ⚒ | **Riveted parts**; 2 changes to fix it | 1 change / no new links |
+| I-3 | Market Day | ⚙ | **Market Stalls**: surplus sells, and the price falls | ◆12 earned / sell at every stall |
+| I-4a | The Fishmonger's Ice | ⚙ | Filters and send-first; two terminals want different things | No Relays / no token lost |
+| I-4b | The Baker's Ovens | ⚙ | Reservoirs keep heat overnight | 1 Reservoir / turn 5 from storage only |
+| I-5 | Wendell Pike | ⚔ | Duel: fewer parts than the Minimalist clerk | Beat him by 1 / by 2 |
+| I-6 | The Bell That Rang Thirteen | ⚙ ✉ | **Rhythm goals** (on beats 1 and 3, not 2); Overtime | No Overtime / every rhythm exact |
+| I-7 | Six Parts, No More | ⧖ | Expand is banned; the slot limit | 5 parts / ◆8 left |
+| I-8 | The Pawnbroker's Music Box | ⚒ | Riveted plus Rhythm; tune it to play | 2 changes / 1 change |
+| I-9 | Tamsin's Shortcut | ⚙ | Move a part for ◆1; the network rearranged mid-job | 2 moves / Stability 3 |
+| I-G | **The Market Clock** | ⛭ | 8 turns, 2 movements: the clock works, then the Festival rush | Stability 3 / a Wonder, any |
+
+The scene after I-G: the first Ledger page; the dial's hand moves to III.
+
+### Act II: The Steamworks (III–IV)
+
+Board 4×4 · 7 slots · 6 to 8 turns · Grand Work 10 · goals tighter.
+**New:** Boiler and Pressure, Steam, the Press and Alloy (heavy tokens).
+
+| # | Job | Type | Focus | ★★ / ★★★ |
+| --- | --- | --- | --- | --- |
+| II-1 | First Shift | ⚙ | **Boiler** and **Steam**: Steam is lost at the end of each beat | All Steam used / no Pressure |
+| II-2 | The Pressure Gauge | ⚙ | **Pressure**: Steam not drawn builds up, and at 6 it bursts | Never past 4 / never past 2 |
+| II-3 | The Press | ⚙ | **Press**: 2 Matter + Steam → **Alloy**; heavy, so only Reinforced links carry it | 1 Reinforced / Alloy by beat 2 |
+| II-4 | The Burst Main | ⚒ | A riveted boiler network, about to burst | 2 changes / no burst, ever |
+| II-5a | Night Freight | ⚙ | An Order Book of Alloy over 4 turns | 6 parts / book on turn 3 |
+| II-5b | The Tram Line | ⚙ | A long chain corner to corner; Instant links | 1 Instant / Signal by beat 1 |
+| II-6 | Magda Furnace | ⚔ | Duel: deliver more than the Industrialist | +2 / +5 |
+| II-7 | No Relays | ⧖ | A Steamworks job, without Relays | Stability 3 / ◆10 left |
+| II-8 | Strike! | ⚙ ✉ | Droughts and Respites from the strike; a tough Order Book | 1 Overtime / no goal missed |
+| II-9 | The Calliope | ⚙ | A steam organ: Rhythm goals with Steam | Every rhythm / a Circuit |
+| II-G | **The Great Furnace** | ⛭ | 10 turns, 2 movements: relight it, then hold Pressure through sabotage (Faults) | No burst / Clockwork of Time |
+
+### Act III: Lantern Row (V–VI)
+
+Board **5×4** · 7 slots · 6 to 9 turns · Grand Work 12 · events every other turn.
+**New:** Fine work (the Lens Grinder), Wear and Oil, Day and Night,
+Skylights.
+
+| # | Job | Type | Focus | ★★ / ★★★ |
+| --- | --- | --- | --- | --- |
+| III-1 | The Lens Grinder's Daughter | ⚙ | **Lens Grinder** makes a token **Fine**; Fine pays double | 3 Fine / Fine only |
+| III-2 | Lamplight | ⚙ | **Day and Night**: Lanterns take only at night; **Skylights** give only by day | Reservoirs carry day to night / no token lost |
+| III-3 | Squeak | ⚙ | **Wear**: parts seize at 6 works; **Oil** resets them | No seized part / one Oil source |
+| III-4 | The Orrery | ⚒ | Riveted; meet Professor Ash; a Wonder, guided | 2 changes / Dream Architecture |
+| III-5a | Stained Glass | ⚙ | Fine and a Triad | Fine in all three / a Thinking Ecosystem |
+| III-5b | The Nightwatch | ⚙ | Night and Redundancy | No Stability lost / shielded twice |
+| III-6 | Cassius Vane | ⚔ | Duel: a deeper invention than the Architect | Equal depth / one deeper |
+| III-7 | Oil Shortage | ⧖ | Wear is heavy; one Oil a turn | No seize / ◆6 left |
+| III-8 | The Missing Pages | ✉ ⚙ | **The midpoint reveal**; a job inside the Observatory's archive | 5 parts / a Bridge |
+| III-9 | The Kaleidoscope | ⚙ | Folds in folds, Fine | Depth 2 / depth 3 |
+| III-G | **The Lighthouse at World's End** | ⛭ | 12 turns, 3 movements: build by day, Fine Signal by night, then hold it through Storms | Every night lit / Living Core |
+
+### Act IV: The Undercroft (VII–IX)
+
+Board 5×4, **two decks** · 8 slots · 8 to 10 turns · Grand Work 14 · Stability 3 with no Respites.
+**New:** Fog (sites unseen until reached), Lanterns (parts that light),
+Mites and Sentries, Decks and Shafts.
+
+| # | Job | Type | Focus | ★★ / ★★★ |
+| --- | --- | --- | --- | --- |
+| IV-1 | Down the Stair | ⚙ | **Fog**: sites are unknown until a link reaches next to them or a **Lantern** lights them; hidden sources | 1 Lantern / every site found |
+| IV-2 | Something in the Walls | ⚙ | **Mites**: a forecast route each turn; links they cross carry nothing | No link chewed twice / Stability 3 |
+| IV-3 | Sentries | ⚙ | **Sentry** part: mites turn away from its neighbours | 1 Sentry / no link chewed |
+| IV-4 | The Two Decks | ⚙ | **Decks and Shafts**: a token down a shaft arrives on the other deck next beat | 2 shafts used / a Circuit across decks |
+| IV-5 | The Drowned Pumps | ⚒ | Riveted, in fog; drain the flood | 3 changes / 2 |
+| IV-6a | The Mite Queen | ⚙ | A Nest that breeds; Sentries or speed | Nest cleared by turn 6 / no part lost |
+| IV-6b | The Echoing Vault | ⚙ | Fog and a Nexus | Found by turn 3 / Nexus from beat 1 |
+| IV-7 | Ines Lark | ⚔ | Duel: more shapes than the Topologist | Equal / +2 |
+| IV-8 | Lights Out | ⧖ | Fog with no Lanterns; read the forecast | ◆8 left / every site found |
+| IV-9 | The Unwinder | ✉ ⚙ | **The twist**; a job alongside Master Vance (she plays her part on the other deck) | No mite harmed / a Wonder |
+| IV-G | **The Roots of the Regulator** | ⛭ | 14 turns, 3 movements: both decks, fog, mites, Pressure from below | Stability 2+ / two Wonders in one run |
+
+### Act V: The Belltower (X–XI)
+
+Board **5×5** · 9 slots · 8 to 12 turns · Grand Work 18 · Stability 3, events every turn.
+**New:** the Fourth Beat, Moments and Rewind, Echoes, the Heartspring
+(the fifth Wonder).
+
+| # | Job | Type | Focus | ★★ / ★★★ |
+| --- | --- | --- | --- | --- |
+| V-1 | The Bell Rope | ⚙ | **The Fourth Beat**: some turns chime, with a fourth beat; forecast | Use beat 4 twice / a goal on beat 4 only |
+| V-2 | Borrowed Time | ⚙ | **Moments**: the Escapement gives them, a Chronometer stores them; spend one to **Rewind** a turn | 1 Rewind / none |
+| V-3 | Echoes | ⚙ | **Echo**: each beat, re-sends what it took in that beat last turn | 2 Echoes / an Echo loop |
+| V-4 | The Master's Bench | ⚒ | Her unfinished network, riveted; she talks you through it | 3 changes / 2 |
+| V-5a | The Guild Vault | ⚙ | Take back the hours: a huge Order Book | 7 parts / book on turn 6 |
+| V-5b | The Commons' Clock | ⚙ | Shield Brasswick: Redundancy under heavy weather | No Stability lost / all shielded |
+| V-6 | Guildmaster Pell | ⚔ | Duel: fewer parts than the Minimalist himself (his record is very good) | Equal / −1 |
+| V-7 | Every Wonder | ⧖ | Earn all four Wonders in one job | 3 / 4 |
+| V-8 | The Choice | ✉ | Who keeps the key (section 2) | none |
+| V-G | **The Heartspring** | ⛭ | 18 turns, 3 movements (below) | Stability 3 / the Heartspring with ◆10 left |
+
+**The Heartspring** in three movements:
+1. **Unwind** (turns 1–6): the old Regulator, with two decks, mites and a
+   Boiler at Pressure 5. Bring it down without a burst.
+2. **Rebuild** (turns 7–12): the fog lifts, a 5×5 board, Fine work, and Day
+   and Night.
+3. **Wind** (turns 13–18): every turn chimes four beats. Fold the
+   **Heartspring**: an invention that holds a Living Core, a Clockwork of
+   Time, three folds of depth and a Triad's sharing, all at once. Its
+   delivery to the Belltower ends the game.
+
+### Epilogue: Coilhaven Keeps Time
+
+One of three endings (Guild, Commons or Free), Master Vance's last page,
+and the dial at noon. The post-game opens (section 6).
+
+**Count:** Prologue 4 + Act I 11 + Act II 11 + Act III 11 + Act IV 11 +
+Act V 10 = **58 story jobs**, 57 with a board (The Choice is a scene
+only), plus 12 Hours after the story (section 6).
+
+---
+
+## 5. New mechanics
+
+These are all rules in `sim.js`, so they stay pure and deterministic, with
+unit tests and guide sections. Each is taught alone before it's combined.
+After the campaign, any of them could join seeded runs as an option (an
+owner decision; section 8).
+
+### Act I
+
+1. **Order Books** (a new goal type). "N of X by the end of turn T, any
+   beats, at any terminal that takes X." It fills across turns and shows as
+   a gauge. Missing it at T costs Stability as a must-goal does. It's new
+   because every goal so far lives inside one turn or one beat. This one
+   rewards steady throughput over a sprint.
+2. **Riveted parts.** In Restorations, some parts and links are fixed: they
+   can't be moved or removed, only upgraded. They're drawn with rivet heads.
+   The job allows N changes in total, not one a turn. These are puzzles, not
+   economies.
+3. **Market Stalls** (a terminal kind). It takes anything it lists and pays
+   Insight for it, but the price falls as you sell (◆3, 2, 1, 1, 0). It
+   resets each turn. This is a new economy with a choice: sell surplus, or
+   save the parts' work for goals.
+4. **Rhythm goals.** "On beats 1 and 3, and not on 2." Deliveries must match
+   the pattern exactly, and an extra breaks it. Timing gets as important as
+   quantity, and link waits and send-first become real tools.
+
+### Act II
+
+5. **Boiler and Pressure** (a source kind). It gives **Steam**. Steam not
+   drawn by the end of a turn adds to its Pressure, and at 6 it **bursts**:
+   −1 Stability, and the Boiler gives nothing next turn. This is the first
+   source that punishes you for not taking everything.
+6. **Steam** (a resource). It's volatile: lost at the end of every beat it
+   isn't used in, and Reservoirs won't hold it. It can't wait, so it must be
+   consumed in the beat it arrives.
+7. **The Press and Alloy.** The Press takes 2 Matter and a Steam in the same
+   beat and makes **Alloy**. Alloy is **heavy**: only Reinforced links carry
+   it, one a beat. That gives an existing upgrade a new job, and makes a
+   resource that shapes the network.
+
+### Act III
+
+8. **Fine work.** The **Lens Grinder** passes one token a beat and makes it
+   **Fine** (a sparkle on the jewel). Fine tokens count double toward goals
+   and Order Books, and some goals want Fine only. A Fine token loses it if
+   a Separator splits it or if it waits overnight in a Reservoir (it
+   tarnishes). An invention folded from parts that made Fine keeps making
+   Fine. This adds a second dimension to tokens: what they are, and how well
+   made.
+9. **Wear and Oil.** Every part has Wear. Each time it works, Wear goes up
+   by 1, and at 6 the part **seizes** (does nothing) until it's oiled.
+   **Oil** is a resource from an Oil source, and a part that takes in an Oil
+   goes back to 0 Wear. Upkeep is new: the network has to look after itself.
+   Inventions wear more slowly (they're well made).
+10. **Day and Night.** Turns alternate, shown in the forecast. Night-only
+    terminals (Lanterns) and day-only sources (**Skylights**) make you bank
+    by day and spend by night. It's a rhythm across turns, the counterpart
+    to Rhythm goals within a beat.
+
+### Act IV
+
+11. **Fog.** Some sites are unknown until a link reaches next to them or a
+    **Lantern** (a new part, one slot) lights its neighbours. Hidden
+    features (a bonus source, a terminal that pays well, a Nest) are found
+    as you go. It's exploration: the board isn't all known on turn 1.
+12. **Mites and Sentries.** Mites come from a **Nest** and walk a route
+    that's forecast a turn ahead. A link they cross that turn carries
+    nothing, and a part they stop on gains 2 Wear. Insulated links are
+    sheathed, so mites can't chew them. A **Sentry** (a part) makes mites
+    turn away from its neighbours. A Nest can be cleared by delivering 3 Oil
+    to it. These are moving hazards: unlike Faults, they travel and you can
+    plan for them.
+13. **Decks and Shafts.** Two boards, an upper and a lower deck, joined by
+    fixed **Shafts**. A token sent down a shaft arrives on the other deck
+    next beat. One button switches decks, and the slots are shared. This
+    roughly doubles the space, adds a link with a delay built in, and allows
+    Circuits that run through both decks.
+
+### Act V
+
+14. **The Fourth Beat.** Some turns chime and have four beats, forecast. A
+    goal "on beat 4" can exist only on those turns. It's the first change to
+    a turn's length.
+15. **Moments and Rewind.** The **Escapement** (a source) gives Moments, and
+    a **Chronometer** (a terminal) stores up to 3. Spend one to **Rewind**:
+    the last turn is undone entirely (its result too) and you change it
+    again. It's an undo you have to earn, and a resource you choose whether
+    to bank.
+16. **Echo** (a part). Each beat it re-sends what it took in during the same
+    beat last turn (one token a beat). It holds a turn's echo, and chains of
+    Echoes make loops across turns. A part with memory of the previous turn
+    is new.
+17. **The Heartspring** (the fifth Wonder). Folding the four Wonders' ways
+    at once. It exists only in the campaign, then stays in the Journal for
+    good.
+
+Each mechanic gets: its rule in `sim.js` with unit tests, a guide section
+with worked examples, a Springworks drawing and a Plain one, sound cues, and
+a sheet explanation.
+
+---
+
+## 6. Rewards and the post-game
+
+- **The Great Machine.** It sits at the centre of the dial. Every job you
+  finish adds a piece: a gear, a barrel, a jewel or an escapement. Each act
+  adds a stage, the Wonders light jewels in it, and the Heartspring sets it
+  going. By the end it's a towering ticking clock made from your record. It
+  uses the Springworks art and turns live.
+- **Curios.** Cosmetic rewards for stars, such as a blued-steel hand, an
+  enamel dial, a glass case or a calliope whistle. They decorate the Great
+  Machine, and some change the board (a jewel colour set, a plate finish,
+  a lamp tint). They add no power.
+- **The Ledger.** 20 pages: three per act from its side jobs, plus one for
+  each act's Grand Work at 3★. Read them in the Journal.
+- **Masterwork difficulty** opens after the story. Every job replays with
+  one less Stability, tighter ★★ budgets, and each Grand Work as one
+  movement with no restarts. It has its own engraved stars.
+- **The Hours.** Twelve extra jobs, one per hour of the dial, each a hard
+  puzzle that combines everything ("III o'clock: Alloy by night through
+  fog"). They give the last Curios.
+- **A new style.** "Regulator" is a variant of Springworks: night-blue steel
+  and gold, with the Heartspring turning behind the board.
+
+---
+
+## 7. How it's built and tested
+
+### Content
+
+- **`app/fold/campaign/`**, with one file per act.
+- **What a job holds:** a hand-made plan (features, turns, goals, events),
+  the board size, prebuilt and riveted parts, unlocks, star conditions, the
+  letter and scenes.
+- **Prebuilt boards:** a job's starting network can be written in the same
+  action list format the tests already use.
+- **The engine stays general.** Board size and beats a turn become
+  per-plan, instead of the fixed 4×4 and 3 beats. Every new mechanic is
+  data a plan turns on, so seeded runs stay exactly as they are until the
+  owner chooses otherwise.
+
+### Proof and the difficulty ramp
+
+- **Every job keeps two replays:** a winning one and a 3★ one, in
+  `tests/unit/fold-campaign-solutions.js`.
+- **Changing a rule means re-solving its jobs** (with a new
+  `scripts/fold-solve-job.mjs`), never loosening a test.
+- **The difficulty report** (`docs/FOLD_CAMPAIGN_BALANCE.md`) plays the four
+  style bots on every job and records how often they finish it.
+  - **Target:** Act I 90%+, Act II about 70%, Act III about 50%, Act IV about
+    35%, Act V about 20%. The bots are weaker than a person, so this tracks
+    the ramp without setting how hard it feels.
+  - **A unit test** keeps each act's average within a band and each act
+    harder than the one before.
+- **Duels** replay the Chair's bot on the job's seed. Its recorded result
+  is the number to beat, kept in the content and checked by the tests.
+
+### Saves
+
+- **A new `campaign` field in `pocket-fold-v1`:**
+  - per job: stars, best result and whether it's done;
+  - a Grand Work in progress, with a checkpoint at each movement;
+  - Ledger pages, Curios and the Choice.
+- **Its own slot:** the run in progress for the campaign is separate from
+  `data.run`, so playing the campaign never ends a seeded run.
+- **Migration:** a save with no `campaign` reads as a new one.
+- **Backup version 26.** Version 25 backups still import.
+
+### Screens
+
+- **New screens:** the dial, the district maps, the job card (letter,
+  stars, start), scenes, and the Great Machine.
+- **Reused:** the board, sheet and result dialog, with a campaign result
+  (stars, rewards, next job).
+- **Design rules:** phone first, both styles and both themes, 44px
+  targets, and reduced motion respected (the hand sweeps without the
+  lurch).
+
+---
+
+## 8. Releases
+
+Each release is playable on its own and keeps everything before it working.
+
+| Version | Content | Mechanics |
+| --- | --- | --- |
+| **1.20.0** | The campaign frame: dial, district maps, job card, scenes, saves; Great Machine v1; Prologue and Act I (15 jobs) | Order Books, Riveted parts, Market Stalls, Rhythm goals |
+| **1.21.0** | Act II: The Steamworks (11 jobs), the first duels shown on the map | Boiler and Pressure, Steam, Press and Alloy |
+| **1.22.0** | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
+| **1.23.0** | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
+| **1.24.0** | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
+| **1.25.0** | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |
+
+Then the roguelite, a separate build, can reuse the campaign's mechanics and
+job types as its pool.
+
+## 9. Decisions for the owner
+
+1. **Seeded runs:** should the new mechanics join seeded runs and the daily
+   run once their act is out (as options, or always), or stay
+   campaign-only? This plan assumes campaign-only until the story is done.
+2. **Assist:** should there be an assist mode (+1 Stability, no star
+   penalty) for players who want the story more than the challenge? Off by
+   default.
+3. **Names:** the city, the cast and the job names here are drafts. Change
+   any of them.
