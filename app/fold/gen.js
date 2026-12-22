@@ -10,7 +10,7 @@
 import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
-  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef,
+  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost,
 } from "./sim.js";
 
 export const MIN_TURNS = 12;
@@ -606,15 +606,36 @@ export function generate(seed) {
 
 export const generateRun = (seed) => generate(seed).plan;
 
+// With `overtime`, a bot that has made its change and has Insight to spare
+// (OVERTIME_RESERVE left after paying) buys Overtime and plays on, keeping
+// it only if it makes a second change with it. The generator never does:
+// goals are set by one change a turn.
+export const OVERTIME_RESERVE = 6;
+function overtimeTurn(g) {
+  const st = g.st;
+  if (overtimeCheck(st) || st.insight - overtimeCost(st) < OVERTIME_RESERVE) return;
+  const at = g.log.length;
+  const lines = JSON.stringify(g.lines);
+  const core = JSON.stringify(g.core ?? null);
+  if (!attempt(g, [["overtime"]])) return;
+  ghostTurn(g);
+  if (g.st.acted) return;
+  g.st = st;
+  g.log.splice(at);
+  g.lines = JSON.parse(lines);
+  g.core = JSON.parse(core) ?? undefined;
+}
+
 // Play a plan as one of the styles, with its own dice: what the balancing
 // tool runs. The goals were set by the Adaptive Engineer's own play, so
 // this asks whether another way of building meets them too.
-export function playPlan(plan, style = "adaptive", seed = 1) {
+export function playPlan(plan, style = "adaptive", seed = 1, { overtime = false } = {}) {
   const g = { r: rng(seed), st: newRun(plan), lines: [], log: [], style: STYLES[style] };
   const turns = [];
   while (g.st.phase === "play") {
     g.log = [];
     ghostTurn(g);
+    if (overtime) overtimeTurn(g);
     const res = runTurn(g.st);
     turns.push({ turn: g.st.turn, actions: g.log, met: res.met, gain: res.gain, loss: res.loss });
     g.st = res.state;

@@ -31,6 +31,17 @@ The styles, as the bots play them:
 
 Slots start at 6. Upgrade costs: Reinforced ◆2, Two-way ◆1, Insulated ◆1, Capacitive ◆2, Instant ◆3; Catalyst ◆2, Synchronizer ◆2.
 
+## With Overtime
+
+Overtime buys a second change in a turn, once a turn, for ◆6 the first time in a run and ◆3 more each time after. The goals were set by one change a turn, so the results above, without it, are what keeps a style viable. Here every style plays the same runs again and buys Overtime whenever it has made its change, would still have ◆6 after paying, and has a second change to make.
+
+| Style | Won | Change | Bought Overtime in | Overtimes a run | Must-goals met | ◆ left (won runs) |
+|---|---|---|---|---|---|---|
+| Adaptive Engineer | 86% | +4 points | 85% of runs | 1.1 | 95% | 31 |
+| Minimalist | 70% | -3 points | 82% of runs | 0.9 | 93% | 33 |
+| Industrialist | 72% | +1 points | 69% of runs | 0.8 | 93% | 29 |
+| Architect | 71% | +3 points | 78% of runs | 0.9 | 92% | 30 |
+
 ## Flags
 
 - **Adaptive Engineer** ends a won run with ◆42 at the median: Insight piles up.
@@ -39,4 +50,4 @@ Slots start at 6. Upgrade costs: Reinforced ◆2, Two-way ◆1, Insulated ◆1, 
 - No style uses Two-way links much (under once in five runs): it is there for players, not for any line the bots know.
 - No style uses Capacitive links much (under once in five runs): it is there for players, not for any line the bots know.
 
-The runs took 4.7 s.
+The runs took 8.5 s.

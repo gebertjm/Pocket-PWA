@@ -12,8 +12,8 @@
 //   node scripts/fold-styles.mjs --style architect --verbose
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { generate, playPlan, STYLES, seedCode, SEED_LIMIT } from "../app/fold/gen.js";
-import { depthOf, inventionOf } from "../app/fold/sim.js";
+import { generate, playPlan, STYLES, seedCode, SEED_LIMIT, OVERTIME_RESERVE } from "../app/fold/gen.js";
+import { depthOf, OVERTIME_COST, OVERTIME_STEP } from "../app/fold/sim.js";
 import { UPGRADES, KINDS, SLOTS } from "../app/fold/content.js";
 
 const args = process.argv.slice(2);
@@ -36,13 +36,12 @@ const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.len
 const pct = (x) => `${Math.round(x * 100)}%`;
 const f1 = (x) => x.toFixed(1);
 
-export function playAll() {
-  const plans = seeds.map((seed) => ({ seed, ...generate(seed) }));
+export function playAll({ overtime = false, plans = seeds.map((seed) => ({ seed, ...generate(seed) })) } = {}) {
   const styles = Object.keys(STYLES).filter((s) => !only || s === only);
   const out = {};
   for (const style of styles) {
     const runs = plans.map(({ seed, plan }) => {
-      const { state, turns } = playPlan(plan, style, seed ^ 0x5bd1e995);
+      const { state, turns } = playPlan(plan, style, seed ^ 0x5bd1e995, { overtime });
       const acts = turns.flatMap((t) => t.actions);
       const count = (verb, test = () => true) => acts.filter((a) => a[0] === verb && test(a)).length;
       const goals = turns.flatMap((t, i) => plan.turns[i].goals.map((g, k) => ({ g, met: t.met[k], grand: plan.turns[i].grand })));
@@ -57,6 +56,7 @@ export function playAll() {
         folds: count("fold"), nested: state.inventions.filter((inv) => depthOf(state, inv) >= 2).length,
         expands: count("expand"), upgrades: Object.fromEntries(Object.keys(UPGRADES).map((u) => [u, count("upgrade", (a) => a[3] === u)])),
         catalysts: count("build", (a) => a[2] === "catalyst"),
+        overtimes: count("overtime"),
         cores: turns.reduce((n, t, i) => n + (plan.turns[i].goals.some((g) => g.res === "core") ? 1 : 0), 0),
         coresMet: goals.filter((x) => x.g.res === "core" && x.met).length,
         coreGoals: goals.filter((x) => x.g.res === "core").length,
@@ -86,6 +86,7 @@ export function summarize(out) {
       parts: mean(runs.map((r) => r.parts)), slots: mean(runs.map((r) => r.slots)),
       folds: mean(runs.map((r) => r.folds)), nested: mean(runs.map((r) => r.nested > 0 ? 1 : 0)),
       expands: mean(runs.map((r) => r.expands)), catalysts: mean(runs.map((r) => r.catalysts)), ups,
+      overtimes: mean(runs.map((r) => r.overtimes)), overtimeRuns: mean(runs.map((r) => (r.overtimes > 0 ? 1 : 0))),
     };
   });
 }
@@ -105,7 +106,7 @@ export function flags(rows) {
   return out;
 }
 
-function report(rows, fl, ms) {
+function report(rows, fl, ms, ot) {
   const lines = [];
   const P = (s = "") => lines.push(s);
   P("# Fold balance report");
@@ -134,6 +135,18 @@ function report(rows, fl, ms) {
   P();
   P(`Slots start at ${SLOTS}. Upgrade costs: ${Object.values(UPGRADES).map((u) => `${u.name} ◆${u.cost}`).join(", ")}; Catalyst ◆${KINDS.catalyst.cost}, Synchronizer ◆${KINDS.synchronizer.cost}.`);
   P();
+  P("## With Overtime");
+  P();
+  P(`Overtime buys a second change in a turn, once a turn, for ◆${OVERTIME_COST} the first time in a run and ◆${OVERTIME_STEP} more each time after. The goals were set by one change a turn, so the results above, without it, are what keeps a style viable. Here every style plays the same runs again and buys Overtime whenever it has made its change, would still have ◆${OVERTIME_RESERVE} after paying, and has a second change to make.`);
+  P();
+  P("| Style | Won | Change | Bought Overtime in | Overtimes a run | Must-goals met | ◆ left (won runs) |");
+  P("|---|---|---|---|---|---|---|");
+  for (const r of ot) {
+    const base = rows.find((x) => x.style === r.style);
+    const d = Math.round((r.win - base.win) * 100);
+    P(`| ${r.name} | ${pct(r.win)} | ${d >= 0 ? "+" : ""}${d} points | ${pct(r.overtimeRuns)} of runs | ${f1(r.overtimes)} | ${pct(r.must)} | ${r.insight} |`);
+  }
+  P();
   P("## Flags");
   P();
   if (!fl.length) P("None.");
@@ -145,16 +158,18 @@ function report(rows, fl, ms) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const t0 = Date.now();
-  const { out } = playAll();
+  const { out, plans } = playAll();
   const rows = summarize(out);
   const fl = flags(rows);
+  const ot = summarize(playAll({ overtime: true, plans }).out);
+  for (const r of ot) console.log(`${r.name.padEnd(18)} OVERTIME won ${pct(r.win)} bought in ${pct(r.overtimeRuns)} x${f1(r.overtimes)} must ${pct(r.must)} ◆${r.insight}`);
   for (const r of rows) {
     console.log(`${r.name.padEnd(18)} won ${pct(r.win).padStart(4)}  grand-lost ${String(r.lostOnGrand).padStart(3)}  early-lost ${String(r.lostBefore).padStart(3)}  must ${pct(r.must)}  opt ${pct(r.optional)}  core ${pct(r.core)}  ◆${r.insight}  parts ${f1(r.parts)} slots ${f1(r.slots)} folds ${f1(r.folds)} nested ${pct(r.nested)} cat ${f1(r.catalysts)} ups ${r.ups.map(([u, n]) => `${u}:${f1(n)}`).join(" ")}`);
   }
   for (const f of fl) console.log("FLAG", f.replace(/\*\*/g, ""));
   if (args.includes("--write")) {
     const path = fileURLToPath(new URL("../docs/FOLD_BALANCE.md", import.meta.url));
-    writeFileSync(path, report(rows, fl, Date.now() - t0));
+    writeFileSync(path, report(rows, fl, Date.now() - t0, ot));
     console.log(`Wrote ${path}`);
   }
 }

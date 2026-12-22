@@ -330,9 +330,23 @@ from a 1.7.0 history makes a different run now.
   four of them. If late runs feel cramped, a fifth row is the lever.
 - The owner's playtest of the tutorial (1.8.0): Insight is a lot less
   restrictive than the one change a turn. This matches the bots (◆36 to ◆42
-  left in a won run). No change yet; the levers, if it should bite, are
-  Insight sinks that buy tempo (say, a second change for Insight) rather
-  than higher prices, which would only slow the same plan down.
+  left in a won run). Answered in 1.10.0 by Overtime, below.
+
+### Overtime and moving parts (1.10.0)
+
+- **Overtime:** once the turn's change is made, buy one more for Insight,
+  once a turn. ◆6, then ◆9, ◆12… over a run: more than a turn's goals pay
+  early on, so it is a real decision, not a habit. The bots, given it, buy
+  it in about four runs in five, about once a run, and still end with ◆29
+  to ◆33. The goals are still set by one change a turn, so it is a way to
+  get ahead or catch up, never a requirement.
+- **Move:** tap a part, Move, then an empty site. Free, not a change, and
+  the part keeps everything (links and their upgrades, what it holds, a
+  Catalyst's Signal, its claim to be folded). Before, the only way was to
+  take it down and build it again, which lost all of that and cost the
+  turn's change, for a position that mostly matters for how the board
+  reads. Position still matters for the Catalyst, whose neighbours are the
+  ones it helps; moving a primed Catalyst to where it's needed is allowed.
 
 ### The guide (1.9.0)
 
