@@ -614,7 +614,7 @@ export const JOBS = [
     after: [["vox", "Every note. I have not heard it played so since the Guild tuned it."], ["vox", "They tuned the hooter too, you know. To run fast."]],
     plan: {
       insight: 3, slots: 7, unlocks: { circuit: 1 },
-      features: [boiler("boilerA", "s01", "Low Boiler"), boiler("boilerB", "s02", "High Boiler", 2), src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s03", "Quarry"), term("low", "steam", "s30", "Low Pipe"), term("clinic", "cell", "s31", "Clinic"), term("high", "steam", "s33", "High Pipe", 2)],
+      features: [boiler("boilerA", "s01", "Low Boiler"), boiler("boilerB", "s03", "High Boiler", 2), src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), term("low", "steam", "s30", "Low Pipe"), term("clinic", "cell", "s31", "Clinic"), term("high", "steam", "s33", "High Pipe", 2)],
       turns: [
         turn("Tuning", "The Low Pipe wants Steam on beats 1 and 2 and none on 3. Each link sends one a beat while the Boiler has any. And a Cell for the Clinic.", { boilerA: 2, spark: 1, quarry: 1 }, [rhythm("low", "steam", [1, 1, 0]), goal("clinic", "cell", 1)]),
         turn("The high pipe", "The High Pipe wants one note, on beat 3: a link can wait until then.", { boilerA: 2, boilerB: 1, spark: 2, quarry: 2 }, [rhythm("low", "steam", [1, 1, 0]), rhythm("high", "steam", [0, 0, 1]), goal("clinic", "cell", 1)]),
@@ -634,7 +634,7 @@ export const JOBS = [
     after: [["magda", "It holds."], ["tamsin", "Where do the pipes under the floor go? They're carrying hours, not Steam."], ["magda", "Under the city, to the Guild. Take this page of the Ledger, and don't say where you got it. Be careful, apprentice."]],
     plan: {
       insight: 4, slots: 7, movements: [1, 6], unlocks: { press: 2, reinforced: 2, instant: 6 },
-      features: [src("spark", "charge", "s00", "Spark"), boiler("furnace", "s01", "Great Furnace"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap"), term("engine", "steam", "s30", "Engine House"), term("clinic", "cell", "s31", "Clinic"), term("foundry", "alloy", "s32", "Foundry"), term("beacon", "signal", "s33", "Beacon", 6)],
+      features: [src("spark", "charge", "s00", "Spark"), boiler("furnace", "s01", "Furnace"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap"), term("engine", "steam", "s30", "Engine House"), term("clinic", "cell", "s31", "Clinic"), term("foundry", "alloy", "s32", "Foundry"), term("beacon", "signal", "s33", "Beacon", 6)],
       turns: [
         turn("I. Kindling", "The Great Furnace, cold. Steam for the Engine House, and a Cell for the Clinic.", { spark: 2, quarry: 2, furnace: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)]),
         turn("I. Draught", "Alloy for the Foundry.", { spark: 2, quarry: 2, scrap: 2, furnace: 3 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1)]),

@@ -910,6 +910,50 @@ style.
   `minmax(0, 1fr)` column; a browser test checks the page doesn't scroll
   sideways.
 
+## Fold: The Steamworks, Act II (1.21.0)
+
+Act II of the campaign: 11 jobs (b1 to bg) in `campaign.js`, three new
+rules in `sim.js`, and the screens for them. As with Act I, every job has
+a winning and a three-star replay in `tests/unit/fold-campaign-solutions.js`.
+
+- **Steam won't wait.** `RES.steam` is `fleeting`: at the end of every beat,
+  Steam still in a built part's inbox or outbox is lost (`lost` entries
+  marked `fleeting`). So a Relay, which holds a token a beat, loses it, an
+  Instant link beats that, and Reservoirs and Capacitive links keep none.
+  Steam sent to a part that can't use it is the way to vent.
+- **Pressure.** A Boiler is a Steam source marked `boiler`. After a
+  campaign turn, Steam still in it adds to `st.pressure[id]`; a turn it
+  ends empty takes one off. At `BURST` (6) it bursts: −1 Stability,
+  pressure 0, and `st.cold[id] = turn + 1` makes `supplyOf` give nothing
+  next turn. `plan.pressure` starts a job's gauge (The Burst Main starts
+  at 4). The trace's `left` says what each Boiler still holds, so the
+  board shows the gauge after the turn before it is run.
+- **The Press and Alloy.** The Press (2 Matter + Steam → Alloy) is the
+  first part in `CAMPAIGN_UNLOCKS`: only a job's `unlocks` offers it, and
+  `cleanRun` drops one from any run that doesn't. It isn't in
+  `UNLOCKABLE`, so seeded runs, the daily and the tutorial never meet it,
+  and the tutorial's random-fold test leaves it out. `RES.alloy` is
+  `heavy`: only Reinforced channels carry it, and only one a beat.
+  `resInPlay` keeps Steam and Alloy out of the filter chips where they
+  can't appear.
+- **Slots and Relays.** `plan.slots` sets a job's board (7 here); Expand
+  then goes to three more (`expandMax`). `plan.noRelays` refuses Relays.
+- **Stars.** New: Pressure never past n, no burst, n links of an upgrade,
+  Overtime at most n, a Circuit, the Clockwork of Time, delivered more than
+  Magda (her own replay is `CAMPAIGN_SOLUTIONS.b6.win`, and a test checks
+  `MAGDA.delivered` against it), and `allBooked`, which counts Order Books
+  as goals (`allGoals` doesn't, and Act I's stars stay as they were).
+- **Screens.** A Boiler draws a column of six pips at its left: solid for
+  its Pressure, dashed for what this turn will add, red near the burst,
+  grey and "cold" after one; its sheet says the same in words. Steam is a
+  puff and Alloy an ingot (`--r-steam`, `--r-alloy`, and a pearl jewel and
+  steel in Springworks). The turn's result notes bursts, the gauge and
+  Steam lost. The Steamworks map sits at III–IV on the dial, and the guide
+  has a section on the three rules.
+- **Saves.** Pressure, cold turns and the new stats live in the run, and
+  `cleanRun` bounds them; the campaign save's shape is unchanged, so the
+  backup version stays 26.
+
 ## Fold: The Regulator, a campaign (1.20.0)
 
 The plan is [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md); 1.20.0 builds its frame,

@@ -539,3 +539,6 @@ The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
    district maps, job cards, scenes, an assist) with the Prologue and Act I,
    Brasswick: 15 hand-made jobs and 45 stars, bringing Order Books, Riveted
    parts in Restorations, Market Stalls and Rhythm goals. Done.
+9. **1.21.0, The Steamworks.** Act II: 11 jobs and 33 more stars, bringing
+   Boilers (Steam that won't wait, Pressure that bursts), the Press and
+   heavy Alloy, a Duel with Magda Furnace and the Great Furnace. Done.

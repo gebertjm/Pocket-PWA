@@ -3549,6 +3549,8 @@ body.in-game {
   --r-cell: #2c8a55;
   --r-signal: #a53bb0;
   --r-core: #c0392b;
+  --r-steam: #3f8ea6;
+  --r-alloy: #5d6470;
   --f-circuit: #1f8a8a;
   --f-triad: #b0662a;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
@@ -3568,6 +3570,8 @@ body.in-game {
   --r-cell: #6fe3a0;
   --r-signal: #f08cff;
   --r-core: #ff7a66;
+  --r-steam: #aee3f2;
+  --r-alloy: #c3c9d4;
   --f-circuit: #5fe0dc;
   --f-triad: #ffad6b;
   background: radial-gradient(ellipse at 50% 35%, #181c3c 0%, #0e1020 72%);
@@ -3976,6 +3980,42 @@ body.in-game {
 .fg--cell { fill: var(--r-cell); }
 .fg--signal { fill: var(--r-signal); }
 .fg--core { fill: var(--r-core); }
+.fg--steam { fill: var(--r-steam); }
+.fg--alloy { fill: var(--r-alloy); }
+
+/* A Boiler's Pressure gauge (1.21.0): a pip for each point, to the burst. */
+.fb-press__case {
+  fill: var(--f-node);
+  stroke: var(--f-line);
+  stroke-width: 1;
+}
+
+.fb-press__pip {
+  fill: transparent;
+  stroke: var(--f-line);
+  stroke-width: 0.8;
+}
+
+.fb-press__pip.is-burst { stroke: var(--r-core); }
+.fb-press__pip.is-on { fill: var(--r-steam); stroke: var(--r-steam); }
+.fb-press.is-hot .fb-press__pip.is-on { fill: var(--r-core); stroke: var(--r-core); }
+
+.fb-press__pip.is-coming {
+  fill: color-mix(in srgb, var(--r-steam) 35%, transparent);
+  stroke-dasharray: 2 1.5;
+}
+
+.fb-press__cold {
+  fill: var(--f-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+
+.fb-site.is-cold .fb-source,
+.fb-site.is-cold .fg { opacity: 0.4; }
 
 /* Tokens lost at a part this beat */
 .fb-lost {
@@ -4772,6 +4812,8 @@ body.in-guide {
   --r-cell: #6ce09c;
   --r-signal: #f08cff;
   --r-core: #ff7a62;
+  --r-steam: #b9e6f0;
+  --r-alloy: #cfd3da;
   background:
     radial-gradient(ellipse 110% 60% at 50% 18%, rgb(255 170 70 / 16%), transparent 70%),
     linear-gradient(180deg, #1a130c, #0b0805);
@@ -5242,6 +5284,8 @@ body.in-guide {
 :root[data-fold-style="springworks"] .fb-token.fg--cell { fill: url("#sw-jewel-cell"); }
 :root[data-fold-style="springworks"] .fb-token.fg--signal { fill: url("#sw-jewel-signal"); }
 :root[data-fold-style="springworks"] .fb-token.fg--core { fill: url("#sw-jewel-core"); }
+:root[data-fold-style="springworks"] .fb-token.fg--steam { fill: url("#sw-jewel-steam"); }
+:root[data-fold-style="springworks"] .fb-token.fg--alloy { fill: url("#sw-steel"); }
 
 :root[data-fold-style="springworks"] .fb-token.is-moving {
   stroke: rgb(255 240 200 / 90%);

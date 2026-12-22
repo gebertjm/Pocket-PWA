@@ -2,7 +2,7 @@
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
   BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
-  WONDERS, WONDER_IDS,
+  WONDERS, WONDER_IDS, BURST,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
@@ -11,6 +11,7 @@ import {
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
   budgeted, changesLeft, stallPay, bookProgress, bookOpen, maxStability, linkEditWhy, demolishCheck,
+  resInPlay, pressureOf, pressureAfter,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, recordJob } from "./save.js";
 import { JOB, jobPlan, starsOf, movementStart } from "./campaign.js";
@@ -210,6 +211,12 @@ function glyph(res, size, parent, attrs = {}) {
   if (res === "charge") return make("path", { ...a, d: `M0 ${-s}L${s * 0.92} ${s * 0.62}H${-s * 0.92}Z` }, parent);
   if (res === "matter") return make("rect", { ...a, x: -s * 0.8, y: -s * 0.8, width: s * 1.6, height: s * 1.6, rx: s * 0.2 }, parent);
   if (res === "cell") return make("circle", { ...a, r: s * 0.9 }, parent);
+  // Steam (1.21.0): a puff, three rounds of vapour. Alloy: a cast ingot.
+  if (res === "steam") {
+    const r = s * 0.46;
+    return make("path", { ...a, d: `M${-s * 0.5} ${s * 0.45}a${r} ${r} 0 1 1 ${s * 0.1} ${-s * 0.9}a${r * 1.15} ${r * 1.15} 0 0 1 ${s * 0.85} ${-s * 0.1}a${r} ${r} 0 1 1 ${s * 0.15} ${s * 1}Z` }, parent);
+  }
+  if (res === "alloy") return make("path", { ...a, d: `M${-s * 0.62} ${-s * 0.55}H${s * 0.62}L${s * 1.05} ${s * 0.6}H${-s * 1.05}Z` }, parent);
   if (res === "core") {
     const o = s * 1.05;
     const i = s * 0.42;
@@ -227,6 +234,7 @@ const MARKS = {
   reservoir: "M-8 -7V6H8V-7M-8 1H8",
   synchronizer: "M-10 -7L-3 0L-10 7M10 -7L3 0L10 7M0 -9V9",
   catalyst: "M0 -9V9M-8 -4.5L8 4.5M-8 4.5L8 -4.5",
+  press: "M-9 -8H9M0 -8V1M-6 1H6M-9 8H9",
 };
 
 function hexPath(r) {
@@ -509,6 +517,26 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
   });
 }
 
+// A Boiler's Pressure (1.21.0): a column of pips at its left, filling
+// upward to the burst at six; red as it nears it, and grey on a cold turn.
+function boilerGauge(g, f) {
+  const p = pressureOf(st, f.id);
+  const cold = st.cold?.[f.id] === st.turn;
+  const after = pressureAfter(st, f, trace.left?.[f.id] || 0);
+  g.classList.add("is-boiler");
+  if (cold) g.classList.add("is-cold");
+  const gauge = make("g", { class: `fb-press${p >= BURST - 2 ? " is-hot" : ""}`, transform: `translate(${-R - 12} 0)` }, g);
+  make("title", {}, gauge).textContent = cold ? `${f.name}: cold this turn` : `${f.name}: Pressure ${p} of ${BURST}; after this turn, ${Math.min(after, BURST)}${after >= BURST ? ", and it bursts" : ""}`;
+  const h = BURST * 7;
+  make("rect", { class: "fb-press__case", x: -5, y: -h / 2 - 3, width: 10, height: h + 6, rx: 5 }, gauge);
+  for (let k = 0; k < BURST; k++) {
+    const on = k < p;
+    const coming = !on && k < after;
+    make("rect", { class: `fb-press__pip${on ? " is-on" : ""}${coming ? " is-coming" : ""}${k === BURST - 1 ? " is-burst" : ""}`, x: -3, y: h / 2 - (k + 1) * 7 + 1, width: 6, height: 5, rx: 1.5 }, gauge);
+  }
+  if (cold) make("text", { class: "fb-press__cold", y: h / 2 + 14 }, gauge).textContent = "cold";
+}
+
 function drawFeature(g, f, live, frame) {
   g.classList.add(`is-${f.kind}`);
   if (!live) g.classList.add("is-coming");
@@ -552,6 +580,7 @@ function drawFeature(g, f, live, frame) {
     make("rect", { class: "fb-terminal", x: -R, y: -R, width: R * 2, height: R * 2, rx: 7 }, g);
     f.accepts.forEach((r, i) => glyph(r, 8, g, { transform: `translate(${(i - (f.accepts.length - 1) / 2) * 18} 0)` }));
   }
+  if (f.boiler && live) boilerGauge(g, f);
   const label = make("text", { class: "fb-label", y: -R - 9 }, g);
   if (!live) label.textContent = `${f.name} · turn ${f.from}`;
   else if (f.kind === "source") label.textContent = `${f.name} ×${supplyOf(st, f)}${st.deep?.[f.id] ? ` ${"↑".repeat(st.deep[f.id])}` : ""}`;
@@ -1071,6 +1100,24 @@ function linkFromButton(site) {
 
 function sheetFeature(site, f, live) {
   if (!live) return [sheetHead(f.name), text(`Arrives on turn ${f.from}.`)];
+  if (f.boiler) {
+    const p = pressureOf(st, f.id);
+    const left = trace.left?.[f.id] || 0;
+    const after = pressureAfter(st, f, left);
+    const cold = st.cold?.[f.id] === st.turn;
+    return [
+      sheetHead(f.name, { sub: "Boiler" }),
+      text(cold
+        ? "Cold this turn, after its burst: no Steam until next turn."
+        : `Gives Steam: ${supplyOf(st, f)} this turn, one down each link a beat, its links in turn. Steam won't wait: what a part can't use in the beat it arrives is lost, and so is Steam through a Relay or kept anywhere.`),
+      text(`Pressure ${p} of ${BURST}. Steam still in the Boiler at the end of the turn adds one each; a turn it ends empty lets one off. At ${BURST} it bursts: −1 Stability, Pressure back to nothing, and it's cold next turn.`),
+      cold ? null : text(left > 0
+        ? `As it stands, ${left} Steam stays in it this turn: Pressure ${Math.min(after, BURST)}${after >= BURST ? ", and it bursts" : ""}. Link it to more, or send it somewhere to be lost.`
+        : `As it stands, it empties this turn: Pressure ${after}.`, `lsheet__text fsheet__forecast${after >= BURST ? " lsheet__fight" : ""}`),
+      linkButtons(site),
+      actions(linkFromButton(site)),
+    ].filter(Boolean);
+  }
   if (f.kind === "source") {
     return [
       sheetHead(f.name, { sub: "Source" }),
@@ -1213,14 +1260,15 @@ function sheetLink(i) {
   const l = st.links[i];
   const outs = outsOf(st, l.from);
   const first = outs[0] === l;
-  const chips = [null, ...RES_IDS].map((r) => html("button", {
+  const chips = [null, ...RES_IDS.filter((r) => resInPlay(st, r))].map((r) => html("button", {
     type: "button", class: "fchip", text: r ? RES[r].name : "Any", "aria-pressed": String(l.filter === r),
     onclick: () => tryDo(() => commit(setFilter(st, i, r), { keepSel: true })),
   }));
   const rev = reverseCheck(st, i);
   const edit = linkEditWhy(st, i);
   const kept = st.charged?.[`${l.from}>${l.to}`]?.length || 0;
-  const about = l.up ? `${UPGRADES[l.up].name}: ${UPGRADES[l.up].text}${kept ? ` It's keeping ${kept} for next turn.` : ""}` : "Carries one token a beat.";
+  const heavy = resInPlay(st, "alloy") ? (l.up === "reinforced" ? " It carries Alloy, one a beat." : " Alloy is heavy: only a Reinforced link carries it.") : "";
+  const about = `${l.up ? `${UPGRADES[l.up].name}: ${UPGRADES[l.up].text}${kept ? ` It's keeping ${kept} for next turn.` : ""}` : "Carries one token a beat."}${heavy}`;
   const order = outs.length > 1 ? `${placeName(l.from)} sends down its ${outs.length} links in turn; this one is ${ordinal(outs.indexOf(l) + 1)}. ` : "";
   const ups = UPGRADE_IDS.filter((u) => offered(u) && u !== l.up).map((u) => {
     const why = upgradeCheck(st, i, u);
@@ -1365,6 +1413,17 @@ function showResult(before, r) {
   const shield = shieldedGoals(before, r.trace, r.met);
   const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? (g.keep && g.keep.k < g.keep.of ? " (kept up: keep going)" : ` (+◆${g.reward})`) : g.keep ? " (slipped)" : shield[i] ? " (shielded: Redundant, no Stability lost)" : g.must ? " (−1 Stability)" : ""}` }));
   if (!goals.length) items.push(html("li", { class: "is-note", text: "Nothing was asked." }));
+  // The Steamworks' own lines: a burst, the gauge, and Steam lost.
+  for (const id of r.burst || []) {
+    const f = before.plan.features.find((x) => x.id === id);
+    items.push(html("li", { class: "", text: `The ${f.name} burst (−1 Stability). It's cold next turn.` }));
+  }
+  for (const f of before.plan.features.filter((x) => x.boiler && !(r.burst || []).includes(x.id))) {
+    const p = pressureOf(st, f.id);
+    if (p > 0 || pressureOf(before, f.id) > 0) items.push(html("li", { class: "is-note", text: `${f.name}: Pressure ${p} of ${BURST}.` }));
+  }
+  const steamLost = r.trace.lost.filter((x) => x.fleeting).length;
+  if (steamLost) items.push(html("li", { class: "is-note", text: `Steam lost on the way: ${steamLost}.` }));
   // The campaign's own lines: the Stalls' takings and an Order Book.
   if (r.sold) items.push(html("li", { class: "is-ok", text: `The stalls paid ◆${r.sold}.` }));
   for (const p of r.books || []) {

@@ -247,20 +247,20 @@ export const CAMPAIGN_SOLUTIONS = {
   b9: {
     // One Binder, no Circuit, and the finale's low notes from one Boiler: a rhythm missed.
     win: [
-      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s03", "s12"], ["link", "s12", "s31"], ["link", "s01", "s30"]],
-      [["link", "s02", "s33"], ["wait", "s02", "s33", 3]],
-      [["link", "s02", "s30"], ["wait", "s02", "s30", 3], ["first", "s02", "s30"]],
-      [["unlink", "s02", "s30"], ["wait", "s02", "s33", 2]],
-      [["wait", "s01", "s30", 2], ["link", "s01", "s33"], ["first", "s01", "s30"], ["wait", "s02", "s33", 3]],
-      [["unlink", "s01", "s33"], ["wait", "s02", "s33", 1], ["link", "s02", "s30"], ["wait", "s02", "s30", 3]],
+      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s02", "s12"], ["link", "s12", "s31"], ["link", "s01", "s30"]],
+      [["link", "s03", "s33"], ["wait", "s03", "s33", 3]],
+      [["link", "s03", "s30"], ["wait", "s03", "s30", 3], ["first", "s03", "s30"]],
+      [["unlink", "s03", "s30"], ["wait", "s03", "s33", 2]],
+      [["wait", "s01", "s30", 2], ["link", "s01", "s33"], ["first", "s01", "s30"], ["wait", "s03", "s33", 3]],
+      [["unlink", "s01", "s33"], ["wait", "s03", "s33", 1], ["link", "s03", "s30"], ["wait", "s03", "s30", 3]],
     ],
     best: [
-      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s03", "s12"], ["link", "s12", "s31"], ["link", "s01", "s30"]],
-      [["link", "s02", "s33"], ["wait", "s02", "s33", 3]],
-      [["link", "s02", "s30"], ["wait", "s02", "s30", 3], ["first", "s02", "s30"]],
-      [["unlink", "s02", "s30"], ["wait", "s02", "s33", 2], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s03", "s11"]],
-      [["wait", "s01", "s30", 2], ["link", "s01", "s33"], ["first", "s01", "s30"], ["wait", "s02", "s33", 3], ["build", "s22", "tuner"], ["link", "s11", "s22"]],
-      [["unlink", "s01", "s33"], ["wait", "s01", "s30", 1], ["wait", "s02", "s33", 1], ["link", "s02", "s30"], ["wait", "s02", "s30", 3], ["build", "s21", "splitter"], ["link", "s22", "s21"], ["link", "s21", "s11"]],
+      [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s02", "s12"], ["link", "s12", "s31"], ["link", "s01", "s30"]],
+      [["link", "s03", "s33"], ["wait", "s03", "s33", 3]],
+      [["link", "s03", "s30"], ["wait", "s03", "s30", 3], ["first", "s03", "s30"]],
+      [["unlink", "s03", "s30"], ["wait", "s03", "s33", 2], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"]],
+      [["wait", "s01", "s30", 2], ["link", "s01", "s33"], ["first", "s01", "s30"], ["wait", "s03", "s33", 3], ["build", "s22", "tuner"], ["link", "s11", "s22"]],
+      [["unlink", "s01", "s33"], ["wait", "s01", "s30", 1], ["wait", "s03", "s33", 1], ["link", "s03", "s30"], ["wait", "s03", "s30", 3], ["build", "s21", "splitter"], ["link", "s22", "s21"], ["link", "s21", "s11"]],
     ],
   },
   bg: {
