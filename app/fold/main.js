@@ -10,8 +10,11 @@ import {
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
+  budgeted, changesLeft, stallPay, bookProgress, bookOpen, maxStability, linkEditWhy, demolishCheck,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES } from "./save.js";
+import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, recordJob } from "./save.js";
+import { JOB, jobPlan, starsOf, movementStart } from "./campaign.js";
+import { mountCampaign, campaignSummary, STARS_MAX } from "./campaign-ui.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 import { cue, wake, beatCues, changeCues, turnCues, setSoundSet, ambient } from "./sound.js";
@@ -53,12 +56,22 @@ const el = {
   guideCard: $("#fold-guide-card"),
   home: $('[data-view="fold"]'),
   look: $("#fold-look"),
+  campaign: $("#fold-campaign"),
+  campaignBody: $("#fold-campaign-body"),
+  campaignCard: $("#fold-campaign-card"),
+  scene: $("#fold-scene"),
+  resultMore: $("#fold-result-more"),
 };
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 let data = loadFold();
 let st = null; // the run on the board
+// Which slot the board plays (1.20.0): "run", the roguelite's run, or
+// "campaign", the job under way. Each is saved in its own place.
+let slot = "run";
+let campaign = null; // the campaign screen (campaign-ui.js), once mounted
+const inCampaign = () => slot === "campaign";
 let history = []; // undo, within a turn
 let trace = null; // the preview: execute(st)
 let ui = fresh();
@@ -235,7 +248,7 @@ function showHint(text) {
 // ---------- State changes ----------
 
 function persist() {
-  data = saveFold({ ...data, run: st });
+  data = inCampaign() ? saveFold({ ...data, campaign: { ...data.campaign, run: st } }) : saveFold({ ...data, run: st });
 }
 
 // `sound` names the cue for a change that isn't a part or link (Expand,
@@ -275,7 +288,7 @@ function render() {
   if (!st) return;
   const turn = turnDef(st);
   el.name.textContent = turn.name;
-  el.sub.textContent = st.phase === "play" ? `${runLabel(st)} · turn ${st.turn} of ${runLength(st)}` : st.phase === "won" ? "Run complete" : "Network failed";
+  el.sub.textContent = st.phase === "play" ? `${runLabel(st)} · turn ${st.turn} of ${runLength(st)}` : st.phase === "won" ? (inCampaign() ? "Job done" : "Run complete") : inCampaign() ? "The job failed" : "Network failed";
   el.undo.disabled = !history.length || ui.playing;
   renderStats();
   renderBoard();
@@ -288,11 +301,24 @@ function renderStats() {
     html("strong", { "aria-hidden": "true", text: value }),
     unit ? html("span", { class: "fstat__label", "aria-hidden": "true", text: unit }) : null,
   ]);
+  // A Restoration counts its changes for the whole job, not one a turn.
+  const left = changesLeft(st);
+  const change = budgeted(st)
+    ? stat("Changes left in this job", `${left}`, left > 0 ? "fstat--ready fstat--budget" : "fstat--used fstat--budget", left === 1 ? "change left" : "changes left")
+    : stat(st.overtime ? "This turn's second change (Overtime)" : "This turn's change", st.acted ? "made" : "ready", st.acted ? "fstat--used" : "fstat--ready", st.overtime ? "overtime" : "change");
+  // An Order Book: how full it is, with this turn's preview.
+  const books = (st.plan.books || []).map((b) => {
+    const p = bookProgress(st, trace).find((x) => x.book.id === b.id);
+    const done = (st.books?.[b.id] || 0) >= b.n;
+    return stat(`Order book, ${b.name}: ${p.now} of ${b.n} ${PLURAL[b.res]} by the end of turn ${b.until}`, `${p.now}/${b.n}`, `fstat--book${done ? " is-full" : st.turn > b.until ? " is-shut" : ""}`, `book · t${b.until}`);
+  });
+  const most = maxStability(st);
   el.stats.replaceChildren(
     stat("Insight", `◆ ${st.insight}`, "fstat--insight", "insight"),
-    stat("Stability", `${"♥".repeat(st.stability)}${"♡".repeat(Math.max(0, 3 - st.stability))}`, "fstat--stability"),
+    stat("Stability", `${"♥".repeat(st.stability)}${"♡".repeat(Math.max(0, most - st.stability))}`, "fstat--stability"),
     stat("Parts", `${slotsUsed(st)}/${st.slots}`, "fstat--parts", "parts"),
-    stat(st.overtime ? "This turn's second change (Overtime)" : "This turn's change", st.acted ? "made" : "ready", st.acted ? "fstat--used" : "fstat--ready", st.overtime ? "overtime" : "change"),
+    change,
+    ...books,
   );
 }
 
@@ -412,7 +438,7 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
     const ex = b.x - ux * (R + 5);
     const ey = b.y - uy * (R + 5);
     const isSel = sel === i;
-    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}${running.has(i) ? " is-running" : ""}`, "data-link": i }, gLinks);
+    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}${running.has(i) ? " is-running" : ""}${l.riveted ? " is-riveted" : ""}`, "data-link": i }, gLinks);
     make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
     // Springworks: a machined groove the chain runs in.
     if (sw) make("line", { class: "fsw-groove", x1: sx, y1: sy, x2: ex, y2: ey }, g);
@@ -468,6 +494,10 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
       make("rect", { x: -14, y: -10, width: 28, height: 20, rx: 6 }, wg);
       make("text", { y: 4.5 }, wg).textContent = `b${l.wait}`;
     }
+    if (l.riveted) {
+      // Riveted (1.20.0): a plate at each end, with its rivet.
+      for (const at of [0.14, 0.86]) make("circle", { class: "fb-link__rivet", cx: sx + (ex - sx) * at, cy: sy + (ey - sy) * at, r: 3.4 }, g);
+    }
     if (outCount[l.from] > 1) {
       outRank[l.from] = (outRank[l.from] || 0) + 1;
       const ox = sx + (ex - sx) * 0.2;
@@ -501,7 +531,7 @@ function drawFeature(g, f, live, frame) {
   } else if (sw) {
     // A gauge: a dial with a mark for each delivery asked, and a needle
     // that swings, weighted, to what has arrived.
-    const want = turnDef(st).goals.filter((goal) => goal.at === f.id).reduce((n, goal) => n + goal.n, 0);
+    const want = wantAt(f.id);
     const got = frame.got.filter((d) => d.at === f.id).length;
     const marks = want || 4;
     const frac = Math.min(1.06, got / marks);
@@ -526,16 +556,38 @@ function drawFeature(g, f, live, frame) {
   if (!live) label.textContent = `${f.name} · turn ${f.from}`;
   else if (f.kind === "source") label.textContent = `${f.name} ×${supplyOf(st, f)}${st.deep?.[f.id] ? ` ${"↑".repeat(st.deep[f.id])}` : ""}`;
   else {
-    const want = turnDef(st).goals.filter((goal) => goal.at === f.id).reduce((n, goal) => n + goal.n, 0);
+    const want = wantAt(f.id);
     const got = frame.got.filter((d) => d.at === f.id).length;
     label.textContent = want ? `${f.name} ${got}/${want}` : f.name;
     if (want && got >= want) g.classList.add("is-served");
+    // A Market Stall (1.20.0): what it has paid so far this turn.
+    if (f.stall && live) {
+      g.classList.add("is-stall");
+      const pay = f.stall.slice(0, got).reduce((a, b) => a + b, 0);
+      const tag = make("g", { class: "fb-stall", transform: `translate(${R - 2} ${R - 2})` }, g);
+      make("rect", { x: -15, y: -10, width: 30, height: 20, rx: 10 }, tag);
+      make("text", { y: 4.5 }, tag).textContent = `◆${pay}`;
+    }
+    // A Rhythm goal: a pip for each beat, lit where one is wanted.
+    const beat = turnDef(st).goals.find((goal) => goal.at === f.id && goal.rhythm);
+    if (beat && live) {
+      const pips = make("g", { class: "fb-rhythm", transform: `translate(0 ${R + 11})` }, g);
+      beat.rhythm.forEach((n, b) => {
+        const arrived = frame.got.filter((d) => d.at === f.id && d.res === beat.res && d.beat === b + 1).length;
+        const shown = ui.beat >= b + 1 || frame.beat >= b + 1;
+        make("circle", { class: `fb-rhythm__pip${n ? " is-want" : ""}${shown && arrived === n ? " is-ok" : shown ? " is-off" : ""}`, cx: (b - 1) * 13, r: 4.5 }, pips);
+      });
+    }
     // Redundant: drawn once the turn's deliveries prove it.
     if (ui.beat === BEATS && trace.topo.redundant.includes(f.id)) {
       shieldMark(g);
     }
   }
 }
+
+// How many a terminal is asked for this turn: a Rhythm goal asks for each
+// beat's count.
+const wantAt = (id) => turnDef(st).goals.filter((goal) => goal.at === id).reduce((n, goal) => n + (goal.rhythm ? goal.rhythm.reduce((a, b) => a + b, 0) : goal.n), 0);
 
 // ---------- Weather: Faults and Storms ----------
 
@@ -642,6 +694,12 @@ function drawPart(g, node, frame, boosted, run = st, topo = null) {
     make("circle", { class: "fb-part", r: R }, g);
   }
   make("path", { class: "fb-mark", d: MARKS[node.kind] }, g);
+  if (node.riveted) {
+    // Riveted (1.20.0): four rivets over the part.
+    g.classList.add("is-riveted");
+    const at = node.kind === "relay" ? 10 : R - 6;
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) make("circle", { class: "fb-rivet", cx: x * at * 0.72, cy: y * at * 0.72, r: 2.8 }, g);
+  }
   shapeMarks(g, site, topo);
 }
 
@@ -746,7 +804,7 @@ function renderSheet() {
 }
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-const runLabel = (run) => (run.plan.kind === "tutorial" ? "Tutorial" : run.plan.daily ? `Daily ${dayLabel(run.plan.daily)}` : `Run ${seedCode(run.plan.seed)}`);
+const runLabel = (run) => (run.plan.kind === "campaign" ? JOB[run.plan.job].name : run.plan.kind === "tutorial" ? "Tutorial" : run.plan.daily ? `Daily ${dayLabel(run.plan.daily)}` : `Run ${seedCode(run.plan.seed)}`);
 
 // The phone's own calendar day, as "YYYY-MM-DD": the daily run follows the
 // local date, so it changes at the player's midnight.
@@ -772,9 +830,41 @@ function goalList() {
       html("span", { class: "fgoal__mark", "aria-hidden": "true", text: ok ? "✓" : "○" }),
       html("span", { class: "fgoal__text", text: cap(goalText(st, g)) }),
       html("span", { class: `fgoal__tag${g.must && !shield[i] ? " is-must" : ""}${g.keep ? " is-keep" : ""}`, text: broken ? "slipped" : tag, title: shield[i] ? "Redundant: missing it costs no Stability." : g.keep ? `Met ${g.keep.of} turns running, it pays ◆${KEEP_PAY} on the last.${broken ? " It slipped on an earlier turn." : ""}` : undefined }),
-      html("span", { class: "fgoal__count", text: `${Math.min(counts[i], g.n)}/${g.n}` }),
+      g.rhythm ? rhythmCount(g) : html("span", { class: "fgoal__count", text: `${Math.min(counts[i], g.n)}/${g.n}` }),
     ]);
   }));
+}
+
+// A Rhythm goal's count (1.20.0): what arrived in each beat, against what's
+// wanted, as "0·1·1".
+function rhythmCount(g) {
+  const got = g.rhythm.map((_, b) => trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat === b + 1).length);
+  return html("span", { class: "fgoal__count fgoal__rhythm", "aria-label": `Arriving on beats 1, 2 and 3: ${got.join(", ")}; wanted ${g.rhythm.join(", ")}` }, got.map((n, b) => html("span", { class: n === g.rhythm[b] ? "is-ok" : "is-off", text: String(n) })));
+}
+
+// The campaign's own lines on the turn sheet (1.20.0): an Order Book, the
+// Market Stalls, and a Restoration's changes.
+function campaignNotes() {
+  if (!inCampaign()) return [];
+  const out = [];
+  for (const p of bookProgress(st, trace)) {
+    const b = p.book;
+    const have = st.books?.[b.id] || 0;
+    const words = have >= b.n
+      ? `Order book, ${b.name}: filled (${b.n} ${PLURAL[b.res]}).`
+      : st.turn > b.until
+        ? `Order book, ${b.name}: it closed with ${have} of ${b.n}.`
+        : `Order book, ${b.name}: ${b.n} ${PLURAL[b.res]} by the end of turn ${b.until}, at any terminal that takes them (${have} so far${p.add ? `, ${p.add} more this turn` : ""}). Filled, it pays ◆${b.reward}${b.must ? "; missed, it costs a point of Stability" : ""}.`;
+    out.push(text(words, `lsheet__text fsheet__book${have >= b.n ? " is-full" : ""}`));
+  }
+  const stalls = st.plan.features.filter((f) => f.stall);
+  if (stalls.length) {
+    const pays = stallPay(st, trace);
+    const sold = Object.values(pays).reduce((n, x) => n + x.pay, 0);
+    out.push(text(`Market Stalls pay ${stalls[0].stall.map((x) => `◆${x}`).join(", ")} for the first they take each turn, then nothing. This turn they'd pay ◆${sold}${sold ? ` (${stalls.filter((f) => pays[f.id].pay).map((f) => `${f.name} ◆${pays[f.id].pay}`).join(", ")})` : ""}.`, "lsheet__text fsheet__stall"));
+  }
+  if (budgeted(st)) out.push(text(`A Restoration: ${changesLeft(st)} of ${st.plan.budget} changes left for the whole job. Every edit counts, a link or a filter as much as a part; there's no change a turn and no Overtime. Riveted parts and links can't be moved or rewired.`, "lsheet__text fsheet__budget"));
+  return out;
 }
 
 // The forecast: the next turn in full, and the one after only in outline.
@@ -806,7 +896,7 @@ function sheetTurn() {
   const turn = turnDef(st);
   const canFold = st.lastRun && !st.acted && Object.keys(st.nodes).length >= 2;
   const why = expandCheck(st);
-  const grow = !st.acted && st.insight >= 3 ? button(`Expand ◆${expandCost(st)}`, () => tryDo(() => {
+  const grow = !st.acted && st.insight >= 3 && !st.plan.noExpand ? button(`Expand ◆${expandCost(st)}`, () => tryDo(() => {
     commit(expand(st), { sound: "upgrade" });
     showHint(`Room for ${st.slots} parts.`);
   }), { disabled: Boolean(why), title: why || "Room for one more processing part." }) : null;
@@ -826,6 +916,7 @@ function sheetTurn() {
     ...fresh.map((key) => text(`${TOPOLOGY[key].name}: ${TOPOLOGY[key].text}`, "lsheet__text fsheet__shape")),
     fresh.length ? actions(button(`Guide: ${shapes.title}`, () => openGuide("shapes"), { cls: "button--chip fsheet__guide" })) : null,
     shapeSummary(),
+    ...campaignNotes(),
     goalList(),
     canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
     ...forecast(),
@@ -864,6 +955,7 @@ function shapeSummary() {
 }
 
 function changeNote() {
+  if (budgeted(st)) return changesLeft(st) > 0 ? `${changesLeft(st)} change${changesLeft(st) > 1 ? "s" : ""} left in this job: a part, a link, a filter or a wait each spend one.` : "No changes left in this job.";
   if (st.acted && st.overtime) return `You've made this turn's two changes. Relays and links are still free, and moving a part costs ◆${MOVE_COST}.`;
   if (st.acted) return `You've made this turn's change. Relays and links are still free, moving a part costs ◆${MOVE_COST}, and Overtime buys one more change for ◆${overtimeCost(st)}.`;
   if (st.overtime) return "Overtime: one more change this turn.";
@@ -1010,10 +1102,14 @@ function sheetPart(site, node) {
   const inv = node.kind === "fold" ? inventionOf(st, node.inv) : null;
   const primed = node.kind === "catalyst" ? frameAt(ui.beat).primed.includes(site) : false;
   const boostedBy = frameAt(ui.beat).primed.filter((s) => NEIGHBOURS[s].includes(site));
+  // Riveted, or held by a riveted link (1.20.0): it stays where it is.
+  const down = demolishCheck(st, site);
+  const held = node.riveted || st.links.some((l) => l.riveted && (l.from === site || l.to === site)) ? down : null;
   return [
     sheetHead(name, { sub: `Ports ${portsUsed(st, site)}/${PORTS}` }),
     text(what),
     node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
+    held ? text(held, "lsheet__fight fsheet__rivet") : null,
     boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
     ...(inv?.wonders || []).map((w) => text(`A Wonder: ${WONDERS[w].name} ${WONDERS[w].mark}. ${WONDERS[w].text}`, "lsheet__fight fsheet__wonder")),
@@ -1024,8 +1120,8 @@ function sheetPart(site, node) {
     actions(
       linkFromButton(site),
       button(`Move ◆${MOVE_COST}`, () => { ui.mode = "move"; ui.sel = { site }; render(); showHint(`Tap an empty site to move the ${name} there.`); },
-        { disabled: st.insight < MOVE_COST, title: st.insight < MOVE_COST ? `Needs ${MOVE_COST} Insight.` : "Move it, with its links, to an empty site." }),
-      button("Take down", () => tryDo(() => commit(demolish(st, site)))),
+        { disabled: st.insight < MOVE_COST || Boolean(held), title: held || (st.insight < MOVE_COST ? `Needs ${MOVE_COST} Insight.` : "Move it, with its links, to an empty site.") }),
+      button("Take down", () => tryDo(() => commit(demolish(st, site))), { disabled: Boolean(held), title: held || undefined }),
     ),
   ].filter(Boolean);
 }
@@ -1119,9 +1215,10 @@ function sheetLink(i) {
   const first = outs[0] === l;
   const chips = [null, ...RES_IDS].map((r) => html("button", {
     type: "button", class: "fchip", text: r ? RES[r].name : "Any", "aria-pressed": String(l.filter === r),
-    onclick: () => commit(setFilter(st, i, r), { keepSel: true }),
+    onclick: () => tryDo(() => commit(setFilter(st, i, r), { keepSel: true })),
   }));
   const rev = reverseCheck(st, i);
+  const edit = linkEditWhy(st, i);
   const kept = st.charged?.[`${l.from}>${l.to}`]?.length || 0;
   const about = l.up ? `${UPGRADES[l.up].name}: ${UPGRADES[l.up].text}${kept ? ` It's keeping ${kept} for next turn.` : ""}` : "Carries one token a beat.";
   const order = outs.length > 1 ? `${placeName(l.from)} sends down its ${outs.length} links in turn; this one is ${ordinal(outs.indexOf(l) + 1)}. ` : "";
@@ -1135,19 +1232,20 @@ function sheetLink(i) {
   return [
     sheetHead(`${placeName(l.from)} ${l.up === "twoway" ? "⇄" : "→"} ${placeName(l.to)}`),
     text(order + about),
+    l.riveted ? text("Riveted: it can be upgraded, but not removed, reversed, filtered, made to wait, or put first.", "lsheet__fight fsheet__rivet") : null,
     weatherBlocks(st, l) ? text(weatherSites(st).now.kind === "fault" ? "A Fault at one end: it carries nothing this turn." : "In the Storm: it carries nothing this turn unless it's Insulated.", "lsheet__fight fsheet__weather") : null,
     html("div", { class: "fchips", role: "group", "aria-label": "Carries" }, chips),
     text(l.wait ? `It waits: it carries nothing until beat ${l.wait}, so what would go down it goes down the others first.` : "Starts on beat 1. Make it wait to spend what's sent across the turn:", "lsheet__text fsheet__pace"),
     html("div", { class: "fchips", role: "group", "aria-label": "Starts" }, [1, 2, 3].map((b) => html("button", {
       type: "button", class: "fchip", text: `Beat ${b}`, "aria-label": `Start on beat ${b}`, "aria-pressed": String((l.wait || 1) === b),
-      onclick: () => commit(setWait(st, i, b), { keepSel: true }),
+      onclick: () => tryDo(() => commit(setWait(st, i, b), { keepSel: true })),
     }))),
     ups.length ? text(st.upgraded ? "You've upgraded a link this turn." : "Upgrade it (one link a turn, besides your change):") : null,
     ups.length ? actions(...ups) : null,
     actions(
-      outs.length > 1 ? button("Send first", () => commit(sendFirst(st, i), { keepSel: false }), { disabled: first }) : null,
+      outs.length > 1 ? button("Send first", () => tryDo(() => commit(sendFirst(st, i), { keepSel: false })), { disabled: first || Boolean(edit), title: edit || undefined }) : null,
       button("Reverse", () => tryDo(() => commit(reverseLink(st, i), { keepSel: true })), { disabled: Boolean(rev), title: rev || undefined }),
-      button("Remove", () => commit(removeLink(st, i))),
+      button("Remove", () => tryDo(() => commit(removeLink(st, i))), { disabled: Boolean(edit), title: edit || undefined }),
     ),
   ].filter(Boolean);
 }
@@ -1200,6 +1298,14 @@ function doFold() {
 
 function sheetOver() {
   const won = st.phase === "won";
+  if (inCampaign()) {
+    const stars = starsOf(st);
+    return [
+      sheetHead(won ? `Job done: ${JOB[st.plan.job].name}` : "The job failed", { close: false }),
+      won ? starLines(stars) : text("Stability ran out. Try again from the start, or from the movement under way."),
+      actions(button("To the map", () => location.replace("#/fold/campaign"), { primary: true }), button("Play again", () => startJob(st.plan.job, { restart: true }))),
+    ];
+  }
   return [
     sheetHead(won ? "The run is complete" : "The network failed", { close: false }),
     text(won ? "Your inventions are in the Journal for good." : "Stability ran out. Your inventions are in the Journal for good."),
@@ -1225,7 +1331,12 @@ function runTheTurn() {
     const r = runTurn(st);
     st = r.state;
     history = [];
-    if (st.phase !== "play") data = addRecord({ ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) }, st, st.phase);
+    if (inCampaign()) {
+      // A job's stars are kept with its best; a movement that begins is
+      // where it can be begun again.
+      if (st.phase === "won") data = { ...data, campaign: recordJob(data.campaign, st.plan.job, starsOf(st)) };
+      if (st.phase === "play" && movementStart(st.plan, st.turn) === st.turn) data = { ...data, campaign: { ...data.campaign, checkpoint: st } };
+    } else if (st.phase !== "play") data = addRecord({ ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) }, st, st.phase);
     persist();
     refresh();
     showResult(before, r);
@@ -1235,12 +1346,47 @@ function runTheTurn() {
   }));
 }
 
+// The stars of a finished job, each with what it asks.
+function starLines(stars) {
+  const job = JOB[st.plan.job];
+  const words = ["Finish the job", ...job.stars.map((x) => x.text)];
+  const had = data.campaign.jobs[job.id]?.got || [];
+  return html("ul", { class: "fcamp__stars fcamp__stars--result" }, words.map((w, k) => html("li", { class: stars[k] ? "is-got" : had[k] ? "is-had" : "" }, [
+    html("span", { class: "fcamp__star", "aria-hidden": "true", text: stars[k] ? "★" : "☆" }),
+    html("span", { text: `${w}${!stars[k] && had[k] ? " (earned before)" : ""}` }),
+  ])));
+}
+
 function showResult(before, r) {
   const goals = turnDef(before).goals;
-  el.resultTitle.textContent = st.phase === "won" ? "The Grand Work stands" : st.phase === "lost" ? "The network failed" : `Turn ${before.turn} done`;
+  el.resultTitle.textContent = inCampaign() && st.phase !== "play"
+    ? (st.phase === "won" ? `Job done: ${JOB[st.plan.job].name}` : "The job failed")
+    : st.phase === "won" ? "The Grand Work stands" : st.phase === "lost" ? "The network failed" : `Turn ${before.turn} done`;
   const shield = shieldedGoals(before, r.trace, r.met);
   const items = goals.map((g, i) => html("li", { class: r.met[i] ? "is-ok" : "", text: `${cap(goalText(before, g))}${r.met[i] ? (g.keep && g.keep.k < g.keep.of ? " (kept up: keep going)" : ` (+◆${g.reward})`) : g.keep ? " (slipped)" : shield[i] ? " (shielded: Redundant, no Stability lost)" : g.must ? " (−1 Stability)" : ""}` }));
   if (!goals.length) items.push(html("li", { class: "is-note", text: "Nothing was asked." }));
+  // The campaign's own lines: the Stalls' takings and an Order Book.
+  if (r.sold) items.push(html("li", { class: "is-ok", text: `The stalls paid ◆${r.sold}.` }));
+  for (const p of r.books || []) {
+    if (p.filled) items.push(html("li", { class: "is-ok", text: `Order book filled: ${p.book.name} (+◆${p.book.reward}).` }));
+    else if (p.failed) items.push(html("li", { class: "", text: `Order book missed: ${p.book.name}, ${p.now} of ${p.book.n}${p.book.must ? " (−1 Stability)" : ""}.` }));
+    else if (p.add) items.push(html("li", { class: "is-note", text: `Order book: ${p.book.name}, ${p.now} of ${p.book.n}.` }));
+  }
+  if (inCampaign() && st.phase !== "play") {
+    el.resultList.replaceChildren(...items);
+    if (st.phase === "won") el.resultList.append(html("li", { class: "is-note fresult__stars" }, [starLines(starsOf(st))]));
+    else el.resultList.append(html("li", { class: "is-note", text: "Stability ran out." }));
+    el.resultNext.textContent = st.phase === "won" ? "To the map" : "Try again";
+    el.resultHome.textContent = st.phase === "won" ? "Play again" : "To the map";
+    el.resultHome.hidden = false;
+    const cp = data.campaign.checkpoint;
+    el.resultMore.hidden = !(st.phase === "lost" && cp && cp.turn > 1);
+    el.result.hidden = false;
+    el.resultNext.focus();
+    return;
+  }
+  el.resultMore.hidden = true;
+  el.resultHome.textContent = "Journal";
   if (st.phase === "play") {
     const e = turnDef(st).event;
     if (e?.kind === "windfall") items.push(html("li", { class: "is-note", text: "Windfall: +◆2 as the next turn begins." }));
@@ -1272,6 +1418,31 @@ function beginRun(plan) {
   if (data.run && data.run.phase === "play" && data.run.log.length) data = addRecord(data, data.run, "abandoned");
   data = saveFold({ ...data, run: newRun(plan), runs: (data.runs || 0) + 1 });
   return data.run;
+}
+
+// A campaign job on the board (1.20.0): the one under way, the job from its
+// start, or the Grand Work's movement under way from its start.
+function startJob(id, { restart = false, movement = false } = {}) {
+  data = loadFold();
+  const c = data.campaign;
+  let run = c.run;
+  let checkpoint = c.checkpoint;
+  if (movement && checkpoint && run && checkpoint.plan.job === id) run = structuredClone(checkpoint);
+  else if (restart || !run || run.plan.job !== id || run.phase !== "play") {
+    run = newRun(jobPlan(id, { assist: c.assist }));
+    checkpoint = run;
+  }
+  data = saveFold({ ...data, campaign: { ...c, run, checkpoint } });
+  if (location.hash !== "#/fold/job") {
+    location.hash = "#/fold/job";
+    return;
+  }
+  st = data.campaign.run;
+  history = [];
+  ui = fresh();
+  el.result.hidden = true;
+  refresh();
+  works?.mode("idle");
 }
 
 function startRun(plan) {
@@ -1403,10 +1574,28 @@ function renderHome() {
     card.append(html("p", { class: "card__text card__text--small", text: "Or play a seed again:" }), form);
   }
   el.runCard.replaceChildren(card, dailyCard(run));
+  el.campaignCard?.replaceChildren(campaignCard());
   renderLook();
   renderStyle();
   renderHistory();
   renderJournal();
+}
+
+// The campaign (1.20.0): where the tale has got to, and the way in.
+function campaignCard() {
+  const sum = campaignSummary(data);
+  const run = data.campaign.run?.phase === "play" ? data.campaign.run : null;
+  const status = run
+    ? `Under way: ${JOB[run.plan.job].name}, turn ${run.turn} of ${run.plan.turns.length}.`
+    : sum.next ? `Next: ${sum.next.name}.` : "Every job open so far is done.";
+  return html("div", { class: "card card--accent fold-campaign", id: "fold-campaign-entry" }, [
+    html("h3", { class: "card__title", text: "Campaign: The Regulator" }),
+    html("p", { class: "card__text", text: `Hand-made jobs for the people of Coilhaven, each with three stars to earn, and a new idea every few jobs. The Prologue and Act I, Brasswick: ${sum.total} jobs. ★ ${sum.stars} of ${STARS_MAX}. ${status}` }),
+    html("div", { class: "button-row" }, [
+      html("a", { class: "button", href: "#/fold/campaign", text: sum.stars || run ? "Open the map" : "Begin the campaign" }),
+      run ? html("a", { class: "button button--ghost", href: "#/fold/job", text: "Continue the job" }) : null,
+    ].filter(Boolean)),
+  ]);
 }
 
 // Today's run: one seed a day for everyone, worked out from the date. The
@@ -1486,7 +1675,7 @@ function unspeak(root) {
   }
 }
 
-const lookRoots = () => [el.home, el.root, el.guide].filter(Boolean);
+const lookRoots = () => [el.home, el.root, el.guide, el.campaign].filter(Boolean);
 
 function applyLook() {
   const laws = data.look === "laws";
@@ -1806,10 +1995,21 @@ function miniBoard(run, tr, foldSites, label) {
 
 // ---------- Routing ----------
 
-function open() {
+function open(which = "run") {
   data = loadFold();
-  if (!data.run) beginRun(data.history.length ? seededPlan() : TUTORIAL);
-  st = data.run;
+  slot = which;
+  if (inCampaign()) {
+    st = data.campaign.run;
+    if (!st) {
+      location.replace("#/fold/campaign");
+      return;
+    }
+    el.root.classList.add("is-campaign");
+  } else {
+    el.root.classList.remove("is-campaign");
+    if (!data.run) beginRun(data.history.length ? seededPlan() : TUTORIAL);
+    st = data.run;
+  }
   history = [];
   ui = fresh();
   el.result.hidden = true;
@@ -1834,26 +2034,62 @@ function close() {
 
 function onRoute() {
   const hash = location.hash;
-  if (hash === "#/fold/play") {
-    if (!st) open();
+  const board = hash === "#/fold/play" ? "run" : hash === "#/fold/job" ? "campaign" : null;
+  if (board) {
+    campaign?.hide();
+    if (st && slot !== board) close();
+    if (!st) open(board);
     return;
   }
   if (st) close();
+  if (hash === "#/fold/campaign") {
+    campaign.show();
+    return;
+  }
+  if (campaign?.open) {
+    campaign.hide();
+    if (!st) document.body.classList.remove("in-game");
+  }
   if (hash.startsWith("#/fold")) renderHome();
 }
 
 if (el.root) {
+  if (el.campaign) {
+    campaign = mountCampaign({
+      root: el.campaign,
+      body: el.campaignBody,
+      scene: el.scene,
+      onPlay: (id, opts) => startJob(id, opts),
+      onAssist: (on) => {
+        data = loadFold();
+        data = saveFold({ ...data, campaign: { ...data.campaign, assist: on } });
+      },
+    });
+  }
   el.board.addEventListener("click", onBoardClick);
   // Audio may start only from a tap: wake it on the first one.
   el.root.addEventListener("pointerdown", wake, { passive: true });
   el.root.addEventListener("selectstart", (e) => e.preventDefault());
-  $("#fold-back").addEventListener("click", () => location.replace("#/fold"));
+  $("#fold-back").addEventListener("click", () => location.replace(inCampaign() ? "#/fold/campaign" : "#/fold"));
+  $("#fold-campaign-back").addEventListener("click", () => location.replace("#/fold"));
   el.undo.addEventListener("click", undo);
   el.resultNext.addEventListener("click", () => {
     el.result.hidden = true;
-    if (st.phase !== "play") startRun(seededPlan());
+    if (st.phase === "play") return;
+    if (!inCampaign()) startRun(seededPlan());
+    else if (st.phase === "won") location.replace("#/fold/campaign");
+    else startJob(st.plan.job, { restart: true });
   });
-  el.resultHome.addEventListener("click", () => location.replace("#/fold"));
+  el.resultHome.addEventListener("click", () => {
+    if (!inCampaign()) return location.replace("#/fold");
+    el.result.hidden = true;
+    if (st.phase === "won") startJob(st.plan.job, { restart: true });
+    else location.replace("#/fold/campaign");
+  });
+  el.resultMore.addEventListener("click", () => {
+    el.result.hidden = true;
+    startJob(st.plan.job, { movement: true });
+  });
   $("#fold-guide-open").addEventListener("click", () => openGuide());
   el.guide.querySelector(".fguide__close").addEventListener("click", closeGuide);
   el.guide.addEventListener("keydown", (e) => {

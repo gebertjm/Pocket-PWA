@@ -534,3 +534,8 @@ release each:
 Online daily scores still need a server, which is the owner's call.
 
 The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
+
+8. **1.20.0, The Regulator.** The campaign's frame (the dial of Coilhaven,
+   district maps, job cards, scenes, an assist) with the Prologue and Act I,
+   Brasswick: 15 hand-made jobs and 45 stars, bringing Order Books, Riveted
+   parts in Restorations, Market Stalls and Rhythm goals. Done.

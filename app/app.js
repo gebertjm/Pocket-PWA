@@ -11,7 +11,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 25;
+  const BACKUP_VERSION = 26;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -375,7 +375,9 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // Springs drawn on again), 12 the colour theme (`preferences.palette`)
   // 13 Fold (`fold`: the run under way and the Journal) and 14 Fold's
   // seeded runs (`fold.run.plan`, `fold.run.slots` and `fold.history`); a
-  // version 13 run has no plan and is read as the tutorial.
+  // version 13 run has no plan and is read as the tutorial. 26 adds Fold's
+  // campaign (`fold.campaign`: stars, the job under way, scenes seen); an
+  // older backup's Fold gets an empty campaign.
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {

@@ -62,6 +62,10 @@ folder is the whole site.
   be played in a "Laws of reality" look; it is drawn as Springworks, a
   working clockwork of brass gears, mainspring barrels and gauges that
   winds, ticks and slams (or Plain); and it has sound and haptics. An
+  campaign, The Regulator, tells a story in hand-made jobs on a clock-face
+  map of Coilhaven: the Prologue and Act I, Brasswick (15 jobs, three stars
+  each), with Order Books, riveted Restorations, Market Stalls and Rhythm
+  goals, and an assist for more Stability. An
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).

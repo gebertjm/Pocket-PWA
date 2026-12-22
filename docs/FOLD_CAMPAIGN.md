@@ -5,7 +5,11 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **proposal**. Nothing here is built yet.
+Status: **1.20.0 built**: the frame, the Prologue and Act I. The tables
+below for those two acts show the jobs as built; the acts after them are
+still the plan. The owner's answers to §9: the new mechanics stay
+campaign-only, an assist mode (+1 Stability, no star penalty, off by
+default) is in, and the draft names stand.
 
 ---
 
@@ -215,10 +219,10 @@ Board 4×4 · 6 slots · 3 to 5 turns · Stability can't fall below 1.
 
 | # | Job | Type | Teaches | ★★ / ★★★ |
 | --- | --- | --- | --- | --- |
-| P1 | Sweeping Up | ⚙ | Build a Binder; a Cell to the Clinic | No Relays / done in 2 turns |
-| P2 | The Second Hand | ⚙ | Tuner; a chain to Signal | 2 parts / Signal by beat 2 |
-| P3 | A Note in the Drawer | ⚙ ✉ | The first fold, and the Journal | ◆2 left / fold on turn 2 |
-| P4 | The Knock at the Door | ⚙ | Separator, filters; Tamsin's first job | No undo / every goal met |
+| P1 | Sweeping Up | ⚙ | Build a Binder; a Cell to the Clinic | No Relays / every goal met |
+| P2 | The Second Hand | ⚙ | Tuner; a chain to Signal | 2 parts at most / every goal met |
+| P3 | A Note in the Drawer | ⚙ ✉ | The first fold, and the Journal | ◆2 left / no token lost |
+| P4 | The Knock at the Door | ⚙ | Separator, filters; Tamsin's first job | No token lost / every goal met |
 
 ### Act I: Brasswick (I–II)
 
@@ -228,17 +232,23 @@ goals.
 
 | # | Job | Type | Focus | ★★ / ★★★ |
 | --- | --- | --- | --- | --- |
-| I-1 | The Lamplighter's Errand | ⚙ | **Order Book**: 6 Signals by turn 4, any beats | 4 parts / book filled on turn 3 |
-| I-2 | The Cobbler's Clock | ⚒ | **Riveted parts**; 2 changes to fix it | 1 change / no new links |
-| I-3 | Market Day | ⚙ | **Market Stalls**: surplus sells, and the price falls | ◆12 earned / sell at every stall |
+| I-1 | The Lamplighter's Errand | ⚙ | **Order Book**: 8 Signals by turn 5, any beats | No token lost / ◆7 left |
+| I-2 | The Cobbler's Clock | ⚒ | **Riveted parts**; 3 changes to fix it | Stability 3 / 1 change |
+| I-3 | Market Day | ⚙ | **Market Stalls**: ◆2, ◆1, then nothing, each turn | Sell at every stall / ◆32 at the stalls |
 | I-4a | The Fishmonger's Ice | ⚙ | Filters and send-first; two terminals want different things | No Relays / no token lost |
-| I-4b | The Baker's Ovens | ⚙ | Reservoirs keep heat overnight | 1 Reservoir / turn 5 from storage only |
-| I-5 | Wendell Pike | ⚔ | Duel: fewer parts than the Minimalist clerk | Beat him by 1 / by 2 |
-| I-6 | The Bell That Rang Thirteen | ⚙ ✉ | **Rhythm goals** (on beats 1 and 3, not 2); Overtime | No Overtime / every rhythm exact |
-| I-7 | Six Parts, No More | ⧖ | Expand is banned; the slot limit | 5 parts / ◆8 left |
-| I-8 | The Pawnbroker's Music Box | ⚒ | Riveted plus Rhythm; tune it to play | 2 changes / 1 change |
-| I-9 | Tamsin's Shortcut | ⚙ | Move a part for ◆1; the network rearranged mid-job | 2 moves / Stability 3 |
+| I-4b | The Baker's Ovens | ⚙ | Reservoirs keep heat overnight | 1 Reservoir at most / every goal met |
+| I-5 | Wendell Pike | ⚔ | Duel: fewer parts than Pike's 3 | Fewer parts / and Stability 3 |
+| I-6 | The Bell That Rang Thirteen | ⚙ ✉ | **Rhythm goals** (on beats 1 and 3, not 2) | No Relays / every rhythm kept |
+| I-7 | The Narrow Way | ⧖ | Expand is banned; the slot limit | 2 parts at most / ◆14 left |
+| I-8 | The Pawnbroker's Music Box | ⚒ | Riveted links plus waiting links | 2 changes / 1 change |
+| I-9 | Tamsin's Shortcut | ⚙ | Move a part for ◆1; the network rearranged mid-job | 2 moves at most / Stability 3 |
 | I-G | **The Market Clock** | ⛭ | 8 turns, 2 movements: the clock works, then the Festival rush | Stability 3 / a Wonder, any |
+
+Changes from the plan, found by solving each job: I-1's book was
+impossible at 6 by turn 4, I-2 needed a third change for a three-change fix
+to be possible at all, I-3's stalls paid far too much at the old prices,
+Overtime was never needed in I-6, a five-part limit meant nothing in I-7,
+and I-8 needed a riveted link for a one-change fix to exist.
 
 The scene after I-G: the first Ledger page; the dial's hand moves to III.
 
@@ -527,7 +537,7 @@ Each release is playable on its own and keeps everything before it working.
 
 | Version | Content | Mechanics |
 | --- | --- | --- |
-| **1.20.0** | The campaign frame: dial, district maps, job card, scenes, saves; Great Machine v1; Prologue and Act I (15 jobs) | Order Books, Riveted parts, Market Stalls, Rhythm goals |
+| **1.20.0** (built) | The campaign frame: dial, district maps, job card, scenes, saves; Great Machine v1; Prologue and Act I (15 jobs) | Order Books, Riveted parts, Market Stalls, Rhythm goals |
 | **1.21.0** | Act II: The Steamworks (11 jobs), the first duels shown on the map | Boiler and Pressure, Steam, Press and Alloy |
 | **1.22.0** | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
 | **1.23.0** | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |

@@ -910,6 +910,49 @@ style.
   `minmax(0, 1fr)` column; a browser test checks the page doesn't scroll
   sideways.
 
+## Fold: The Regulator, a campaign (1.20.0)
+
+The plan is [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md); 1.20.0 builds its frame,
+the Prologue and Act I (15 jobs, 45 stars).
+
+- **Content is code, proven by replays.** `fold/campaign.js` holds the
+  cast, acts and jobs as pure data: each job is a hand-made plan (the same
+  shape the generator makes, with `kind: "campaign"`) plus its letter,
+  scenes, gate (`needs`, any of) and two star tests on the finished run.
+  `tests/unit/fold-campaign-solutions.js` keeps a win and a best replay for
+  every job; a test proves the best earns all three stars, the win fewer,
+  and that the assist still allows three. Change a job, re-solve it.
+- **Its own save slot.** A campaign job is played on the same board as a
+  run, but lives in `data.campaign.run`, never `data.run`, so a seeded run
+  under way is untouched (`#/fold/job` versus `#/fold/play`). A saved
+  campaign run stores only the job id's plan as it was; `cleanRun` rebuilds
+  the plan from code (`planOf`), so a job fixed in a later version is the
+  fixed job, and its riveted parts come only from the plan, never the save.
+  Stars once earned are kept (`recordJob`); `checkpoint` holds the run at
+  the start of the current movement of a Grand Work, to begin it again.
+- **New rules only where a plan asks.** Order Books (`plan.books`: so many
+  of a resource by a turn, across turns, paid when full, a must book costs
+  Stability if missed), Market Stalls (a feature that buys a resource at a
+  falling price, reset each turn), Rhythm goals (`g.rhythm`: how many on
+  each beat, exactly), and Restorations (`plan.prebuilt` with riveted parts
+  and links, and `plan.budget`, a count of changes for the whole job in
+  place of one a turn). Riveted things can't be moved, taken down, folded
+  or rewired, and neither can a part a riveted link holds. A link can be
+  reversed as one change. Seeded and daily runs never set these, so they
+  play exactly as before (the owner chose campaign-only).
+- **Pike is a recorded replay.** The duel's rival plays a fixed replay
+  (3 parts), not a live style bot: the bots in gen.js play generated plans
+  and lost on hand-made ones. His count is `PIKE.parts`, tested to match.
+- **Assist.** Off by default: +1 Stability in every job (`plan.assist`),
+  and no star is withheld for it.
+- **Screens.** `fold/campaign-ui.js` draws the dial (SVG: districts as
+  arcs, the Great Machine's gears waking act by act, a minute hand set with
+  `style.setProperty`), each district's map, the job list and card, the
+  assist and the districts still asleep; scenes are one line at a time over
+  it, each seen once. Gears turn only without reduced motion.
+- **Saves.** Backup version 26: Fold data carries `campaign`; an older save
+  or backup gets an empty one.
+
 ## Fold: Springworks (1.19.0)
 
 - **A style, not a look.** Looks change words; a style changes how the board

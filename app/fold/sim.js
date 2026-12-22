@@ -13,12 +13,12 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 
 // A new run on `plan` (the tutorial unless given): its fixtures and turns.
 export function newRun(plan = TUTORIAL) {
-  return {
+  const st = {
     plan: clone(plan),
     turn: 1,
     phase: "play", // play, won or lost
-    insight: START.insight,
-    stability: START.stability,
+    insight: Number.isInteger(plan.insight) ? plan.insight : START.insight,
+    stability: maxStability({ plan }),
     acted: false, // the turn's one major change has been made
     upgraded: false, // the turn's one link upgrade has been made
     overtime: false, // Overtime was bought this turn
@@ -37,7 +37,28 @@ export function newRun(plan = TUTORIAL) {
     log: [], // one entry per turn played
     uid: 1,
   };
+  if (plan.kind !== "campaign") return st;
+  // A campaign job (1.20.0): Order Books filled so far, changes spent in a
+  // Restoration, and what its stars are judged on.
+  st.books = {};
+  st.changes = 0;
+  st.stats = freshStats();
+  const pre = plan.prebuilt;
+  if (pre) {
+    for (const [site, n] of Object.entries(pre.nodes || {})) st.nodes[site] = { kind: n.kind, uid: st.uid++, ...(n.riveted ? { riveted: true } : {}) };
+    for (const l of pre.links || []) {
+      st.links.push({ from: l.from, to: l.to, filter: l.filter || null, up: l.up || null, ...(l.wait ? { wait: l.wait } : {}), ...(l.riveted ? { riveted: true } : {}) });
+    }
+  }
+  return st;
 }
+
+// What a campaign job's stars are judged on (1.20.0).
+export const freshStats = () => ({ peak: 0, relays: 0, lost: 0, rejected: 0, missed: 0, rhythmMissed: 0, sold: 0, stalls: [], moves: 0, linksAdded: 0, firstFold: 0, books: {} });
+
+// The most Stability a run can have: a campaign job may give more (the
+// assist), or less.
+export const maxStability = (st) => (Number.isInteger(st.plan.stability) ? st.plan.stability : START.stability);
 
 export const runLength = (st) => st.plan.turns.length;
 
@@ -109,13 +130,54 @@ function playing(st) {
   return st.phase === "play" ? null : "This run is over.";
 }
 
+// ---------- Restorations (1.20.0) ----------
+// A Restoration job has a budget of changes for the whole job instead of one
+// a turn, and every edit counts: building, linking, unlinking, a filter, a
+// wait, the order a part sends in. Riveted parts and links were there when
+// you arrived: they can be upgraded, never moved, taken down or rewired.
+export const budgeted = (st) => Number.isInteger(st.plan.budget);
+export const changesLeft = (st) => (budgeted(st) ? st.plan.budget - (st.changes || 0) : null);
+const NO_CHANGES = "No changes left. Run it as it stands, or undo.";
+const TURN_DONE = "You've made this turn's change. Run the turn, or undo.";
+// Why the turn's change can't be made: a spent budget, or a change made.
+function changeWhy(st) {
+  if (budgeted(st)) return changesLeft(st) > 0 ? null : NO_CHANGES;
+  return st.acted ? TURN_DONE : null;
+}
+// Why a free edit (a link, a filter...) can't be made: in a Restoration it
+// costs a change.
+function editWhy(st) {
+  return budgeted(st) && changesLeft(st) <= 0 ? NO_CHANGES : null;
+}
+// Record a change on the new state: the turn's change, or one of the budget.
+function spend(next, { major = true } = {}) {
+  if (budgeted(next)) next.changes = (next.changes || 0) + 1;
+  else if (major) next.acted = true;
+}
+const RIVETED_PART = "It's riveted in place: it can't be moved, taken down or folded.";
+const RIVETED_LINK = "That link is riveted: it can be upgraded, not rewired.";
+const HELD = "A riveted link holds it: it can't be taken down or folded.";
+export const isRiveted = (st, site) => Boolean(st.nodes[site]?.riveted);
+// A part a riveted link is fixed to stays where it is, as the link does.
+const heldWhy = (st, site) => (isRiveted(st, site) ? RIVETED_PART : st.links.some((l) => l.riveted && (l.from === site || l.to === site)) ? HELD : null);
+export function linkEditWhy(st, index) {
+  const l = st.links[index];
+  if (!l) return "No such link.";
+  if (l.riveted) return RIVETED_LINK;
+  return editWhy(st) || playing(st);
+}
+export function demolishCheck(st, site) {
+  if (!st.nodes[site]) return "Nothing to take down.";
+  return heldWhy(st, site) || editWhy(st) || playing(st);
+}
+
 export function buildCheck(st, site, kind) {
   const k = KINDS[kind];
   if (!k || !BUILDABLE.includes(kind)) return "Unknown part.";
   if (k.unlock && !isUnlocked(st, kind)) return lockedWhy(st, kind, k.name);
   if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
-  if (!k.minor && st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (k.minor ? editWhy(st) : changeWhy(st)) return k.minor ? editWhy(st) : changeWhy(st);
   if (st.insight < k.cost) return `Needs ${k.cost} Insight.`;
   if (k.slot && slotsUsed(st) >= st.slots) return `The network holds ${st.slots} processing parts.`;
   return playing(st);
@@ -127,7 +189,8 @@ export function build(st, site, kind) {
   const next = clone(st);
   next.nodes[site] = { kind, uid: next.uid++ };
   next.insight -= KINDS[kind].cost;
-  if (!KINDS[kind].minor) next.acted = true;
+  spend(next, { major: !KINDS[kind].minor });
+  if (next.stats && kind === "relay") next.stats.relays += 1;
   return next;
 }
 
@@ -135,7 +198,7 @@ export function installCheck(st, site, invId) {
   if (!inventionOf(st, invId)) return "Unknown invention.";
   if (!SITE[site] || featureAt(st, site)) return "Nothing can be built there.";
   if (st.nodes[site]) return "That site is taken.";
-  if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (changeWhy(st)) return changeWhy(st);
   if (st.insight < INSTALL_COST) return `Needs ${INSTALL_COST} Insight.`;
   if (slotsUsed(st) >= st.slots) return `The network holds ${st.slots} processing parts.`;
   return playing(st);
@@ -147,7 +210,7 @@ export function install(st, site, invId) {
   const next = clone(st);
   next.nodes[site] = { kind: "fold", inv: invId, uid: next.uid++ };
   next.insight -= INSTALL_COST;
-  next.acted = true;
+  spend(next);
   return next;
 }
 
@@ -157,7 +220,8 @@ export const EXPAND_MAX = SLOTS + 3;
 export const expandCost = (st) => 3 + 2 * (st.slots - SLOTS);
 
 export function expandCheck(st) {
-  if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (st.plan.noExpand) return "This job can't grow wider.";
+  if (changeWhy(st)) return changeWhy(st);
   if (st.slots >= EXPAND_MAX) return `The network can't grow past ${EXPAND_MAX} parts.`;
   if (st.insight < expandCost(st)) return `Needs ${expandCost(st)} Insight.`;
   return playing(st);
@@ -169,7 +233,7 @@ export function expand(st) {
   const next = clone(st);
   next.insight -= expandCost(st);
   next.slots += 1;
-  next.acted = true;
+  spend(next);
   return next;
 }
 
@@ -181,6 +245,7 @@ export const overtimeCost = (st) => OVERTIME_COST + OVERTIME_STEP * (st.overtime
 
 export function overtimeCheck(st) {
   if (st.phase !== "play") return playing(st);
+  if (budgeted(st)) return "A Restoration has its own count of changes.";
   if (st.overtime) return "You've bought Overtime this turn.";
   if (!st.acted) return "Make this turn's change first.";
   if (st.insight < overtimeCost(st)) return `Needs ${overtimeCost(st)} Insight.`;
@@ -226,7 +291,7 @@ export function deepenCheck(st, id) {
   const f = st.plan.features.find((x) => x.id === id);
   if (!f || f.kind !== "source" || !isActive(f, st.turn)) return "Only a source that's here can be Deepened.";
   if ((st.deep?.[id] || 0) >= DEEPEN_MAX) return `The ${f.name} is as deep as it goes.`;
-  if (st.acted) return "You've made this turn's change. Run the turn, or undo.";
+  if (changeWhy(st)) return changeWhy(st);
   if (st.insight < deepenCost(st)) return `Needs ${deepenCost(st)} Insight.`;
   return null;
 }
@@ -237,7 +302,7 @@ export function deepen(st, id) {
   const next = clone(st);
   next.insight -= deepenCost(st);
   next.deep = { ...(st.deep || {}), [id]: (st.deep?.[id] || 0) + 1 };
-  next.acted = true;
+  spend(next);
   return next;
 }
 
@@ -266,6 +331,8 @@ export const MOVE_COST = 1;
 
 export function moveCheck(st, from, to) {
   if (!st.nodes[from]) return "Nothing to move.";
+  if (heldWhy(st, from)) return heldWhy(st, from);
+  if (editWhy(st)) return editWhy(st);
   if (from === to) return "It's there already.";
   if (!SITE[to] || featureAt(st, to)) return "Nothing can stand there.";
   if (st.nodes[to]) return "That site is taken.";
@@ -288,6 +355,8 @@ export function move(st, from, to) {
   }
   next.links = next.links.map((l) => ({ ...l, from: at(l.from), to: at(l.to) }));
   next.charged = Object.fromEntries(Object.entries(next.charged).map(([key, list]) => [key.split(">").map(at).join(">"), list]));
+  spend(next, { major: false });
+  if (next.stats) next.stats.moves += 1;
   const uid = next.nodes[to].uid;
   if (next.lastRun) next.lastRun.ops = next.lastRun.ops.map((op) => (op.site === from && op.uid === uid ? { ...op, site: to } : op));
   return next;
@@ -295,8 +364,10 @@ export function move(st, from, to) {
 
 // Taking a part down is free, and gives nothing back.
 export function demolish(st, site) {
-  if (!st.nodes[site]) throw new Error("Nothing to take down.");
+  const why = demolishCheck(st, site);
+  if (why) throw new Error(why);
   const next = clone(st);
+  spend(next, { major: false });
   delete next.nodes[site];
   delete next.held[site];
   next.links = next.links.filter((l) => l.from !== site && l.to !== site);
@@ -328,7 +399,7 @@ export function linkCheck(st, from, to) {
     return "Those two are already linked.";
   }
   if (portsUsed(st, from) >= PORTS || portsUsed(st, to) >= PORTS) return `Each part has ${PORTS} ports.`;
-  return playing(st);
+  return editWhy(st) || playing(st);
 }
 
 export function addLink(st, from, to) {
@@ -336,13 +407,24 @@ export function addLink(st, from, to) {
   if (why) throw new Error(why);
   const next = clone(st);
   next.links.push({ from, to, filter: null, up: null });
+  spend(next, { major: false });
+  if (next.stats) next.stats.linksAdded += 1;
+  return next;
+}
+
+// A link taken out, with no questions asked: for working out a reverse.
+function dropLink(st, index) {
+  const next = clone(st);
+  const [l] = next.links.splice(index, 1);
+  if (l) delete next.charged[linkKey(l)];
   return next;
 }
 
 export function removeLink(st, index) {
-  const next = clone(st);
-  const [l] = next.links.splice(index, 1);
-  if (l) delete next.charged[linkKey(l)];
+  const why = linkEditWhy(st, index);
+  if (why) throw new Error(why);
+  const next = dropLink(st, index);
+  spend(next, { major: false });
   return next;
 }
 
@@ -356,7 +438,9 @@ export function upgradeCheck(st, index, up) {
   if (!isUnlocked(st, up)) return lockedWhy(st, up, `${u.name} link`);
   if (l.up === up) return `It's ${u.name} already.`;
   if (up === "twoway" && (featureAt(st, l.from) || featureAt(st, l.to))) return "Only a link between two parts can be Two-way.";
-  if (st.upgraded) return "You've upgraded a link this turn. Run the turn, or undo.";
+  if (budgeted(st)) {
+    if (editWhy(st)) return editWhy(st);
+  } else if (st.upgraded) return "You've upgraded a link this turn. Run the turn, or undo.";
   if (st.insight < u.cost) return `Needs ${u.cost} Insight.`;
   return playing(st);
 }
@@ -369,14 +453,15 @@ export function upgradeLink(st, index, up) {
   if (l.up === "capacitive") delete next.charged[linkKey(l)];
   l.up = up;
   next.insight -= UPGRADES[up].cost;
-  next.upgraded = true;
+  if (budgeted(next)) spend(next, { major: false });
+  else next.upgraded = true;
   return next;
 }
 
 export function reverseCheck(st, index) {
   const l = st.links[index];
   if (!l) return "No such link.";
-  return linkCheck(removeLink(st, index), l.to, l.from);
+  return linkEditWhy(st, index) || linkCheck(dropLink(st, index), l.to, l.from);
 }
 
 export function reverseLink(st, index) {
@@ -386,13 +471,17 @@ export function reverseLink(st, index) {
   const l = next.links[index];
   delete next.charged[linkKey(l)];
   next.links[index] = { from: l.to, to: l.from, filter: l.filter, up: l.up, ...(l.wait ? { wait: l.wait } : {}) };
+  spend(next, { major: false });
   return next;
 }
 
 export function setFilter(st, index, filter) {
   if (filter !== null && !RES[filter]) throw new Error("Unknown resource.");
+  const why = linkEditWhy(st, index);
+  if (why) throw new Error(why);
   const next = clone(st);
   next.links[index].filter = filter;
+  spend(next, { major: false });
   return next;
 }
 
@@ -400,9 +489,12 @@ export function setFilter(st, index, filter) {
 // so a source's tokens can be spent across the turn. Free, like a filter.
 export function setWait(st, index, beat) {
   if (![1, 2, 3].includes(beat)) throw new Error("A link can wait until beat 2 or 3.");
+  const why = linkEditWhy(st, index);
+  if (why) throw new Error(why);
   const next = clone(st);
   if (beat === 1) delete next.links[index].wait;
   else next.links[index].wait = beat;
+  spend(next, { major: false });
   return next;
 }
 
@@ -424,9 +516,12 @@ export function renameInvention(st, id, name) {
 
 // A node sends down its links in turn, starting with the first. Move one to the front.
 export function sendFirst(st, index) {
+  const why = linkEditWhy(st, index);
+  if (why) throw new Error(why);
   const next = clone(st);
   const [l] = next.links.splice(index, 1);
   next.links.unshift(l);
+  spend(next, { major: false });
   return next;
 }
 
@@ -848,6 +943,7 @@ export function goalCounts(st, trace) {
     if (g.fold) return Number((st.folded || 0) >= g.fold);
     if (g.topo) return topoCount(trace, g.topo);
     if (g.pair) return pairBeats(trace, g.pair, g.by).length;
+    if (g.rhythm) return Number(rhythmKept(trace, g));
     return trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by).length;
   });
 }
@@ -857,6 +953,36 @@ export function goalCounts(st, trace) {
 export function topoCount(trace, key) {
   const t = trace.topo;
   return { circuit: t.circuits.length, triad: t.triads.length, nexus: t.nexus.length, redundancy: t.redundant.length, bridge: t.bridges?.length || 0 }[key] || 0;
+}
+
+// A Rhythm goal (1.20.0): exactly `rhythm[b]` of its resource at its
+// terminal in each beat b, so an extra breaks it as surely as a gap.
+export function rhythmKept(trace, g) {
+  return g.rhythm.every((want, b) => trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat === b + 1).length === want);
+}
+
+// What a Market Stall pays this turn (1.20.0): each token it takes, in the
+// order they arrive, at a falling price; past the end of the list, nothing.
+export function stallPay(st, trace) {
+  const by = {};
+  for (const f of st.plan.features) {
+    if (!f.stall) continue;
+    const got = trace.delivered.filter((d) => d.at === f.id).sort((a, b) => a.beat - b.beat || a.id - b.id);
+    by[f.id] = { n: got.length, pay: got.reduce((sum, d, k) => sum + (f.stall[k] || 0), 0) };
+  }
+  return by;
+}
+
+// Order Books (1.20.0): N of a resource over several turns, at any
+// terminal that takes it (or at one), by the end of turn `until`. What this
+// turn's execution adds to each open book, and where each stands with it.
+export const bookOpen = (st, b) => b.from <= st.turn && st.turn <= b.until && (st.books?.[b.id] || 0) < b.n;
+export function bookProgress(st, trace) {
+  return (st.plan.books || []).map((b) => {
+    const before = st.books?.[b.id] || 0;
+    const add = bookOpen(st, b) ? trace.delivered.filter((d) => d.res === b.res && (!b.at || d.at === b.at)).length : 0;
+    return { book: b, before, now: Math.min(b.n, before + add), add };
+  });
 }
 
 // The must-goals a Redundant terminal shields: missed, but costing nothing.
@@ -897,10 +1023,42 @@ export function runTurn(st) {
   const gain = goals.reduce((sum, g, i) => sum + (met[i] ? g.reward : 0), 0);
   const shield = shieldedGoals(st, trace, met);
   const shielded = shield.filter(Boolean).length;
-  const loss = goals.filter((g, i) => g.must && !met[i] && !shield[i]).length;
+  let loss = goals.filter((g, i) => g.must && !met[i] && !shield[i]).length;
   const next = clone(st);
-  next.insight += gain;
-  next.stability = Math.max(0, st.stability - loss);
+  // Campaign jobs (1.20.0): Market Stalls pay, Order Books fill, and what
+  // the stars are judged on is kept.
+  let sold = 0;
+  let booked = [];
+  if (st.plan.kind === "campaign") {
+    const stalls = stallPay(st, trace);
+    for (const [id, x] of Object.entries(stalls)) {
+      sold += x.pay;
+      if (x.n && !next.stats.stalls.includes(id)) next.stats.stalls.push(id);
+    }
+    booked = bookProgress(st, trace);
+    for (const p of booked) {
+      if (!bookOpen(st, p.book)) continue;
+      next.books[p.book.id] = p.now;
+      if (p.now >= p.book.n) {
+        p.filled = true;
+        next.stats.books[p.book.id] = st.turn;
+      } else if (st.turn === p.book.until) {
+        p.failed = true;
+        if (p.book.must) loss += 1;
+      }
+    }
+    const s = next.stats;
+    s.peak = Math.max(s.peak, slotsUsed(st));
+    s.lost += trace.lost.length;
+    s.rejected += trace.rejected.length;
+    s.missed += met.filter((m) => !m).length;
+    s.rhythmMissed += goals.filter((g, i) => g.rhythm && !met[i]).length;
+    s.sold += sold;
+  }
+  const bookGain = booked.reduce((sum, p) => sum + (p.filled ? p.book.reward : 0), 0);
+  next.insight += gain + sold + bookGain;
+  // The Prologue can't be lost: Stability stops at one.
+  next.stability = Math.max(st.plan.safe ? 1 : 0, st.stability - loss);
   next.held = trace.held;
   next.charged = trace.charged;
   for (const s of trace.primed) next.nodes[s].primed = true;
@@ -922,9 +1080,9 @@ export function runTurn(st) {
     // Events that act as a turn begins.
     const event = turnDef(next).event?.kind;
     if (event === "windfall") next.insight += 2;
-    if (event === "respite") next.stability = Math.min(START.stability, next.stability + 1);
+    if (event === "respite") next.stability = Math.min(maxStability(next), next.stability + 1);
   }
-  return { state: next, trace, met, gain, loss, shielded };
+  return { state: next, trace, met, gain, loss, shielded, sold, books: booked, bookGain };
 }
 
 // ---------- Folding ----------
@@ -943,7 +1101,9 @@ const countRes = (ids, toks) => {
 export function foldPlan(st, sites) {
   const set = new Set(sites);
   if (st.phase !== "play") return { ok: false, reason: "This run is over." };
-  if (st.acted) return { ok: false, reason: "You've made this turn's change. Run the turn, or undo." };
+  if (changeWhy(st)) return { ok: false, reason: changeWhy(st) };
+  const held = sites.map((x) => heldWhy(st, x)).find(Boolean);
+  if (held) return { ok: false, reason: held };
   if (set.size !== sites.length || sites.length < 2) return { ok: false, reason: "Choose two or more linked parts." };
   for (const s of sites) {
     const n = st.nodes[s];
@@ -1078,7 +1238,8 @@ export function fold(st, sites) {
   next.links = links;
   dropCharge(next, (key) => key.split(">").some((x) => set.has(x)));
   next.insight -= plan.cost;
-  next.acted = true;
+  spend(next);
+  if (next.stats && !next.stats.firstFold) next.stats.firstFold = st.turn;
   // Two folds in a turn (with Overtime): the deeper one counts.
   next.folded = Math.max(st.folded || 0, depthOf(next, inv));
   return { state: next, invention: inv, dropped, merged, wonders: earned };
@@ -1114,6 +1275,13 @@ export function goalText(st, g) {
   if (g.fold) return g.fold >= 3 ? "fold an invention three folds deep" : "fold an invention that holds an invention";
   const one = (r) => `${/^[AEIOU]/.test(RES[r].name) ? "an" : "a"} ${RES[r].name}`;
   if (g.pair) return `${one(g.pair[0])} and ${one(g.pair[1])} delivered in the same beat${g.n > 1 ? `, in ${g.n} beats` : ""}`;
+  if (g.rhythm) {
+    const on = g.rhythm.map((n, b) => (n ? b + 1 : 0)).filter(Boolean);
+    const off = g.rhythm.map((n, b) => (n ? 0 : b + 1)).filter(Boolean);
+    const each = g.rhythm.some((n) => n > 1) ? `${g.rhythm.filter(Boolean).join(", then ")} ${RES[g.res].name}s` : one(g.res);
+    const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : `${a[0]}`);
+    return `${each} to the ${featureById(st, g.at)?.name || "terminal"} on beat${on.length > 1 ? "s" : ""} ${list(on)}${off.length ? `, and none on ${list(off)}` : ""}`;
+  }
   const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : one(g.res);
   const base = `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
   return g.keep ? `${base}, ${KEEP_WORDS[g.keep.of] || `${g.keep.of}`} turns running (${g.keep.k} of ${g.keep.of})` : base;
@@ -1132,6 +1300,7 @@ export function applyAction(st, [verb, ...a]) {
     case "study": return study(st, a[0]);
     case "link": return addLink(st, a[0], a[1]);
     case "unlink": return removeLink(st, linkIndex(st, a[0], a[1]));
+    case "reverse": return reverseLink(st, linkIndex(st, a[0], a[1]));
     case "first": return sendFirst(st, linkIndex(st, a[0], a[1]));
     case "filter": return setFilter(st, linkIndex(st, a[0], a[1]), a[2] ?? null);
     case "wait": return setWait(st, linkIndex(st, a[0], a[1]), a[2]);
@@ -1143,11 +1312,14 @@ export function applyAction(st, [verb, ...a]) {
 }
 
 // A saved plan, checked. The tutorial always comes from the code, so it
-// can be improved; a seeded plan is kept as it was made.
-export function cleanPlan(raw) {
+// can be improved; a seeded plan is kept as it was made. A campaign job's
+// plan comes from the code too, through `planOf` (its content isn't
+// imported here): it is given the saved plan and returns the job's.
+export function cleanPlan(raw, planOf = null) {
   if (raw === undefined || raw === null) return clone(TUTORIAL); // saved before 1.7.0
   if (typeof raw !== "object") return null;
   if (raw.kind === "tutorial") return clone(TUTORIAL);
+  if (raw.kind === "campaign") return planOf?.(raw) || null;
   if (raw.kind !== "seeded" || !Number.isInteger(raw.seed) || raw.seed < 0) return null;
   const turns = Array.isArray(raw.turns) ? raw.turns : [];
   if (turns.length < 1 || turns.length > MAX_TURNS) return null;
@@ -1233,17 +1405,20 @@ export function atomsOf(m) {
 }
 
 // A saved run, checked: anything that doesn't fit the rules is dropped.
-export function cleanRun(raw) {
+export function cleanRun(raw, planOf = null) {
   if (!raw || typeof raw !== "object") return null;
-  const plan = cleanPlan(raw.plan);
+  const plan = cleanPlan(raw.plan, planOf);
   if (!plan) return null;
   const st = newRun(plan);
+  // What stands on the board is what was saved, not the job's start.
+  st.nodes = {};
+  st.links = [];
   const len = plan.turns.length;
   const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   st.turn = int(raw.turn, 1, len, 1);
   st.phase = ["play", "won", "lost"].includes(raw.phase) ? raw.phase : "play";
   st.insight = int(raw.insight, 0, 999, START.insight);
-  st.stability = int(raw.stability, 0, START.stability, START.stability);
+  st.stability = int(raw.stability, 0, maxStability(st), maxStability(st));
   st.acted = raw.acted === true;
   st.upgraded = raw.upgraded === true;
   st.overtime = raw.overtime === true;
@@ -1275,12 +1450,15 @@ export function cleanRun(raw) {
     if (n.kind === "fold" ? !inventionOf(st, n.inv) : !BUILDABLE.includes(n.kind)) continue;
     st.nodes[site] = n.kind === "fold" ? { kind: "fold", inv: n.inv, uid: int(n.uid, 0, 1e6, 0) } : { kind: n.kind, uid: int(n.uid, 0, 1e6, 0) };
     if (n.kind === "catalyst" && n.primed === true) st.nodes[site].primed = true;
+    // Riveted only where the job riveted it.
+    if (plan.prebuilt?.nodes?.[site]?.riveted && plan.prebuilt.nodes[site].kind === n.kind) st.nodes[site].riveted = true;
   }
   for (const l of Array.isArray(raw.links) ? raw.links : []) {
     if (!l || linkCheck({ ...st, phase: "play" }, l.from, l.to)) continue;
     let up = UPGRADES[l.up] ? l.up : null;
     if (up === "twoway" && (featureAt(st, l.from) || featureAt(st, l.to))) up = null;
-    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null, up, ...(l.wait === 2 || l.wait === 3 ? { wait: l.wait } : {}) });
+    const riveted = plan.prebuilt?.links?.some((k) => k.riveted && k.from === l.from && k.to === l.to);
+    st.links.push({ from: l.from, to: l.to, filter: RES[l.filter] ? l.filter : null, up, ...(l.wait === 2 || l.wait === 3 ? { wait: l.wait } : {}), ...(riveted ? { riveted: true } : {}) });
   }
   for (const [key, list] of Object.entries(raw.charged && typeof raw.charged === "object" ? raw.charged : {})) {
     if (st.links.some((l) => l.up === "capacitive" && linkKey(l) === key) && Array.isArray(list)) {
@@ -1306,5 +1484,19 @@ export function cleanRun(raw) {
   }
   st.log = (Array.isArray(raw.log) ? raw.log : []).filter((e) => e && Number.isInteger(e.turn) && Array.isArray(e.met))
     .map((e) => ({ turn: e.turn, met: e.met.map(Boolean), gain: int(e.gain, 0, 99, 0), loss: int(e.loss, 0, 9, 0), ...(int(e.shielded, 0, 9, 0) ? { shielded: e.shielded } : {}) }));
+  if (plan.kind === "campaign") {
+    st.changes = int(raw.changes, 0, 99, 0);
+    st.books = {};
+    for (const b of plan.books || []) {
+      const n = raw.books?.[b.id];
+      if (Number.isInteger(n) && n >= 1) st.books[b.id] = Math.min(n, b.n);
+    }
+    const r = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
+    const stats = freshStats();
+    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold"]) stats[key] = int(r[key], 0, 9999, 0);
+    stats.stalls = (Array.isArray(r.stalls) ? r.stalls : []).filter((id, i, a) => plan.features.some((f) => f.id === id && f.stall) && a.indexOf(id) === i);
+    for (const b of plan.books || []) if (st.books[b.id] >= b.n) stats.books[b.id] = int(r.books?.[b.id], 1, len, 1);
+    st.stats = stats;
+  }
   return st;
 }
