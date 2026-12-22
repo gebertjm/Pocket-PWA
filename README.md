@@ -44,7 +44,8 @@ folder is the whole site.
   part. An eight-turn tutorial, then seeded runs of 12 to 20 turns with a
   two-turn forecast, events, Expand and a Grand Work at the end (two
   turns, in a long run); goals for products in the same beat and for
-  deliveries kept up three turns running; recent
+  deliveries kept up three turns running; Deepen (a source gives more) and
+  Study (an unlock early) to spend Insight on; recent
   runs can be played again by seed, and the Journal draws each invention's
   family tree. Runs bring Cores, the Synchronizer and Catalyst, five link
   upgrades (Reinforced, Two-way, Insulated, Capacitive, Instant) and goals

@@ -8,7 +8,7 @@ import {
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
-  isUnlocked, shieldedGoals, goalsMet, keptSoFar,
+  isUnlocked, shieldedGoals, goalsMet, keptSoFar, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord, dailyStreak } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
@@ -377,7 +377,7 @@ function drawFeature(g, f, live, frame) {
   }
   const label = make("text", { class: "fb-label", y: -R - 9 }, g);
   if (!live) label.textContent = `${f.name} · turn ${f.from}`;
-  else if (f.kind === "source") label.textContent = `${f.name} ×${turnDef(st).supply[f.id] || 0}`;
+  else if (f.kind === "source") label.textContent = `${f.name} ×${supplyOf(st, f)}${st.deep?.[f.id] ? ` ${"↑".repeat(st.deep[f.id])}` : ""}`;
   else {
     const want = turnDef(st).goals.filter((goal) => goal.at === f.id).reduce((n, goal) => n + goal.n, 0);
     const got = frame.got.filter((d) => d.at === f.id).length;
@@ -659,7 +659,26 @@ function sheetTurn() {
     goalList(),
     canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
     ...forecast(),
+    studyOffer(),
   ].filter(Boolean);
+}
+
+// Study ahead: what arrives later in this run, now, for ◆2 a turn early.
+const unlockName = (key) => KINDS[key]?.name || UPGRADES[key]?.name || TOPOLOGY[key]?.name || key;
+function studyOffer() {
+  const ahead = Object.keys(st.plan.unlocks || {}).filter((key) => !isUnlocked(st, key))
+    .sort((a, b) => unlockTurn(st, a) - unlockTurn(st, b) || a.localeCompare(b)).slice(0, 3);
+  if (!ahead.length || st.phase !== "play") return null;
+  return html("div", { class: "fsheet__study" }, [
+    text("Study ahead: have something now that this run brings later. It isn't your change.", "lsheet__text fsheet__studynote"),
+    actions(...ahead.map((key) => {
+      const why = studyCheck(st, key);
+      return button(`${unlockName(key)} ◆${studyCost(st, key)}`, () => tryDo(() => {
+        commit(study(st, key), { keepSel: true, sound: "upgrade" });
+        showHint(`${unlockName(key)}: here now, ${unlockTurn(st, key) - st.turn} turns early.`);
+      }), { disabled: Boolean(why), title: why || `Comes on turn ${unlockTurn(st, key)}.`, cls: "button--chip" });
+    })),
+  ]);
 }
 
 // The shapes the previewed network has this turn, in one line.
@@ -690,6 +709,17 @@ function overtimeOffer() {
     commit(overtime(st), { keepSel: true, sound: "upgrade" });
     showHint(`Overtime: one more change this turn. The next costs ◆${overtimeCost(st)}.`);
   }), { disabled: Boolean(why), title: why || "One more change this turn. It costs more each time in a run.", cls: "fsheet__overtime" }));
+}
+
+// Deepen a source: one more every turn for the rest of the run, as the
+// turn's change, dearer each time.
+function deepenOffer(f) {
+  if ((st.deep?.[f.id] || 0) >= DEEPEN_MAX) return text(`As deep as it goes: ${DEEPEN_MAX} more every turn.`, "lsheet__text fsheet__forecast");
+  const why = deepenCheck(st, f.id);
+  return actions(button(`Deepen ◆${deepenCost(st)}`, () => tryDo(() => {
+    commit(deepen(st, f.id), { keepSel: true, sound: "upgrade" });
+    showHint(`Deepened: the ${f.name} gives one more every turn. The next Deepen costs ◆${deepenCost(st)}.`);
+  }), { disabled: Boolean(why), title: why || "One more every turn for the rest of the run. It is your change, and costs more each time." }));
 }
 
 // A new part or link upgrade is hidden if this run never offers it, and
@@ -782,7 +812,8 @@ function sheetFeature(site, f, live) {
   if (f.kind === "source") {
     return [
       sheetHead(f.name, { sub: "Source" }),
-      text(`Releases ${RES[f.res].name}: ${turnDef(st).supply[f.id] || 0} this turn, one down each link a beat, its links in turn.`),
+      text(`Releases ${RES[f.res].name}: ${supplyOf(st, f)} this turn, one down each link a beat, its links in turn.${st.deep?.[f.id] ? ` Deepened: ${st.deep[f.id]} more every turn.` : ""}`),
+      deepenOffer(f),
       heldText(site),
       linkButtons(site),
       actions(linkFromButton(site)),

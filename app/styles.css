@@ -4096,7 +4096,8 @@ body.in-game {
   margin-left: 4px;
 }
 
-.fsheet__forecast {
+.fsheet__forecast,
+.fsheet__studynote {
   font-size: 13px;
   font-style: italic;
 }
