@@ -6,7 +6,9 @@ import { RES, RES_IDS, WONDERS, WONDER_IDS } from "./content.js";
 export const FOLD_KEY = "pocket-fold-v1";
 const PART_KINDS = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
 
-const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering" });
+const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering", style: "springworks" });
+// The board's style (1.19.0): Springworks (the clockwork) or Plain.
+export const STYLES = Object.freeze({ springworks: "Springworks", plain: "Plain" });
 const LOOKS = new Set(["engineering", "laws"]);
 export const HISTORY_MAX = 12;
 export const DAILY_MAX = 60;
@@ -53,6 +55,7 @@ export function sanitizeFold(raw) {
   out.wins = Number.isInteger(input.wins) && input.wins >= 0 ? Math.min(input.wins, out.runs) : 0;
   out.history = (Array.isArray(input.history) ? input.history : []).map(cleanRecord).filter(Boolean).slice(0, HISTORY_MAX);
   if (LOOKS.has(input.look)) out.look = input.look;
+  if (Object.hasOwn(STYLES, input.style)) out.style = input.style;
   const days = input.daily && typeof input.daily === "object" && !Array.isArray(input.daily) ? input.daily : {};
   const kept = Object.keys(days).filter((d) => DAY.test(d) && ["won", "lost"].includes(days[d]?.result)).sort().reverse().slice(0, DAILY_MAX);
   for (const day of kept) {

@@ -169,6 +169,8 @@
         <h3 class="card__title">Look</h3>
         <p class="card__text card__text--small">Fold can be a workshop, or the design's own idea: discovering the laws of reality, from Motion, Stone, Flame and Light up. Only the words change; the rules, saves and seeds stay the same.</p>
         <div class="lsheet__actions fold-look" id="fold-look" role="group" aria-label="Look"></div>
+        <p class="card__text card__text--small">The board itself: <strong>Springworks</strong>, a working clockwork of brass, steel and jewels that winds, ticks and slams, or <strong>Plain</strong>, flat and quiet.</p>
+        <div class="lsheet__actions fold-look" id="fold-style" role="group" aria-label="Style"></div>
       </div>
 
       <div class="card">
@@ -375,6 +377,25 @@
     <section class="lattice__sheet" id="loom-sheet" aria-live="polite"></section>
   </div>
 
+  <!-- Springworks (Fold): metals, jewels and a shadow the board refers to. -->
+  <svg class="fsw-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="sw-jewel-charge" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#fff2c2"/><stop offset=".45" stop-color="#f0a52a"/><stop offset="1" stop-color="#7a4300"/></radialGradient>
+      <radialGradient id="sw-jewel-matter" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#d8e6ff"/><stop offset=".45" stop-color="#3f7be0"/><stop offset="1" stop-color="#0f2560"/></radialGradient>
+      <radialGradient id="sw-jewel-cell" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#d6ffe8"/><stop offset=".45" stop-color="#27b06a"/><stop offset="1" stop-color="#06452a"/></radialGradient>
+      <radialGradient id="sw-jewel-signal" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#ffe0ff"/><stop offset=".45" stop-color="#c04ad0"/><stop offset="1" stop-color="#4a0f58"/></radialGradient>
+      <radialGradient id="sw-jewel-core" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#ffd9d2"/><stop offset=".45" stop-color="#e0402e"/><stop offset="1" stop-color="#5a0d08"/></radialGradient>
+      <linearGradient id="sw-brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe7a6"/><stop offset=".38" stop-color="#d9ad52"/><stop offset=".72" stop-color="#a8792c"/><stop offset="1" stop-color="#5e3f14"/></linearGradient>
+      <linearGradient id="sw-copper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd2ac"/><stop offset=".4" stop-color="#d98a55"/><stop offset="1" stop-color="#5a2c14"/></linearGradient>
+      <linearGradient id="sw-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f6fa"/><stop offset=".45" stop-color="#aab4c2"/><stop offset="1" stop-color="#3a4250"/></linearGradient>
+      <linearGradient id="sw-blued" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8bfff"/><stop offset=".5" stop-color="#3a55b4"/><stop offset="1" stop-color="#121c48"/></linearGradient>
+      <radialGradient id="sw-ivory" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#efe3c6"/><stop offset="1" stop-color="#c9b78e"/></radialGradient>
+      <radialGradient id="sw-enamel" cx=".4" cy=".32" r=".85"><stop offset="0" stop-color="#3b3226"/><stop offset=".7" stop-color="#1c1610"/><stop offset="1" stop-color="#0b0805"/></radialGradient>
+      <radialGradient id="sw-face" cx=".4" cy=".35" r=".85"><stop offset="0" stop-color="#fffdf6"/><stop offset=".75" stop-color="#f1e6cd"/><stop offset="1" stop-color="#d7c49a"/></radialGradient>
+      <filter id="sw-drop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="2.6" stdDeviation="2.2" flood-color="#000" flood-opacity=".55"/></filter>
+      <filter id="sw-lift" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.2" flood-color="#000" flood-opacity=".6"/></filter>
+    </defs>
+  </svg>
   <div class="lattice fold" id="fold" hidden>
     <div class="lattice__top">
       <button type="button" class="hud-button" id="fold-back" aria-label="Back to Fold">

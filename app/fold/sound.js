@@ -3,6 +3,7 @@
 // What to play is worked out by pure functions (tested); `cue` plays it.
 import { unlockAudio, tone } from "../game/audio.js";
 import { loadProgress } from "../game/save.js";
+import { playSpring } from "./springsound.js";
 
 // Each resource has its own note, on a pentatonic scale, so a beat's
 // deliveries make a chord rather than a clash.
@@ -28,19 +29,36 @@ const SOUNDS = {
 };
 
 const BUZZ = { build: 10, fold: [15, 30, 15], invent: [15, 30, 15, 30, 25], missed: 40, won: [15, 30, 15, 30, 40], failed: [60, 40, 60], denied: 8 };
+// Springworks is heavier in the hand: each beat is felt, the press lands.
+const SPRING_BUZZ = { ...BUZZ, beat: 7, ratchet: 6, fold: [35, 25, 70], invent: [35, 25, 70, 40, 20, 40, 20], failed: [90, 40, 30, 40, 20, 40, 10] };
+
+// Which set plays: "plain" (tones) or "springworks" (clockwork).
+let set = "plain";
+export const setSoundSet = (name) => { set = name === "springworks" ? "springworks" : "plain"; };
 
 // A cue is a name, or [name, argument].
 export function cue(cues) {
   const prefs = loadProgress();
   const list = cues.map((c) => (Array.isArray(c) ? c : [c]));
+  const spring = set === "springworks";
   if (prefs.sound) {
     unlockAudio();
-    for (const [name, arg] of list) SOUNDS[name]?.(arg);
+    for (const [name, arg] of list) {
+      if (!spring || !playSpring(name, arg)) SOUNDS[name]?.(arg);
+    }
   }
+  const buzz = spring ? SPRING_BUZZ : BUZZ;
   if (prefs.vibrate && navigator.vibrate) {
-    const hit = list.find(([name]) => BUZZ[name]);
-    if (hit) navigator.vibrate(BUZZ[hit[0]]);
+    const hit = list.find(([name]) => buzz[name]);
+    if (hit) navigator.vibrate(buzz[hit[0]]);
   }
+}
+
+// The escapement ticking while you think: Springworks only, very quiet, and
+// never buzzes.
+export function ambient(name) {
+  if (set !== "springworks" || !loadProgress().sound) return;
+  playSpring(name);
 }
 
 // Make sure audio can start: browsers allow it only from a tap.

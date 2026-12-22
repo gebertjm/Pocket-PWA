@@ -59,7 +59,9 @@ folder is the whole site.
   Cells), and the world pushes
   back with Faults, Storms (only Insulated links carry) and Booms. Today's run is a seed
   from the date, the same for everyone and offline, with a streak; Fold can
-  be played in a "Laws of reality" look; and it has sound and haptics. An
+  be played in a "Laws of reality" look; it is drawn as Springworks, a
+  working clockwork of brass gears, mainspring barrels and gauges that
+  winds, ticks and slams (or Plain); and it has sound and haptics. An
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).

@@ -11,10 +11,11 @@ import {
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound } from "./save.js";
+import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
-import { cue, wake, beatCues, changeCues, turnCues } from "./sound.js";
+import { cue, wake, beatCues, changeCues, turnCues, setSoundSet, ambient } from "./sound.js";
+import { mountWorks, heavyEase } from "./machine.js";
 import { say, LOOKS, LOOK_IDS } from "./words.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -29,6 +30,8 @@ const $ = (sel) => document.querySelector(sel);
 const el = {
   root: $("#fold"),
   board: $("#fold-board"),
+  stage: $("#fold-stage"),
+  style: $("#fold-style"),
   name: $("#fold-name"),
   sub: $("#fold-sub"),
   undo: $("#fold-undo"),
@@ -63,6 +66,100 @@ let anim = 0;
 
 function fresh() {
   return { sel: null, mode: null, foldSites: [], beat: BEATS, playing: false };
+}
+
+// ---------- Springworks (1.19.0) ----------
+// The board's style: the clockwork (default) or Plain. Springworks adds the
+// machine behind the board (machine.js), its own drawing of parts, sources
+// and terminals, clockwork sounds, and weight to every move.
+const springworks = () => data.style !== "plain";
+let works = null; // the machine, while Springworks is on
+let swNotch = new Map(); // site → how many times it has worked, up to the beat shown
+const swPrev = new Map(); // last angle drawn of each cog and needle, to swing from
+const moving = () => springworks() && !reduceMotion.matches;
+
+function applyStyle() {
+  const on = springworks();
+  document.documentElement.dataset.foldStyle = on ? "springworks" : "plain";
+  setSoundSet(on ? "springworks" : "plain");
+  if (on && !works && el.stage) {
+    works = mountWorks(el.stage, {
+      reduceMotion,
+      onEvents: (events, mode) => {
+        for (const e of events) {
+          if (e === "ratchet") cue(["ratchet"]);
+          else if (mode === "idle" && !el.root.hidden && document.visibilityState === "visible") ambient(e);
+        }
+      },
+    });
+    if (st && !el.root.hidden) works.start();
+  } else if (!on && works) {
+    works.destroy();
+    works = null;
+  }
+}
+
+function renderStyle() {
+  if (!el.style) return;
+  el.style.replaceChildren(...Object.entries(STYLES).map(([id, name]) => html("button", {
+    type: "button", class: `button${(data.style || "springworks") === id ? "" : " button--ghost"} fold-look__opt`, "aria-pressed": String((data.style || "springworks") === id), text: name,
+    onclick: () => {
+      data = saveFold({ ...loadFold(), style: id });
+      applyStyle();
+      renderStyle();
+    },
+  })));
+}
+
+// A swing from the last angle drawn to this one, with weight: it overshoots
+// and settles. `key` names what swings (a cog, a needle).
+function swing(node, key, angle, { ms = 560 } = {}) {
+  const prev = swPrev.get(key);
+  swPrev.set(key, angle);
+  if (prev === undefined || prev === angle || !moving()) return;
+  const over = angle + (angle - prev) * 0.14;
+  node.animate([
+    { transform: `rotate(${prev}deg)` },
+    { transform: `rotate(${over}deg)`, offset: 0.62 },
+    { transform: `rotate(${angle - (angle - prev) * 0.04}deg)`, offset: 0.84 },
+    { transform: `rotate(${angle}deg)` },
+  ], { duration: ms, easing: "cubic-bezier(.3,.1,.3,1)" });
+}
+
+// A cog's teeth around a part: n teeth between radii r0 and r1.
+function cogPath(n, r0, r1) {
+  let d = "";
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const w = Math.PI / n;
+    const p = (r, t) => `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`;
+    d += `${i ? "L" : "M"}${p(r0, a - w * 0.62)}L${p(r1, a - w * 0.34)}L${p(r1, a + w * 0.34)}L${p(r0, a + w * 0.62)}`;
+  }
+  return `${d}Z`;
+}
+const COG = cogPath(14, R + 1, R + 7);
+const RATCHET = (() => {
+  let d = "";
+  const n = 28;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const b = ((i + 0.8) / n) * Math.PI * 2;
+    const p = (r, t) => `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`;
+    d += `${i ? "L" : "M"}${p(R + 1, a)}L${p(R + 6, a)}L${p(R + 1, b)}`;
+  }
+  return `${d}Z`;
+})();
+// A mainspring: an Archimedean spiral of `turns` coils.
+function springPath(turns, r0, r1) {
+  const pts = [];
+  const n = Math.max(2, Math.round(turns * 28));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const a = t * turns * Math.PI * 2;
+    const r = r0 + (r1 - r0) * t;
+    pts.push(`${i ? "L" : "M"}${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join("");
 }
 
 // ---------- Helpers ----------
@@ -208,8 +305,13 @@ function renderBoard({ moving = null } = {}) {
   const w = PAD_X * 2 + 3.5 * U;
   const h = PAD_Y * 2 + 3 * ROW * U + 8;
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  works?.viewBox(`0 0 ${w} ${h}`);
   svg.replaceChildren();
   const frame = moving ? frameAt(moving.beat - 1) : frameAt(ui.beat);
+  // Springworks: how far each part's cog has turned (two teeth a work).
+  swNotch = new Map();
+  const upTo = moving ? moving.beat - 1 : ui.beat;
+  for (const o of trace.ops) if (o.beat <= upTo) swNotch.set(o.site, (swNotch.get(o.site) || 0) + 1);
   const movingIds = new Set(moving ? frameAt(moving.beat).moves.map((m) => m.id) : []);
   const workedAt = new Set(ui.beat > 0 && !moving ? trace.ops.filter((o) => o.beat === ui.beat).map((o) => o.site) : []);
 
@@ -229,6 +331,8 @@ function renderBoard({ moving = null } = {}) {
     kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [],
     topo: trace.topo,
     blocked: (l) => weatherBlocks(st, l),
+    // The chains that run this beat, while tokens cross.
+    running: new Set(moving ? frameAt(moving.beat).moves.map((m) => m.link) : []),
   });
   const wx = weatherSites(st);
 
@@ -288,7 +392,8 @@ function renderBoard({ moving = null } = {}) {
 // The links of a network, drawn into `parent`: each with its arrow, its
 // upgrade's look, its filter and, where a part has several links out, its
 // place in the order they're sent down.
-function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, blocked = () => false } = {}) {
+function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, blocked = () => false, running = new Set() } = {}) {
+  const sw = springworks();
   const gLinks = parent;
   // Links inside a Circuit or a Triad show it, under the link itself.
   const inCircuit = (l) => topo?.circuits.some((c) => c.includes(l.from) && c.includes(l.to));
@@ -307,8 +412,10 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
     const ex = b.x - ux * (R + 5);
     const ey = b.y - uy * (R + 5);
     const isSel = sel === i;
-    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}`, "data-link": i }, gLinks);
+    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}${running.has(i) ? " is-running" : ""}`, "data-link": i }, gLinks);
     make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    // Springworks: a machined groove the chain runs in.
+    if (sw) make("line", { class: "fsw-groove", x1: sx, y1: sy, x2: ex, y2: ey }, g);
     if (inCircuit(l)) {
       g.classList.add("is-circuit");
       make("line", { class: "fb-link__shape fb-link__shape--circuit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
@@ -375,10 +482,42 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
 function drawFeature(g, f, live, frame) {
   g.classList.add(`is-${f.kind}`);
   if (!live) g.classList.add("is-coming");
-  if (f.kind === "source") {
+  const sw = springworks();
+  if (f.kind === "source" && sw) {
+    // A mainspring barrel: a ratchet that clicks round as it lets go, and
+    // the spring inside, wound one coil for each it gives this turn.
+    const ang = live ? -ui.beat * (360 / 28) * 3 : 0;
+    const ratchet = make("path", { class: "fsw-ratchet", d: RATCHET, transform: `rotate(${ang})` }, g);
+    swing(ratchet, `barrel:${f.id}`, ang, { ms: 380 });
+    make("circle", { class: "fb-source__ring", r: R + 4 }, g);
+    make("circle", { class: "fb-source", r: R - 2 }, g);
+    const coils = Math.max(1, Math.min(7, live ? supplyOf(st, f) : 1));
+    make("path", { class: "fsw-spring", d: springPath(coils, 5, R - 5), transform: `rotate(${ang * 0.6})` }, g);
+    glyph(f.res, 8, g);
+  } else if (f.kind === "source") {
     make("circle", { class: "fb-source__ring", r: R + 4 }, g);
     make("circle", { class: "fb-source", r: R - 2 }, g);
     glyph(f.res, 9, g);
+  } else if (sw) {
+    // A gauge: a dial with a mark for each delivery asked, and a needle
+    // that swings, weighted, to what has arrived.
+    const want = turnDef(st).goals.filter((goal) => goal.at === f.id).reduce((n, goal) => n + goal.n, 0);
+    const got = frame.got.filter((d) => d.at === f.id).length;
+    const marks = want || 4;
+    const frac = Math.min(1.06, got / marks);
+    make("rect", { class: "fb-terminal fsw-case", x: -R, y: -R, width: R * 2, height: R * 2, rx: 9 }, g);
+    make("circle", { class: "fsw-dial", r: R - 4 }, g);
+    for (let k = 0; k <= marks; k++) {
+      const a = ((-130 + (260 * k) / marks) * Math.PI) / 180;
+      const r0 = R - 8;
+      const r1 = R - (k === marks ? 3 : 5);
+      make("line", { class: `fsw-tick${k === marks && want ? " is-goal" : ""}`, x1: r0 * Math.sin(a), y1: -r0 * Math.cos(a), x2: r1 * Math.sin(a), y2: -r1 * Math.cos(a) }, g);
+    }
+    f.accepts.forEach((r, i) => glyph(r, 5.5, g, { transform: `translate(${(i - (f.accepts.length - 1) / 2) * 12} 11)` }));
+    const ang = live ? -130 + 260 * frac : -130;
+    const needle = make("path", { class: "fsw-needle", d: "M-1.6 3L0 -19L1.6 3Z", transform: `rotate(${ang})` }, g);
+    make("circle", { class: "fsw-pivot", r: 2.6 }, g);
+    swing(needle, `needle:${f.id}`, ang, { ms: 820 });
   } else {
     make("rect", { class: "fb-terminal", x: -R, y: -R, width: R * 2, height: R * 2, rx: 7 }, g);
     f.accepts.forEach((r, i) => glyph(r, 8, g, { transform: `translate(${(i - (f.accepts.length - 1) / 2) * 18} 0)` }));
@@ -458,6 +597,15 @@ function shieldMark(g) {
 function drawPart(g, node, frame, boosted, run = st, topo = null) {
   const site = g.dataset.site;
   g.classList.add("is-part", `is-${node.kind}`);
+  if (springworks() && node.kind !== "relay" && node.kind !== "reservoir") {
+    // A cog round the part: it turns two teeth each time the part works,
+    // neighbours the other way, as if meshed.
+    const dir = Number(site.slice(1)) % 2 ? 1 : -1;
+    const live = run === st;
+    const ang = live ? (swNotch.get(site) || 0) * (720 / 14) * dir : 0;
+    const cog = make("path", { class: `fsw-cog${node.kind === "fold" ? " is-fold" : ""}`, d: COG, transform: `rotate(${ang})` }, g);
+    if (live) swing(cog, `cog:${site}:${node.uid}`, ang);
+  }
   if (boosted.has(site)) g.classList.add("is-boosted");
   if (frame.nexus?.includes(site)) {
     g.classList.add("is-nexus");
@@ -516,6 +664,7 @@ function renderBeats() {
 
 // ---------- Animation ----------
 
+
 function playPreview(done) {
   cancelAnimationFrame(anim);
   ui.playing = true;
@@ -541,9 +690,12 @@ function playPreview(done) {
     render();
     renderBoard({ moving });
     const t0 = performance.now();
+    const heavy = springworks();
     const tick = (now) => {
       const t = Math.min(1, (now - t0) / STEP_MS);
-      const e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+      // Springworks: a token is pulled off slowly, runs, and lands with a
+      // little overshoot, like something with mass on a chain.
+      const e = heavy ? heavyEase(t) : t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
       for (const k of moving.tokens) {
         k.node.setAttribute("transform", `translate(${k.a.x + (k.b.x - k.a.x) * e} ${k.a.y + (k.b.y - k.a.y) * e})`);
       }
@@ -552,6 +704,7 @@ function playPreview(done) {
         ui.beat = beat;
         render();
         cue(beatCues(trace, beat));
+        works?.beat(trace.delivered.some((d) => d.beat === beat) ? 2 : 1);
         beat++;
         anim = setTimeout(step, 260);
       }
@@ -1019,6 +1172,7 @@ function sheetFold() {
 }
 
 function doFold() {
+  const anchor = ui.foldSites[0];
   const res = tryDo(() => fold(st, ui.foldSites));
   if (!res) return;
   ui.mode = null;
@@ -1027,6 +1181,17 @@ function doFold() {
   if (disc.isNew) disc.journal.at(-1).where = runLabel(st);
   data = { ...data, journal: disc.journal };
   commit(res.state, { sound: disc.isNew || res.wonders.length ? "invent" : "fold" });
+  // Springworks: the press comes down on the invention.
+  const at = px(anchor);
+  works?.slam(at.x, at.y, { gold: res.wonders.length > 0 || disc.isNew });
+  if (moving()) {
+    el.board.querySelector(`[data-site="${anchor}"] .fb-part--fold`)?.animate([
+      { transform: "scale(1.45)", filter: "brightness(2.2)" },
+      { transform: "scale(0.9)", filter: "brightness(1.3)", offset: 0.45 },
+      { transform: "scale(1.04)", offset: 0.75 },
+      { transform: "scale(1)", filter: "none" },
+    ], { duration: 520, easing: "ease-out" });
+  }
   const wonder = res.wonders.length ? ` A Wonder: ${res.wonders.map((w) => `${WONDERS[w].name} ${WONDERS[w].mark}`).join(" and ")}!` : "";
   const dropped = res.dropped ? ` ${res.dropped} link${res.dropped > 1 ? "s" : ""} had no room and went.` : "";
   const merged = res.merged ? ` ${res.merged === 1 ? "Two links" : `${res.merged} pairs of links`} became one Reinforced link${res.merged > 1 ? " each" : ""}.` : "";
@@ -1048,7 +1213,14 @@ function runTheTurn() {
   if (ui.playing) return;
   ui.sel = null;
   ui.mode = null;
-  playPreview(() => {
+  // Springworks: wind the mainspring first, three clicks of the ratchet.
+  const go = (fn) => {
+    if (!works || !moving()) return fn();
+    ui.playing = true;
+    render();
+    works.wind(3, () => { ui.playing = false; fn(); });
+  };
+  go(() => playPreview(() => {
     const before = st;
     const r = runTurn(st);
     st = r.state;
@@ -1057,8 +1229,10 @@ function runTheTurn() {
     persist();
     refresh();
     showResult(before, r);
-    cue(turnCues(r, turnDef(before).goals, shieldedGoals(before, r.trace, r.met), st.phase));
-  });
+    const cues = turnCues(r, turnDef(before).goals, shieldedGoals(before, r.trace, r.met), st.phase);
+    cue(cues);
+    works?.result(st.phase === "won" ? "won" : st.phase === "lost" ? "lost" : cues.includes("missed") ? "missed" : "ok");
+  }));
 }
 
 function showResult(before, r) {
@@ -1106,6 +1280,7 @@ function startRun(plan) {
   ui = fresh();
   el.result.hidden = true;
   refresh();
+  works?.mode("idle");
 }
 
 // ---------- Input ----------
@@ -1229,6 +1404,7 @@ function renderHome() {
   }
   el.runCard.replaceChildren(card, dailyCard(run));
   renderLook();
+  renderStyle();
   renderHistory();
   renderJournal();
 }
@@ -1640,9 +1816,12 @@ function open() {
   el.root.hidden = false;
   document.body.classList.add("in-game");
   refresh();
+  works?.mode(st.phase === "lost" ? "jammed" : "idle");
+  works?.start();
 }
 
 function close() {
+  works?.stop();
   cancelAnimationFrame(anim);
   clearTimeout(anim);
   ui.playing = false;
@@ -1708,6 +1887,18 @@ if (el.root) {
     renderHome();
     applyLook();
   });
+  // The machine rests while the page is hidden.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") works?.stop();
+    else if (st && !el.root.hidden) works?.start();
+  });
+  reduceMotion.addEventListener?.("change", () => {
+    if (works && st && !el.root.hidden) {
+      works.stop();
+      works.start();
+    }
+  });
+  applyStyle();
   renderHome();
   applyLook();
   onRoute();
