@@ -994,6 +994,18 @@ the Prologue and Act I (15 jobs, 45 stars).
   board is open and sound is on. Haptics are heavier in Springworks.
 - **Saves.** Backup version 25: Fold data may carry `style`. Older saves
   and backups read as Springworks.
+- **Type (1.20.1).** Springworks first used a book serif (Iowan Old Style,
+  Georgia on Android), which read as dated. It now uses Archivo, a
+  grotesque from the same industrial-type tradition as the brass plates
+  it sits on, self-hosted as `fonts/archivo.woff2` (one variable file,
+  width 62–125% and weight 100–900, Latin only, 90 KB, SIL OFL in
+  `fonts/OFL.txt`) and precached, so it works offline with no third-party
+  request (CSP stays `default-src 'self'`). Body text is set at full
+  width; titles, stats, buttons and board labels at 85–87% width and
+  weight 650 so they read like engraved plates, with tabular figures for
+  counts. The italic file would double the download for three uses, so
+  in Springworks those are set upright instead. Symbols (◆ ★ ♥ ⚙) fall
+  through to the system fonts. Plain keeps the phone's system font.
 
 ## Fold: pacing and names (1.17.0)
 

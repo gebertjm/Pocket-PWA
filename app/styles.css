@@ -4668,6 +4668,52 @@ body.in-guide {
    lamplight. Everything here is scoped to data-fold-style="springworks".
    ========================================================================== */
 
+/* Springworks type: Archivo, a grotesque with the bones of 19th-century
+   industrial type, self-hosted (SIL OFL, fonts/OFL.txt) as one variable
+   file with width and weight axes. Body text at full width; the labels on
+   plates, gauges and buttons narrower and heavier, like engraved brass. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("fonts/archivo.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root[data-fold-style="springworks"] .fold :is(
+  .hud-title, .lstat, .fold__beat, .fold__run, .lsheet__title, .dialog-card__title,
+  .fguide__heading, .fguide__title, .fguide__h, .card__title, .fcamp__act, .fcamp__count,
+  .fcamp__type, .fscene__name, .button, .fchip
+) {
+  font-stretch: 87%;
+  letter-spacing: 0.01em;
+}
+
+:root[data-fold-style="springworks"] .fold :is(.hud-title, .lsheet__title, .dialog-card__title, .fguide__heading, .card__title, .fcamp__act, .fscene__name) {
+  font-weight: 650;
+}
+
+:root[data-fold-style="springworks"] .fold :is(.lstat, .fold__beat, .fgoal__count, .fstat, .fcamp__job-stars, .fcd-num) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+:root[data-fold-style="springworks"] :is(.fb-label, .fb-kept, .fb-more, .fb-stall text, .fcd-num) {
+  font-stretch: 85%;
+}
+
+/* Archivo is shipped upright only (its italic would double the download for
+   three uses), so what Plain sets in italic is set upright and quieter. */
+:root[data-fold-style="springworks"] .fold :is(.fsheet__forecast, .fsheet__studynote) {
+  font-style: normal;
+  color: var(--muted);
+}
+
+:root[data-fold-style="springworks"] .fold .fcamp__letter {
+  font-style: normal;
+}
+
 .fsw-defs {
   position: absolute;
   width: 0;
@@ -4692,14 +4738,16 @@ body.in-guide {
   --muted: #6b5634;
   --surface: #fffaf0;
   --surface-2: #efe2c4;
-  --sw-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sw-type: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   --sw-brass: linear-gradient(180deg, #fbe7a6 0%, #dcb35a 38%, #a8792c 76%, #6e4a17 100%);
   --sw-brass-flat: linear-gradient(180deg, #f2d78d 0%, #c99a43 100%);
   --sw-iron: linear-gradient(180deg, #4a4137 0%, #2a241d 100%);
   background:
     radial-gradient(ellipse 120% 70% at 50% 0%, rgb(255 246 220 / 70%), transparent 70%),
     linear-gradient(180deg, #e9dcbc, #d9c79c);
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
+  font-stretch: 100%;
+  font-optical-sizing: auto;
 }
 
 :root[data-theme="dark"][data-fold-style="springworks"] .fold {
@@ -4948,9 +4996,9 @@ body.in-guide {
 :root[data-fold-style="springworks"] .fb-label,
 :root[data-fold-style="springworks"] .fb-kept,
 :root[data-fold-style="springworks"] .fb-more {
-  font-family: var(--sw-serif);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-family: var(--sw-type);
+  font-weight: 650;
+  letter-spacing: 0.015em;
   stroke: color-mix(in srgb, var(--f-bg) 88%, transparent);
   stroke-width: 4.5;
 }
@@ -5203,7 +5251,7 @@ body.in-guide {
 /* ---------- Chrome ---------- */
 
 :root[data-fold-style="springworks"] .fold .hud-title {
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
   letter-spacing: 0.02em;
   text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
 }
@@ -5241,7 +5289,7 @@ body.in-guide {
     radial-gradient(circle at calc(100% - 6px) 50%, #6e4a17 0 1.6px, rgb(255 240 200 / 70%) 2.2px, transparent 2.8px),
     var(--sw-brass);
   color: #2a1a06;
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
   text-shadow: 0 1px 0 rgb(255 240 200 / 55%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -1px 0 rgb(60 30 0 / 45%), 0 1px 3px rgb(0 0 0 / 40%);
 }
@@ -5262,7 +5310,7 @@ body.in-guide {
 
 :root[data-fold-style="springworks"] .fold__beat {
   color: #cdb88a;
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
 }
 
 :root[data-fold-style="springworks"] .fold__beat[aria-pressed="true"] {
@@ -5281,7 +5329,7 @@ body.in-guide {
   border-radius: 14px;
   background: var(--sw-brass);
   color: #2a1a06;
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -5321,7 +5369,7 @@ body.in-guide {
     linear-gradient(180deg, #fffaf0, #f3e8cf);
   background-size: 160px 160px, auto;
   color: #2a1c0a;
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
   box-shadow: inset 0 0 0 2px #c99a43, inset 0 0 0 4px #fff6dc, inset 0 0 0 5px rgb(110 74 23 / 50%), 0 4px 14px rgb(60 30 0 / 30%);
 }
 
@@ -5360,7 +5408,7 @@ body.in-guide {
     linear-gradient(180deg, #fffaf0, #efe2c4);
   background-size: 160px 160px, auto;
   color: #2a1c0a;
-  font-family: var(--sw-serif);
+  font-family: var(--sw-type);
   box-shadow: inset 0 0 0 3px #c99a43, inset 0 0 0 5px #fff6dc, inset 0 0 0 6px rgb(110 74 23 / 60%), 0 18px 50px rgb(0 0 0 / 55%);
 }
 
@@ -5484,7 +5532,7 @@ body.in-guide {
 
 .fcd-num {
   fill: var(--c-ink);
-  font-family: var(--sw-serif, Georgia, serif);
+  font-family: var(--sw-type, inherit);
   font-size: 13px;
   font-weight: 700;
   text-anchor: middle;
