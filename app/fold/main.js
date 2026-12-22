@@ -10,9 +10,11 @@ import {
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
   isUnlocked, shieldedGoals,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
-import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
+import { loadFold, saveFold, recordDiscovery, addRecord, dailyStreak } from "./save.js";
+import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
+import { cue, wake, beatCues, changeCues, turnCues } from "./sound.js";
+import { say, LOOKS, LOOK_IDS } from "./words.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const U = 96; // board units to pixels
@@ -45,6 +47,8 @@ const el = {
   guideBody: $("#fold-guide-body"),
   guideToc: $("#fold-guide-toc"),
   guideCard: $("#fold-guide-card"),
+  home: $('[data-view="fold"]'),
+  look: $("#fold-look"),
 };
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -136,18 +140,26 @@ function persist() {
   data = saveFold({ ...data, run: st });
 }
 
-function commit(next, { keepSel = false } = {}) {
+// `sound` names the cue for a change that isn't a part or link (Expand,
+// Overtime, a fold); otherwise it's worked out from what changed.
+function commit(next, { keepSel = false, sound = null } = {}) {
+  const before = st;
+  const beforeTopo = trace?.topo;
   history.push(st);
   st = next;
   if (!keepSel) ui.sel = null;
   persist();
   refresh();
+  const cues = changeCues(before, st, beforeTopo, trace.topo);
+  if (sound) cues[0] = sound;
+  cue(cues);
 }
 
 function tryDo(fn) {
   try {
     return fn();
   } catch (error) {
+    cue(["denied"]);
     showHint(error.message);
     return null;
   }
@@ -465,6 +477,7 @@ function playPreview(done) {
     if (reduceMotion.matches) {
       ui.beat = beat;
       render();
+      cue(beatCues(trace, beat));
       beat++;
       anim = setTimeout(step, 450);
       return;
@@ -484,6 +497,7 @@ function playPreview(done) {
       else {
         ui.beat = beat;
         render();
+        cue(beatCues(trace, beat));
         beat++;
         anim = setTimeout(step, 260);
       }
@@ -524,7 +538,16 @@ function renderSheet() {
 }
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-const runLabel = (run) => (run.plan.kind === "tutorial" ? "Tutorial" : `Run ${seedCode(run.plan.seed)}`);
+const runLabel = (run) => (run.plan.kind === "tutorial" ? "Tutorial" : run.plan.daily ? `Daily ${dayLabel(run.plan.daily)}` : `Run ${seedCode(run.plan.seed)}`);
+
+// The phone's own calendar day, as "YYYY-MM-DD": the daily run follows the
+// local date, so it changes at the player's midnight.
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayLabel = (day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores" };
 
 function goalList() {
@@ -571,7 +594,7 @@ function sheetTurn() {
   const canFold = st.lastRun && !st.acted && Object.keys(st.nodes).length >= 2;
   const why = expandCheck(st);
   const grow = !st.acted && st.insight >= 3 ? button(`Expand ◆${expandCost(st)}`, () => tryDo(() => {
-    commit(expand(st));
+    commit(expand(st), { sound: "upgrade" });
     showHint(`Room for ${st.slots} parts.`);
   }), { disabled: Boolean(why), title: why || "Room for one more processing part." }) : null;
   const ev = turn.event ? html("span", { class: `fevent fevent--${turn.event.kind}`, text: EVENTS[turn.event.kind].name }) : null;
@@ -620,7 +643,7 @@ function overtimeOffer() {
   const why = overtimeCheck(st);
   const cost = overtimeCost(st);
   return actions(html("span", { class: "fsheet__note", text: "Change made." }), button(`Overtime ◆${cost}`, () => tryDo(() => {
-    commit(overtime(st), { keepSel: true });
+    commit(overtime(st), { keepSel: true, sound: "upgrade" });
     showHint(`Overtime: one more change this turn. The next costs ◆${overtimeCost(st)}.`);
   }), { disabled: Boolean(why), title: why || "One more change this turn. It costs more each time in a run.", cls: "fsheet__overtime" }));
 }
@@ -836,7 +859,7 @@ function doFold() {
   const disc = recordDiscovery(data.journal, res.state, res.invention, data.runs || 1);
   if (disc.isNew) disc.journal.at(-1).where = runLabel(st);
   data = { ...data, journal: disc.journal };
-  commit(res.state);
+  commit(res.state, { sound: disc.isNew ? "invent" : "fold" });
   const dropped = res.dropped ? ` ${res.dropped} link${res.dropped > 1 ? "s" : ""} had no room and went.` : "";
   const merged = res.merged ? ` ${res.merged === 1 ? "Two links" : `${res.merged} pairs of links`} became one Reinforced link${res.merged > 1 ? " each" : ""}.` : "";
   showHint(`${disc.isNew ? "Invented" : "Folded"}: ${res.invention.name}, ${recipeText(res.invention)}.${merged}${dropped}`);
@@ -866,6 +889,7 @@ function runTheTurn() {
     persist();
     refresh();
     showResult(before, r);
+    cue(turnCues(r, turnDef(before).goals, shieldedGoals(before, r.trace, r.met), st.phase));
   });
 }
 
@@ -1035,9 +1059,123 @@ function renderHome() {
     });
     card.append(html("p", { class: "card__text card__text--small", text: "Or play a seed again:" }), form);
   }
-  el.runCard.replaceChildren(card);
+  el.runCard.replaceChildren(card, dailyCard(run));
+  renderLook();
   renderHistory();
   renderJournal();
+}
+
+// Today's run: one seed a day for everyone, worked out from the date. The
+// first finish is the day's result; it can be played again for fun.
+function dailyCard(run) {
+  const day = today();
+  const seed = dailySeed(day);
+  const res = data.daily?.[day];
+  const streak = dailyStreak(data.daily, day);
+  const playing = run?.phase === "play" && run.plan.daily === day;
+  const status = res
+    ? `${res.result === "won" ? "Complete" : "Failed"}: ${res.met} of ${res.goals} goals, ◆${res.insight}.${streak > 1 ? ` Won ${streak} days in a row.` : ""}`
+    : playing ? `Under way: turn ${run.turn} of ${run.plan.turns.length}.`
+      : `Not played yet.${streak ? ` Won ${streak} day${streak > 1 ? "s" : ""} in a row: keep it going.` : ""}`;
+  const start = () => {
+    if (run?.phase === "play" && !confirm("Start today's run? The run under way will be abandoned.")) return;
+    play(dailyPlan(day));
+  };
+  return html("div", { class: "card fold-daily", id: "fold-daily" }, [
+    html("h3", { class: "card__title", text: `Today's run · ${dayLabel(day)}` }),
+    html("p", { class: "card__text", text: `Seed ${seedCode(seed)}, the same for everyone today, and it needs no connection. ${status}` }),
+    html("div", { class: "button-row" }, [
+      playing ? html("a", { class: "button", href: "#/fold/play", text: "Continue" })
+        : button(res ? "Play again" : "Play today's run", start, { primary: !res && !(run?.phase === "play") }),
+    ]),
+    res ? html("p", { class: "card__text card__text--small", text: "Your first finish is the day's result; playing again doesn't change it." }) : null,
+  ].filter(Boolean));
+}
+
+// ---------- The look ----------
+
+// In the Laws look, every word Fold shows goes through say(): text as it is
+// drawn (a MutationObserver sees each change before it is painted), titles
+// and aria-labels. The words it was written with are kept, so switching
+// back restores them. say() leaves its own words alone, so its changes
+// settle at once.
+const ATTRS = ["title", "aria-label"];
+const spoken = new WeakMap(); // text node or element → what it said before
+let lookObserver = null;
+
+function speakNode(node) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const was = node.nodeValue;
+    const now = say(was);
+    if (now !== was) {
+      spoken.set(node, was);
+      node.nodeValue = now;
+    }
+    return;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+  const els = [node, ...node.querySelectorAll("[title], [aria-label]")];
+  for (const e of els) speakAttrs(e);
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) speakNode(t);
+}
+
+function speakAttrs(e) {
+  for (const a of ATTRS) {
+    const was = e.getAttribute?.(a);
+    if (!was) continue;
+    const now = say(was);
+    if (now === was) continue;
+    spoken.set(e, { ...(spoken.get(e) || {}), [a]: was });
+    e.setAttribute(a, now);
+  }
+}
+
+function unspeak(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    if (spoken.has(t)) t.nodeValue = spoken.get(t);
+  }
+  for (const e of [root, ...root.querySelectorAll("[title], [aria-label]")]) {
+    const was = spoken.get(e);
+    if (was) for (const [a, v] of Object.entries(was)) e.setAttribute(a, v);
+  }
+}
+
+const lookRoots = () => [el.home, el.root, el.guide].filter(Boolean);
+
+function applyLook() {
+  const laws = data.look === "laws";
+  document.documentElement.dataset.foldLook = laws ? "laws" : "engineering";
+  lookObserver?.disconnect();
+  lookObserver = null;
+  if (!laws) {
+    lookRoots().forEach(unspeak);
+    return;
+  }
+  lookRoots().forEach(speakNode);
+  lookObserver = new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "childList") r.addedNodes.forEach(speakNode);
+      else if (r.type === "characterData") speakNode(r.target);
+      else if (r.type === "attributes") speakAttrs(r.target);
+    }
+  });
+  for (const root of lookRoots()) {
+    lookObserver.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
+}
+
+function renderLook() {
+  if (!el.look) return;
+  el.look.replaceChildren(...LOOK_IDS.map((id) => html("button", {
+    type: "button", class: `button${data.look === id ? "" : " button--ghost"} fold-look__opt`, "aria-pressed": String(data.look === id), text: LOOKS[id].name, title: LOOKS[id].text,
+    onclick: () => {
+      data = saveFold({ ...loadFold(), look: id });
+      applyLook();
+      renderLook();
+    },
+  })));
 }
 
 // The home view has no hint bar: say it on the seed field instead.
@@ -1053,7 +1191,7 @@ function renderHistory() {
   if (!box) return;
   box.closest(".card").hidden = !data.history.length;
   box.replaceChildren(html("ul", { class: "fhistory" }, data.history.map((r) => {
-    const name = r.kind === "tutorial" ? "Tutorial" : seedCode(r.seed);
+    const name = r.kind === "tutorial" ? "Tutorial" : r.daily ? `Daily ${dayLabel(r.daily)} (${seedCode(r.seed)})` : seedCode(r.seed);
     const again = r.kind === "seeded" && r.seed !== null
       ? button("Play again", () => {
         if (data.run?.phase === "play" && !confirm("Start this seed again? The run under way will be abandoned.")) return;
@@ -1337,6 +1475,8 @@ function onRoute() {
 
 if (el.root) {
   el.board.addEventListener("click", onBoardClick);
+  // Audio may start only from a tap: wake it on the first one.
+  el.root.addEventListener("pointerdown", wake, { passive: true });
   el.root.addEventListener("selectstart", (e) => e.preventDefault());
   $("#fold-back").addEventListener("click", () => location.replace("#/fold"));
   el.undo.addEventListener("click", undo);
@@ -1376,7 +1516,9 @@ if (el.root) {
       location.replace("#/fold");
     }
     renderHome();
+    applyLook();
   });
   renderHome();
+  applyLook();
   onRoute();
 }

@@ -6,8 +6,11 @@ import { RES, RES_IDS } from "./content.js";
 export const FOLD_KEY = "pocket-fold-v1";
 const PART_KINDS = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
 
-const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [] });
+const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering" });
+const LOOKS = new Set(["engineering", "laws"]);
 export const HISTORY_MAX = 12;
+export const DAILY_MAX = 60;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function cleanAmounts(m) {
   return Object.fromEntries(RES_IDS.filter((r) => Number.isInteger(m?.[r]) && m[r] > 0 && m[r] < 100).map((r) => [r, m[r]]));
@@ -47,6 +50,13 @@ export function sanitizeFold(raw) {
   out.runs = Number.isInteger(input.runs) && input.runs >= 0 ? input.runs : 0;
   out.wins = Number.isInteger(input.wins) && input.wins >= 0 ? Math.min(input.wins, out.runs) : 0;
   out.history = (Array.isArray(input.history) ? input.history : []).map(cleanRecord).filter(Boolean).slice(0, HISTORY_MAX);
+  if (LOOKS.has(input.look)) out.look = input.look;
+  const days = input.daily && typeof input.daily === "object" && !Array.isArray(input.daily) ? input.daily : {};
+  const kept = Object.keys(days).filter((d) => DAY.test(d) && ["won", "lost"].includes(days[d]?.result)).sort().reverse().slice(0, DAILY_MAX);
+  for (const day of kept) {
+    const r = days[day];
+    out.daily[day] = { result: r.result, turn: count(r.turn, 20), met: count(r.met, 999), goals: count(r.goals, 999), insight: count(r.insight, 9999) };
+  }
   return out;
 }
 
@@ -123,6 +133,7 @@ function cleanRecord(r) {
     goals: count(r.goals, 999),
     insight: count(r.insight, 9999),
     inventions: (Array.isArray(r.inventions) ? r.inventions : []).filter((n) => typeof n === "string").map((n) => n.slice(0, 40)).slice(0, 20),
+    ...(r.kind === "seeded" && typeof r.daily === "string" && DAY.test(r.daily) ? { daily: r.daily } : {}),
   };
 }
 
@@ -140,9 +151,36 @@ export function runRecord(run, result) {
     goals,
     insight: run.insight,
     inventions: run.inventions.map((i) => i.name),
+    daily: run.plan.daily,
   });
 }
 
+// A finished run goes into the history; a daily run's first finish (won
+// or lost; giving up doesn't count) is also that day's result, which
+// playing it again never changes.
 export function addRecord(data, run, result) {
-  return { ...data, history: [runRecord(run, result), ...(data.history || [])].slice(0, HISTORY_MAX) };
+  const rec = runRecord(run, result);
+  const daily = { ...(data.daily || {}) };
+  if (rec.daily && result !== "abandoned" && !daily[rec.daily]) {
+    daily[rec.daily] = { result, turn: rec.turn, met: rec.met, goals: rec.goals, insight: rec.insight };
+  }
+  return { ...data, history: [rec, ...(data.history || [])].slice(0, HISTORY_MAX), daily };
+}
+
+// The day before a "YYYY-MM-DD" day, by the calendar (not the clock).
+export function dayBefore(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+// Daily runs won in a row, up to today: today counts once won, and a
+// streak still standing from yesterday isn't broken until today ends.
+export function dailyStreak(daily, today) {
+  let day = daily?.[today]?.result === "won" ? today : dayBefore(today);
+  let n = 0;
+  while (daily?.[day]?.result === "won") {
+    n++;
+    day = dayBefore(day);
+  }
+  return n;
 }

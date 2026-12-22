@@ -48,7 +48,10 @@ folder is the whole site.
   upgrades (Reinforced, Two-way, Insulated, Capacitive, Instant) and goals
   for folds that hold folds. Overtime buys a second change for Insight, and
   parts can be moved for ◆1. Later in a run, four shapes in the links pay
-  off: Triads, Circuits, the Nexus and Redundancy. An in-game guide (home view, the board's ?
+  off: Triads, Circuits, the Nexus and Redundancy. Today's run is a seed
+  from the date, the same for everyone and offline, with a streak; Fold can
+  be played in a "Laws of reality" look; and it has sound and haptics. An
+  in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each

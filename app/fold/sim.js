@@ -947,6 +947,8 @@ export function cleanPlan(raw) {
     } else return null;
   }
   const plan = { kind: "seeded", seed: raw.seed, features, turns: [] };
+  // A daily run keeps its day (1.12.0).
+  if (typeof raw.daily === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.daily)) plan.daily = raw.daily;
   if (raw.unlocks && typeof raw.unlocks === "object") {
     const unlocks = {};
     for (const key of UNLOCKABLE) {

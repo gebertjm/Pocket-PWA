@@ -8,7 +8,7 @@ export function unlockAudio() {
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
 }
 
-function tone(freq, dur, { type = "square", to = freq, gain = 0.06, delay = 0 } = {}) {
+export function tone(freq, dur, { type = "square", to = freq, gain = 0.06, delay = 0 } = {}) {
   if (!ctx || ctx.state !== "running") return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
