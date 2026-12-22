@@ -10,7 +10,7 @@
 import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES, TOPOLOGY, TOPOLOGY_IDS, BOOM_REWARD } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
-  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount,
+  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount, pairBeats,
 } from "./sim.js";
 
 export const MIN_TURNS = 12;
@@ -624,6 +624,18 @@ function ghostTurn(g) {
 export const MUST_EARLY = 0.5;
 export const MUST_LATE = 0.8;
 export const GRAND_SHARE = 0.75;
+// A run this long has a Grand Work of two turns; the first asks for less.
+export const GRAND_TWO = 15;
+export const GRAND_EARLY = 0.7;
+// Kept-up goals: three turns running, paying KEEP_REWARD on the last.
+export const KEEP_TURNS = 3;
+export const KEEP_REWARD = 3;
+
+// Which part of the Grand Work turn `t` is, and of how many (0 if none).
+export function grandPart(plan, t) {
+  const turns = plan.turns.map((x, i) => (x.grand ? i + 1 : 0)).filter(Boolean);
+  return { k: turns.indexOf(t) + 1, of: turns.length };
+}
 
 function deriveGoals(g, trace, t, length, turn) {
   const st = g.st;
@@ -647,10 +659,12 @@ function deriveGoals(g, trace, t, length, turn) {
   const add = (goal) => {
     if (!goals.some((x) => x.at === goal.at && x.res === goal.res && x.n === goal.n && x.by === goal.by)) goals.push(goal);
   };
+  const part = grandPart(st.plan, t);
+  const share = part.k && part.k < part.of ? GRAND_EARLY : GRAND_SHARE;
   entries.forEach((e, i) => {
     const count = e.beats.length;
     if (turn.grand) {
-      const n = Math.max(1, Math.floor(count * GRAND_SHARE));
+      const n = Math.max(1, Math.floor(count * share));
       add({ at: e.at, res: e.res, n, by: 3, must: true, reward: 2 });
       if (count > n) add({ at: e.at, res: e.res, n: count, by: 3, must: false, reward: 1 });
       return;
@@ -671,6 +685,22 @@ function deriveGoals(g, trace, t, length, turn) {
     }
   });
   turn.goals = turn.grand ? goals : goals.slice(0, 4);
+  // What the ghost delivered, for kept-up goals (set once the run is made).
+  g.deliv = g.deliv || [];
+  g.deliv[t] = turn.grand ? null : new Map(entries.map((e) => [`${e.at}:${e.res}`, e]));
+  // Two products in the same beat, once the network makes a few.
+  if (!turn.grand && t >= 4 && g.r.chance(0.25)) {
+    const made = [...new Set(trace.delivered.map((d) => d.res))].sort((a, b) => PRIORITY[b] - PRIORITY[a] || a.localeCompare(b));
+    let best = null;
+    for (let a = 0; a < made.length; a++) {
+      for (let b = a + 1; b < made.length; b++) {
+        const n = pairBeats(trace, [made[a], made[b]]).length;
+        const w = PRIORITY[made[a]] + PRIORITY[made[b]];
+        if (n && (!best || w > best.w)) best = { pair: [made[a], made[b]], n: Math.min(n, 2), w };
+      }
+    }
+    if (best) turn.goals.push({ pair: best.pair, n: best.n, by: 3, must: false, reward: 2 });
+  }
   // A Boom: something the ghost made little of lately is suddenly wanted.
   // All of this turn's, delivered anywhere it went, pays BOOM_REWARD.
   if (turn.event?.kind === "boom") {
@@ -697,7 +727,7 @@ function deriveGoals(g, trace, t, length, turn) {
   }
   // Name the turn for what it asks most.
   const lead = turn.goals[0];
-  if (turn.grand) turn.name = g.r.pick(GRAND[lead?.res || "signal"]);
+  if (turn.grand) turn.name = g.grandName = part.k > 1 && g.grandName ? g.grandName : g.r.pick(GRAND[lead?.res || "signal"]);
   else if (turn.event) turn.name = EVENTS[turn.event.kind].name;
   else if (lead) {
     const T = feat(lead.at).name;
@@ -708,14 +738,36 @@ function deriveGoals(g, trace, t, length, turn) {
   const ev = turn.event ? EVENTS[turn.event.kind].text(feat(turn.event.at)?.name, turn.event.res) : "";
   const news = newsFor(st.plan, t);
   turn.text = (turn.grand
-    ? ["The Grand Work: everything your network can make, all at once.", ...arrivals, news]
+    ? [part.of > 1
+      ? (part.k < part.of ? `The Grand Work begins, part ${part.k} of ${part.of}: much of what your network can make.` : `The Grand Work, part ${part.k} of ${part.of}: everything your network can make, all at once.`)
+      : "The Grand Work: everything your network can make, all at once.", ...arrivals, news]
     : [...arrivals, news, ev, !turn.goals.length ? "Nothing is asked: a turn to build." : ""]).filter(Boolean).join(" ") || "Keep the network running.";
+}
+
+// Kept-up goals, once the whole run is played: a delivery the ghost made
+// three turns running, asked for on each of them, paying on the last. The
+// ghost met each, so these stay winnable.
+function keepGoals(g, plan) {
+  const L = plan.turns.length;
+  for (let t = 4; t + KEEP_TURNS - 1 <= L; t++) {
+    const span = Array.from({ length: KEEP_TURNS }, (_, k) => g.deliv[t + k]);
+    if (span.some((m) => !m) || !g.r.chance(0.2)) continue;
+    const keys = [...span[0].keys()].filter((key) => span.every((m) => m.has(key))).sort();
+    if (!keys.length) continue;
+    const key = keys.sort((a, b) => PRIORITY[span[0].get(b).res] - PRIORITY[span[0].get(a).res] || a.localeCompare(b))[0];
+    const { at, res } = span[0].get(key);
+    const n = Math.min(...span.map((m) => m.get(key).beats.length));
+    for (let k = 1; k <= KEEP_TURNS; k++) {
+      plan.turns[t + k - 2].goals.push({ at, res, n, by: 3, must: false, reward: k === KEEP_TURNS ? KEEP_REWARD : 0, keep: { from: t, k, of: KEEP_TURNS } });
+    }
+    t += KEEP_TURNS;
+  }
 }
 
 // ---------- The run ----------
 
 function pickEvent(r, plan, t, length, prev) {
-  if (t < 3 || t >= length || prev || !r.chance(0.3)) return null;
+  if (t < 3 || plan.turns[t - 1].grand || prev || !r.chance(0.3)) return null;
   const kinds = ["drought", "drought", "surge", "surge", "rush", "rush", "windfall", "lull", "boom", "boom"];
   if (t >= 5) kinds.push("respite", "fault", "fault");
   // A Storm comes only once there's been a turn to make Insulated links.
@@ -747,8 +799,10 @@ export function generate(seed) {
   for (let t = 1; t <= length; t++) {
     plan.turns.push({ name: `Turn ${t}`, text: "", supply: supplyFor(r, features, t), goals: [] });
   }
-  plan.turns[length - 1].grand = true;
-  for (const f of features) if (f.kind === "source" && isActive(f, length)) plan.turns[length - 1].supply[f.id] += 1;
+  for (let k = 0; k < (length >= GRAND_TWO ? 2 : 1); k++) {
+    plan.turns[length - 1 - k].grand = true;
+    for (const f of features) if (f.kind === "source" && isActive(f, length - k)) plan.turns[length - 1 - k].supply[f.id] += 1;
+  }
   let prev = false;
   for (let t = 1; t <= length; t++) {
     const ev = pickEvent(r, plan, t, length, prev);
@@ -769,6 +823,7 @@ export function generate(seed) {
   }
   // The plan as played, with every turn's goals in place.
   const out = g.st.plan;
+  keepGoals(g, out);
   const t1 = out.turns[0];
   const [c, m] = out.features;
   const cell = out.features.find((f) => f.kind === "terminal" && f.from === 1);
