@@ -21,6 +21,8 @@ export function newRun(plan = TUTORIAL) {
     stability: START.stability,
     acted: false, // the turn's one major change has been made
     upgraded: false, // the turn's one link upgrade has been made
+    overtime: false, // Overtime was bought this turn
+    overtimes: 0, // times Overtime was bought this run
     slots: SLOTS, // processing parts the network holds; Expand adds one
     nodes: {}, // site -> { kind, uid, inv? }
     links: [], // { from, to, filter }, in the order each node sends
@@ -165,6 +167,61 @@ export function expand(st) {
   next.insight -= expandCost(st);
   next.slots += 1;
   next.acted = true;
+  return next;
+}
+
+// Overtime: once the turn's change is made, Insight buys one more, once a
+// turn. It is dear, and dearer each time in a run.
+export const OVERTIME_COST = 6;
+export const OVERTIME_STEP = 3;
+export const overtimeCost = (st) => OVERTIME_COST + OVERTIME_STEP * (st.overtimes || 0);
+
+export function overtimeCheck(st) {
+  if (st.phase !== "play") return playing(st);
+  if (st.overtime) return "You've bought Overtime this turn.";
+  if (!st.acted) return "Make this turn's change first.";
+  if (st.insight < overtimeCost(st)) return `Needs ${overtimeCost(st)} Insight.`;
+  return null;
+}
+
+export function overtime(st) {
+  const why = overtimeCheck(st);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  next.insight -= overtimeCost(st);
+  next.overtimes = (st.overtimes || 0) + 1;
+  next.overtime = true;
+  next.acted = false;
+  return next;
+}
+
+// Moving a part to an empty site is free, like wiring: it keeps its links
+// (and their upgrades and filters), what it holds, a Catalyst's Signal, and
+// its claim to have worked last turn, so it can still be folded. Where a
+// part stands matters only for the Catalyst's neighbours.
+export function moveCheck(st, from, to) {
+  if (!st.nodes[from]) return "Nothing to move.";
+  if (from === to) return "It's there already.";
+  if (!SITE[to] || featureAt(st, to)) return "Nothing can stand there.";
+  if (st.nodes[to]) return "That site is taken.";
+  return playing(st);
+}
+
+export function move(st, from, to) {
+  const why = moveCheck(st, from, to);
+  if (why) throw new Error(why);
+  const next = clone(st);
+  const at = (s) => (s === from ? to : s);
+  next.nodes[to] = next.nodes[from];
+  delete next.nodes[from];
+  if (next.held[from]) {
+    next.held[to] = next.held[from];
+    delete next.held[from];
+  }
+  next.links = next.links.map((l) => ({ ...l, from: at(l.from), to: at(l.to) }));
+  next.charged = Object.fromEntries(Object.entries(next.charged).map(([key, list]) => [key.split(">").map(at).join(">"), list]));
+  const uid = next.nodes[to].uid;
+  if (next.lastRun) next.lastRun.ops = next.lastRun.ops.map((op) => (op.site === from && op.uid === uid ? { ...op, site: to } : op));
   return next;
 }
 
@@ -521,6 +578,7 @@ export function runTurn(st) {
   next.log.push({ turn: st.turn, met, gain, loss });
   next.acted = false;
   next.upgraded = false;
+  next.overtime = false;
   if (next.stability <= 0) next.phase = "lost";
   else if (st.turn >= runLength(st)) next.phase = "won";
   else {
@@ -677,7 +735,8 @@ export function fold(st, sites) {
   dropCharge(next, (key) => key.split(">").some((x) => set.has(x)));
   next.insight -= plan.cost;
   next.acted = true;
-  next.folded = depthOf(next, inv);
+  // Two folds in a turn (with Overtime): the deeper one counts.
+  next.folded = Math.max(st.folded || 0, depthOf(next, inv));
   return { state: next, invention: inv, dropped, merged };
 }
 
@@ -701,6 +760,8 @@ export function applyAction(st, [verb, ...a]) {
     case "install": return install(st, a[0], a[1]);
     case "demolish": return demolish(st, a[0]);
     case "expand": return expand(st);
+    case "overtime": return overtime(st);
+    case "move": return move(st, a[0], a[1]);
     case "link": return addLink(st, a[0], a[1]);
     case "unlink": return removeLink(st, linkIndex(st, a[0], a[1]));
     case "first": return sendFirst(st, linkIndex(st, a[0], a[1]));
@@ -796,6 +857,8 @@ export function cleanRun(raw) {
   st.stability = int(raw.stability, 0, START.stability, START.stability);
   st.acted = raw.acted === true;
   st.upgraded = raw.upgraded === true;
+  st.overtime = raw.overtime === true;
+  st.overtimes = int(raw.overtimes, 0, 99, 0);
   st.slots = int(raw.slots, SLOTS, EXPAND_MAX, SLOTS);
   st.uid = int(raw.uid, 1, 1e6, 1);
   const invs = Array.isArray(raw.inventions) ? raw.inventions : [];

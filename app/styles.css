@@ -3682,6 +3682,12 @@ body.in-game {
   stroke-dasharray: 3 5;
 }
 
+.fb-site.is-target .fb-site__ring {
+  stroke: var(--f-sel);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
 .fb-site.is-empty.is-selected .fb-site__ring {
   stroke: var(--f-sel);
   stroke-width: 2.5;
@@ -4377,4 +4383,11 @@ body.in-guide {
   padding: 8px 10px;
   border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* "Change made." beside the Overtime button on the turn sheet. */
+.fsheet__note {
+  align-self: center;
+  color: var(--muted);
+  font-size: 14px;
 }

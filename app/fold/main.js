@@ -7,7 +7,7 @@ import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
   buildCheck, build, installCheck, install, demolish, linkCheck, addLink, removeLink, reverseCheck, reverseLink,
   setFilter, sendFirst, execute, goalCounts, runTurn, foldPlan, fold, recipeText, goalText, INSTALL_COST,
-  runLength, expand, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
+  runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
@@ -181,7 +181,7 @@ function renderStats() {
     stat("Insight", `◆ ${st.insight}`, "fstat--insight", "insight"),
     stat("Stability", `${"♥".repeat(st.stability)}${"♡".repeat(Math.max(0, 3 - st.stability))}`, "fstat--stability"),
     stat("Parts", `${slotsUsed(st)}/${st.slots}`, "fstat--parts", "parts"),
-    stat("This turn's change", st.acted ? "made" : "ready", st.acted ? "fstat--used" : "fstat--ready", "change"),
+    stat(st.overtime ? "This turn's second change (Overtime)" : "This turn's change", st.acted ? "made" : "ready", st.acted ? "fstat--used" : "fstat--ready", st.overtime ? "overtime" : "change"),
   );
 }
 
@@ -221,11 +221,12 @@ function renderBoard({ moving = null } = {}) {
     const info = siteInfo(st, site.id);
     const selected = ui.sel?.site === site.id;
     const foldIndex = ui.foldSites.indexOf(site.id);
-    const linkFrom = ui.mode === "link" && ui.sel?.site === site.id;
+    const linkFrom = (ui.mode === "link" || ui.mode === "move") && ui.sel?.site === site.id;
     const cls = ["fb-site"];
     if (selected) cls.push("is-selected");
     if (foldIndex >= 0) cls.push("is-folding");
     if (linkFrom) cls.push("is-linking");
+    if (ui.mode === "move" && !moveCheck(st, ui.sel.site, site.id)) cls.push("is-target");
     if (workedAt.has(site.id)) cls.push("is-working");
     const g = make("g", { class: cls.join(" "), "data-site": site.id, transform: `translate(${x} ${y})` }, gNodes);
     make("circle", { class: "fb-site__hit", r: 40 }, g);
@@ -471,6 +472,7 @@ function renderSheet() {
   if (st.phase !== "play") parts = sheetOver();
   else if (ui.mode === "fold") parts = sheetFold();
   else if (ui.mode === "link") parts = sheetLinking();
+  else if (ui.mode === "move") parts = sheetMoving();
   else if (ui.sel?.link !== undefined && st.links[ui.sel.link]) parts = sheetLink(ui.sel.link);
   else if (ui.sel?.site) parts = sheetSite(ui.sel.site);
   else parts = sheetTurn();
@@ -534,6 +536,7 @@ function sheetTurn() {
   return [
     head,
     text(turn.text),
+    overtimeOffer(),
     topic ? actions(button(`Guide: ${topic.title}`, () => openGuide(topic.id), { cls: "button--chip fsheet__guide" })) : null,
     goalList(),
     canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
@@ -542,9 +545,21 @@ function sheetTurn() {
 }
 
 function changeNote() {
-  return st.acted
-    ? "You've made this turn's change. Relays and links are still free."
-    : "One change a turn: a part, a fold, an invention installed, or Expand.";
+  if (st.acted && st.overtime) return "You've made this turn's two changes. Relays, links and moves are still free.";
+  if (st.acted) return `You've made this turn's change. Relays, links and moves are still free; Overtime buys one more change for ◆${overtimeCost(st)}.`;
+  if (st.overtime) return "Overtime: one more change this turn.";
+  return "One change a turn: a part, a fold, an invention installed, or Expand.";
+}
+
+// Once the change is made, Insight buys one more, once a turn.
+function overtimeOffer() {
+  if (!st.acted || st.overtime) return null;
+  const why = overtimeCheck(st);
+  const cost = overtimeCost(st);
+  return actions(html("span", { class: "fsheet__note", text: "Change made." }), button(`Overtime ◆${cost}`, () => tryDo(() => {
+    commit(overtime(st), { keepSel: true });
+    showHint(`Overtime: one more change this turn. The next costs ◆${overtimeCost(st)}.`);
+  }), { disabled: Boolean(why), title: why || "One more change this turn. It costs more each time in a run.", cls: "fsheet__overtime" }));
 }
 
 // A new part or link upgrade is hidden if this run never offers it, and
@@ -574,6 +589,7 @@ function sheetSite(site) {
     actions(...builds),
     installs.length ? text("Install an invention:") : null,
     installs.length ? actions(...installs) : null,
+    overtimeOffer(),
   ].filter(Boolean);
 }
 
@@ -647,6 +663,7 @@ function sheetPart(site, node) {
     linkButtons(site),
     actions(
       linkFromButton(site),
+      button("Move", () => { ui.mode = "move"; ui.sel = { site }; render(); showHint(`Tap an empty site to move the ${name} there.`); }),
       button("Take down", () => tryDo(() => commit(demolish(st, site)))),
     ),
   ].filter(Boolean);
@@ -654,6 +671,14 @@ function sheetPart(site, node) {
 
 function partsText(inv) {
   return inv.parts.map((p) => (p.kind === "fold" ? inventionOf(st, p.inv)?.name || "an invention" : KINDS[p.kind].name)).join(" + ");
+}
+
+function sheetMoving() {
+  return [
+    sheetHead(`Move the ${placeName(ui.sel.site)}`, { close: false }),
+    text("Tap an empty site. Moving is free and isn't the turn's change: its links, their upgrades and what it holds go with it, and it can still be folded with what it worked with."),
+    actions(button("Cancel", () => { ui.mode = null; render(); })),
+  ];
 }
 
 function sheetLinking() {
@@ -810,7 +835,7 @@ function onBoardClick(event) {
   const siteEl = event.target.closest("[data-site]");
   const linkEl = event.target.closest("[data-link]");
   if (siteEl) return tapSite(siteEl.dataset.site);
-  if (linkEl && ui.mode !== "fold" && ui.mode !== "link") {
+  if (linkEl && !ui.mode) {
     ui.sel = { link: Number(linkEl.dataset.link) };
     return render();
   }
@@ -831,6 +856,21 @@ function tapSite(site) {
     ui.mode = null;
     commit(addLink(st, from, site), { keepSel: true });
     return showHint(`${placeName(from)} → ${placeName(site)}`);
+  }
+  if (ui.mode === "move") {
+    const from = ui.sel.site;
+    ui.mode = null;
+    if (site === from) return render();
+    const why = moveCheck(st, from, site);
+    if (why) {
+      ui.mode = "move";
+      return showHint(why);
+    }
+    const name = placeName(from);
+    commit(move(st, from, site), { keepSel: true });
+    ui.sel = { site };
+    render();
+    return showHint(`Moved the ${name}.`);
   }
   if (ui.mode === "fold") {
     const i = ui.foldSites.indexOf(site);

@@ -858,6 +858,30 @@ style.
   tables match the costs in `content.js`, so a rule change that makes the
   guide wrong fails a test.
 
+## Fold: Overtime and moving parts (1.10.0)
+
+- **Overtime.** Once the turn's change is made, Insight buys one more, once
+  a turn: ◆6 the first time in a run, ◆3 more each time after
+  (`overtimeCost`). It answers the owner's playtest note that Insight piles
+  up while the one change is the real limit: Insight now buys tempo, and the
+  rising price keeps it from replacing the limit. The run keeps `overtime`
+  (bought this turn) and `overtimes` (bought this run). With two folds in a
+  turn, `folded` keeps the deeper, so a fold goal met by the first stays met.
+- **Moving a part** is free and isn't a change, like wiring. It keeps
+  everything about the part: links (rewritten to the new site, in the same
+  order, with upgrades and filters), `held`, Capacitive `charged` keys, a
+  Catalyst's `primed`, and its `uid`, with last turn's ops rewritten to the
+  new site so it can still be folded. Where a part stands changes nothing
+  but the Catalyst's neighbours; a property test checks that moving parts
+  in networks without one never changes what they deliver.
+- **Goals still assume one change a turn.** The generator's ghost never
+  buys Overtime, so seeds make the same runs as before and the witness
+  still proves each one winnable without it. `playPlan(..., { overtime })`
+  lets the style bots buy it; `docs/FOLD_BALANCE.md` reports both, and the
+  viability test stays on the no-Overtime results.
+- **Saves.** Backup version 16 (the run's two new fields); a version 15
+  backup imports, and its run reads as no Overtime bought.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -875,7 +899,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 15, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 16, exportedAt, data: {
   preferences, game, lattice, loom, fold } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
