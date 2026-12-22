@@ -3,7 +3,7 @@
 // are real networks, run and folded with the real rules when the guide is
 // drawn, so what the guide shows is what the game does. A unit test checks
 // each example's recipe against what its text says.
-import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS } from "./content.js";
+import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST } from "./content.js";
 import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf, topology } from "./sim.js";
 
 // The board the examples are drawn on: every kind of source and terminal.
@@ -169,6 +169,7 @@ export const GUIDE = [
         ["Separator", "◆1", "Cell → Charge + Matter", "Two outputs: filter its links."],
         ["Synchronizer", "◆2", "Cell + Signal → Core", "Both in the same beat. What it can't join is lost at the end of each beat."],
         ["Catalyst", "◆2", "Signal → (kept)", "Keeps the first Signal it gets for good; anything else sent to it is lost. Then the parts next to it work twice a beat, and their links carry two."],
+        ["Press", "◆2", "2 Matter + Steam → Alloy", "Steamworks jobs only. The Steam must arrive in the beat it works; only Reinforced links carry Alloy, one a beat."],
         ["Reservoir", "◆1", "passes one a beat", "Up to 2 tokens left inside at the end of a turn are kept for the next."],
         ["Relay", "free", "passes one a beat", "Not a change, and takes no slot."],
         ["Invention", "◆1 to install", "its recipe", "Works in one beat. See Folding."],
@@ -286,6 +287,20 @@ export const GUIDE = [
       { p: "Some inventions are **Wonders**. A fold earns one by how it was made, using a shape or a link's gift on purpose. The invention keeps the title, with its mark, on the board and in the Journal, and the Journal shows the four, found or not. A Wonder is a title, not a power: the invention works as it did." },
       { table: { head: ["Wonder", "How to fold one"], rows: WONDER_IDS.map((w) => [`${WONDERS[w].mark} ${WONDERS[w].name}`, WONDERS[w].how]) } },
       { p: "An invention you already know can earn a Wonder later: fold the same parts the Wonder's way, and its Journal entry gains the title." },
+    ],
+  },
+  {
+    id: "steam",
+    title: "Steam, Pressure and Alloy",
+    blocks: [
+      { p: "The campaign's second district, **the Steamworks**, runs on Steam. It plays by the same rules as everything else, with three more." },
+      { list: [
+        "**Steam won't wait.** A Boiler gives Steam like any source, but Steam that a part can't use in the beat it arrives is lost, and so is Steam left in a part at the end of a beat. It can't be kept in a Reservoir or a Capacitive link. A Relay holds a token for a beat, so Steam through one is lost; across an Instant link, it arrives in time.",
+        `**Steam won't be ignored.** Steam still in a Boiler at the end of a turn adds to its **Pressure**, one for each; a turn it ends empty lets one off. The gauge under the Boiler shows it, and the dashed pips what this turn will add. At ${BURST} it **bursts**: −1 Stability, the gauge back to nothing, and the Boiler is cold for the next turn. Link it to more, or send Steam somewhere it will simply be lost.`,
+        "**The Press** (Steamworks jobs only) makes **Alloy** from two Matter and a Steam, so the Steam has to arrive in the beat it works: make its link wait, or put it first.",
+        "**Alloy is heavy.** Only a Reinforced link carries it, and only one a beat (a light token can go with it).",
+      ] },
+      { p: "Some Steamworks jobs have **no Relays** at all, and some start with the gauge already up." },
     ],
   },
   {

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import * as F from "../../app/fold/sim.js";
 import { FOLD_SOLUTION } from "../unit/fold-solution.js";
 import { generate, seedCode, dailySeed } from "../../app/fold/gen.js";
-import { SHAPES, runShape } from "../../app/fold/guide.js";
+import { SHAPES, runShape, GUIDE } from "../../app/fold/guide.js";
 import { recordDiscovery } from "../../app/fold/save.js";
 
 const problems = new WeakMap();
@@ -407,7 +407,7 @@ test("the guide opens from the home view, the board and a tutorial turn, shows w
   // From the board's ? button, at the top.
   await page.getByRole("button", { name: "Guide", exact: true }).click();
   await expect(guide).toBeVisible();
-  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(7);
+  await expect(guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link")).toHaveCount(GUIDE.length);
   await guide.getByRole("navigation", { name: "Guide sections" }).getByRole("link", { name: "Links" }).click();
   await expect(page.locator("#fold-guide-links-title")).toBeInViewport();
   await guide.getByRole("button", { name: "Close the guide" }).click();

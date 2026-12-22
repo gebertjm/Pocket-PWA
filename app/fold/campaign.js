@@ -6,6 +6,8 @@
 // tests/unit/fold-campaign-solutions.js, so none of them can be made
 // impossible by a change to the rules.
 
+import { topology } from "./sim.js";
+
 // Who writes the letters and speaks in the scenes. Pronouns are given in the
 // plan; the game names people, it doesn't need pronouns for them.
 export const CAST = {
@@ -19,6 +21,14 @@ export const CAST = {
   fish: { name: "Saltmarsh Ada", short: "Ada", role: "Sells fish, and the ice to keep them" },
   ringer: { name: "Brother Coil", short: "Coil", role: "Rings the bell in Brasswick's square" },
   pawn: { name: "Silas Wren", short: "Wren", role: "The pawnbroker on Tallow Lane" },
+  // Act II, the Steamworks (1.21.0).
+  magda: { name: "Magda Furnace", short: "Magda", role: "Chair of the Steamworks: output above all" },
+  hob: { name: "Hob Danner", short: "Hob", role: "Shift foreman at the Steamworks" },
+  lettie: { name: "Lettie Crane", short: "Lettie", role: "A stoker, and the strike's loudest voice" },
+  brann: { name: "Brannagh Toll", short: "Brann", role: "Runs the Press floor" },
+  freight: { name: "Ezra Hale", short: "Ezra", role: "Master of the night freight" },
+  tram: { name: "Conductor Pim", short: "Pim", role: "Runs the tram that crosses the Steamworks" },
+  vox: { name: "Madame Vox", short: "Vox", role: "Plays the calliope at the Steamworks gate" },
 };
 
 // The kinds of job, and the mark each has on the map.
@@ -33,6 +43,7 @@ export const TYPES = {
 // ---------- Building blocks ----------
 
 const src = (id, res, site, name, from = 1) => ({ id, kind: "source", res, site, from, name });
+const boiler = (id, site, name = "Boiler", from = 1) => ({ ...src(id, "steam", site, name, from), boiler: true });
 const term = (id, res, site, name, from = 1) => ({ id, kind: "terminal", accepts: [res], site, from, name });
 const stall = (id, res, site, name, prices = [2, 1, 0]) => ({ ...term(id, res, site, name), stall: prices });
 const goal = (at, res, n, { by = 3, must = true, reward = 1 } = {}) => ({ at, res, n, by, must, reward });
@@ -45,6 +56,9 @@ const turn = (name, text, supply, goals, extra = {}) => ({ name, text, supply, g
 // is played by a test, which checks the number. He folds nothing he hasn't
 // seen work twice.
 export const PIKE = { job: "a5", parts: 3 };
+// Magda Furnace, the Industrialist: everything she delivered in the Duel of
+// Act II, by her own replay, which a test plays to check the number.
+export const MAGDA = { job: "b6", delivered: 41 };
 
 // Stars: the first is for finishing the job; the other two each have a
 // test on the job's last state, and the words the job card shows.
@@ -55,6 +69,7 @@ const star = (text, test) => ({ text, test });
 const S = {
   noRelays: star("No Relays", (st) => st.stats.relays === 0),
   allGoals: star("Every goal met, the optional ones too", allMet),
+  allBooked: star("Every goal met and every order book filled", (st) => allMet(st) && (st.plan.books || []).every((b) => st.stats.books[b.id])),
   peak: (n) => star(`${n} part${n > 1 ? "s" : ""} at most`, (st) => st.stats.peak <= n),
   left: (n) => star(`◆${n} or more left at the end`, (st) => st.insight >= n),
   clean: star("No token turned away or lost", (st) => st.stats.rejected === 0 && st.stats.lost === 0),
@@ -71,6 +86,17 @@ const S = {
   reservoirs: (n) => star(`${n} Reservoir at most`, (st) => Object.values(st.nodes).filter((x) => x.kind === "reservoir").length <= n),
   beat: star(`Fewer parts than Pike's ${PIKE.parts}`, (st) => st.stats.peak < PIKE.parts),
   beatClean: star("Fewer parts than Pike, and Stability 3 at the end", (st) => st.stats.peak < PIKE.parts && st.stability >= 3),
+  // The Steamworks (1.21.0).
+  noSteamLost: star("No Steam lost, and nothing turned away", (st) => st.stats.steamLost === 0 && st.stats.rejected === 0),
+  noPressure: star("Never any Pressure", (st) => st.stats.pressurePeak === 0),
+  pressure: (n) => star(`Pressure never past ${n}`, (st) => st.stats.pressurePeak <= n),
+  noBurst: star("No burst, ever", (st) => st.stats.bursts === 0),
+  ups: (up, name, n) => star(`${n} ${name} link${n > 1 ? "s" : ""} at most`, (st) => st.links.filter((l) => l.up === up).length <= n),
+  overtimes: (n) => star(`Overtime ${n === 1 ? "once" : `${n} times`} at most`, (st) => (st.overtimes || 0) <= n),
+  delivered: (n, text) => star(text, (st) => st.stats.delivered >= n),
+  circuit: star("Finish with a Circuit", (st) => topology(st).circuits.length > 0),
+  outdo: (more) => star(`${more} more delivered than Magda's ${MAGDA.delivered}`, (st) => st.stats.delivered >= MAGDA.delivered + more),
+  timeWonder: star("Fold the Clockwork of Time", (st) => st.inventions.some((i) => i.wonders?.includes("time"))),
 };
 
 // ---------- The jobs ----------
@@ -390,6 +416,240 @@ export const JOBS = [
     },
     stars: [S.full(3), S.wonder],
   },
+
+  // ===== Act II: the Steamworks =====
+  {
+    id: "b1", act: "steamworks", type: "commission", main: true, client: "hob", needs: ["ag"],
+    name: "First Shift",
+    letter: "You'll want to know two things about Steam. It won't wait, and it won't be ignored. Whatever leaves the Boiler gets used in that beat or it's gone. Whatever stays in the Boiler builds Pressure. — Hob Danner, foreman",
+    before: [["hob", "Vance's apprentice? The Guild sent word you'd come. Magda didn't."], ["tamsin", "The shifts here run long. Everyone says so."]],
+    after: [["hob", "Not a breath wasted. The stokers will want to meet you."], ["lettie", "The clocks in here run fast. Ask anyone. We work an hour and the hooter says two."]],
+    plan: {
+      insight: 3, slots: 7,
+      features: [src("spark", "charge", "s00", "Spark"), boiler("boiler", "s01"), src("quarry", "matter", "s02", "Quarry"), term("whistle", "steam", "s03", "Safety Whistle"), term("clinic", "cell", "s30", "Clinic"), term("engine", "steam", "s32", "Engine House"), term("hammer", "steam", "s33", "Steam Hammer", 3)],
+      turns: [
+        turn("Lighting up", "The Boiler gives Steam. Link it straight to the Engine House: Steam lost on the way can't be got back.", { boiler: 2 }, [goal("engine", "steam", 2)]),
+        turn("The day shift", "Four Steam, and a link carries one a beat. What's still in the Boiler at the end of the turn builds Pressure. The Safety Whistle takes what you can spare.", { boiler: 4, spark: 1, quarry: 1 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)]),
+        turn("The Hammer", "The Steam Hammer starts work. The Boiler sends down its links in turn: if the Whistle comes before the Hammer, it takes the Hammer's share.", { boiler: 5, spark: 2, quarry: 2 }, [goal("engine", "steam", 2), goal("hammer", "steam", 2), opt("clinic", "cell", 1)]),
+        turn("Won't wait", "Steam through a Relay arrives a beat late, and so not at all.", { boiler: 6, spark: 2, quarry: 2 }, [goal("engine", "steam", 2, { by: 2 }), goal("hammer", "steam", 2), goal("clinic", "cell", 2)]),
+        turn("Full head", "Eight Steam. Three links draw nine at most.", { boiler: 8, spark: 3, quarry: 3 }, [goal("engine", "steam", 3), goal("hammer", "steam", 3), goal("clinic", "cell", 2)]),
+        turn("End of shift", "The last of it.", { boiler: 7, spark: 3, quarry: 3 }, [goal("engine", "steam", 3), goal("hammer", "steam", 2), goal("clinic", "cell", 2, { reward: 2 })]),
+      ],
+    },
+    stars: [S.allGoals, S.noPressure],
+  },
+  {
+    id: "b2", act: "steamworks", type: "commission", main: true, client: "hob", needs: ["b1"],
+    name: "The Pressure Gauge",
+    letter: "No Relays on my floor, not since the last one went up. If the Boiler gives more than the floor can take, vent it into a part: Steam that reaches a part it's no use to is simply gone. Keep the needle down. — Hob",
+    before: [["hob", "Six on the gauge and she blows. I've seen it."]],
+    after: [["hob", "The needle never moved. Magda's asking who you are."], ["magda", "An apprentice with a Guild letter and no Guild licence. Interesting."]],
+    plan: {
+      insight: 3, slots: 7, noRelays: true,
+      features: [src("spark", "charge", "s00", "Spark"), boiler("boiler", "s02"), src("quarry", "matter", "s03", "Quarry"), term("engine", "steam", "s20", "Engine House"), term("clinic", "cell", "s31", "Clinic"), term("beacon", "signal", "s33", "Gate Lamp", 3)],
+      turns: [
+        turn("The gauge", "Five Steam, and the Engine House takes one a beat. Vent the rest into a part, or watch the needle climb.", { boiler: 5, spark: 1, quarry: 1 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)]),
+        turn("Climbing", "Six.", { boiler: 6, spark: 2, quarry: 2 }, [goal("engine", "steam", 3), goal("clinic", "cell", 2)]),
+        turn("The Gate Lamp", "The Gate Lamp wants a Signal.", { boiler: 7, spark: 2, quarry: 2 }, [goal("engine", "steam", 3), goal("beacon", "signal", 1), opt("clinic", "cell", 1)]),
+        turn("Eight", "Eight Steam.", { boiler: 8, spark: 2, quarry: 2 }, [goal("engine", "steam", 3), goal("beacon", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Nine", "As much as a Boiler gives.", { boiler: 9, spark: 3, quarry: 3 }, [goal("engine", "steam", 3), goal("beacon", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Banked down", "The fires banked for the night. Let the needle fall.", { boiler: 4, spark: 3, quarry: 3 }, [goal("engine", "steam", 2), goal("beacon", "signal", 1), goal("clinic", "cell", 1, { reward: 2 })]),
+      ],
+    },
+    stars: [S.pressure(4), S.pressure(2)],
+  },
+  {
+    id: "b3", act: "steamworks", type: "commission", main: true, client: "brann", needs: ["b2"],
+    name: "The Press",
+    letter: "The Press takes two Matter and a Steam, all at once, and gives Alloy. Alloy's heavy: a plain link won't take it, only a Reinforced one, and that only one a beat. — Brannagh Toll, Press floor",
+    before: [["brann", "The Matter can wait in the Press. The Steam can't. Time it."]],
+    after: [["brann", "Alloy by the second beat. Magda will hear of that."], ["lettie", "Ask her where the hours go."]],
+    plan: {
+      insight: 5, slots: 7, unlocks: { press: 1, reinforced: 1 },
+      features: [boiler("boiler", "s01"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap", 3), term("engine", "steam", "s30", "Engine House"), term("foundry", "alloy", "s32", "Foundry")],
+      turns: [
+        turn("The Press", "Build a Press, feed it Matter and Steam, and Reinforce the link from it to the Foundry.", { boiler: 2, quarry: 2 }, [goal("foundry", "alloy", 1)]),
+        turn("Steam for the engine", "The Engine House wants Steam too.", { boiler: 3, quarry: 2 }, [goal("foundry", "alloy", 1), goal("engine", "steam", 1)]),
+        turn("The Scrap Heap", "A second heap of Matter. Two Matter in the first beat, and the Press can work at once.", { boiler: 4, quarry: 2, scrap: 2 }, [goal("foundry", "alloy", 2), goal("engine", "steam", 1)]),
+        turn("Early", "The Foundry would like one by the end of beat 2.", { boiler: 4, quarry: 2, scrap: 2 }, [goal("foundry", "alloy", 2), goal("engine", "steam", 1), opt("foundry", "alloy", 1, { by: 2 })]),
+        turn("Two and two", "Two Alloy, two Steam.", { boiler: 5, quarry: 3, scrap: 2 }, [goal("foundry", "alloy", 2), goal("engine", "steam", 2), opt("foundry", "alloy", 1, { by: 2 })]),
+        turn("Pour", "The last pour.", { boiler: 5, quarry: 3, scrap: 2 }, [goal("foundry", "alloy", 2, { reward: 3 }), goal("engine", "steam", 2), opt("foundry", "alloy", 1, { by: 2 })]),
+      ],
+    },
+    stars: [S.ups("reinforced", "Reinforced", 1), S.allGoals],
+  },
+  {
+    id: "b4", act: "steamworks", type: "restoration", main: true, client: "hob", needs: ["b3"],
+    name: "The Burst Main",
+    letter: "The east main's riveted up and the gauge reads four. Somebody laid it so the Steam goes through a Relay and dies there, and the Press's link to the Foundry is plain. Three changes, no more: the fitters are on strike. — Hob",
+    before: [["hob", "Four on the gauge already. Don't dawdle."], ["lettie", "We laid that main. The plans we were given were wrong. On purpose, I'd say."]],
+    after: [["hob", "Held. Not a whisper over five."], ["lettie", "Who drew those plans? The Guild did."]],
+    plan: {
+      insight: 3, slots: 7, budget: 3, unlocks: { press: 1, reinforced: 1 }, pressure: { boiler: 4 },
+      features: [boiler("boiler", "s01"), src("quarry", "matter", "s02", "Quarry"), term("engine", "steam", "s30", "Engine House"), term("foundry", "alloy", "s33", "Foundry")],
+      prebuilt: {
+        nodes: { s12: { kind: "press", riveted: true }, s11: { kind: "relay", riveted: true } },
+        links: [
+          { from: "s01", to: "s12", riveted: true }, { from: "s01", to: "s11", riveted: true }, { from: "s11", to: "s30", riveted: true },
+          { from: "s02", to: "s12", riveted: true }, { from: "s12", to: "s33", riveted: true },
+        ],
+      },
+      turns: [
+        turn("Four on the gauge", "Eight Steam, and two links draw six. Two left in the Boiler and the needle hits six.", { boiler: 8, quarry: 2 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1)]),
+        turn("The main holds", "Again.", { boiler: 8, quarry: 2 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1)]),
+        turn("Full bore", "Again.", { boiler: 8, quarry: 2 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1)]),
+        turn("Shift's end", "The main has to last the shift.", { boiler: 8, quarry: 2 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1, { reward: 3 })]),
+      ],
+    },
+    stars: [S.changes(2), S.noBurst],
+  },
+  {
+    id: "b5a", act: "steamworks", type: "commission", main: true, client: "freight", needs: ["b4"], branch: "b5",
+    name: "Night Freight",
+    letter: "The night freight takes Alloy: seven bars, to either yard, between the second turn and the fifth, and it doesn't wait for anyone. — Ezra Hale",
+    before: [["freight", "Seven bars. The train leaves at the end of the fifth turn, full or not."]],
+    after: [["freight", "Full, and early. I'll tell Magda it was the apprentice."], ["magda", "Tell me yourself. My floor, tomorrow."]],
+    plan: {
+      insight: 6, slots: 7, unlocks: { press: 1, reinforced: 1 },
+      features: [boiler("boiler", "s01"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap"), term("yard", "alloy", "s30", "Rail Yard"), term("depot", "alloy", "s33", "Freight Depot"), term("engine", "steam", "s31", "Engine House")],
+      books: [{ id: "freight", name: "Night freight", res: "alloy", n: 7, from: 2, until: 5, must: true, reward: 5 }],
+      turns: [
+        turn("Loading", "A bar of Alloy for the Depot, to begin. The book opens next turn.", { boiler: 2, quarry: 2 }, [goal("depot", "alloy", 1)]),
+        turn("The book opens", "Seven bars of Alloy by the end of turn 5, at either yard.", { boiler: 4, quarry: 3, scrap: 2 }, [goal("engine", "steam", 1)]),
+        turn("Night", "One Press makes two a turn at most.", { boiler: 5, quarry: 3, scrap: 3 }, [goal("engine", "steam", 1)]),
+        turn("Small hours", "More Matter.", { boiler: 6, quarry: 4, scrap: 3 }, [goal("engine", "steam", 1)]),
+        turn("The train leaves", "The book closes at the end of this turn.", { boiler: 6, quarry: 4, scrap: 4 }, [goal("engine", "steam", 1)]),
+        turn("Morning", "The day shift wants its Steam.", { boiler: 5, quarry: 2, scrap: 2 }, [goal("engine", "steam", 2), goal("yard", "alloy", 1, { reward: 2 })]),
+      ],
+    },
+    stars: [S.peak(2), S.bookBy("freight", 4)],
+  },
+  {
+    id: "b5b", act: "steamworks", type: "commission", main: true, client: "tram", needs: ["b4"], branch: "b5",
+    name: "The Tram Line",
+    letter: "The tram crosses the Steamworks corner to corner, and the signal box at the far end wants its Signal sooner every week. Instant links are dear. Find a way that needs only one. — Conductor Pim",
+    before: [["tram", "A Signal by the first beat. The timetable's been cut again."], ["tamsin", "Cut by whom?"]],
+    after: [["tram", "First beat. I've never seen it."], ["tamsin", "The timetables come from the Guild. Every week, shorter."]],
+    plan: {
+      insight: 4, slots: 7, unlocks: { instant: 2 },
+      features: [src("spark", "charge", "s00", "Spark"), boiler("boiler", "s01"), src("quarry", "matter", "s03", "Quarry"), term("tram", "steam", "s20", "Tram Shed"), term("box", "signal", "s33", "Signal Box")],
+      turns: [
+        turn("First tram", "Steam for the tram. The signal box wants Signals from next turn: a Binder now, a Tuner then.", { spark: 1, quarry: 1, boiler: 3 }, [goal("tram", "steam", 2)]),
+        turn("Instant links", "Instant links arrive: what crosses one arrives in the same beat, and the part there can work on it at once.", { spark: 2, quarry: 2, boiler: 3 }, [goal("box", "signal", 1), goal("tram", "steam", 2), opt("box", "signal", 1, { by: 2 })]),
+        turn("Sooner", "A Signal by the end of beat 2.", { spark: 2, quarry: 2, boiler: 3 }, [goal("box", "signal", 1, { by: 2 }), goal("tram", "steam", 3)]),
+        turn("Sooner still", "By beat 1, if you can. A folded part works in one beat.", { spark: 2, quarry: 2, boiler: 3 }, [goal("box", "signal", 1, { by: 2 }), goal("tram", "steam", 3), opt("box", "signal", 1, { by: 1 })]),
+        turn("Rush hour", "Two Signals.", { spark: 3, quarry: 3, boiler: 3 }, [goal("box", "signal", 2), goal("tram", "steam", 3), opt("box", "signal", 1, { by: 1 })]),
+        turn("Last tram", "The last of the day.", { spark: 3, quarry: 3, boiler: 3 }, [goal("box", "signal", 2, { reward: 2 }), goal("tram", "steam", 3), opt("box", "signal", 1, { by: 1 })]),
+      ],
+    },
+    stars: [S.ups("instant", "Instant", 1), S.allGoals],
+  },
+  {
+    id: "b6", act: "steamworks", type: "duel", main: true, client: "magda", needs: ["b5a", "b5b"],
+    name: "Magda Furnace",
+    letter: "You've been fixing my floor without my leave. Very well: the same floor, the same six turns, and we'll count what each of us delivers. Everything counts. — M. Furnace, Chair of the Steamworks",
+    before: [["magda", "Output, apprentice. Not elegance. Output."], ["tamsin", "She's never been beaten on her own floor."]],
+    after: [["magda", "More than mine. On my own floor."], ["magda", "The Furnace hours go somewhere, under the city. I don't ask where. You might."]],
+    plan: {
+      insight: 4, slots: 7, unlocks: { press: 1, reinforced: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), boiler("boiler", "s01"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap"), term("engine", "steam", "s30", "Engine House"), term("clinic", "cell", "s31", "Clinic"), term("foundry", "alloy", "s33", "Foundry")],
+      turns: [
+        turn("The bell", "Everything delivered counts, wherever it goes.", { spark: 2, quarry: 2, boiler: 3 }, [goal("clinic", "cell", 1), goal("engine", "steam", 2)]),
+        turn("Heat", "Alloy for the Foundry.", { spark: 2, quarry: 3, scrap: 2, boiler: 4 }, [goal("foundry", "alloy", 1), goal("engine", "steam", 2)]),
+        turn("Pace", "Magda's pace.", { spark: 3, quarry: 3, scrap: 3, boiler: 5 }, [goal("foundry", "alloy", 1), goal("clinic", "cell", 1), goal("engine", "steam", 2)]),
+        turn("Overtime", "Faster.", { spark: 3, quarry: 4, scrap: 3, boiler: 6 }, [goal("foundry", "alloy", 2), goal("clinic", "cell", 1), goal("engine", "steam", 3)]),
+        turn("Full furnace", "Everything she has.", { spark: 3, quarry: 4, scrap: 4, boiler: 7 }, [goal("foundry", "alloy", 2), goal("clinic", "cell", 2), goal("engine", "steam", 3)]),
+        turn("The count", "The last turn. Then the count.", { spark: 3, quarry: 4, scrap: 4, boiler: 7 }, [goal("foundry", "alloy", 2, { reward: 3 }), goal("clinic", "cell", 2), goal("engine", "steam", 3)]),
+      ],
+    },
+    stars: [S.outdo(2), S.outdo(5)],
+  },
+  {
+    id: "b7", act: "steamworks", type: "trial", main: false, client: "hob", needs: ["b6"],
+    name: "No Relays",
+    letter: "A Guild trial, the Steamworks way: no Relays on the floor, not one. Every part has four ports and every Boiler too. Count them. — Hob",
+    before: [["hob", "The old hands did it with what they had. So can you."]],
+    after: [["hob", "Not a Relay in sight. I'll write it up for the Guild."], ["lettie", "Write up the hours while you're at it."]],
+    plan: {
+      insight: 4, slots: 7, noRelays: true,
+      features: [src("spark", "charge", "s00", "Spark"), boiler("boiler", "s01"), src("quarry", "matter", "s03", "Quarry"), term("clinic", "cell", "s30", "Clinic"), term("engine", "steam", "s31", "Engine House"), term("hammer", "steam", "s32", "Steam Hammer", 3), term("beacon", "signal", "s33", "Beacon")],
+      turns: [
+        turn("Clocking on", "Steam for the Engine House and a Cell for the Clinic.", { spark: 2, quarry: 2, boiler: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)]),
+        turn("Lamps", "A Signal for the Beacon.", { spark: 2, quarry: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("beacon", "signal", 1)]),
+        turn("The Hammer", "The Steam Hammer starts.", { spark: 3, quarry: 3, boiler: 5 }, [goal("engine", "steam", 2), goal("hammer", "steam", 2), goal("clinic", "cell", 1)]),
+        turn("Busy floor", "Everything at once.", { spark: 3, quarry: 3, boiler: 5 }, [goal("engine", "steam", 2), goal("hammer", "steam", 2), goal("beacon", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Long shift", "More.", { spark: 4, quarry: 4, boiler: 6 }, [goal("engine", "steam", 3), goal("hammer", "steam", 2), goal("beacon", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("Clocking off", "The last turn of the trial.", { spark: 4, quarry: 4, boiler: 6 }, [goal("engine", "steam", 3), goal("hammer", "steam", 3), goal("beacon", "signal", 2, { reward: 2 }), goal("clinic", "cell", 1)]),
+      ],
+    },
+    stars: [S.full(3), S.left(10)],
+  },
+  {
+    id: "b8", act: "steamworks", type: "commission", main: true, client: "lettie", needs: ["b6"],
+    name: "Strike!",
+    letter: "We're out. The stokers walk on the third turn and the quarrymen on the fifth, and the Boiler goes cold when we do. Magda's quota still stands: five bars of Alloy by the end of turn 6. Keep the soup kitchen in Cells, and we'll come back. — Lettie Crane",
+    before: [["lettie", "Twelve-hour shifts on clocks that run fast. We counted."], ["magda", "The quota stands, strike or no strike."]],
+    after: [["lettie", "The kitchen never went short. We're going back."], ["magda", "Shorter shifts. I'll have the clocks looked at."], ["tamsin", "Looked at by whom?"]],
+    plan: {
+      insight: 5, slots: 7, unlocks: { press: 2, reinforced: 2 },
+      features: [src("spark", "charge", "s00", "Spark"), boiler("boiler", "s01"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap"), term("kitchen", "cell", "s30", "Soup Kitchen"), term("engine", "steam", "s31", "Engine House"), term("foundry", "alloy", "s33", "Foundry")],
+      books: [{ id: "quota", name: "Magda's quota", res: "alloy", n: 5, from: 2, until: 6, must: true, reward: 4 }],
+      turns: [
+        turn("Last shift", "Cells for the kitchen and Steam for the Engine House. The quota opens next turn.", { spark: 2, quarry: 2, scrap: 1, boiler: 3 }, [goal("kitchen", "cell", 1), goal("engine", "steam", 2)]),
+        turn("Talk of a strike", "Five bars of Alloy at the Foundry by the end of turn 6.", { spark: 2, quarry: 3, scrap: 2, boiler: 4 }, [goal("kitchen", "cell", 1), goal("engine", "steam", 1)]),
+        turn("The stokers walk", "No Boiler this turn, and no Steam. A Press can't work.", { spark: 3, quarry: 3, scrap: 2, boiler: 4 }, [goal("kitchen", "cell", 2)], { event: { kind: "drought", at: "boiler" } }),
+        turn("A collection", "The strike fund pays for a turn's peace: a point of Stability back.", { spark: 3, quarry: 3, scrap: 3, boiler: 6 }, [goal("kitchen", "cell", 1), goal("engine", "steam", 1)], { event: { kind: "respite" } }),
+        turn("The quarrymen walk", "No Quarry this turn. The Scrap Heap still gives.", { spark: 3, quarry: 3, scrap: 3, boiler: 6 }, [goal("kitchen", "cell", 1), goal("engine", "steam", 2)], { event: { kind: "drought", at: "quarry" } }),
+        turn("The quota", "The quota closes at the end of this turn.", { spark: 3, quarry: 4, scrap: 3, boiler: 6 }, [goal("kitchen", "cell", 2), goal("engine", "steam", 2)]),
+        turn("Back to work", "Everyone back, on shorter shifts.", { spark: 3, quarry: 3, scrap: 3, boiler: 5 }, [goal("kitchen", "cell", 2, { reward: 2 }), goal("engine", "steam", 2), goal("foundry", "alloy", 1)]),
+      ],
+    },
+    stars: [S.overtimes(1), S.allBooked],
+  },
+  {
+    id: "b9", act: "steamworks", type: "commission", main: true, client: "vox", needs: ["b8"],
+    name: "The Calliope",
+    letter: "My calliope plays on Steam, and Steam keeps no time unless you make it. Two Boilers, two pipes, and the tunes on the card. Play them true. — Madame Vox",
+    before: [["vox", "Steam is a poor musician. It will not wait for the beat."], ["tamsin", "Then the links must wait for it."]],
+    after: [["vox", "Every note. I have not heard it played so since the Guild tuned it."], ["vox", "They tuned the hooter too, you know. To run fast."]],
+    plan: {
+      insight: 3, slots: 7, unlocks: { circuit: 1 },
+      features: [boiler("boilerA", "s01", "Low Boiler"), boiler("boilerB", "s03", "High Boiler", 2), src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), term("low", "steam", "s30", "Low Pipe"), term("clinic", "cell", "s31", "Clinic"), term("high", "steam", "s33", "High Pipe", 2)],
+      turns: [
+        turn("Tuning", "The Low Pipe wants Steam on beats 1 and 2 and none on 3. Each link sends one a beat while the Boiler has any. And a Cell for the Clinic.", { boilerA: 2, spark: 1, quarry: 1 }, [rhythm("low", "steam", [1, 1, 0]), goal("clinic", "cell", 1)]),
+        turn("The high pipe", "The High Pipe wants one note, on beat 3: a link can wait until then.", { boilerA: 2, boilerB: 1, spark: 2, quarry: 2 }, [rhythm("low", "steam", [1, 1, 0]), rhythm("high", "steam", [0, 0, 1]), goal("clinic", "cell", 1)]),
+        turn("The waltz", "One, rest, three. Two Boilers make it easy.", { boilerA: 1, boilerB: 1, spark: 2, quarry: 2 }, [rhythm("low", "steam", [1, 0, 1]), goal("clinic", "cell", 1)]),
+        turn("Fanfare", "Every beat low, and the last two high.", { boilerA: 3, boilerB: 2, spark: 2, quarry: 2 }, [rhythm("low", "steam", [1, 1, 1]), rhythm("high", "steam", [0, 1, 1]), goal("clinic", "cell", 1)]),
+        turn("Nocturne", "High on one and three, low only on two.", { boilerA: 2, boilerB: 1, spark: 3, quarry: 3 }, [rhythm("high", "steam", [1, 0, 1]), rhythm("low", "steam", [0, 1, 0]), goal("clinic", "cell", 2)]),
+        turn("Finale", "Everything. Then bow.", { boilerA: 1, boilerB: 4, spark: 3, quarry: 3 }, [rhythm("low", "steam", [1, 0, 1]), rhythm("high", "steam", [1, 1, 1]), goal("clinic", "cell", 2, { reward: 3 })]),
+      ],
+    },
+    stars: [S.rhythms, S.circuit],
+  },
+  {
+    id: "bg", act: "steamworks", type: "grand", main: true, client: "magda", needs: ["b9"],
+    name: "The Great Furnace",
+    letter: "The Great Furnace has been cold since the strike. Relight it, then hold it: someone on my own floor means it to burst, and I can't say who. Ten turns, in two movements. — M. Furnace",
+    before: [["magda", "The Furnace drives every Engine House in the Steamworks."], ["lettie", "It wasn't us. We want the work, not the wreck."], ["hob", "Faults on the floor, boss. Somebody's cutting the parts dead."]],
+    after: [["magda", "It holds."], ["tamsin", "Where do the pipes under the floor go? They're carrying hours, not Steam."], ["magda", "Under the city, to the Guild. Take this page of the Ledger, and don't say where you got it. Be careful, apprentice."]],
+    plan: {
+      insight: 4, slots: 7, movements: [1, 6], unlocks: { press: 2, reinforced: 2, instant: 6 },
+      features: [src("spark", "charge", "s00", "Spark"), boiler("furnace", "s01", "Furnace"), src("quarry", "matter", "s02", "Quarry"), src("scrap", "matter", "s03", "Scrap Heap"), term("engine", "steam", "s30", "Engine House"), term("clinic", "cell", "s31", "Clinic"), term("foundry", "alloy", "s32", "Foundry"), term("beacon", "signal", "s33", "Beacon", 6)],
+      turns: [
+        turn("I. Kindling", "The Great Furnace, cold. Steam for the Engine House, and a Cell for the Clinic.", { spark: 2, quarry: 2, furnace: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)]),
+        turn("I. Draught", "Alloy for the Foundry.", { spark: 2, quarry: 2, scrap: 2, furnace: 3 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1)]),
+        turn("I. Coal", "The fire takes.", { spark: 2, quarry: 3, scrap: 2, furnace: 4 }, [goal("engine", "steam", 2), goal("foundry", "alloy", 1), goal("clinic", "cell", 1)]),
+        turn("I. Bellows", "More Steam than the Engine House can take: find it somewhere to go.", { spark: 3, quarry: 3, scrap: 3, furnace: 5 }, [goal("engine", "steam", 3), goal("foundry", "alloy", 1), goal("clinic", "cell", 1)]),
+        turn("I. Alight", "The Furnace is lit. The first movement ends.", { spark: 3, quarry: 3, scrap: 3, furnace: 6 }, [goal("engine", "steam", 3), goal("foundry", "alloy", 2), goal("clinic", "cell", 1)]),
+        turn("II. The Beacon", "The second movement: hold the Furnace. A Beacon on the Steamworks roof wants Signals.", { spark: 3, quarry: 3, scrap: 3, furnace: 8 }, [goal("engine", "steam", 3), goal("beacon", "signal", 1), goal("foundry", "alloy", 1)]),
+        turn("II. Sabotage", "A Fault at the middle of the floor: whatever stands there does nothing this turn, and its links carry nothing.", { spark: 3, quarry: 3, scrap: 3, furnace: 9 }, [goal("engine", "steam", 3), goal("beacon", "signal", 1), goal("clinic", "cell", 1)], { event: { kind: "fault", site: "s12" } }),
+        turn("II. Night shift", "Hold it.", { spark: 3, quarry: 4, scrap: 3, furnace: 9 }, [goal("engine", "steam", 3), goal("beacon", "signal", 1), goal("foundry", "alloy", 2), goal("clinic", "cell", 1)]),
+        turn("II. Sabotage again", "Another Fault, a site over.", { spark: 3, quarry: 4, scrap: 3, furnace: 10 }, [goal("engine", "steam", 3), goal("beacon", "signal", 2), goal("clinic", "cell", 1)], { event: { kind: "fault", site: "s11" } }),
+        turn("II. The Great Furnace", "The Grand Work: everything at once, at full fire.", { spark: 4, quarry: 4, scrap: 4, furnace: 10 }, [goal("engine", "steam", 3, { reward: 3 }), goal("beacon", "signal", 2), goal("foundry", "alloy", 2), goal("clinic", "cell", 1)], { grand: true }),
+      ],
+    },
+    stars: [S.noBurst, S.timeWonder],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
@@ -398,12 +658,12 @@ export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
 export const ACTS = [
   { id: "prologue", name: "Prologue", place: "Vance's Workshop", hours: "XII", text: "Coilhaven, the city of springs. Its Great Regulator keeps every clock in time. You are Master Vance's new apprentice.", jobs: JOBS.filter((j) => j.act === "prologue").map((j) => j.id) },
   { id: "brasswick", name: "Act I", place: "Brasswick", hours: "I–II", text: "The market district, where the springs run slowest. The Market Clock has stopped, and Brasswick with it.", jobs: JOBS.filter((j) => j.act === "brasswick").map((j) => j.id) },
+  { id: "steamworks", name: "Act II", place: "The Steamworks", hours: "III–IV", text: "The furnaces that heat the city. The shifts run long, the stokers say the hours are shorter than they were, and a strike is coming.", jobs: JOBS.filter((j) => j.act === "steamworks").map((j) => j.id) },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 // The districts still to come, shown dark on the dial.
 export const LATER = [
-  { id: "steamworks", name: "Act II", place: "The Steamworks", hours: "III–IV" },
   { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI" },
   { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX" },
   { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI" },

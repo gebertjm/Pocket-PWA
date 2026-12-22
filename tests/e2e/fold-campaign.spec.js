@@ -4,8 +4,10 @@
 import { test, expect } from "@playwright/test";
 import * as F from "../../app/fold/sim.js";
 import { jobPlan, JOBS } from "../../app/fold/campaign.js";
+import { CAMPAIGN_UNLOCKS } from "../../app/fold/content.js";
 import { CAMPAIGN_SOLUTIONS as SOL } from "../unit/fold-campaign-solutions.js";
 
+const MAX = JOBS.length * 3;
 const problems = new WeakMap();
 test.beforeEach(async ({ page }) => {
   const found = [];
@@ -47,11 +49,11 @@ function upTo(id) {
 test("the campaign: the home card opens the dial, a scene, a job played on the board, its stars, and the next job opens; a run under way is left alone", async ({ page }) => {
   await seed(page, { run: F.newRun(), journal: [], runs: 1, wins: 0 });
   await page.goto("./#/fold");
-  await expect(page.locator("#fold-campaign-entry")).toContainText("★ 0 of 45");
+  await expect(page.locator("#fold-campaign-entry")).toContainText(`★ 0 of ${MAX}`);
   await page.getByRole("link", { name: "Begin the campaign" }).click();
   await expect(page).toHaveURL(/#\/fold\/campaign$/);
   await expect(page.getByRole("heading", { name: "The Regulator", exact: true })).toBeVisible();
-  await expect(page.locator(".fcamp__count")).toHaveText("★ 0 of 45");
+  await expect(page.locator(".fcamp__count")).toHaveText(`★ 0 of ${MAX}`);
   await expect(page.locator(".fcamp__job:not([disabled])")).toHaveCount(1);
   await expect(page.locator("#fold-job-name")).toHaveText("Sweeping Up");
 
@@ -87,17 +89,17 @@ test("the campaign: the home card opens the dial, a scene, a job played on the b
   await expect(page.locator("#fold-scene-name")).toHaveText("Master Odile Vance");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("#fold-scene")).toBeHidden();
-  await expect(page.locator(".fcamp__count")).toHaveText("★ 3 of 45");
+  await expect(page.locator(".fcamp__count")).toHaveText(`★ 3 of ${MAX}`);
   await expect(page.locator("#fold-job-name")).toHaveText("The Second Hand");
   await page.reload();
   await expect(page.locator("#fold-scene")).toBeHidden();
-  await expect(page.locator(".fcamp__count")).toHaveText("★ 3 of 45");
+  await expect(page.locator(".fcamp__count")).toHaveText(`★ 3 of ${MAX}`);
 
   // The run under way is where it was.
   await page.locator("#fold-campaign-back").click();
   await expect(page).toHaveURL(/#\/fold$/);
   await expect(page.locator("#fold-run-card")).toContainText("Tutorial · Turn 1 of 8");
-  await expect(page.locator("#fold-campaign-entry")).toContainText("★ 3 of 45");
+  await expect(page.locator("#fold-campaign-entry")).toContainText(`★ 3 of ${MAX}`);
   await expect(page.locator("#fold-campaign")).toBeHidden();
   await expect(page.locator("body")).not.toHaveClass(/in-game/);
 });
@@ -211,6 +213,73 @@ test("a Grand Work lost in its second movement can be begun again from that move
   await expect(page.locator("#fold-sub")).toHaveText("The Market Clock · turn 5 of 8");
   await expect(page.locator("#fold-stats")).toContainText("♥♥♥");
   await expect(site(page, "s11")).toHaveClass(/is-fold/);
+});
+
+test("the Steamworks: Steam through a Relay is lost, the Boiler's gauge shows its Pressure and the burst to come, and the Press's Alloy needs a Reinforced link", async ({ page }) => {
+  await seed(page, { campaign: upTo("b4") });
+  await page.goto("./#/fold/campaign");
+  await expect(page.getByRole("heading", { name: "Act II: The Steamworks" })).toBeVisible();
+  await page.locator(".fcamp__job").filter({ hasText: /First Shift/ }).click();
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play again" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText("First Shift · turn 1 of 6");
+  // A Relay holds Steam a beat, and Steam won't wait.
+  await tap(page, "s22");
+  await sheet(page).getByRole("button", { name: "Relay" }).click();
+  await link(page, "s01", "s22");
+  await link(page, "s22", "s32");
+  await tap(page, "s22");
+  await expect(sheet(page).locator(".fgoal").first()).not.toHaveClass(/is-ok/);
+  await runTurn(page);
+  await expect(page.locator("#fold-result-list")).toContainText("Steam lost on the way: 2.");
+  await expect(page.locator("#fold-result-list")).toContainText("(−1 Stability)");
+
+  // The Burst Main starts at four on the gauge; as laid, two more would burst it.
+  await page.getByRole("button", { name: "Next turn" }).click();
+  await page.locator("#fold-back").click();
+  await page.locator(".fcamp__job").filter({ hasText: /The Burst Main/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play", exact: true }).click();
+  const boiler = site(page, "s01");
+  await expect(boiler.locator(".fb-press__pip.is-on")).toHaveCount(4);
+  await expect(boiler.locator(".fb-press__pip.is-coming")).toHaveCount(2);
+  await tap(page, "s01");
+  await expect(sheet(page)).toContainText("Pressure 4 of 6");
+  await expect(sheet(page)).toContainText("2 Steam stays in it this turn: Pressure 6, and it bursts");
+  await sheet(page).getByRole("button", { name: "Link from here" }).click();
+  await tap(page, "s30");
+  await expect(boiler.locator(".fb-press__pip.is-coming")).toHaveCount(0);
+  await runTurn(page);
+  await expect(page.locator("#fold-result-list")).toContainText("Boiler: Pressure 3 of 6.");
+});
+
+test("the Press is the Steamworks' own: offered there, with Alloy's links explained, and never in Brasswick", async ({ page }) => {
+  expect(CAMPAIGN_UNLOCKS).toEqual(["press"]);
+  await seed(page, { campaign: upTo("b3") });
+  await page.goto("./#/fold/campaign");
+  await page.locator(".fcamp__job").filter({ has: page.locator(".fcamp__job-name", { hasText: /^The Press$/ }) }).click();
+  await expect(page.locator("#fold-job-name")).toHaveText("The Press");
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^The Press · turn 1 of/);
+  await tap(page, "s12");
+  await sheet(page).getByRole("button", { name: "Press ◆2" }).click();
+  await sheet(page).getByRole("button", { name: "Link from here" }).click(); // the Press is still picked
+  await tap(page, "s32");
+  await page.locator('#fold-board .fb-link[data-link="0"] .fb-link__hit').dispatchEvent("click");
+  await expect(sheet(page)).toContainText("Alloy is heavy: only a Reinforced link carries it.");
+  await expect(sheet(page).getByRole("button", { name: "Alloy", exact: true })).toBeVisible();
+  await sheet(page).getByRole("button", { name: "Reinforced ◆2" }).click();
+  await expect(sheet(page)).toContainText("It carries Alloy, one a beat.");
+
+  // A Brasswick job offers no Press, and its filters know nothing of Steam.
+  await page.locator("#fold-back").click();
+  await page.getByRole("button", { name: "Brasswick", exact: true }).click();
+  await page.locator(".fcamp__job").filter({ hasText: /Market Day/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play again" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^Market Day · turn 1 of/); // the new board is up
+  await tap(page, "s11");
+  await expect(sheet(page).getByRole("button", { name: /^Press/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: "Relay" })).toBeVisible();
 });
 
 test("the campaign screen fits a phone in light and dark, with no sideways scroll", async ({ page }) => {

@@ -17,6 +17,12 @@ export const RES = {
   // The third tier: a Cell and a Signal joined. Cores are volatile: they
   // only cross Insulated links.
   core: { name: "Core", atoms: { q: 2, m: 2 }, volatile: true },
+  // The Steamworks (1.21.0, campaign only). Steam comes from a Boiler and
+  // is fleeting: outside its Boiler it is lost at the end of any beat it
+  // isn't used in. Alloy, pressed from two Matter and a Steam, is heavy:
+  // only a Reinforced link carries it, one a beat.
+  steam: { name: "Steam", atoms: { q: 1, m: 0 }, fleeting: true },
+  alloy: { name: "Alloy", atoms: { q: 1, m: 2 }, heavy: true },
 };
 export const RES_IDS = Object.keys(RES);
 
@@ -47,6 +53,11 @@ export const KINDS = {
     name: "Catalyst", cost: 2, slot: true, catalyst: true, unlock: true,
     text: "Takes in one Signal and keeps it for good. While it holds one, the parts next to it work twice a beat, and their links carry two; a Synchronizer next to it can fuse two Cells into a Core.",
   },
+  press: {
+    name: "Press", plural: "Presses", cost: 2, slot: true, unlock: true,
+    recipe: { in: { matter: 2, steam: 1 }, out: { alloy: 1 } },
+    text: "Presses two Matter and a Steam into Alloy. Steam won't wait, so it has to arrive in the beat the Press works. Alloy is heavy: only a Reinforced link carries it, one a beat.",
+  },
   reservoir: {
     name: "Reservoir", cost: 1, slot: true, pass: true, keep: 2,
     text: "Passes one token a beat. Up to 2 left inside at the end of a turn are kept for the next.",
@@ -56,7 +67,12 @@ export const KINDS = {
     text: "Passes one token a beat. Free to build, and building one isn't your turn's change.",
   },
 };
-export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "reservoir", "relay"];
+export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "reservoir", "relay"];
+// Parts and resources only a campaign job offers: never in seeded runs.
+export const CAMPAIGN_UNLOCKS = ["press"];
+// A Boiler's Pressure: Steam left in it at the end of a turn adds to it, a
+// turn that draws it dry lets one off, and at BURST it bursts.
+export const BURST = 6;
 
 // Link upgrades. Besides its one change, a turn may upgrade one link; a
 // link has at most one upgrade. Filters are free, as before.
@@ -222,6 +238,8 @@ export const INVENTION_NAMES = {
   charge: "Charge Still",
   matter: "Matter Sieve",
   core: "Core Crucible",
+  alloy: "Alloy Forge",
+  steam: "Steam Still",
 };
 
 // A run's plan: its fixtures and its turns. The tutorial is the eight turns

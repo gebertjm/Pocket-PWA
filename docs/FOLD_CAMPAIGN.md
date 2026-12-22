@@ -5,9 +5,9 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **1.20.0 built**: the frame, the Prologue and Act I. The tables
-below for those two acts show the jobs as built; the acts after them are
-still the plan. The owner's answers to §9: the new mechanics stay
+Status: **1.21.0 built**: the frame, the Prologue, Act I and Act II. The
+tables below for those three acts show the jobs as built; the acts after
+them are still the plan. The owner's answers to §9: the new mechanics stay
 campaign-only, an assist mode (+1 Stability, no star penalty, off by
 default) is in, and the draft names stand.
 
@@ -254,22 +254,27 @@ The scene after I-G: the first Ledger page; the dial's hand moves to III.
 
 ### Act II: The Steamworks (III–IV)
 
-Board 4×4 · 7 slots · 6 to 8 turns · Grand Work 10 · goals tighter.
-**New:** Boiler and Pressure, Steam, the Press and Alloy (heavy tokens).
+Board 4×4 · 7 slots (Expand to 10) · 4 to 7 turns · Grand Work 10.
+**New:** Boilers and Pressure, Steam, the Press and Alloy (heavy tokens).
+As built (1.21.0): Steam that a part can't use in the beat it arrives is
+lost, and none is kept anywhere; Steam still in a Boiler at a turn's end
+adds to its Pressure, and at 6 it bursts (−1 Stability, back to 0, cold
+next turn). Alloy crosses only Reinforced links, one a beat. The Press is
+the campaign's own part: never in seeded runs or the tutorial.
 
 | # | Job | Type | Focus | ★★ / ★★★ |
 | --- | --- | --- | --- | --- |
-| II-1 | First Shift | ⚙ | **Boiler** and **Steam**: Steam is lost at the end of each beat | All Steam used / no Pressure |
-| II-2 | The Pressure Gauge | ⚙ | **Pressure**: Steam not drawn builds up, and at 6 it bursts | Never past 4 / never past 2 |
-| II-3 | The Press | ⚙ | **Press**: 2 Matter + Steam → **Alloy**; heavy, so only Reinforced links carry it | 1 Reinforced / Alloy by beat 2 |
-| II-4 | The Burst Main | ⚒ | A riveted boiler network, about to burst | 2 changes / no burst, ever |
-| II-5a | Night Freight | ⚙ | An Order Book of Alloy over 4 turns | 6 parts / book on turn 3 |
-| II-5b | The Tram Line | ⚙ | A long chain corner to corner; Instant links | 1 Instant / Signal by beat 1 |
-| II-6 | Magda Furnace | ⚔ | Duel: deliver more than the Industrialist | +2 / +5 |
-| II-7 | No Relays | ⧖ | A Steamworks job, without Relays | Stability 3 / ◆10 left |
-| II-8 | Strike! | ⚙ ✉ | Droughts and Respites from the strike; a tough Order Book | 1 Overtime / no goal missed |
-| II-9 | The Calliope | ⚙ | A steam organ: Rhythm goals with Steam | Every rhythm / a Circuit |
-| II-G | **The Great Furnace** | ⛭ | 10 turns, 2 movements: relight it, then hold Pressure through sabotage (Faults) | No burst / Clockwork of Time |
+| II-1 | First Shift | ⚙ | **Boiler** and **Steam**: lost through a Relay; link order shares it | Every goal met / no Pressure |
+| II-2 | The Pressure Gauge | ⚙ | **Pressure**, and no Relays: vent Steam into parts | Never past 4 / never past 2 |
+| II-3 | The Press | ⚙ | **Press**: 2 Matter + Steam → **Alloy**; heavy, so only Reinforced links carry it | 1 Reinforced / every goal met |
+| II-4 | The Burst Main | ⚒ | A riveted network, the gauge at 4; three changes | 2 changes / no burst, ever |
+| II-5a | Night Freight | ⚙ | An Order Book of 7 Alloy, turns 2 to 5 | 2 parts at most / book by turn 4 |
+| II-5b | The Tram Line | ⚙ | A Signal by beat 1; Instant links | 1 Instant / every goal met |
+| II-6 | Magda Furnace | ⚔ | Duel: deliver more than her 41, by her own replay | +2 / +5 |
+| II-7 | No Relays | ⧖ | A Steamworks trial with no Relays at all | Stability 3 / ◆10 left |
+| II-8 | Strike! | ⚙ | Droughts (Boiler, then Quarry) and a Respite; Magda's quota of 5 Alloy | 1 Overtime / every goal and book |
+| II-9 | The Calliope | ⚙ | Rhythm goals with Steam, from two Boilers | Every rhythm / a Circuit |
+| II-G | **The Great Furnace** | ⛭ | 10 turns, 2 movements: relight it, then hold it through two Faults | No burst / Clockwork of Time |
 
 ### Act III: Lantern Row (V–VI)
 
@@ -538,7 +543,7 @@ Each release is playable on its own and keeps everything before it working.
 | Version | Content | Mechanics |
 | --- | --- | --- |
 | **1.20.0** (built) | The campaign frame: dial, district maps, job card, scenes, saves; Great Machine v1; Prologue and Act I (15 jobs) | Order Books, Riveted parts, Market Stalls, Rhythm goals |
-| **1.21.0** | Act II: The Steamworks (11 jobs), the first duels shown on the map | Boiler and Pressure, Steam, Press and Alloy |
+| **1.21.0** (built) | Act II: The Steamworks (11 jobs) | Boiler and Pressure, Steam, Press and Alloy |
 | **1.22.0** | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
 | **1.23.0** | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
 | **1.24.0** | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
