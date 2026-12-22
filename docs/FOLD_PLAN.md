@@ -490,8 +490,18 @@ release each:
    with Deepen, and it adds 2 to 11 points to the win rate, because Insight
    is plentiful (◆52 to ◆58 left at the end of a won run). A later tune
    might trim Insight income rather than raise these prices.
-4. **1.16.0, deeper reactions.** A catalysed reaction; inventions folded
-   from a Circuit; a Bridge between separate subnetworks.
+4. **1.16.0, deeper reactions.** A catalysed reaction ("a Catalyst that
+   enables reactions without being consumed"): next to a primed Catalyst a
+   Synchronizer also fuses two Cells into a Core, and folding it keeps the
+   recipe. Circuit inventions ("inventions eligible only inside a closed
+   circuit"): parts folded while they form one Circuit make an invention
+   that keeps two leftovers wherever it stands (↻ in the Journal). A Bridge
+   ("a node powered by connecting independent subnetworks"): a part fed by
+   two networks, each with a source and a terminal, that only it joins; it
+   works twice a beat all turn. Done. A first Bridge, any part that alone
+   joined two networks, came in a quarter of all turns and pushed the
+   Architect below half its runs (the ghost made them by accident, so goals
+   rose); it now must be fed by both, which comes in about 4% of turns.
 5. **1.17.0.** Source pacing; naming inventions.
 6. **1.18.0, Wonders.** Inventions that meet a wonder's terms get its name
    in the Journal.

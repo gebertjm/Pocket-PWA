@@ -427,11 +427,12 @@ function weatherMark(g, site, wx) {
 
 // Small marks on a part for the shapes it belongs to: ↻ a Circuit, △ a
 // Triad; and a starred ring while it is a Nexus.
-const SHAPE_MARKS = { circuit: "↻", triad: "△" };
+const SHAPE_MARKS = { circuit: "↻", triad: "△", bridge: "⇋" };
 function shapeMarks(g, site, topo) {
   const marks = [];
   if (topo?.circuits.some((c) => c.includes(site))) marks.push("circuit");
   if (topo?.triads.some((t) => t.includes(site))) marks.push("triad");
+  if (topo?.bridges?.includes(site)) marks.push("bridge");
   marks.forEach((m, i) => {
     g.classList.add(`in-${m}`);
     const b = make("g", { class: `fb-shape fb-shape--${m}`, transform: `translate(${-R + 1 + i * 17} ${R - 1})` }, g);
@@ -874,6 +875,12 @@ function shapesText(site) {
   if (partners.length) out.push(text(`In a Triad with ${andList(partners.map(theName))}: it can work on what waits inside them.`, "lsheet__fight fsheet__shape"));
   const from = trace.frames.findIndex((f) => f.nexus?.includes(site));
   if (from > 0) out.push(text(`A Nexus from beat ${from}: a Charge, a Matter and a Cell source met in its work, so it works twice a beat and its links carry two.`, "lsheet__fight fsheet__shape"));
+  if (t.bridges?.includes(site)) out.push(text("A Bridge: it alone joins two networks, each with a source and a terminal, and both feed it. It works twice a beat all turn, and its links carry two.", "lsheet__fight fsheet__shape"));
+  const node = st.nodes[site];
+  if (node?.kind === "fold" && inventionOf(st, node.inv)?.loop) out.push(text("Folded from a Circuit: what's left inside it at the end of the turn stays, up to two, wherever it stands.", "lsheet__fight fsheet__shape"));
+  // A catalysed reaction this turn: two Cells fused into a Core.
+  const fused = trace.ops.filter((o) => o.site === site && o.ins.length === 2 && o.ins.every((id) => trace.toks[id] === "cell") && o.outs.length === 1 && trace.toks[o.outs[0]] === "core").length;
+  if (fused) out.push(text(`Catalysed: next to the Catalyst it fuses two Cells into a Core (${fused} this turn). Fold it with what feeds it, and the invention keeps the reaction.`, "lsheet__fight fsheet__shape"));
   return out;
 }
 
@@ -1372,10 +1379,11 @@ function renderJournal() {
     html("details", {}, [
       html("summary", {}, [
         html("strong", { text: e.name }),
-        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)}` }),
+        html("span", { class: "fjournal__meta", text: ` ${recipeText(e)}${e.loop ? " ↻" : ""}` }),
       ]),
       html("div", { class: "fjournal__body" }, [
         ancestry(e, byKey),
+        e.loop ? html("p", { class: "card__text card__text--small", text: "Folded from a Circuit: it keeps up to two leftovers, wherever it stands." }) : null,
         html("p", { class: "card__text card__text--small", text: `First folded on turn ${e.turn} of ${e.where === "Tutorial" ? "the tutorial" : e.where || `run ${e.run}`}.` }),
       ]),
     ]),

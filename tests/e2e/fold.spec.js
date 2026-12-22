@@ -377,13 +377,14 @@ test("the guide opens from the home view, the board and a tutorial turn, shows w
   await expect(page.locator("#fold-guide-folding-title")).toBeInViewport();
   // The worked examples, folded with the real rules.
   await expect(guide.locator(".fguide__example:not(.fguide__example--shape)")).toHaveCount(5);
-  await expect(guide.locator(".fguide__example--shape")).toHaveCount(4);
+  await expect(guide.locator(".fguide__example--shape")).toHaveCount(5);
   await expect(guide.locator(".fguide__example--shape .fb-site.in-triad")).toHaveCount(3);
+  await expect(guide.locator(".fguide__example--shape .fb-site.in-bridge")).toHaveCount(1);
   await expect(guide.locator(".fguide__example--shape .fb-site.is-redundant")).toHaveCount(1);
   await expect(guide.locator(".fguide__recipe").first()).toHaveText("Fold 2 parts (◆2) → Signal Loom: Charge + Matter → Signal");
   await expect(guide.locator(".fguide__recipe", { hasText: "Charge Still Works" })).toContainText("Charge + Cell → Charge + Signal");
   await expect(guide.locator(".fguide__example:not(.fguide__example--shape) .fguide__board")).toHaveCount(10);
-  await expect(guide.locator(".fguide__example--shape .fguide__board")).toHaveCount(4);
+  await expect(guide.locator(".fguide__example--shape .fguide__board")).toHaveCount(5);
   // What's behind it is out of reach.
   const behind = () => page.evaluate(() => [...document.body.children].filter((n) => n.id !== "fold-guide" && n.id !== "toast" && n.tagName !== "SCRIPT").map((n) => n.inert));
   expect((await behind()).every(Boolean)).toBe(true);
@@ -726,4 +727,32 @@ test("Study ahead from the turn sheet: an unlock arrives now, and the part can b
   await study.click();
   await expect(page.locator("#fold-stats")).toContainText(`◆ ${40 - cost}`);
   await expect(page.locator("#fold-stats")).toContainText("ready");
+});
+
+test("a Bridge is marked on the board and its sheet says why, and the turn asks for one", async ({ page }) => {
+  await seed_(page, { run: shapeRun("bridge", [{ topo: "bridge", n: 1, by: 3, must: false, reward: 2 }]), journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await expect(sheet(page)).toContainText("Make a Bridge");
+  await expect(sheet(page).locator(".fgoal")).toHaveClass(/is-ok/);
+  await expect(site(page, "s21")).toHaveClass(/in-bridge/);
+  await expect(site(page, "s21").locator(".fb-shape--bridge")).toHaveText("⇋");
+  await tap(page, "s21");
+  await expect(sheet(page)).toContainText("A Bridge: it alone joins two networks");
+});
+
+test("a Synchronizer next to a primed Catalyst fuses two Cells, and its sheet says so", async ({ page }) => {
+  const { plan } = generate(1);
+  let st = { ...F.newRun({ ...plan, unlocks: Object.fromEntries(Object.keys(plan.unlocks).map((k) => [k, 1])) }), insight: 40, slots: 9 };
+  const spring = plan.features.find((f) => f.kind === "source" && f.res === "cell");
+  const engine = plan.features.find((f) => f.kind === "terminal" && f.accepts.includes("core"));
+  st = { ...st, turn: Math.max(spring.from, engine.from) };
+  for (const a of [["build", "s11", "synchronizer"], ["build", "s12", "catalyst"], ["link", spring.site, "s11"], ["link", "s11", engine.site], ["upgrade", "s11", engine.site, "insulated"]]) {
+    st = { ...F.applyAction(st, a), acted: false, upgraded: false };
+  }
+  st.nodes.s12.primed = true;
+  st.plan.turns[st.turn - 1].supply[spring.id] = 4;
+  await seed_(page, { run: st, journal: [], runs: 1, wins: 0, history: [] });
+  await page.goto("./#/fold/play");
+  await tap(page, "s11");
+  await expect(sheet(page)).toContainText("Catalysed: next to the Catalyst it fuses two Cells into a Core");
 });

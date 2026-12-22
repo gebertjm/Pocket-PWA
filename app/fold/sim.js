@@ -408,6 +408,9 @@ export function sendFirst(st, index) {
 
 // Parts that make things: the ones that count towards a Circuit or a Triad.
 const makes = (node) => node.kind === "fold" || Boolean(KINDS[node.kind]?.recipe);
+// The catalysed reaction (1.16.0): two Cells fused into a Core. Atoms are
+// kept: a Core is a Cell and a Signal, and a Signal is a tuned Cell.
+export const FUSION = Object.freeze({ in: { cell: 2 }, out: { core: 1 } });
 const techOf = (node) => (node.kind === "fold" ? `fold:${node.inv}` : node.kind);
 
 // The shape of the network as it stands, from its links alone (never from
@@ -476,6 +479,47 @@ export function topology(st) {
     // stand never matters.
     for (const x of Object.keys(out.pool)) out.pool[x].sort((a, b) => st.nodes[a].uid - st.nodes[b].uid);
   }
+  out.bridges = isUnlocked(st, "bridge") ? bridgesOf(st) : [];
+  return out;
+}
+
+// Bridges (1.16.0): parts that are the only join between two networks that
+// would otherwise be separate, each with a live source and terminal of its
+// own. Links count either way round.
+function bridgesOf(st) {
+  const live = new Set([...Object.keys(st.nodes), ...st.plan.features.filter((f) => isActive(f, st.turn)).map((f) => f.site)]);
+  const adj = Object.fromEntries([...live].map((x) => [x, new Set()]));
+  for (const l of st.links) {
+    if (!live.has(l.from) || !live.has(l.to)) continue;
+    adj[l.from].add(l.to);
+    adj[l.to].add(l.from);
+  }
+  const kindAt = (x) => featureAt(st, x)?.kind;
+  const out = [];
+  for (const p of Object.keys(st.nodes).sort()) {
+    if (!makes(st.nodes[p])) continue;
+    // What feeds it, and which side (without it) each feeder is on.
+    const feeders = new Set(st.links.filter((l) => l.to === p || (l.from === p && l.up === "twoway")).map((l) => (l.to === p ? l.from : l.to)));
+    const seen = new Set([p]);
+    let sides = 0;
+    for (const start of [...adj[p]].sort()) {
+      if (seen.has(start)) continue;
+      const group = [start];
+      seen.add(start);
+      for (let i = 0; i < group.length; i++) {
+        for (const y of adj[group[i]]) {
+          if (!seen.has(y)) {
+            seen.add(y);
+            group.push(y);
+          }
+        }
+      }
+      // A side counts if it is a network of its own (a source and a
+      // terminal) and feeds the part.
+      if (group.some((x) => kindAt(x) === "source") && group.some((x) => kindAt(x) === "terminal") && group.some((x) => feeders.has(x))) sides++;
+    }
+    if (sides >= 2) out.push(p);
+  }
   return out;
 }
 
@@ -484,7 +528,9 @@ export function topology(st) {
 function keepOf(st, site, topo) {
   const n = st.nodes[site];
   if (!n) return 0;
-  return Math.max(KINDS[n.kind]?.keep || 0, topo.keeps.has(site) ? 2 : 0);
+  // An invention folded from a Circuit keeps what's left, wherever it is.
+  const loop = n.kind === "fold" && inventionOf(st, n.inv)?.loop ? 2 : 0;
+  return Math.max(KINDS[n.kind]?.keep || 0, topo.keeps.has(site) ? 2 : 0, loop);
 }
 
 // The kinds of source a Nexus needs, as bits.
@@ -570,8 +616,15 @@ export function execute(st) {
   const carries = (c, res) => (!c.filter || res === c.filter) && (!RES[res].volatile || c.up === "insulated");
   // Catalysed parts: built parts next to a Catalyst that holds a Signal.
   const boosted = new Set();
-  const boost = (site) => NEIGHBOURS[site].forEach((s) => live[s]?.node && boosted.add(s));
+  const catalysed = new Set(); // next to a primed Catalyst: a Synchronizer there can fuse
+  const boost = (site) => NEIGHBOURS[site].forEach((s) => {
+    if (!live[s]?.node) return;
+    boosted.add(s);
+    catalysed.add(s);
+  });
   order.forEach((s) => live[s].primed && boost(s));
+  // A Bridge is powered from the first beat.
+  for (const s of topo.bridges) if (live[s]?.node) boosted.add(s);
   const primedNow = [];
   const nexusNow = [];
   const delivered = [];
@@ -644,10 +697,15 @@ export function execute(st) {
     const boxes = [n, ...n.pool.map((p) => live[p])];
     while (n.worked < (boosted.has(s) ? 2 : 1)) {
       let ins;
-      if (n.recipe) {
-        const want = n.recipe.in;
+      let recipe = n.recipe;
+      if (recipe) {
         const count = (r) => boxes.reduce((sum, b) => sum + b.inbox.filter((id) => toks[id] === r).length, 0);
-        if (!RES_IDS.every((r) => count(r) >= (want[r] || 0))) break;
+        const can = (rec) => RES_IDS.every((r) => count(r) >= (rec.in[r] || 0));
+        // A catalysed reaction: next to a primed Catalyst, a Synchronizer
+        // that can't join a Cell and a Signal fuses two Cells instead.
+        if (!can(recipe) && n.sync && catalysed.has(s) && can(FUSION)) recipe = FUSION;
+        if (!can(recipe)) break;
+        const want = recipe.in;
         ins = [];
         for (const r of RES_IDS) {
           for (let k = 0; k < (want[r] || 0); k++) {
@@ -661,8 +719,8 @@ export function execute(st) {
       const kind = ins.reduce((m, id) => m | kinds[id], 0);
       const path = ins.reduce((m, id) => m | route[id], SITE_BIT[s]);
       const outsMade = [];
-      if (n.recipe) {
-        for (const r of RES_IDS) for (let k = 0; k < (n.recipe.out[r] || 0); k++) outsMade.push(made(r, kind, path));
+      if (recipe) {
+        for (const r of RES_IDS) for (let k = 0; k < (recipe.out[r] || 0); k++) outsMade.push(made(r, kind, path));
       } else outsMade.push(made(toks[ins[0]], kind, path));
       n.outbox.push(...outsMade);
       n.worked++;
@@ -748,7 +806,7 @@ export function execute(st) {
   }
   return {
     frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow,
-    topo: { circuits: topo.circuits, triads: topo.triads, nexus: [...nexusNow].sort(), redundant },
+    topo: { circuits: topo.circuits, triads: topo.triads, nexus: [...nexusNow].sort(), redundant, bridges: topo.bridges },
   };
 }
 
@@ -767,7 +825,7 @@ export function goalCounts(st, trace) {
 // that became a Nexus, or Redundant terminals.
 export function topoCount(trace, key) {
   const t = trace.topo;
-  return { circuit: t.circuits.length, triad: t.triads.length, nexus: t.nexus.length, redundancy: t.redundant.length }[key] || 0;
+  return { circuit: t.circuits.length, triad: t.triads.length, nexus: t.nexus.length, redundancy: t.redundant.length, bridge: t.bridges?.length || 0 }[key] || 0;
 }
 
 // The must-goals a Redundant terminal shields: missed, but costing nothing.
@@ -932,7 +990,7 @@ export function depthOf(st, inv, seen = new Set()) {
   return 1 + Math.max(0, ...inv.parts.filter((p) => p.kind === "fold").map((p) => depthOf(st, inventionOf(st, p.inv), seen)));
 }
 
-const partsKey = (inv) => JSON.stringify([inv.in, inv.out, inv.parts.map((p) => `${p.kind}:${p.inv || ""}`).sort()]);
+const partsKey = (inv) => JSON.stringify([inv.in, inv.out, inv.parts.map((p) => `${p.kind}:${p.inv || ""}`).sort(), Boolean(inv.loop)]);
 
 // Fold the parts at `sites` into one invention at sites[0]. Links between
 // them go; links from outside move to the invention, up to its ports.
@@ -943,7 +1001,10 @@ export function fold(st, sites) {
   const set = new Set(sites);
   const parts = sites.map((s) => (st.nodes[s].kind === "fold" ? { kind: "fold", inv: st.nodes[s].inv } : { kind: st.nodes[s].kind }));
   const inner = st.links.filter((l) => set.has(l.from) && set.has(l.to)).map((l) => [sites.indexOf(l.from), sites.indexOf(l.to)]);
-  let inv = { in: plan.recipe.in, out: plan.recipe.out, parts, links: inner };
+  // Folded while they formed one Circuit: the invention keeps the loop's
+  // gift, two leftovers, wherever it goes (1.16.0).
+  const loop = topology(st).circuits.some((c) => sites.every((x) => c.includes(x)));
+  let inv = { in: plan.recipe.in, out: plan.recipe.out, parts, links: inner, ...(loop ? { loop: true } : {}) };
   const known = next.inventions.find((i) => partsKey(i) === partsKey(inv));
   if (known) inv = known;
   else {
@@ -1148,6 +1209,7 @@ export function cleanRun(raw) {
       parts: i.parts.filter((p) => p && FOLDABLE.has(p.kind)).map((p) => (p.kind === "fold" ? { kind: "fold", inv: String(p.inv) } : { kind: p.kind })),
       links: Array.isArray(i.links) ? i.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger)) : [],
       turn: int(i.turn, 1, len, 1),
+      ...(i.loop === true ? { loop: true } : {}),
     };
     if (Object.keys(inv.in).length && Object.keys(inv.out).length && !st.inventions.some((k) => k.id === inv.id)) st.inventions.push(inv);
   }

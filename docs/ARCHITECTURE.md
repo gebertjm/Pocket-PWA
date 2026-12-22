@@ -885,6 +885,27 @@ style.
 - **Saves.** Backup version 16 (the run's two new fields); a version 15
   backup imports, and its run reads as no Overtime bought.
 
+## Fold: deeper reactions from the design (1.16.0)
+
+- **Fusion.** `execute` keeps a `catalysed` set (parts next to a primed
+  Catalyst, alongside `boosted`). A Synchronizer there that can't join a
+  Cell and a Signal uses `FUSION` (two Cells into a Core) instead. The op
+  records what it used, so folding it captures that recipe; atoms are
+  conserved, so the fold's check needs nothing new.
+- **Circuit inventions.** `fold` asks `topology` whether every folded site
+  is in one Circuit and, if so, marks the invention `loop`. `keepOf` gives
+  a loop invention two leftovers wherever it stands. `loop` is part of the
+  invention's identity (`partsKey`, and `|loop` on the Journal key), so a
+  plain fold of the same parts stays a separate discovery.
+- **Bridge.** `bridgesOf` (in `topology`, once unlocked): for each part that
+  makes things, the network's other parts and live fixtures without it, as
+  an undirected graph; it is a Bridge if two or more of the pieces each hold
+  a source, a terminal and one of its feeders. It is boosted from beat 1.
+  Requiring feeders on both sides matters: without it, a quarter of the
+  ghost's turns had one, goals rose, and the Architect fell below half.
+- **Saves.** Backup version 22: inventions and Journal entries may carry
+  `loop`.
+
 ## Fold: growth from the design (1.15.0)
 
 - **Deepen** (`deepen(st, id)`, action `["deepen", id]`) adds to
