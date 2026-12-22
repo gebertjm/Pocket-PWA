@@ -839,6 +839,25 @@ style.
   it can't be on that link). Backup version 15; a version 14 backup imports,
   and its run plays with nothing new offered.
 
+## Fold: the guide (1.9.0)
+
+- **One guide, three ways in.** The guide is a sheet over the page
+  (`#fold-guide`), opened from a card on the Fold home view, the board's ?
+  button, or a tutorial turn's "Guide: …" button (turns carry a `guide`
+  section id in `content.js`). A sheet rather than a route, so opening it
+  from the board keeps the selection, the preview beat and undo history.
+  Everything behind it is `inert` while it's open; Escape or ✕ closes it and
+  focus goes back to the button that opened it.
+- **The examples are run, not drawn by hand.** `app/fold/guide.js` holds the
+  text and five worked folds as action lists on a small board of its own.
+  `runExample` builds each network, runs a turn and folds it with the real
+  sim; the screen draws the before and after with the board's own link and
+  part drawing (`drawLinks`, `drawPart`), and prints the recipe and what was
+  delivered from the trace. `fold-guide.test.js` checks each recipe and
+  delivery against what the text says, and that the parts and upgrade
+  tables match the costs in `content.js`, so a rule change that makes the
+  guide wrong fails a test.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

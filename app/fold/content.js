@@ -100,12 +100,14 @@ export const FEATURE_AT = Object.fromEntries(FEATURES.map((f) => [f.site, f]));
 export const TURNS = [
   {
     name: "First Cell",
+    guide: "turn",
     text: "The Clinic needs a Cell. Build a Binder, link the Spark and the Quarry into it, and link it on to the Clinic.",
     supply: { spark: 1, quarry: 1 },
     goals: [{ at: "clinic", res: "cell", n: 1, by: 3, must: true, reward: 1 }],
   },
   {
     name: "A Signal",
+    guide: "links",
     text: "The Beacon wants a Signal. A node with two ways out sends its outputs down them in turn: choose which goes first.",
     supply: { spark: 2, quarry: 2 },
     goals: [
@@ -115,6 +117,7 @@ export const TURNS = [
   },
   {
     name: "Two Signals",
+    guide: "folding",
     text: "Two Signals by the end of the turn. Three beats aren't enough for a Binder and a Tuner to make two. Fold what worked into one part.",
     supply: { spark: 2, quarry: 2 },
     goals: [
@@ -124,6 +127,7 @@ export const TURNS = [
   },
   {
     name: "Separate Ways",
+    guide: "folding",
     text: "A folded part does one thing. The Clinic still needs a Cell.",
     supply: { spark: 3, quarry: 3 },
     goals: [
@@ -133,6 +137,7 @@ export const TURNS = [
   },
   {
     name: "The Spring",
+    guide: "parts",
     text: "The Spark is dry this turn. A Spring of Cells rises, and the Forge wants Charge.",
     supply: { spark: 0, quarry: 2, spring: 3 },
     goals: [
@@ -152,6 +157,7 @@ export const TURNS = [
   },
   {
     name: "Three Signals",
+    guide: "links",
     text: "Three Signals. Every link carries one token a beat.",
     supply: { spark: 3, quarry: 3, spring: 1 },
     goals: [

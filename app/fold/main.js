@@ -11,6 +11,7 @@ import {
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, addRecord } from "./save.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT } from "./gen.js";
+import { GUIDE, EXAMPLES, runExample } from "./guide.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const U = 96; // board units to pixels
@@ -39,6 +40,10 @@ const el = {
   runCard: $("#fold-run-card"),
   journal: $("#fold-journal"),
   history: $("#fold-history"),
+  guide: $("#fold-guide"),
+  guideBody: $("#fold-guide-body"),
+  guideToc: $("#fold-guide-toc"),
+  guideCard: $("#fold-guide-card"),
 };
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -203,70 +208,11 @@ function renderBoard({ moving = null } = {}) {
   const gTokens = make("g", { class: "fb-tokens" }, svg);
 
   // Links.
-  const outCount = {};
-  st.links.forEach((l) => (outCount[l.from] = (outCount[l.from] || 0) + 1));
-  const outRank = {};
-  st.links.forEach((l, i) => {
-    const a = px(l.from);
-    const b = px(l.to);
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    const ux = (b.x - a.x) / len;
-    const uy = (b.y - a.y) / len;
-    const sx = a.x + ux * (R + 3);
-    const sy = a.y + uy * (R + 3);
-    const ex = b.x - ux * (R + 5);
-    const ey = b.y - uy * (R + 5);
-    const sel = ui.sel?.link === i;
-    const g = make("g", { class: `fb-link${sel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}`, "data-link": i }, gLinks);
-    make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
-    if (l.up === "insulated") make("line", { class: "fb-link__sheath", x1: sx, y1: sy, x2: ex, y2: ey }, g);
-    if (l.up === "reinforced") {
-      // Two strands side by side: it carries two a beat.
-      for (const side of [-1, 1]) {
-        const ox = -uy * 2.6 * side;
-        const oy = ux * 2.6 * side;
-        make("line", { class: "fb-link__line fb-link__line--strand", x1: sx + ox, y1: sy + oy, x2: ex + ox, y2: ey + oy }, g);
-      }
-    } else make("line", { class: "fb-link__line", x1: sx, y1: sy, x2: ex, y2: ey }, g);
-    // Chevron at the middle, pointing the way tokens go (both ways on a Two-way link).
-    const mx = (sx + ex) / 2;
-    const my = (sy + ey) / 2;
-    const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
-    if (l.up === "twoway") {
-      make("path", { class: "fb-link__arrow", d: "M-1 -6L9 0L-1 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
-      make("path", { class: "fb-link__arrow", d: "M-1 -6L9 0L-1 6", transform: `translate(${mx} ${my}) rotate(${ang + 180})` }, g);
-    } else make("path", { class: "fb-link__arrow", d: "M-6 -6L4 0L-6 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
-    if (l.up === "instant" || l.up === "capacitive") {
-      const bx = sx + (ex - sx) * 0.64;
-      const by = sy + (ey - sy) * 0.64;
-      const bg = make("g", { class: "fb-link__badge", transform: `translate(${bx} ${by})` }, g);
-      make("circle", { class: "fb-link__badge-bg", r: 9 }, bg);
-      if (l.up === "instant") make("path", { class: "fb-link__bolt", d: "M1.5 -6L-3.5 1H0.5L-1.5 6L3.5 -1H-0.5Z" }, bg);
-      else {
-        make("path", { class: "fb-link__plates", d: "M-2.5 -5V5M2.5 -5V5" }, bg);
-        // At the start, what it kept from last turn (to cross first); at the
-        // end, what it will keep for next turn.
-        const key = `${l.from}>${l.to}`;
-        const kept = (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [];
-        kept.forEach((res, k) => glyph(res, 4, bg, { class: "fb-token is-ready", transform: `translate(${-uy * 15 + ux * (k - (kept.length - 1) / 2) * 10} ${ux * 15 + uy * (k - (kept.length - 1) / 2) * 10})` }));
-      }
-    }
-    if (l.filter) {
-      const at = l.up === "instant" || l.up === "capacitive" ? 0.84 : 0.72;
-      const fx = sx + (ex - sx) * at;
-      const fy = sy + (ey - sy) * at;
-      const fg = make("g", { class: "fb-link__filter", transform: `translate(${fx} ${fy})` }, g);
-      make("circle", { class: "fb-link__filter-bg", r: 9 }, fg);
-      glyph(l.filter, 5, fg);
-    }
-    if (outCount[l.from] > 1) {
-      outRank[l.from] = (outRank[l.from] || 0) + 1;
-      const ox = sx + (ex - sx) * 0.2;
-      const oy = sy + (ey - sy) * 0.2;
-      const og = make("g", { class: "fb-link__order", transform: `translate(${ox} ${oy})` }, g);
-      make("circle", { r: 8 }, og);
-      make("text", { y: 4 }, og).textContent = outRank[l.from];
-    }
+  drawLinks(gLinks, st, {
+    sel: ui.sel?.link,
+    // A Capacitive link shows, at the start, what it kept from last turn
+    // (to cross first), and at the end what it will keep for next turn.
+    kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [],
   });
 
   // Sites, fixtures and parts.
@@ -320,6 +266,75 @@ function renderBoard({ moving = null } = {}) {
   }
 }
 
+// The links of a network, drawn into `parent`: each with its arrow, its
+// upgrade's look, its filter and, where a part has several links out, its
+// place in the order they're sent down.
+function drawLinks(parent, run, { sel = null, kept = () => [] } = {}) {
+  const gLinks = parent;
+  const outCount = {};
+  run.links.forEach((l) => (outCount[l.from] = (outCount[l.from] || 0) + 1));
+  const outRank = {};
+  run.links.forEach((l, i) => {
+    const a = px(l.from);
+    const b = px(l.to);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    const sx = a.x + ux * (R + 3);
+    const sy = a.y + uy * (R + 3);
+    const ex = b.x - ux * (R + 5);
+    const ey = b.y - uy * (R + 5);
+    const isSel = sel === i;
+    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}`, "data-link": i }, gLinks);
+    make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    if (l.up === "insulated") make("line", { class: "fb-link__sheath", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    if (l.up === "reinforced") {
+      // Two strands side by side: it carries two a beat.
+      for (const side of [-1, 1]) {
+        const ox = -uy * 2.6 * side;
+        const oy = ux * 2.6 * side;
+        make("line", { class: "fb-link__line fb-link__line--strand", x1: sx + ox, y1: sy + oy, x2: ex + ox, y2: ey + oy }, g);
+      }
+    } else make("line", { class: "fb-link__line", x1: sx, y1: sy, x2: ex, y2: ey }, g);
+    // Chevron at the middle, pointing the way tokens go (both ways on a Two-way link).
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2;
+    const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
+    if (l.up === "twoway") {
+      make("path", { class: "fb-link__arrow", d: "M-1 -6L9 0L-1 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+      make("path", { class: "fb-link__arrow", d: "M-1 -6L9 0L-1 6", transform: `translate(${mx} ${my}) rotate(${ang + 180})` }, g);
+    } else make("path", { class: "fb-link__arrow", d: "M-6 -6L4 0L-6 6", transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+    if (l.up === "instant" || l.up === "capacitive") {
+      const bx = sx + (ex - sx) * 0.64;
+      const by = sy + (ey - sy) * 0.64;
+      const bg = make("g", { class: "fb-link__badge", transform: `translate(${bx} ${by})` }, g);
+      make("circle", { class: "fb-link__badge-bg", r: 9 }, bg);
+      if (l.up === "instant") make("path", { class: "fb-link__bolt", d: "M1.5 -6L-3.5 1H0.5L-1.5 6L3.5 -1H-0.5Z" }, bg);
+      else {
+        make("path", { class: "fb-link__plates", d: "M-2.5 -5V5M2.5 -5V5" }, bg);
+        const held = kept(`${l.from}>${l.to}`);
+        held.forEach((res, k) => glyph(res, 4, bg, { class: "fb-token is-ready", transform: `translate(${-uy * 15 + ux * (k - (held.length - 1) / 2) * 10} ${ux * 15 + uy * (k - (held.length - 1) / 2) * 10})` }));
+      }
+    }
+    if (l.filter) {
+      const at = l.up === "instant" || l.up === "capacitive" ? 0.84 : 0.72;
+      const fx = sx + (ex - sx) * at;
+      const fy = sy + (ey - sy) * at;
+      const fg = make("g", { class: "fb-link__filter", transform: `translate(${fx} ${fy})` }, g);
+      make("circle", { class: "fb-link__filter-bg", r: 9 }, fg);
+      glyph(l.filter, 5, fg);
+    }
+    if (outCount[l.from] > 1) {
+      outRank[l.from] = (outRank[l.from] || 0) + 1;
+      const ox = sx + (ex - sx) * 0.2;
+      const oy = sy + (ey - sy) * 0.2;
+      const og = make("g", { class: "fb-link__order", transform: `translate(${ox} ${oy})` }, g);
+      make("circle", { r: 8 }, og);
+      make("text", { y: 4 }, og).textContent = outRank[l.from];
+    }
+  });
+}
+
 function drawFeature(g, f, live, frame) {
   g.classList.add(`is-${f.kind}`);
   if (!live) g.classList.add("is-coming");
@@ -342,7 +357,7 @@ function drawFeature(g, f, live, frame) {
   }
 }
 
-function drawPart(g, node, frame, boosted) {
+function drawPart(g, node, frame, boosted, run = st) {
   const site = g.dataset.site;
   g.classList.add("is-part", `is-${node.kind}`);
   if (boosted.has(site)) g.classList.add("is-boosted");
@@ -353,7 +368,7 @@ function drawPart(g, node, frame, boosted) {
   if (node.kind === "fold") {
     make("path", { class: "fb-part fb-part--fold", d: hexPath(R + 3) }, g);
     make("path", { class: "fb-fold__inner", d: hexPath(R - 7) }, g);
-    const inv = inventionOf(st, node.inv);
+    const inv = inventionOf(run, node.inv);
     const out = inv ? RES_IDS.filter((r) => inv.out[r]) : [];
     out.forEach((r, i) => glyph(r, 6, g, { transform: `translate(${(i - (out.length - 1) / 2) * 14} 0)` }));
     make("text", { class: "fb-label fb-label--part", y: -R - 9 }, g).textContent = inv?.name || "Invention";
@@ -363,7 +378,7 @@ function drawPart(g, node, frame, boosted) {
     make("circle", { class: "fb-part fb-part--relay", r: 14 }, g);
   } else if (node.kind === "reservoir") {
     make("rect", { class: "fb-part", x: -R + 2, y: -R + 2, width: (R - 2) * 2, height: (R - 2) * 2, rx: 12 }, g);
-    const kept = st.held[site]?.length || 0;
+    const kept = run.held[site]?.length || 0;
     if (kept) make("text", { class: "fb-kept", y: -R - 9 }, g).textContent = `kept ${kept}`;
   } else {
     make("circle", { class: "fb-part", r: R }, g);
@@ -515,9 +530,11 @@ function sheetTurn() {
   const ev = turn.event ? html("span", { class: `fevent fevent--${turn.event.kind}`, text: EVENTS[turn.event.kind].name }) : null;
   const head = sheetHead(turn.grand ? `Grand Work: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${runLength(st)}` });
   if (ev) head.insertBefore(ev, head.children[1]);
+  const topic = turn.guide && GUIDE.find((g) => g.id === turn.guide);
   return [
     head,
     text(turn.text),
+    topic ? actions(button(`Guide: ${topic.title}`, () => openGuide(topic.id), { cls: "button--chip fsheet__guide" })) : null,
     goalList(),
     canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
     ...forecast(),
@@ -1000,6 +1017,141 @@ function renderJournal() {
   ]))));
 }
 
+// ---------- The guide ----------
+// A sheet over everything, opened from the home view, the board's ? button
+// or a tutorial turn. Its worked examples are run with the real rules
+// (guide.js) and drawn like the board.
+
+let guideReturn = null; // where focus goes back to
+let guideInert = [];
+
+// Text with **bold** in it, as nodes.
+function rich(t) {
+  return t.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? html("strong", { text: part }) : document.createTextNode(part)));
+}
+
+function openGuide(topic = null) {
+  guideReturn = document.activeElement;
+  if (!el.guideBody.childElementCount) renderGuide();
+  el.guide.hidden = false;
+  document.body.classList.add("in-guide");
+  // Everything behind the guide is out of reach until it closes.
+  guideInert = [...document.body.children].filter((n) => n !== el.guide && !n.inert && n.id !== "toast");
+  guideInert.forEach((n) => (n.inert = true));
+  const target = topic && el.guideBody.querySelector(`#fold-guide-${topic}`);
+  el.guideBody.scrollTop = 0;
+  if (target) target.scrollIntoView({ block: "start" });
+  (target?.querySelector("h3") || el.guide.querySelector(".fguide__close")).focus({ preventScroll: true });
+}
+
+function closeGuide() {
+  if (el.guide.hidden) return;
+  el.guide.hidden = true;
+  document.body.classList.remove("in-guide");
+  guideInert.forEach((n) => (n.inert = false));
+  guideInert = [];
+  if (guideReturn?.isConnected) guideReturn.focus({ preventScroll: true });
+}
+
+function renderGuide() {
+  el.guideToc.replaceChildren(...GUIDE.map((sec) => html("a", {
+    class: "fchip fguide__chip", href: `#fold-guide-${sec.id}`, text: sec.title,
+    onclick: (e) => {
+      e.preventDefault();
+      el.guideBody.querySelector(`#fold-guide-${sec.id}`).scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+    },
+  })));
+  el.guideBody.replaceChildren(...GUIDE.map((sec) => html("section", {
+    class: "fguide__section", id: `fold-guide-${sec.id}`, "aria-labelledby": `fold-guide-${sec.id}-title`,
+  }, [
+    html("h3", { class: "fguide__title", id: `fold-guide-${sec.id}-title`, tabindex: "-1", text: sec.title }),
+    ...sec.blocks.map(guideBlock),
+  ])));
+}
+
+function guideBlock(b) {
+  if (b.p) return html("p", { class: "fguide__p" }, rich(b.p));
+  if (b.h) return html("h4", { class: "fguide__h", text: b.h });
+  if (b.list) return html("ul", { class: "fguide__list" }, b.list.map((t) => html("li", {}, rich(t))));
+  if (b.steps) return html("ol", { class: "fguide__list fguide__list--steps" }, b.steps.map((t) => html("li", {}, rich(t))));
+  if (b.table) {
+    return html("div", { class: "fguide__table-wrap" }, [html("table", { class: "fguide__table" }, [
+      html("thead", {}, [html("tr", {}, b.table.head.map((t) => html("th", { scope: "col", text: t })))]),
+      html("tbody", {}, b.table.rows.map((r) => html("tr", {}, r.map((t, i) => html(i ? "td" : "th", i ? {} : { scope: "row" }, rich(t)))))),
+    ])]);
+  }
+  if (b.example) return guideExample(EXAMPLES[b.example]);
+  return null;
+}
+
+const deliveredText = (run, tr) => {
+  if (!tr.delivered.length) return "Nothing is delivered.";
+  const name = (id) => run.plan.features.find((f) => f.id === id)?.name;
+  return `Delivered: ${tr.delivered.map((d) => `${RES[d.res].name} to the ${name(d.at)} in beat ${d.beat}`).join(", ")}.`;
+};
+
+function guideExample(ex) {
+  const r = runExample(ex);
+  const fig = (label, run, tr, note, foldSites = []) => html("figure", { class: "fguide__fig" }, [
+    miniBoard(run, tr, foldSites, `${ex.title}, ${label.toLowerCase()}`),
+    html("figcaption", {}, [html("strong", { text: `${label}. ` }), ...rich(note), " ", html("span", { class: "fguide__delivered", text: deliveredText(run, tr) })]),
+  ]);
+  if (!r.ok) return html("div", { class: "fguide__example" }, [html("h4", { class: "fguide__h", text: ex.title }), html("p", { class: "fguide__p", text: r.reason })]);
+  return html("div", { class: "fguide__example" }, [
+    html("h4", { class: "fguide__h", text: `Example: ${ex.title}` }),
+    fig("Before", r.before, r.beforeTrace, ex.before, ex.fold),
+    html("p", { class: "fguide__recipe" }, [
+      html("span", { text: `Fold ${ex.fold.length} parts (◆${r.cost}) → ` }),
+      html("strong", { text: r.invention.name }),
+      html("span", { text: `: ${recipeText(r.recipe)}` }),
+    ]),
+    fig("After", r.after, r.afterTrace, ex.after),
+  ]);
+}
+
+// A small, still copy of the board for the guide: only the fixtures in use,
+// the parts, the links, and a numbered badge on each part to be folded.
+function miniBoard(run, tr, foldSites, label) {
+  const w = PAD_X * 2 + 3.5 * U;
+  const h = PAD_Y * 2 + 3 * ROW * U + 8;
+  const svg = make("svg", { class: "fold__board fguide__board", viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label });
+  const used = new Set(run.links.flatMap((l) => [l.from, l.to]));
+  drawLinks(make("g", { class: "fb-links" }, svg), run);
+  const frame = tr.frames[BEATS];
+  const boosted = new Set(frame.primed.flatMap((s) => NEIGHBOURS[s]));
+  for (const site of SITES) {
+    const { x, y } = px(site.id);
+    const g = make("g", { class: "fb-site", "data-site": site.id, transform: `translate(${x} ${y})` }, svg);
+    const f = run.plan.features.find((k) => k.site === site.id);
+    const node = run.nodes[site.id];
+    if (f && used.has(site.id)) {
+      g.classList.add(`is-${f.kind}`);
+      if (f.kind === "source") {
+        make("circle", { class: "fb-source__ring", r: R + 4 }, g);
+        make("circle", { class: "fb-source", r: R - 2 }, g);
+        glyph(f.res, 9, g);
+      } else {
+        make("rect", { class: "fb-terminal", x: -R, y: -R, width: R * 2, height: R * 2, rx: 7 }, g);
+        glyph(f.accepts[0], 8, g);
+      }
+      make("text", { class: "fb-label", y: f.kind === "source" ? -R - 9 : R + 19 }, g).textContent = f.name;
+    } else if (node) {
+      drawPart(g, node, frame, boosted, run);
+      if (node.kind !== "fold") make("text", { class: "fb-label fb-label--small", y: R + 17 }, g).textContent = KINDS[node.kind].name;
+    } else if (!f) {
+      make("circle", { class: "fb-site__dot", r: 5 }, g);
+    }
+    const n = foldSites.indexOf(site.id);
+    if (n >= 0) {
+      g.classList.add("is-folding");
+      const b = make("g", { class: "fb-badge", transform: `translate(${R - 2} ${-R + 2})` }, g);
+      make("circle", { r: 10 }, b);
+      make("text", { y: 4 }, b).textContent = n + 1;
+    }
+  }
+  return svg;
+}
+
 // ---------- Routing ----------
 
 function open() {
@@ -1045,6 +1197,17 @@ if (el.root) {
     if (st.phase !== "play") startRun(seededPlan());
   });
   el.resultHome.addEventListener("click", () => location.replace("#/fold"));
+  $("#fold-guide-open").addEventListener("click", () => openGuide());
+  el.guide.querySelector(".fguide__close").addEventListener("click", closeGuide);
+  el.guide.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      closeGuide();
+    }
+  });
+  // Leaving Fold (or its board) closes the guide.
+  window.addEventListener("hashchange", closeGuide);
+  el.guideCard.replaceChildren(...GUIDE.map((sec) => button(sec.title, () => openGuide(sec.id), { cls: "button--chip" })));
   window.addEventListener("keydown", (e) => {
     if (!st || el.root.hidden) return;
     if ((e.ctrlKey || e.metaKey) && e.key === "z") {
