@@ -1,7 +1,7 @@
 // Fold on this device: the run under way, and the Journal of everything ever
 // invented, which outlasts runs. Included in the backup file.
 import { cleanRun } from "./sim.js";
-import { JOB, JOBS, CHOICES, planOf } from "./campaign.js";
+import { JOB, JOBS, CHOICES, LOOKS as BOARD_LOOKS, LOOK_DEFAULT, planOf } from "./campaign.js";
 import { RES, RES_IDS, WONDERS, WONDER_IDS } from "./content.js";
 
 export const FOLD_KEY = "pocket-fold-v1";
@@ -14,8 +14,11 @@ const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], da
 // roguelite is never lost to it, the start of the Grand Work's movement
 // under way, the scenes seen, and whether the assist is on. The Belltower
 // (1.24.0) adds `choice`: who keeps the Heartspring's key (The Choice's
-// answer, null until it is made), which picks the ending.
-export const emptyCampaign = () => ({ jobs: {}, run: null, checkpoint: null, seen: [], assist: false, choice: null });
+// answer, null until it is made), which picks the ending. The post-game
+// (1.25.0) adds `master` on a job (its Masterwork star, engraved once
+// earned), `masterwork` (whether jobs start at Masterwork) and `look` (the
+// board's jewels, plate and lamp, from the Curios earned).
+export const emptyCampaign = () => ({ jobs: {}, run: null, checkpoint: null, seen: [], assist: false, choice: null, masterwork: false, look: { ...LOOK_DEFAULT } });
 const SCENE = /^[a-z0-9]+:(before|after)$/;
 export function cleanCampaign(raw) {
   const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -26,7 +29,7 @@ export function cleanCampaign(raw) {
     if (!j.plan || !r || !Array.isArray(r.got)) continue; // a Scene has no stars
     const got = [0, 1, 2].map((i) => r.got[i] === true);
     if (!got[0]) continue; // a star is earned by finishing
-    out.jobs[j.id] = { got, stars: got.filter(Boolean).length, plays: Number.isInteger(r.plays) && r.plays > 0 ? Math.min(r.plays, 9999) : 1 };
+    out.jobs[j.id] = { got, stars: got.filter(Boolean).length, plays: Number.isInteger(r.plays) && r.plays > 0 ? Math.min(r.plays, 9999) : 1, ...(r.master === true ? { master: true } : {}) };
   }
   const run = cleanRun(input.run, planOf);
   out.run = run && run.plan.kind === "campaign" ? run : null;
@@ -35,19 +38,26 @@ export function cleanCampaign(raw) {
   out.seen = (Array.isArray(input.seen) ? input.seen : []).filter((k, i, a) => typeof k === "string" && SCENE.test(k) && JOB[k.split(":")[0]] && a.indexOf(k) === i);
   out.assist = input.assist === true;
   out.choice = CHOICES.includes(input.choice) ? input.choice : null;
+  out.masterwork = input.masterwork === true;
+  const look = input.look && typeof input.look === "object" ? input.look : {};
+  for (const [k, v] of Object.entries(BOARD_LOOKS)) if (v.options.some(([id]) => id === look[k])) out.look[k] = look[k];
   return out;
 }
 
 // A finished job's stars, kept with the best it had: each star stays once
-// it is earned, even if a later play misses it.
-export function recordJob(campaign, id, stars) {
+// it is earned, even if a later play misses it. So does its Masterwork star.
+export function recordJob(campaign, id, stars, master = false) {
   const had = campaign.jobs[id];
   const got = [0, 1, 2].map((i) => Boolean(stars[i] || had?.got[i]));
   if (!got[0]) return campaign;
-  return { ...campaign, jobs: { ...campaign.jobs, [id]: { got, stars: got.filter(Boolean).length, plays: (had?.plays || 0) + 1 } } };
+  const engraved = Boolean(master || had?.master);
+  return { ...campaign, jobs: { ...campaign.jobs, [id]: { got, stars: got.filter(Boolean).length, plays: (had?.plays || 0) + 1, ...(engraved ? { master: true } : {}) } } };
 }
-// The board's style (1.19.0): Springworks (the clockwork) or Plain.
-export const STYLES = Object.freeze({ springworks: "Springworks", plain: "Plain" });
+// The board's style (1.19.0): Springworks (the clockwork) or Plain. The
+// Regulator (1.25.0) is Springworks in night-blue steel and gold, with the
+// Heartspring turning behind the board; it opens once the story is told.
+export const STYLES = Object.freeze({ springworks: "Springworks", regulator: "Regulator", plain: "Plain" });
+export const STYLE_LOCKED = Object.freeze({ regulator: "Opens once the story is told." });
 const LOOKS = new Set(["engineering", "laws"]);
 export const HISTORY_MAX = 12;
 export const DAILY_MAX = 60;

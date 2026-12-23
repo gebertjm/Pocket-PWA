@@ -1819,6 +1819,68 @@ export function masterStar(st) {
 }
 // Masterwork opens once the story is told: the job that ends it has a star.
 export const masterworkOpen = (progress) => JOBS.filter((j) => j.endings).every((j) => (progress[j.id]?.stars || 0) >= 1);
+// The story is told once the Heartspring's Grand Work has a star: Masterwork,
+// the Hours and the Regulator style open with it.
+export const storyDone = masterworkOpen;
+
+// ---------- Curios (1.25.0) ----------
+// Rewards for stars, and nothing else: they add no power. Some decorate the
+// Great Machine at the heart of the dial; the rest change how the board
+// looks (its jewels, its plate, its lamp), and can be swapped at will.
+// `needs` counts stars, Masterwork stars (`masters`) or Hours finished.
+export const BOARDED_JOBS = JOBS.filter((j) => j.plan);
+export const HOURS = JOBS.filter((j) => j.act === "hours");
+export const CURIOS = Object.freeze([
+  { id: "cuckoo", kind: "machine", name: "The Cuckoo", text: "A brass bird that calls the hour from the Great Machine.", needs: { stars: 25 } },
+  { id: "orrery", kind: "machine", name: "The Orrery", text: "Three planets on wires, turning round the Heartspring.", needs: { stars: 75 } },
+  { id: "rose", kind: "plate", name: "Rose-gold plate", text: "The board's plate in warm rose gold.", needs: { stars: 120 } },
+  { id: "pendulum", kind: "machine", name: "The Gilded Pendulum", text: "A long pendulum that swings beneath the Great Machine.", needs: { stars: 150 } },
+  { id: "moon", kind: "machine", name: "The Moon Dial", text: "The moon's phase, for every star in Coilhaven.", needs: { stars: BOARDED_JOBS.length * 3 } },
+  { id: "blued", kind: "plate", name: "Blued-steel plate", text: "The board's plate in heat-blued steel.", needs: { hours: 3 } },
+  { id: "enamel", kind: "jewels", name: "Enamel jewels", text: "Tokens in flat, bright enamel instead of cut stones.", needs: { hours: 6 } },
+  { id: "gaslight", kind: "lamp", name: "Gaslight", text: "A cold white lamp over the board.", needs: { hours: 9 } },
+  { id: "bells", kind: "machine", name: "The Twelve Bells", text: "A bell for every Hour, round the rim of the Great Machine.", needs: { hours: HOURS.length } },
+  { id: "burin", kind: "machine", name: "The Engraver's Burin", text: "The Masterwork stars engraved round the Heartspring's case.", needs: { masters: 12 } },
+  { id: "moonstone", kind: "jewels", name: "Moonstone jewels", text: "Tokens in pale, milky moonstone.", needs: { masters: 30 } },
+  { id: "green", kind: "lamp", name: "The Green Shade", text: "A banker's lamp, green-shaded, over the board.", needs: { masters: 50 } },
+]);
+export const CURIO = Object.freeze(Object.fromEntries(CURIOS.map((c) => [c.id, c])));
+// The board's looks, each with the default first and the Curios that change it.
+export const LOOKS = Object.freeze({
+  jewels: { name: "Jewels", options: [["gems", "Cut stones"], ["enamel", "Enamel"], ["moonstone", "Moonstone"]] },
+  plate: { name: "Plate", options: [["gilt", "Gilt brass"], ["rose", "Rose gold"], ["blued", "Blued steel"]] },
+  lamp: { name: "Lamp", options: [["warm", "Oil lamp"], ["gaslight", "Gaslight"], ["green", "Green shade"]] },
+});
+export const LOOK_DEFAULT = Object.freeze(Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.options[0][0]])));
+
+// What the stars come to: stars, Masterwork stars and Hours finished.
+export function tally(progress) {
+  const jobs = BOARDED_JOBS.map((j) => progress?.[j.id]).filter(Boolean);
+  return {
+    stars: jobs.reduce((n, p) => n + (p.stars || 0), 0),
+    masters: jobs.filter((p) => p.master).length,
+    hours: HOURS.filter((j) => (progress?.[j.id]?.stars || 0) >= 1).length,
+  };
+}
+export const curioEarned = (curio, t) => Object.entries(curio.needs).every(([k, n]) => (t[k] || 0) >= n);
+export const curiosEarned = (progress) => {
+  const t = tally(progress);
+  return CURIOS.filter((c) => curioEarned(c, t)).map((c) => c.id);
+};
+export function curioNeeds(curio) {
+  const [k, n] = Object.entries(curio.needs)[0];
+  if (k === "stars") return `${n} stars`;
+  if (k === "masters") return `${n} Masterwork stars`;
+  return n === HOURS.length ? "every Hour finished" : `${n} Hours finished`;
+}
+// A board look in force: the one chosen if its Curio has been earned, else the default.
+export function lookOf(look, progress) {
+  const earned = new Set(curiosEarned(progress));
+  return Object.fromEntries(Object.keys(LOOKS).map((k) => {
+    const v = look?.[k];
+    return [k, v && v !== LOOK_DEFAULT[k] && earned.has(v) ? v : LOOK_DEFAULT[k]];
+  }));
+}
 
 // Whether a job can be played: the Prologue's first always; any other once
 // one of the jobs it follows has a star (a branch needs only one of its

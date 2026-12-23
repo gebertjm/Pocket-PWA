@@ -573,7 +573,10 @@ test("the Heartspring finished: its closing scene goes on into the ending chosen
   await expect(epilogue).toContainText("The Commons keeps the key");
   await epilogue.getByRole("button", { name: "Hear the ending again" }).click();
   await expect(scene).toBeVisible();
-  await expect(page.locator(".fcamp__later")).toContainText("The Hours");
+  // The story told (1.25.0): the Heartspring at the dial's heart opens the Hours.
+  await scene.getByRole("button", { name: "Skip" }).or(scene.locator("#fold-scene-next")).first().click();
+  while (await scene.isVisible()) await scene.locator("#fold-scene-next").click();
+  await expect(page.locator(".fcd-heart[role=button]")).toHaveAttribute("aria-label", "The Hours");
 });
 
 test("the Belltower's map and the Choice fit a phone in light and dark", async ({ page }) => {

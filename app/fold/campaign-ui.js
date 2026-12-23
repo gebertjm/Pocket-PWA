@@ -1,7 +1,7 @@
 // Fold's campaign screen (1.20.0): the dial of Coilhaven with the Great
 // Machine at its heart, each district's map of jobs, the job card, and the
 // scenes. The board is main.js's; this hands it a job to play.
-import { JOBS, JOB, ACTS, ACT, LATER, CAST, TYPES, isOpen, nextJob, movementStart, progressOf as campaignProgress } from "./campaign.js";
+import { JOBS, JOB, ACTS, ACT, CAST, TYPES, isOpen, nextJob, movementStart, progressOf as campaignProgress, masterworkOpen, storyDone, CURIOS, curiosEarned, curioNeeds, tally, LOOKS, lookOf, HOURS } from "./campaign.js";
 import { loadFold, saveFold } from "./save.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -42,9 +42,18 @@ const MAPS = {
     h: 440,
     at: { e1: [50, 398], e2: [132, 376], e3: [212, 398], e4: [282, 340], e5a: [282, 258], e5b: [188, 284], e6: [218, 200], e7: [294, 134], e8: [132, 150], eg: [168, 60] },
   },
+  // The Hours (1.25.0): a clock face, each job at its own hour.
+  hours: { h: 340, clock: [160, 172, 128], at: {} },
 };
+for (const j of HOURS) {
+  const [cx, cy, r] = MAPS.hours.clock;
+  const a = ((j.hour % 12) / 12) * Math.PI * 2;
+  MAPS.hours.at[j.id] = [Math.round(cx + r * Math.sin(a)), Math.round(cy - r * Math.cos(a))];
+}
 // Every job with a board has three stars; The Choice (a Scene) has none.
+// Each also has a Masterwork star (1.25.0), counted on its own.
 export const STARS_MAX = JOBS.filter((j) => j.plan).length * 3;
+export const MASTERS_MAX = JOBS.filter((j) => j.plan).length;
 
 function make(tag, attrs = {}, parent) {
   const node = document.createElementNS(SVG, tag);
@@ -102,14 +111,19 @@ const awake = (data, actId) => {
 };
 // The act the hand points to: the one with the next job, or the last open.
 function currentAct(data) {
-  const next = nextJob(progressOf(data));
+  const prog = progressOf(data);
+  const next = nextJob(prog);
   if (next) return JOB[next].act;
+  // The story told (1.25.0): the Belltower and its ending until an Hour is played.
+  if (HOURS.some((j) => prog[j.id])) return "hours";
+  const grand = JOBS.find((j) => j.endings);
+  if (grand && prog[grand.id]) return grand.act;
   return [...ACTS].reverse().find((a) => a.jobs.some((id) => isOpen(id, progressOf(data))))?.id || ACTS[0].id;
 }
 
 // ---------- The screen ----------
 
-export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
+export function mountCampaign({ root, body, scene, onPlay, onAssist, onLook = () => {} }) {
   const state = { act: null, job: null };
   let data = loadFold();
 
@@ -123,9 +137,9 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
     }
     const run = data.campaign.run?.phase === "play" ? data.campaign.run : null;
     body.replaceChildren(...[
-      html("p", { class: "fcamp__lead", text: "Coilhaven's Great Regulator has stopped, and the city is winding down. Wake it district by district, job by job." }),
+      html("p", { class: "fcamp__lead", text: storyDone(prog) ? "The Regulator keeps time, and no one winds it. The Hours wait at the heart of the dial, and every job can be played again at Masterwork." : "Coilhaven's Great Regulator has stopped, and the city is winding down. Wake it district by district, job by job." }),
       html("div", { class: "fcamp__dialwrap" }, [dial(data, act.id)]),
-      html("p", { class: "fcamp__count", text: `★ ${totalStars(data)} of ${STARS_MAX}` }),
+      html("p", { class: "fcamp__count", text: `★ ${totalStars(data)} of ${STARS_MAX}${masterworkOpen(prog) ? ` · ✪ ${tally(prog).masters} of ${MASTERS_MAX}` : ""}` }),
       run ? html("div", { class: "card card--accent fcamp__resume" }, [
         html("p", { class: "card__text", text: `Under way: ${JOB[run.plan.job].name}, turn ${run.turn} of ${run.plan.turns.length}.` }),
         html("div", { class: "button-row" }, [button("Continue", () => onPlay(run.plan.job, { resume: true }), { primary: true })]),
@@ -136,8 +150,9 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       jobList(data, act),
       epilogueCard(data),
       jobCard(data, state.job),
+      masterworkCard(data),
       assistCard(data),
-      laterList(data),
+      curiosCard(data),
     ].filter(Boolean));
     // A job finished for the first time: its closing scene, once.
     const due = JOBS.find((j) => done(prog[j.id]) && !data.campaign.seen.includes(`${j.id}:after`));
@@ -159,6 +174,12 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       const [x, y] = polar(121, h);
       make("text", { class: "fcd-num", x, y: y + 4 }, svg).textContent = n;
     });
+    // The Hours (1.25.0): a mark at each hour finished.
+    for (const j of HOURS) {
+      if (!done(progressOf(data)[j.id])) continue;
+      const [x, y] = polar(110, j.hour % 12);
+      make("circle", { class: "fcd-hourdone", cx: x.toFixed(2), cy: y.toFixed(2), r: 2.6 }, svg);
+    }
     for (const d of DISTRICTS) {
       const act = ACT[d.id];
       const open = act && act.jobs.some((id) => isOpen(id, progressOf(data)));
@@ -176,11 +197,11 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
         make("path", { class: "fcd-hit", d: arc(102, d.from + 0.06, d.to - 0.06) }, g);
       }
     }
-    machine(svg, data);
-    // The minute hand, at the district of the job in hand.
+    machine(svg, data, actId);
+    // The minute hand, at the district of the job in hand; in the Hours, at its hour.
     const d = DISTRICTS.find((x) => x.id === actId);
     const hand = make("g", { class: "fcd-hand" }, svg);
-    hand.style.setProperty("--hand", `${((d.from + d.to) / 2) * 30}deg`);
+    hand.style.setProperty("--hand", `${d ? ((d.from + d.to) / 2) * 30 : ((JOB[state.job]?.hour || 0) % 12) * 30}deg`);
     make("path", { class: "fcd-hand__blade", d: "M-3 14L-1.4 -112L0 -118L1.4 -112L3 14Z" }, hand);
     make("circle", { class: "fcd-hand__boss", r: 6 }, hand);
     return svg;
@@ -189,9 +210,10 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
   // The Great Machine, v1: a gear for each district round the Heartspring.
   // A district's gear turns once it is awake; the Heartspring lights when
   // all of them do.
-  function machine(svg, data) {
+  function machine(svg, data, actId) {
     const g = make("g", { class: "fcd-machine" }, svg);
     make("circle", { class: "fcd-plate", r: 74 }, g);
+    curios(g, data);
     for (const d of DISTRICTS) {
       const [x, y] = polar(48, (d.from + d.to) / 2);
       const on = awake(data, d.id);
@@ -202,11 +224,60 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       make("path", { class: "fcd-gear__spoke", d: "M0 -12V12M-12 0H12" }, spin);
     }
     const all = DISTRICTS.every((d) => awake(data, d.id));
-    const heart = make("g", { class: `fcd-heart${all ? " is-awake" : ""}` }, g);
+    const hours = storyDone(progressOf(data));
+    const heart = make("g", { class: `fcd-heart${all ? " is-awake" : ""}${hours ? " is-open" : ""}${actId === "hours" ? " is-current" : ""}` }, g);
     make("circle", { class: "fcd-heart__case", r: 22 }, heart);
     let p = "M0 0";
     for (let t = 0; t <= 4 * Math.PI * 2; t += 0.3) p += `L${(1.6 * t * Math.cos(t) / 2.4).toFixed(2)} ${(1.6 * t * Math.sin(t) / 2.4).toFixed(2)}`;
     make("path", { class: "fcd-heart__spring", d: p }, heart);
+    if (hours) {
+      // Once the story is told, the Heartspring opens the Hours.
+      heart.setAttribute("role", "button");
+      heart.setAttribute("tabindex", "0");
+      heart.setAttribute("aria-label", "The Hours");
+      const pick = () => { state.act = "hours"; state.job = null; render(); body.querySelector("#fold-camp-act")?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+      heart.addEventListener("click", pick);
+      heart.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      make("circle", { class: "fcd-heart__hit", r: 26 }, heart);
+    }
+  }
+
+  // The Curios on the Great Machine (1.25.0), each once it is earned.
+  function curios(g, data) {
+    const have = new Set(curiosEarned(progressOf(data)));
+    const at = (hour, r) => polar(r, hour).map((v) => v.toFixed(2)).join(" ");
+    if (have.has("bells")) {
+      const bells = make("g", { class: "fcd-curio fcd-curio--bells" }, g);
+      for (let h = 0; h < 12; h++) make("path", { class: "fcd-bell", transform: `translate(${at(h + 0.5, 88)})`, d: "M-3 2.5C-3 -1-2.2-3.4 0-3.4S3-1 3 2.5ZM-3.6 2.5H3.6M0 2.5V3.8" }, bells);
+    }
+    if (have.has("cuckoo")) {
+      const c = make("g", { class: "fcd-curio fcd-curio--cuckoo", transform: `translate(${at(0, 86)})` }, g);
+      make("path", { class: "fcd-curio__body", d: "M-8 7V-2L0 -9L8 -2V7Z" }, c);
+      make("circle", { class: "fcd-curio__eye", cy: 0, r: 2.6 }, c);
+    }
+    if (have.has("moon")) {
+      const m = make("g", { class: "fcd-curio fcd-curio--moon", transform: `translate(${at(3, 86)})` }, g);
+      make("circle", { class: "fcd-curio__body", r: 7.5 }, m);
+      make("path", { class: "fcd-curio__shade", d: "M0 -7.5A7.5 7.5 0 0 1 0 7.5A4.5 7.5 0 0 0 0 -7.5Z" }, m);
+    }
+    if (have.has("pendulum")) {
+      const pd = make("g", { class: "fcd-curio fcd-curio--pendulum" }, g);
+      const swing = make("g", { class: "fcd-pendulum" }, pd);
+      make("path", { class: "fcd-pendulum__rod", d: "M0 22V84" }, swing);
+      make("circle", { class: "fcd-curio__body", cy: 86, r: 6 }, swing);
+    }
+    if (have.has("orrery")) {
+      const o = make("g", { class: "fcd-curio fcd-curio--orrery", transform: `translate(${at(9, 86)})` }, g);
+      make("circle", { class: "fcd-orrery__ring", r: 8 }, o);
+      make("circle", { class: "fcd-curio__body", r: 2.6 }, o);
+      const turn = make("g", { class: "fcd-orrery__turn" }, o);
+      make("circle", { class: "fcd-curio__eye", cx: 8, r: 1.8 }, turn);
+      make("circle", { class: "fcd-curio__eye", cx: -5, cy: 5, r: 1.4 }, turn);
+    }
+    if (have.has("burin")) {
+      const b = make("g", { class: "fcd-curio fcd-curio--burin" }, g);
+      for (let k = 0; k < 24; k++) make("text", { class: "fcd-burin", transform: `translate(${at(k / 2 + 0.25, 70)})`, y: 1.8 }, b).textContent = "✦";
+    }
   }
 
   // ---------- A district ----------
@@ -216,6 +287,15 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
     const prog = progressOf(data);
     const svg = make("svg", { class: "fcamp__map", viewBox: `0 0 320 ${map.h}`, role: "img", "aria-label": `Map of ${act.place}` });
     make("rect", { class: "fcm-bg", x: 0, y: 0, width: 320, height: map.h, rx: 14 }, svg);
+    if (map.clock) {
+      // The Hours: a clock face, ticks at each hour, the Heartspring at its heart.
+      const [cx, cy, r] = map.clock;
+      make("circle", { class: "fcm-clock", cx, cy, r: r + 22 }, svg);
+      make("circle", { class: "fcm-clock__inner", cx, cy, r: r - 26 }, svg);
+      const n = HOURS.filter((j) => done(progressOf(data)[j.id])).length;
+      make("text", { class: "fcm-clock__label", x: cx, y: cy - 4 }, svg).textContent = "The Hours";
+      make("text", { class: "fcm-clock__count", x: cx, y: cy + 14 }, svg).textContent = `${n} of ${HOURS.length}`;
+    }
     const rails = make("g", { class: "fcm-rails" }, svg);
     for (const id of act.jobs) {
       for (const from of JOB[id].needs || []) {
@@ -267,10 +347,10 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
         onclick: () => { state.job = id; render(); body.querySelector("#fold-job-card")?.focus(); },
       }, [
         html("span", { class: "fcamp__job-mark", "aria-hidden": "true", text: TYPES[job.type].mark }),
-        html("span", { class: "fcamp__job-name", text: open ? job.name : "Not yet" }),
+        html("span", { class: "fcamp__job-name", text: open ? `${job.hour ? `${ROMAN[job.hour % 12]} · ` : ""}${job.name}` : "Not yet" }),
         job.type === "scene"
           ? html("span", { class: "fcamp__job-stars", "aria-label": done(prog[id]) ? "chosen" : "not yet chosen", text: done(prog[id]) ? "✓" : "·" })
-          : html("span", { class: "fcamp__job-stars", "aria-label": `${stars} of 3 stars`, text: "★".repeat(stars) + "☆".repeat(3 - stars) }),
+          : html("span", { class: "fcamp__job-stars", "aria-label": `${stars} of 3 stars${prog[id]?.master ? ", and its Masterwork star" : ""}`, text: "★".repeat(stars) + "☆".repeat(3 - stars) + (prog[id]?.master ? " ✪" : "") }),
       ])]);
     }));
   }
@@ -280,10 +360,12 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
     if (!job) return null;
     if (job.type === "scene") return sceneCard(data, job);
     const got = progressOf(data)[id]?.got || [false, false, false];
+    const master = masterworkOpen(progressOf(data));
+    const atMaster = master && data.campaign.masterwork;
     const run = data.campaign.run;
     const under = run?.phase === "play" && run.plan.job === id ? run : null;
     const cp = under && data.campaign.checkpoint;
-    const movement = cp && cp.turn > 1 && movementStart(under.plan, under.turn) === cp.turn;
+    const movement = cp && cp.turn > 1 && !under.plan.masterwork && movementStart(under.plan, under.turn) === cp.turn;
     const who = CAST[job.client];
     const stars = [`Finish the job`, ...job.stars.map((s) => s.text)];
     const t = job.plan.turns.length;
@@ -297,6 +379,7 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       job.plan.noExpand ? "no Expand" : null,
       job.plan.movements?.length > 1 ? `${job.plan.movements.length} movements` : null,
       job.plan.safe ? "Stability can't run out" : null,
+      atMaster ? "at Masterwork" : null,
     ].filter(Boolean);
     const start = (opts) => {
       if (run?.phase === "play" && run.plan.job !== id && !confirm(`Leave ${JOB[run.plan.job].name}? Its turns so far will be lost.`)) return;
@@ -311,11 +394,11 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       html("p", { class: "fcamp__from", text: `From ${who.name} · ${who.role}` }),
       html("blockquote", { class: "fcamp__letter", text: job.letter }),
       html("p", { class: "card__text card__text--small", text: `${facts.join(" · ")}.` }),
-      html("ul", { class: "fcamp__stars" }, stars.map((s, k) => html("li", { class: got[k] ? "is-got" : "" }, [
+      html("ul", { class: "fcamp__stars" }, [...stars.map((s, k) => html("li", { class: got[k] ? "is-got" : "" }, [
         html("span", { class: "fcamp__star", "aria-hidden": "true", text: got[k] ? "★" : "☆" }),
         html("span", { text: s }),
         got[k] ? html("span", { class: "visually-hidden", text: " (earned)" }) : null,
-      ]))),
+      ])), master ? masterLine(progressOf(data)[id]?.master) : null]),
       html("div", { class: "button-row" }, [
         under ? button("Continue", () => start({ resume: true }), { primary: true }) : button(got[0] ? "Play again" : "Play", () => start({ restart: true }), { primary: true }),
         under ? button("Start again", () => start({ restart: true })) : null,
@@ -379,15 +462,62 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
     ]);
   }
 
-  function laterList() {
-    if (!LATER.length) return null;
-    return html("div", { class: "card fcamp__later" }, [
-      html("h3", { class: "card__title", text: "Still to come" }),
-      html("ul", { class: "fcamp__laterlist" }, LATER.map((d) => html("li", {}, [
-        html("span", { class: "fcamp__later-hours", text: d.hours || "·" }),
-        html("span", { text: `${d.name}: ${d.place}` }),
+  // Masterwork (1.25.0): its own engraved star for each job, once the story is told.
+  function masterLine(got) {
+    return html("li", { class: `fcamp__master${got ? " is-got" : ""}` }, [
+      html("span", { class: "fcamp__star", "aria-hidden": "true", text: got ? "✪" : "○" }),
+      html("span", { text: "Masterwork: every star at once" }),
+      got ? html("span", { class: "visually-hidden", text: " (engraved)" }) : null,
+    ]);
+  }
+
+  function masterworkCard(data) {
+    if (!masterworkOpen(progressOf(data))) return null;
+    const on = data.campaign.masterwork;
+    const set = (v) => {
+      const d = loadFold();
+      saveFold({ ...d, campaign: { ...d.campaign, masterwork: v } });
+      render();
+    };
+    return html("div", { class: "card fcamp__assist fcamp__masterwork", id: "fold-masterwork" }, [
+      html("p", { class: "card__text card__text--small", text: "Masterwork: every job you start has one less Stability and no assist, and a Grand Work can't be begun again from a movement. Earn every star at once and its Masterwork star is engraved ✪." }),
+      html("div", { class: "lsheet__actions", role: "group", "aria-label": "Masterwork" }, [false, true].map((v) => html("button", {
+        type: "button", class: "fchip", text: v ? "On" : "Off", "aria-pressed": String(on === v),
+        onclick: () => set(v),
+      }))),
+    ]);
+  }
+
+  // The Curios (1.25.0): what the stars have earned, and the board's looks.
+  function curiosCard(data) {
+    const prog = progressOf(data);
+    const have = new Set(curiosEarned(prog));
+    const look = lookOf(data.campaign.look, prog);
+    const choose = (kind, id) => {
+      const d = loadFold();
+      saveFold({ ...d, campaign: { ...d.campaign, look: { ...d.campaign.look, [kind]: id } } });
+      onLook();
+      render();
+    };
+    return html("div", { class: "card fcamp__curios", id: "fold-curios" }, [
+      html("h3", { class: "card__title", text: `Curios · ${have.size} of ${CURIOS.length}` }),
+      html("p", { class: "card__text card__text--small", text: "Rewards for stars, for show: they add no power. Some sit on the Great Machine; the rest change how the board looks." }),
+      html("ul", { class: "fcamp__curiolist" }, CURIOS.map((c) => html("li", { class: have.has(c.id) ? "is-got" : "" }, [
+        html("span", { class: "fcamp__curio-mark", "aria-hidden": "true", text: have.has(c.id) ? "✦" : "·" }),
+        html("span", { class: "fcamp__curio-name", text: have.has(c.id) ? c.name : "Not yet" }),
+        html("span", { class: "fcamp__curio-text", text: have.has(c.id) ? c.text : `For ${curioNeeds(c)}.` }),
       ]))),
-      html("p", { class: "card__text card__text--small", text: "Every district of Coilhaven is awake to play. The Hours, twelve jobs for after the story, come in a later version." }),
+      ...Object.entries(LOOKS).map(([kind, l]) => {
+        const opts = l.options.filter(([id], k) => k === 0 || have.has(id));
+        if (opts.length < 2) return null;
+        return html("div", { class: "fcamp__look" }, [
+          html("p", { class: "fcamp__look-name", text: l.name }),
+          html("div", { class: "lsheet__actions", role: "group", "aria-label": l.name }, opts.map(([id, name]) => html("button", {
+            type: "button", class: "fchip", text: name, "aria-pressed": String(look[kind] === id), "data-look": `${kind}:${id}`,
+            onclick: () => choose(kind, id),
+          }))),
+        ]);
+      }),
     ]);
   }
 
@@ -473,5 +603,5 @@ export function campaignSummary(data) {
   const stars = Object.values(prog).reduce((n, j) => n + j.stars, 0);
   const next = nextJob(prog);
   const finished = JOBS.filter((j) => done(prog[j.id])).length;
-  return { stars, next: next ? JOB[next] : null, done: finished, total: JOBS.length };
+  return { stars, masters: tally(prog).masters, next: next ? JOB[next] : null, done: finished, total: JOBS.length };
 }

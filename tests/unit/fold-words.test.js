@@ -47,9 +47,10 @@ test("the look is saved with Fold, and anything else reads as Engineering", asyn
 
 test("the board's style (1.19.0) is saved with Fold: Springworks by default, and anything else reads as it", async () => {
   const { sanitizeFold, STYLES } = await import("../../app/fold/save.js");
-  assert.deepEqual(Object.keys(STYLES), ["springworks", "plain"]);
+  assert.deepEqual(Object.keys(STYLES), ["springworks", "regulator", "plain"], "the Regulator (1.25.0) between them");
   assert.equal(sanitizeFold({}).style, "springworks", "a save from before 1.19.0");
   assert.equal(sanitizeFold({ style: "plain" }).style, "plain");
+  assert.equal(sanitizeFold({ style: "regulator" }).style, "regulator");
   assert.equal(sanitizeFold({ style: "toString" }).style, "springworks", "only its own names");
   assert.equal(sanitizeFold({ style: "plain", look: "laws" }).look, "laws", "the look is kept beside it");
 });
