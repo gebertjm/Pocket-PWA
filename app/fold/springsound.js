@@ -112,6 +112,10 @@ export const SPRING_SOUNDS = {
   met: (r) => bell(r, 880, { gain: 0.05 }),
   missed: (r) => { ping(r, { freq: 120, to: 60, dur: 0.5, gain: 0.12, type: "sawtooth" }); burst(r, { dur: 0.35, freq: 400, q: 1.5, gain: 0.1 }); },
   shielded: (r) => bell(r, 440, { gain: 0.04, len: 0.7 }),
+  // The Belltower (1.24.0): the fourth beat's bell, a deep bronze strike;
+  // and the Rewind, the train running backwards a few teeth.
+  chime: (r) => { bell(r, 196, { gain: 0.06, len: 2.2 }); bell(r, 392 * 1.2, { at: 0.01, gain: 0.02, len: 1.4 }); },
+  rewind: (r) => { for (let i = 0; i < 6; i++) burst(r, { at: i * 0.03, dur: 0.01, freq: 3600 - i * 300, q: 10, gain: 0.14 }); bell(r, 659.25, { at: 0.2, gain: 0.02, len: 0.6 }); },
   won: (r) => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => bell(r, f, { at: i * 0.16, gain: 0.05, len: 1.3 })),
   // The mainspring lets go: a boing that wobbles down, and a clatter.
   failed: (r) => {

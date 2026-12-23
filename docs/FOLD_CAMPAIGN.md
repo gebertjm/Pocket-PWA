@@ -5,9 +5,9 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **1.23.0 built**: the frame, the Prologue and Acts I to IV. The
-tables below for those five show the jobs as built; the acts after
-them are still the plan. The owner's answers to §9: the new mechanics stay
+Status: **1.24.0 built**: the frame, the Prologue, Acts I to V, The
+Choice and the three endings: the whole story. The tables below show the
+jobs as built; the post-game (section 6) is still the plan. The owner's answers to §9: the new mechanics stay
 campaign-only, an assist mode (+1 Stability, no star penalty, off by
 default) is in, and the draft names stand.
 
@@ -362,22 +362,40 @@ Mite) became no link chewed; the Grand Work's ★★ is Stability 2 at the end.
 
 ### Act V: The Belltower (X–XI)
 
-Board **5×5** · 9 slots · 8 to 12 turns · Grand Work 18 · Stability 3, events every turn.
+Board **5×5** · 9 slots · 6 to 11 turns · Grand Work 18 · Stability 3.
 **New:** the Fourth Beat, Moments and Rewind, Echoes, the Heartspring
 (the fifth Wonder).
+As built (1.24.0): a turn that **chimes** runs four beats, not three; the
+forecast says which, the beat bar shows the fourth in bronze, and a goal
+can ask for a delivery **on beat 4** exactly (or by beat 4). An
+**Escapement** gives **Moments**; a Moment delivered to the
+**Chronometer** is kept, up to 3. A kept Moment buys a **Rewind**: back to
+the start of the turn before, to play it again. The Moments after a Rewind
+are the fewer of what the Chronometer held then and one less than now, so
+a Moment the undone turn banked can pay for it. Only one turn back, once;
+a failed job can be rewound (from the result sheet), a finished one
+can't. An **Echo** (◆2, a slot) passes one token a beat and remembers
+it; next turn, in the same beat, it sends a plain copy of it as well. An
+Echo can't be folded, and two that link back to each other make an
+**echo loop**. The **Heartspring** is an invention that holds all four
+Wonders at once, in itself or in the inventions folded into it; only the
+Grand Work (`plan.heart`) makes one. **The Choice** is a Scene with no
+board: Vance, Tamsin and Ash each make a case, and the answer (Guild,
+Commons or no one) is saved and can be changed; the Heartspring's closing
+scene goes on into its ending, which the map can play again.
 
 | # | Job | Type | Focus | ★★ / ★★★ |
 | --- | --- | --- | --- | --- |
-| V-1 | The Bell Rope | ⚙ | **The Fourth Beat**: some turns chime, with a fourth beat; forecast | Use beat 4 twice / a goal on beat 4 only |
-| V-2 | Borrowed Time | ⚙ | **Moments**: the Escapement gives them, a Chronometer stores them; spend one to **Rewind** a turn | 1 Rewind / none |
-| V-3 | Echoes | ⚙ | **Echo**: each beat, re-sends what it took in that beat last turn | 2 Echoes / an Echo loop |
-| V-4 | The Master's Bench | ⚒ | Her unfinished network, riveted; she talks you through it | 3 changes / 2 |
-| V-5a | The Guild Vault | ⚙ | Take back the hours: a huge Order Book | 7 parts / book on turn 6 |
-| V-5b | The Commons' Clock | ⚙ | Shield Brasswick: Redundancy under heavy weather | No Stability lost / all shielded |
-| V-6 | Guildmaster Pell | ⚔ | Duel: fewer parts than the Minimalist himself (his record is very good) | Equal / −1 |
-| V-7 | Every Wonder | ⧖ | Earn all four Wonders in one job | 3 / 4 |
-| V-8 | The Choice | ✉ | Who keeps the key (section 2) | none |
-| V-G | **The Heartspring** | ⛭ | 18 turns, 3 movements (below) | Stability 3 / the Heartspring with ◆10 left |
+| V-1 | The Bell Rope | ⚙ | **The Fourth Beat**: chimes on turns 2, 4, 6 and 8, the Kiln short on them | Beat 4 used on 2 turns / every goal, the optional ones too |
+| V-2 | Borrowed Time | ⚙ | **Moments** and the **Rewind**: the Escapement, the Chronometer, a Great Bell from turn 3 | Every goal, ≤1 Rewind / every goal, no Rewind |
+| V-3 | Echoes | ⚙ | **Echo**: what it passed, sent again next turn; the supply dwindles | 2 Echoes at the end / an Echo loop |
+| V-4 | The Master's Bench | ⚒ | Her riveted Binder and Echo and a Tuner, a budget of 4 | 3 changes / 2 |
+| V-5a | The Guild Vault | ⚙ | Take back the hours: an Order Book of 20 Signals by turn 8 | 5 parts at most / book by turn 6 |
+| V-5b | The Commons' Clock | ⚙ | Shield the Commons' Clock: Faults, Storms and a drought | Stability 3 / shielded 3 times |
+| V-6 | Guildmaster Pell | ⚔ | Duel: fewer parts at once than Pell's 4 (his recorded replay) | Equal / fewer |
+| V-7 | Every Wonder | ⧖ | All four Wonders in one job: three in one fold, then three deep | 3 / 4 |
+| V-8 | The Choice | ✉ | Who keeps the key (section 2): a Scene, no board | none |
+| V-G | **The Heartspring** | ⛭ | 18 turns, 3 movements (below) | Stability 3 / the Heartspring with ◆30 left |
 
 **The Heartspring** in three movements:
 1. **Unwind** (turns 1–6): the old Regulator, with two decks, mites and a
@@ -389,10 +407,35 @@ Board **5×5** · 9 slots · 8 to 12 turns · Grand Work 18 · Stability 3, even
    Time, three folds of depth and a Triad's sharing, all at once. Its
    delivery to the Belltower ends the game.
 
+As built: the first movement has the lower deck's old Boiler at Pressure 5
+(its Steam to the Old Engine every turn) and Mites from Pell's Nest; the
+second lifts the fog for good on turn 7 and brings Lens Grinders, nights
+with the Tower Lantern, Catalysts, then Synchronizers, Instant and Two-way
+links and the shapes; the third chimes every turn, asks for three Wonders
+in one fold (turn 15), a fold that holds a fold (16), the Heartspring (17)
+and a Core up the Belltower (18).
+
+Where the build differs from the plan: Act V has no events (the plan had
+one every turn; Moments, chimes and Echoes were enough to think about).
+The Bell Rope's "a goal on beat 4 only" became every goal met; Borrowed
+Time's stars count Rewinds with every goal met; The Guild Vault's ★★ is 5
+parts at most, not 7 (a 7-part network was easy); The Commons' Clock's ★★★ is 3 shields; the
+Heartspring's ★★★ asks for ◆30 left, not ◆10, which the solved runs
+cleared easily. An Echo's copies are plain, and an Echo can't be folded,
+so an echo can't be made Fine twice over or hidden in an invention. The
+Rewind goes back to the start of the last turn, not a turn of your
+choosing. The fog lifts by a flag on the turn, not by a rule of its own.
+
 ### Epilogue: Coilhaven Keeps Time
 
 One of three endings (Guild, Commons or Free), Master Vance's last page,
 and the dial at noon. The post-game opens (section 6).
+
+As built (1.24.0): the ending is spoken lines after the Heartspring's
+closing scene, one set for each answer to The Choice, and a card on the
+Belltower's map ("Coilhaven keeps time") plays it again. The dial lights
+the Heartspring once every district is awake, as before. The post-game
+is not built yet: the map lists the Hours as still to come.
 
 **Count:** Prologue 4 + Act I 11 + Act II 11 + Act III 11 + Act IV 11 +
 Act V 10 = **58 story jobs**, 57 with a board (The Choice is a scene
@@ -590,7 +633,7 @@ Each release is playable on its own and keeps everything before it working.
 | **1.21.0** (built) | Act II: The Steamworks (11 jobs) | Boiler and Pressure, Steam, Press and Alloy |
 | **1.22.0** (built) | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
 | **1.23.0** (built) | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
-| **1.24.0** | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
+| **1.24.0** (built) | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
 | **1.25.0** | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |
 
 Then the roguelite, a separate build, can reuse the campaign's mechanics and

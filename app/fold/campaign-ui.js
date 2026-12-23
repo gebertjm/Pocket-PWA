@@ -1,7 +1,7 @@
 // Fold's campaign screen (1.20.0): the dial of Coilhaven with the Great
 // Machine at its heart, each district's map of jobs, the job card, and the
 // scenes. The board is main.js's; this hands it a job to play.
-import { JOBS, JOB, ACTS, ACT, LATER, CAST, TYPES, isOpen, nextJob, movementStart } from "./campaign.js";
+import { JOBS, JOB, ACTS, ACT, LATER, CAST, TYPES, isOpen, nextJob, movementStart, progressOf as campaignProgress } from "./campaign.js";
 import { loadFold, saveFold } from "./save.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -37,8 +37,14 @@ const MAPS = {
     h: 440,
     at: { d1: [45, 50], d2: [125, 72], d3: [205, 50], d4: [278, 100], d5: [205, 165], d6a: [280, 232], d6b: [136, 222], d7: [212, 292], d8: [292, 362], d9: [110, 330], dg: [190, 392] },
   },
+  // The Belltower (1.24.0): a climb up the stairs from its foot to the bells.
+  belltower: {
+    h: 440,
+    at: { e1: [50, 398], e2: [132, 376], e3: [212, 398], e4: [282, 340], e5a: [282, 258], e5b: [188, 284], e6: [218, 200], e7: [294, 134], e8: [132, 150], eg: [168, 60] },
+  },
 };
-export const STARS_MAX = JOBS.length * 3;
+// Every job with a board has three stars; The Choice (a Scene) has none.
+export const STARS_MAX = JOBS.filter((j) => j.plan).length * 3;
 
 function make(tag, attrs = {}, parent) {
   const node = document.createElementNS(SVG, tag);
@@ -82,7 +88,9 @@ function gearPath(teeth, r0, r1) {
 
 // ---------- Progress ----------
 
-const progressOf = (data) => data.campaign.jobs;
+// Each job's progress, The Choice's answer counted as its own.
+const progressOf = (data) => campaignProgress(data.campaign);
+const done = (p) => (p?.stars || 0) >= 1 || Boolean(p?.chosen);
 const totalStars = (data) => Object.values(progressOf(data)).reduce((n, j) => n + j.stars, 0);
 // A district is awake once its last main job (the Prologue's knock, an
 // act's Grand Work) has a star.
@@ -126,12 +134,13 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       html("p", { class: "fcamp__acttext", text: act.text }),
       districtMap(data, act),
       jobList(data, act),
+      epilogueCard(data),
       jobCard(data, state.job),
       assistCard(data),
       laterList(data),
     ].filter(Boolean));
     // A job finished for the first time: its closing scene, once.
-    const due = JOBS.find((j) => (prog[j.id]?.stars || 0) >= 1 && !data.campaign.seen.includes(`${j.id}:after`));
+    const due = JOBS.find((j) => done(prog[j.id]) && !data.campaign.seen.includes(`${j.id}:after`));
     if (due && scene.hidden) playScene(due.id, "after");
   }
 
@@ -214,7 +223,7 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
         const [x0, y0] = map.at[from];
         const [x1, y1] = map.at[id];
         const spur = !JOB[id].main;
-        const lit = (prog[from]?.stars || 0) >= 1;
+        const lit = done(prog[from]);
         make("line", { class: `fcm-rail${spur ? " is-spur" : ""}${lit ? " is-lit" : ""}`, x1: x0, y1: y0, x2: x1, y2: y1 }, rails);
         // Rivets along the rail.
         const len = Math.hypot(x1 - x0, y1 - y0);
@@ -227,16 +236,18 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       const [x, y] = map.at[id];
       const open = isOpen(id, prog);
       const stars = prog[id]?.stars || 0;
+      const scene = job.type === "scene";
       const r = job.type === "grand" ? 27 : 20;
       const g = make("g", { class: `fcm-stop is-${job.type}${open ? " is-open" : " is-locked"}${stars ? " is-done" : ""}${id === next ? " is-next" : ""}${id === state.job ? " is-selected" : ""}`, transform: `translate(${x} ${y})` }, svg);
       if (id === next) make("circle", { class: "fcm-stop__beacon", r: r + 7 }, g);
       make("circle", { class: "fcm-stop__ring", r }, g);
       make("text", { class: "fcm-stop__mark", y: 6 }, g).textContent = open ? TYPES[job.type].mark : "·";
-      for (let k = 0; k < 3; k++) make("text", { class: `fcm-star${k < stars ? " is-got" : ""}`, x: (k - 1) * 10, y: r + 14 }, g).textContent = "★";
+      if (scene) make("text", { class: `fcm-star${done(prog[id]) ? " is-got" : ""}`, y: r + 14 }, g).textContent = "✓";
+      else for (let k = 0; k < 3; k++) make("text", { class: `fcm-star${k < stars ? " is-got" : ""}`, x: (k - 1) * 10, y: r + 14 }, g).textContent = "★";
       if (open) {
         g.setAttribute("role", "button");
         g.setAttribute("tabindex", "0");
-        g.setAttribute("aria-label", `${job.name}, ${TYPES[job.type].name}, ${stars} of 3 stars`);
+        g.setAttribute("aria-label", scene ? `${job.name}, ${TYPES[job.type].name}, ${done(prog[id]) ? "chosen" : "not yet chosen"}` : `${job.name}, ${TYPES[job.type].name}, ${stars} of 3 stars`);
         const pick = () => { state.job = id; render(); body.querySelector("#fold-job-card")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
         g.addEventListener("click", pick);
         g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
@@ -257,7 +268,9 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
       }, [
         html("span", { class: "fcamp__job-mark", "aria-hidden": "true", text: TYPES[job.type].mark }),
         html("span", { class: "fcamp__job-name", text: open ? job.name : "Not yet" }),
-        html("span", { class: "fcamp__job-stars", "aria-label": `${stars} of 3 stars`, text: "★".repeat(stars) + "☆".repeat(3 - stars) }),
+        job.type === "scene"
+          ? html("span", { class: "fcamp__job-stars", "aria-label": done(prog[id]) ? "chosen" : "not yet chosen", text: done(prog[id]) ? "✓" : "·" })
+          : html("span", { class: "fcamp__job-stars", "aria-label": `${stars} of 3 stars`, text: "★".repeat(stars) + "☆".repeat(3 - stars) }),
       ])]);
     }));
   }
@@ -265,6 +278,7 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
   function jobCard(data, id) {
     const job = JOB[id];
     if (!job) return null;
+    if (job.type === "scene") return sceneCard(data, job);
     const got = progressOf(data)[id]?.got || [false, false, false];
     const run = data.campaign.run;
     const under = run?.phase === "play" && run.plan.job === id ? run : null;
@@ -310,6 +324,50 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
     ]);
   }
 
+  // The Choice (1.24.0): a Scene with no board. Hear them out, then choose
+  // who keeps the Heartspring's key; the choice can be changed later, and
+  // the ending follows it.
+  function sceneCard(data, job) {
+    const who = CAST[job.client];
+    const chosen = data.campaign.choice;
+    const heard = data.campaign.seen.includes(`${job.id}:before`);
+    const choose = (id) => {
+      const d = loadFold();
+      if (d.campaign.choice === id) return;
+      saveFold({ ...d, campaign: { ...d.campaign, choice: id } });
+      render();
+    };
+    return html("article", { class: "card fcamp__card", id: "fold-job-card", tabindex: "-1", "aria-labelledby": "fold-job-name" }, [
+      html("p", { class: "fcamp__type", text: `${TYPES[job.type].mark} ${TYPES[job.type].name}` }),
+      html("h3", { class: "card__title", id: "fold-job-name", text: job.name }),
+      html("p", { class: "fcamp__from", text: `From ${who.name} · ${who.role}` }),
+      html("blockquote", { class: "fcamp__letter", text: job.letter }),
+      heard
+        ? html("fieldset", { class: "fcamp__choice", id: "fold-choice" }, [
+          html("legend", { class: "fcamp__choice-q", text: job.choice.prompt }),
+          ...job.choice.options.map((o) => html("button", {
+            type: "button", class: `fcamp__option${chosen === o.id ? " is-chosen" : ""}`, "aria-pressed": String(chosen === o.id), "data-choice": o.id,
+            onclick: () => choose(o.id),
+          }, [html("span", { class: "fcamp__option-name", text: o.name }), html("span", { class: "fcamp__option-text", text: o.text })])),
+          html("p", { class: "card__text card__text--small", text: chosen ? "You can change your mind later: the ending follows whatever you chose last." : "No board and no stars: only a choice." }),
+        ])
+        : html("div", { class: "button-row" }, [button("Hear them out", () => playScene(job.id, "before", () => render()), { primary: true })]),
+    ]);
+  }
+
+  // Coilhaven Keeps Time (1.24.0): once the Heartspring is folded, the
+  // ending for the choice made, to hear again.
+  function epilogueCard(data) {
+    const grand = JOBS.find((j) => j.endings);
+    const pick = JOBS.find((j) => j.choice)?.choice.options.find((o) => o.id === data.campaign.choice);
+    if (!grand || state.act !== grand.act || !(progressOf(data)[grand.id]?.stars >= 1) || !pick) return null;
+    return html("div", { class: "card card--accent fcamp__epilogue", id: "fold-epilogue" }, [
+      html("h3", { class: "card__title", text: "Coilhaven keeps time" }),
+      html("p", { class: "card__text", text: `${pick.name} keeps the key. ${pick.text}` }),
+      html("div", { class: "button-row" }, [button("Hear the ending again", () => playScene(grand.id, "after"))]),
+    ]);
+  }
+
   function assistCard(data) {
     const on = data.campaign.assist;
     return html("div", { class: "card fcamp__assist" }, [
@@ -322,13 +380,14 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
   }
 
   function laterList() {
+    if (!LATER.length) return null;
     return html("div", { class: "card fcamp__later" }, [
-      html("h3", { class: "card__title", text: "Still asleep" }),
+      html("h3", { class: "card__title", text: "Still to come" }),
       html("ul", { class: "fcamp__laterlist" }, LATER.map((d) => html("li", {}, [
         html("span", { class: "fcamp__later-hours", text: d.hours || "·" }),
         html("span", { text: `${d.name}: ${d.place}` }),
       ]))),
-      html("p", { class: "card__text card__text--small", text: "The other districts wake in later versions." }),
+      html("p", { class: "card__text card__text--small", text: "Every district of Coilhaven is awake to play. The Hours, twelve jobs for after the story, come in a later version." }),
     ]);
   }
 
@@ -342,7 +401,9 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
 
   // A scene: each line in turn, a tap to go on, Skip to end it. Seen once.
   function playScene(id, which, done = () => {}) {
-    const lines = JOB[id][which];
+    // The Heartspring's closing scene goes on into the ending for the choice made.
+    const job = JOB[id];
+    const lines = which === "after" && job.endings ? [...job.after, ...(job.endings[loadFold().campaign.choice] || [])] : job[which];
     const key = `${id}:${which}`;
     let k = 0;
     const back = document.activeElement;
@@ -408,9 +469,9 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist }) {
 
 // What the Fold home view says about the campaign.
 export function campaignSummary(data) {
-  const prog = data.campaign.jobs;
+  const prog = campaignProgress(data.campaign);
   const stars = Object.values(prog).reduce((n, j) => n + j.stars, 0);
   const next = nextJob(prog);
-  const done = JOBS.filter((j) => prog[j.id]?.stars).length;
-  return { stars, next: next ? JOB[next] : null, done, total: JOBS.length };
+  const finished = JOBS.filter((j) => done(prog[j.id])).length;
+  return { stars, next: next ? JOB[next] : null, done: finished, total: JOBS.length };
 }

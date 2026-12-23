@@ -52,3 +52,19 @@ test("a campaign run and its checkpoint survive a round trip through JSON; a che
   const other = cleanCampaign(JSON.parse(JSON.stringify({ run, checkpoint: F.newRun(jobPlan("a1")) })));
   assert.equal(other.checkpoint, null);
 });
+
+test("the Belltower's choice (1.24.0) is kept when it is one of the three, and opens the Heartspring", async () => {
+  const { progressOf, isOpen, nextJob, CHOICES } = await import("../../app/fold/campaign.js");
+  assert.deepEqual([...CHOICES], ["guild", "commons", "free"]);
+  for (const choice of CHOICES) assert.equal(cleanCampaign({ choice }).choice, choice);
+  for (const choice of ["nobody", 3, null, undefined, ["guild"]]) assert.equal(cleanCampaign({ choice }).choice, null, String(choice));
+  assert.equal(sanitizeFold({ campaign: { jobs: {} } }).campaign.choice, null, "an older save has made no choice");
+  assert.deepEqual(cleanCampaign({ jobs: { e8: { got: [true, true, true] } } }).jobs, {}, "a Scene earns no stars");
+  // Every main job done up to Pell's Duel.
+  const { JOBS } = await import("../../app/fold/campaign.js");
+  const jobs = Object.fromEntries(JOBS.filter((j) => j.main && j.plan && j.id !== "eg").map((j) => [j.id, { got: [true, false, false], stars: 1 }]));
+  assert.equal(nextJob(progressOf({ jobs, choice: null })), "e8", "The Choice comes after Pell's Duel");
+  assert.equal(isOpen("eg", progressOf({ jobs, choice: null })), false);
+  assert.equal(isOpen("eg", progressOf({ jobs, choice: "free" })), true, "choosing opens the Heartspring");
+  assert.equal(nextJob(progressOf({ jobs, choice: "free" })), "eg");
+});

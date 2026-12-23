@@ -3552,6 +3552,7 @@ body.in-game {
   --r-steam: #3f8ea6;
   --r-alloy: #5d6470;
   --r-oil: #7a6a1c;
+  --r-moment: #9c5434;
   --r-fine: #c9a227;
   --f-circuit: #1f8a8a;
   --f-triad: #b0662a;
@@ -3575,6 +3576,7 @@ body.in-game {
   --r-steam: #aee3f2;
   --r-alloy: #c3c9d4;
   --r-oil: #e3cf6a;
+  --r-moment: #f2a27c;
   --r-fine: #ffe08a;
   --f-circuit: #5fe0dc;
   --f-triad: #ffad6b;
@@ -3987,6 +3989,7 @@ body.in-game {
 .fg--steam { fill: var(--r-steam); }
 .fg--alloy { fill: var(--r-alloy); }
 .fg--oil { fill: var(--r-oil); }
+.fg--moment { fill: var(--r-moment); }
 
 /* Lantern Row (1.22.0): Fine tokens glint; a part's Wear; Lamps, Skylights and the night. */
 .fg.is-fine {
@@ -4270,6 +4273,12 @@ body.in-game {
 .fold__run-more { margin-left: 0.28em; }
 :root[data-fold-style="springworks"] .fold__run-more { margin-left: 0; }
 
+/* A chiming turn (1.24.0) has a fourth beat: below 430 across, "Run turn"
+   says only "Run", so the bar fits. */
+@media (max-width: 429px) {
+  .fold__beats.has-chime .fold__run-more { display: none; }
+}
+
 /* The narrowest phones (320 across): the beats bar keeps 44px targets but
    tightens, and "Run turn" says only "Run" (1.22.0). */
 @media (max-width: 359px) {
@@ -4292,6 +4301,10 @@ body.in-game {
   .fold__beat:first-child { font-size: 12px; }
   .fold__run { padding: 0 12px; }
   .fold__run-more { display: none; }
+
+  /* A chiming turn (1.24.0) has a fourth beat: the bar wraps, and Run goes below. */
+  .fold__beats.has-chime { flex-wrap: wrap; row-gap: 6px; }
+  .fold__beats.has-chime .fold__run { flex: 1 1 100%; }
 }
 
 .fold__beat {
@@ -5042,6 +5055,7 @@ body.in-guide {
   --r-steam: #b9e6f0;
   --r-alloy: #cfd3da;
   --r-oil: #e8d36e;
+  --r-moment: #f4ae88;
   --r-fine: #ffe39a;
   background:
     radial-gradient(ellipse 110% 60% at 50% 18%, rgb(255 170 70 / 16%), transparent 70%),
@@ -6187,6 +6201,77 @@ body.in-guide {
   font-size: 11px;
   font-weight: 700;
   text-anchor: middle;
+}
+
+/* The Belltower (1.24.0): a Chronometer's Moments, an Echo's memory, the
+   chiming fourth beat, the Rewind, and The Choice. */
+.fb-chrono rect {
+  fill: var(--surface);
+  stroke: var(--r-moment);
+  stroke-width: 1.5;
+}
+
+.fb-chrono text,
+.fb-echo text {
+  fill: var(--f-ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.fb-echo circle {
+  fill: var(--surface);
+  stroke: var(--f-circuit);
+  stroke-width: 1.5;
+}
+
+.fold__beat.is-chime { color: var(--r-moment); }
+.fold__beat.is-chime[aria-pressed="true"] { color: var(--text); box-shadow: var(--shadow), inset 0 0 0 2px var(--r-moment); }
+
+.fstat--moments.is-ready strong { color: var(--r-moment); }
+
+.fsheet__chime { border-left: 3px solid var(--r-moment); padding-left: 8px; }
+
+.fsheet__rewind {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.fcamp__choice {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.fcamp__choice-q {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.fcamp__option {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.fcamp__option-name { font-weight: 700; }
+.fcamp__option-text { color: var(--muted); font-size: 14px; }
+
+.fcamp__option.is-chosen {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .fb-rhythm__pip {

@@ -42,3 +42,9 @@ test("the end of a turn: a chime per goal met, a low note for a must missed, sof
   assert.deepEqual(turnCues({ met: [false, false, false, false] }, goals, [false, false, false, false], "lost"), ["missed", "failed"]);
   assert.deepEqual(turnCues({ met: [] }, [], [], "play"), []);
 });
+
+test("the fourth beat of a chiming turn rings the bell (1.24.0)", () => {
+  const tr = { delivered: [], lost: [], rejected: [] };
+  assert.ok(beatCues(tr, 4).includes("chime"));
+  for (const b of [1, 2, 3]) assert.ok(!beatCues(tr, b).includes("chime"), `beat ${b}`);
+});

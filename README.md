@@ -61,16 +61,19 @@ folder is the whole site.
   from the date, the same for everyone and offline, with a streak; Fold can
   be played in a "Laws of reality" look; it is drawn as Springworks, a
   working clockwork of brass gears, mainspring barrels and gauges that
-  winds, ticks and slams (or Plain); and it has sound and haptics. An
+  winds, ticks and slams (or Plain); and it has sound and haptics. A
   campaign, The Regulator, tells a story in hand-made jobs on a clock-face
-  map of Coilhaven: the Prologue, Act I, Brasswick, Act II, the
-  Steamworks, Act III, Lantern Row, and Act IV, the Undercroft (48 jobs,
-  three stars each), with
+  map of Coilhaven, from the Prologue through Act I, Brasswick, Act II, the
+  Steamworks, Act III, Lantern Row, Act IV, the Undercroft, and Act V, the
+  Belltower, to a choice and one of three endings (58 jobs, 57 of them
+  with three stars), with
   Order Books, riveted Restorations, Market Stalls, Rhythm goals, Boilers
   whose Steam won't wait and whose Pressure bursts, the Press's heavy
   Alloy, boards five wide, the Lens Grinder's Fine work, Day and Night,
   Wear and Oil, fog and Lanterns, Mites and Sentries, two decks joined by
-  Shafts, and an assist for more Stability. An
+  Shafts, turns that chime a fourth beat, Moments that buy a Rewind,
+  Echoes, the Heartspring (a fifth Wonder), and an assist for more
+  Stability. An
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).

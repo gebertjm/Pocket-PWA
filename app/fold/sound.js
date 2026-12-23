@@ -24,11 +24,13 @@ const SOUNDS = {
   met: () => tone(880, 0.12, { to: 988, type: "triangle", gain: 0.045 }),
   missed: () => tone(196, 0.3, { to: 147, type: "sawtooth", gain: 0.04 }),
   shielded: () => tone(440, 0.2, { to: 392, type: "sine", gain: 0.04 }),
+  chime: () => { tone(196, 1.2, { type: "sine", gain: 0.06 }); tone(470, 0.8, { type: "sine", gain: 0.02, delay: 0.01 }); },
+  rewind: () => [988, 784, 659, 523].forEach((f, i) => tone(f, 0.08, { type: "triangle", gain: 0.04, delay: i * 0.05 })),
   won: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, { type: "triangle", delay: i * 0.1, gain: 0.06 })),
   failed: () => tone(330, 0.6, { to: 82, type: "sawtooth", gain: 0.05 }),
 };
 
-const BUZZ = { build: 10, fold: [15, 30, 15], invent: [15, 30, 15, 30, 25], missed: 40, won: [15, 30, 15, 30, 40], failed: [60, 40, 60], denied: 8 };
+const BUZZ = { chime: [20, 40, 20], rewind: [10, 20, 10, 20, 10], build: 10, fold: [15, 30, 15], invent: [15, 30, 15, 30, 25], missed: 40, won: [15, 30, 15, 30, 40], failed: [60, 40, 60], denied: 8 };
 // Springworks is heavier in the hand: each beat is felt, the press lands.
 const SPRING_BUZZ = { ...BUZZ, beat: 7, ratchet: 6, fold: [35, 25, 70], invent: [35, 25, 70, 40, 20, 40, 20], failed: [90, 40, 30, 40, 20, 40, 10] };
 
@@ -72,7 +74,8 @@ export const wake = () => { if (loadProgress().sound) unlockAudio(); };
 export function beatCues(trace, beat) {
   const got = [...new Set(trace.delivered.filter((d) => d.beat === beat).map((d) => d.res))];
   const lost = trace.lost.some((l) => l.beat === beat) || trace.rejected?.some((d) => d.beat === beat);
-  return [["beat", beat], ...got.map((r) => ["deliver", r]), ...(lost ? ["lost"] : [])];
+  // The fourth beat of a chiming turn (1.24.0) rings the bell.
+  return [["beat", beat], ...(beat > 3 ? ["chime"] : []), ...got.map((r) => ["deliver", r]), ...(lost ? ["lost"] : [])];
 }
 
 const shapeCount = (topo) => (topo ? topo.triads.length + topo.circuits.length + topo.nexus.length + topo.redundant.length : 0);

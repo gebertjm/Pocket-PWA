@@ -1514,8 +1514,7 @@ export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 // The districts still to come, shown dark on the dial.
 export const LATER = [
-  { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI" },
-  { id: "heart", name: "Finale", place: "The Heartspring", hours: "◎" },
+  { id: "hours", name: "After the story", place: "The Hours", hours: "◎" },
 ];
 
 // ---------- Plans and progress ----------
@@ -1551,13 +1550,23 @@ export function isOpen(id, progress) {
   const job = JOB[id];
   if (!job) return false;
   if (!job.needs?.length) return true;
-  return job.needs.some((a) => (progress[a]?.stars || 0) >= 1);
+  return job.needs.some((a) => done(progress[a]));
 }
+// A job is done once it has a star; a Scene (1.24.0), once its choice is made.
+const done = (p) => (p?.stars || 0) >= 1 || Boolean(p?.chosen);
+// Each job's progress, with the Scene's choice as its own entry: what
+// isOpen and nextJob read.
+export function progressOf(campaign) {
+  const out = { ...(campaign?.jobs || {}) };
+  for (const j of JOBS) if (j.choice && campaign?.choice) out[j.id] = { stars: 0, chosen: campaign.choice };
+  return out;
+}
+export const CHOICES = Object.freeze(JOBS.find((j) => j.choice)?.choice.options.map((o) => o.id) || []);
 // The act a job belongs to is open when its first job is.
 export const actOpen = (actId, progress) => ACT[actId]?.jobs.some((id) => isOpen(id, progress)) ?? false;
 // The job to play next: the first open main-line job without a star.
 export function nextJob(progress) {
-  return JOBS.find((j) => j.main && isOpen(j.id, progress) && !(progress[j.id]?.stars >= 1) && !(j.branch && JOBS.some((k) => k.branch === j.branch && k !== j && progress[k.id]?.stars >= 1)))?.id ?? null;
+  return JOBS.find((j) => j.main && isOpen(j.id, progress) && !done(progress[j.id]) && !(j.branch && JOBS.some((k) => k.branch === j.branch && k !== j && progress[k.id]?.stars >= 1)))?.id ?? null;
 }
 // The turn a movement of a Grand Work starts on, at or before `turn`.
 export function movementStart(plan, turn) {
