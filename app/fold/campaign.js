@@ -162,7 +162,6 @@ const S = {
   nexusTurns: (n) => star(`A Nexus on ${n} turns`, (st) => st.stats.nexusTurns >= n),
   matchInes: star(`As many shapes at once as Ines's ${INES.shapes}`, (st) => st.stats.shapesPeak >= INES.shapes),
   beatInes: star(`Two more shapes at once than Ines`, (st) => st.stats.shapesPeak >= INES.shapes + 2),
-  unharmed: star("No Nest cleared, and no link chewed", (st) => Object.keys(st.stats.cleared).length === 0 && st.stats.chewed === 0),
   wonders: (n) => star(`${n} different Wonders in one run`, (st) => new Set(st.inventions.flatMap((i) => i.wonders || [])).size >= n),
 };
 
@@ -1131,6 +1130,53 @@ export const JOBS = [
       ],
     },
     stars: [S.matchInes, S.beatInes],
+  },
+  {
+    id: "d8", act: "undercroft", type: "trial", main: false, client: "kit", needs: ["d7"],
+    name: "Lights Out",
+    letter: "A Guild trial, the Undercroft way: no Lanterns at all, Mites in the walls, and the whole floor in the dark. Find every site by feel, keep ◆8 in your purse, and don't get chewed. There's a cache down there that pays well, if you find it. — Kit Wick",
+    before: [["kit", "I learned the stair in the dark. You count steps and you listen."], ["tamsin", "Listen for what?"], ["kit", "Little feet."]],
+    after: [["kit", "Every site, and not a light lit. I'll tell the Guild you cheated."], ["tamsin", "Ines left a note at the stair. The Mite walks all lead to one door. She wants us to open it."]],
+    plan: {
+      insight: 4, slots: 8, board: WIDE, fog: true,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), hide(term("cache", "cell", "s21", "Lost Cache")), term("clinic", "cell", "s32", "Clinic")],
+      turns: [
+        turn("Dark", "A Cell for the Clinic. No Lanterns: build or link next to the dark to find it.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        turn("Feeling the way", "The same. The Mites' walks are in the forecast.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s10", "s11", "s12"]] }),
+        turn("Little feet", "Again.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s24", "s23", "s22"]] }),
+        turn("Further in", "Again.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s30", "s31"], ["s14", "s13"]] }),
+        turn("Two walks", "Again.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s20", "s21", "s22"], ["s14", "s24", "s23"]] }),
+        turn("Deep dark", "Two Cells.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 2), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s30", "s31", "s32"], ["s34", "s33"]] }),
+        turn("Out", "The end of the trial.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 2, { reward: 2 }), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s10", "s20", "s30"]] }),
+      ],
+    },
+    stars: [S.left(8), S.allFound],
+  },
+  {
+    id: "d9", act: "undercroft", type: "commission", main: true, client: "unwinder", needs: ["d7"],
+    name: "The Unwinder",
+    letter: "You've followed my Mites far enough. Come down to the Regulator's roots. On the lower deck you'll find works of mine, riveted, feeding the roots their Signals; keep them running, and don't let my Mites chew what I've built, or yours. Bring Cells down the Shaft for my Cistern. And if you would fold something that bends the beat, I'd like to see it. — U.",
+    before: [["tamsin", "The handwriting. Look at the handwriting."], ["unwinder", "Hello, apprentice."]],
+    after: [["vance", "Yes. It was me. Every Mite, every chewed link, every slow clock in Brasswick."], ["vance", "Pell means to overwind the Regulator at the Festival of Hours. It would freeze Brasswick's time entirely. So I've been starving it, Mite by Mite."], ["vance", "I can't stop it, and I won't wind it. But you could help me rebuild it. Come to the roots."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, decks: true, unlocks: { sentry: 1, insulated: 1, instant: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), shaft("down", "s13", "u13", "Shaft"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s34", "Lamp", 3),
+        src("well", "cell", "u00", "Vance's Kiln"), nest("nest", "u24", "Vance's Nest"), term("roots", "signal", "u30", "The Roots"), term("cistern", "cell", "u33", "Cistern")],
+      prebuilt: {
+        nodes: { u11: { kind: "tuner", riveted: true } },
+        links: [{ from: "u00", to: "u11", riveted: true }, { from: "u11", to: "u30", riveted: true }],
+      },
+      turns: [
+        turn("The roots", "A Cell for the Clinic. Below, Vance's Tuner feeds the Roots: keep its links clear of the Mites.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s22"]] }),
+        turn("Down the Shaft", "A Cell for the Cistern on the lower deck: send it down the Shaft.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["u24", "u23", "u22", "u21"]] }),
+        turn("Both decks", "Both decks at once. Instant links arrive: they carry what a part makes in the beat it makes it. Fold two parts an Instant link joins, and see what you have.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s12"], ["u24", "u14", "u13"]] }),
+        turn("The Lamp", "A Signal for the Lamp.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("lamp", "signal", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["u24", "u23", "u12", "u11"]] }),
+        turn("Busy roots", "Everything.", { spark: 3, quarry: 3, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s10", "s11"], ["u24", "u23", "u22"]] }),
+        turn("Starving it", "The same.", { spark: 3, quarry: 3, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s22", "s23"], ["u24", "u34", "u33"]] }),
+        turn("Down to the roots", "Vance's last request.", { spark: 4, quarry: 4, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), goal("cistern", "cell", 1, { reward: 2 }), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s31"], ["u24", "u23", "u22", "u21", "u20"]] }),
+      ],
+    },
+    stars: [S.noChew, S.wonder],
   },
 ];
 
