@@ -3556,7 +3556,7 @@ body.in-game {
   --r-fine: #c9a227;
   --f-circuit: #1f8a8a;
   --f-triad: #b0662a;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   background: var(--f-bg);
   color: var(--f-ink);
 }
@@ -4557,6 +4557,19 @@ body.in-game {
 
   .fold .fold__sheet {
     grid-row: 2 / 4;
+  }
+
+  /* The coach sits over the sheet, beside the board. */
+  .fold:has(.fcoach:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .fold:has(.fcoach:not([hidden])) .fold__stage { grid-row: 2 / 4; }
+  .fold:has(.fcoach:not([hidden])) .fold__beats { grid-row: 4; }
+  .fold:has(.fcoach:not([hidden])) .fold__sheet { grid-row: 3 / 5; }
+
+  .fcoach {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    margin: 0 calc(var(--safe-right) + 10px) 8px 0;
   }
 }
 
@@ -6620,3 +6633,95 @@ body.in-guide {
 
 .fcamp__page.is-found { color: var(--text); }
 .fcamp__page-mark { color: var(--c-lit, var(--accent)); }
+
+/* The tutorial coach (1.27.0): the next step of a way through, under the
+   beats, in two lines and two buttons so the board keeps its room, with
+   what to tap marked on the board or in the sheet. */
+.fcoach {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 calc(var(--safe-right) + 10px) 8px calc(var(--safe-left) + 10px);
+  padding: 6px 6px 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--text);
+}
+
+.fcoach[hidden] { display: none; }
+.fcoach__words { flex: 1 1 auto; min-width: 0; }
+
+.fcoach__text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.fcoach__text.is-off { font-weight: 500; }
+
+.fcoach__sub {
+  margin: 1px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.fcoach__buttons {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.fcoach__buttons .button { min-height: 44px; padding: 0 12px; }
+
+.fways__now {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+}
+
+/* What to tap: a ring on the board, and a pulse on a button. */
+.fb-coach {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-dasharray: 10 7;
+  pointer-events: none;
+  animation: fcoach-turn 6s linear infinite;
+}
+
+.is-coach {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  animation: fcoach-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes fcoach-turn { to { stroke-dashoffset: -170; } }
+@keyframes fcoach-pulse { 50% { outline-color: color-mix(in srgb, var(--accent) 30%, transparent); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-coach, .is-coach { animation: none; }
+}
+
+/* The ways through, in the sheet. */
+.fways {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fway {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.fway.is-current { outline: 2px solid var(--accent); }
+.fway__name { margin: 0; font-weight: 700; }
+.fway__text { margin: 2px 0 0; font-size: 14px; }
+.fway__stats { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.fway .lsheet__actions { margin-top: 8px; }

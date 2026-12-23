@@ -964,6 +964,49 @@ for them. Every job has a winning and a three-star replay, as before.
   them; the save's shape is otherwise unchanged, so the backup version
   stays 26.
 
+## Fold: the tutorial coach (1.27.0)
+
+The tutorial can be followed a step at a time along one of three ways
+through it (`fold/coach.js`), each a full solution played and checked by
+unit tests. All three share turns 1 to 6, which are already as lean as
+the best result allows; they part on turns 7 and 8.
+
+- **The ways.** *The lessons' way* (33 steps) is the reference solution
+  (`FOLD_SOLUTION`), doing what each turn's text suggests. *Two Looms*
+  (28) installs a second Signal Loom from the Journal on turn 7. *Most
+  efficient* (28) adds two Tuners and reroutes the second Binder and the
+  Spring rather than relinking. All three win with 16 of 17 goals and ◆14.
+  That is the best there is: turn 3's Clinic can't be met (its Spark and
+  Quarry make exactly the two Cells the Beacon's must-have Signals need),
+  and at least 8 Insight must be spent (a part on turns 1, 2, 4 and 5, the
+  fold on turn 3, and two more makers of Signals for turns 7 and 8). Most
+  efficient ties Two Looms on steps; a search from its turn 7 found no
+  finish of turn 8 in three steps or fewer, but its five aren't proved the
+  least, so it claims only "as few steps as any way here", which a unit
+  test holds it to.
+- **Following.** `whereOnRoute(route, st, start)` compares networks by
+  `networkKey` (the parts, and each sender's links in order; the order
+  of links between different senders doesn't matter), against the way's
+  states for this turn. `start` is the network as the turn began, the
+  first undo (`history[0]`), so it can tell *astray* (this turn began on
+  the way, the network has left it: Undo puts it right) from *off* (the
+  turn began on no state of the way, so it can't be followed; the coach
+  offers a way that matches, from `routesAt`, or to start again on it).
+- **On the board.** `#fold-coach`, under the beats, shows only in the
+  tutorial: the step in words (`stepText`), the way and step, and what
+  to tap. `coachTarget()` works out that tap from the step and `ui` (a
+  site, or a button: buttons that can be pointed at carry `data-coach`);
+  a site gets a dashed ring (`circle.fb-coach`, with `data-for`) and a
+  button the `is-coach` pulse. *Do it* takes the step through the same
+  `commit` (or `doFold`) as a tap, so undo, sound and the Journal work as
+  usual. The panel is two lines and two buttons so the board keeps its
+  room on a phone; why the turn goes as it does, the other ways and
+  *Stop following* are in the Ways sheet (`ui.mode = "ways"`). In a short
+  landscape screen it sits over the sheet, beside the board.
+- **Saves.** `coach` in the Fold save is the way followed (a `ROUTE_IDS`
+  id) or null. It's optional, and `sanitizeFold` drops anything else, so
+  older saves and backups read as before and the backup version stays 26.
+
 ## Fold: the Ledger (1.26.0)
 
 Master Vance's twenty pages (`LEDGER` in `campaign.js`), four to each of

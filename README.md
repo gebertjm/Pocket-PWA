@@ -41,7 +41,9 @@ folder is the whole site.
   Route Charge and Matter through Binders, Tuners and Separators to the
   terminals within three beats, with an exact preview of every token; when
   a process works, fold it into an invention that does that work in one
-  part. An eight-turn tutorial, then seeded runs of 12 to 20 turns with a
+  part. An eight-turn tutorial, with a coach that can walk you through it
+  a step at a time by one of three ways (the lessons', Two Looms, or the
+  most efficient), marking each tap; then seeded runs of 12 to 20 turns with a
   two-turn forecast, events, Expand and a Grand Work at the end (two
   turns, in a long run); goals for products in the same beat and for
   deliveries kept up three turns running; Deepen (a source gives more) and

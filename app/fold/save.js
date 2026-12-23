@@ -3,11 +3,14 @@
 import { cleanRun } from "./sim.js";
 import { JOB, JOBS, CHOICES, LOOKS as BOARD_LOOKS, LOOK_DEFAULT, planOf } from "./campaign.js";
 import { RES, RES_IDS, WONDERS, WONDER_IDS } from "./content.js";
+import { ROUTE_IDS } from "./coach.js";
 
 export const FOLD_KEY = "pocket-fold-v1";
 const PART_KINDS = new Set(["binder", "tuner", "splitter", "synchronizer", "relay", "fold"]);
 
-const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering", style: "springworks", campaign: emptyCampaign() });
+// `coach` (1.27.0) is the way through the tutorial the coach follows
+// (coach.js), or null when it isn't following one.
+const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], daily: {}, look: "engineering", style: "springworks", campaign: emptyCampaign(), coach: null });
 
 // The campaign (1.20.0): each job's stars (the best it has had, each star
 // kept once earned), the job under way in its own slot, so a run of the
@@ -106,6 +109,7 @@ export function sanitizeFold(raw) {
   if (LOOKS.has(input.look)) out.look = input.look;
   if (Object.hasOwn(STYLES, input.style)) out.style = input.style;
   out.campaign = cleanCampaign(input.campaign);
+  if (ROUTE_IDS.includes(input.coach)) out.coach = input.coach;
   const days = input.daily && typeof input.daily === "object" && !Array.isArray(input.daily) ? input.daily : {};
   const kept = Object.keys(days).filter((d) => DAY.test(d) && ["won", "lost"].includes(days[d]?.result)).sort().reverse().slice(0, DAILY_MAX);
   for (const day of kept) {
