@@ -1912,3 +1912,40 @@ export function movementStart(plan, turn) {
   const starts = (plan.movements || [1]).filter((t) => t <= turn);
   return starts.length ? starts[starts.length - 1] : 1;
 }
+
+// ---------- The Ledger (1.26.0) ----------
+// Master Vance's own pages: twenty, four to each act. Three come from the
+// act's side jobs (its restoration, duel and trial), found by finishing
+// them; the fourth from its Grand Work, found with all three stars. They
+// are read in the Journal, and nothing in play depends on them. Whether a
+// page is found is worked out from the stars, so nothing new is saved.
+export const LEDGER = Object.freeze([
+  // Brasswick
+  { id: "l1", job: "a8", title: "The Music Box", text: "I made this box for the Regulator's winding room, to play while the Guild wound it. They wind it forwards, always forwards. Played backwards, the tune is a map of the way down. If it ever comes back to you, wind it backwards." },
+  { id: "l2", job: "a5", title: "The Clerk", text: "Wendell Pike fined me today for a repair I hadn't licensed. He counts parts the way a miser counts coins, and I like him for it, whatever he thinks of me. A clock with fewer parts takes less to keep. Remember that when you meet his master." },
+  { id: "l3", job: "a7", title: "The Narrow Way", text: "Halloran set me the same trial twenty years ago. I failed it twice. The third time I stopped trying to impress the Guild and built only what the job asked for. Ash wrote one word in the margin: noticed." },
+  { id: "l4", job: "ag", title: "Brasswick's Spare Hours", text: "I built the Market Clock the year I left the Guild, and I built it to run a little fast, so that Brasswick would always have an hour to spare. Now it runs slow, and I didn't make it so. Something is drinking from it." },
+  // The Steamworks
+  { id: "l5", job: "b4", title: "The Plans", text: "The Guild's surveyor brought new plans for the Steamworks mains: every pipe laid to bleed into the deep main under Furnace Street. I asked where the deep main goes. He said, \"Down.\" I copied the plans before he took them back." },
+  { id: "l6", job: "b6", title: "Magda", text: "Magda Furnace and I were apprentices on the same floor. She wanted output; I wanted to know why. We were both right, which is the worst way to quarrel. If she ever hands you one of my pages, she has forgiven me." },
+  { id: "l7", job: "b7", title: "Nine Hours in Seven", text: "Hob's shift runs seven hours by the Guild's clock and nine in the men's bones. I timed one with my own watch. The Regulator's hours are short, and somebody is keeping the difference." },
+  { id: "l8", job: "bg", title: "Guild Time", text: "The hours go down the Furnace pipes into the roots of the city, and up again into the Belltower. The Guild sells them back to the districts by the quarter hour and calls it Guild Time. I have seen the accounts. I have to stop it, and I don't yet know how." },
+  // Lantern Row
+  { id: "l9", job: "c4", title: "My Master", text: "My master kept this orrery, and she told me of a fifth Wonder: a spring that keeps time without taking it. I laughed at her. She said a clockmaker who laughs at a spring has never been wound by one." },
+  { id: "l10", job: "c6", title: "Rooms in Rooms", text: "Cassius asked me what I was folding when I left the Guild. A Living Core, I told him, inside a Clockwork of Time, inside something I hadn't a name for yet. He said it couldn't be done. He'd had a glass of wine, and he was very nearly right." },
+  { id: "l11", job: "c7", title: "Long Nights", text: "The Guild bought up the Row's oil the week I asked Penhallow for the Regulator's old drawings. Every part that seizes is a lamp that can't be lit, and a dark night is a long one. Long nights are hours too. They take those as well." },
+  { id: "l12", job: "cg", title: "Nell's Lamp", text: "Nell let me sleep in the lamp room. Her light runs on nobody's clock: it makes its own time and gives it away. It's the nearest thing to the fifth Wonder I have ever seen. Tomorrow I go under the city. If I don't come back, the Ledger is yours." },
+  // The Undercroft
+  { id: "l13", job: "d5", title: "The First Mite", text: "I built the first Mite in Moss's pump house, from a broken escapement and a spoonful of spite. It eats one tooth from a gear and goes home. A clock that loses a tooth a night runs slow, but it never breaks. Forgive me, Moss." },
+  { id: "l14", job: "d7", title: "Ines", text: "Ines Lark has mapped my Mites' walks all the way to the roots. Of course she has: she sees shapes where the rest of us see tunnels. I left her a note in the Echo vault. If she reads it she'll know, and I think she'll keep it to herself." },
+  { id: "l15", job: "d8", title: "Counting Steps", text: "Kit taught me the stair in the dark: count the steps and listen. Down here you can hear the Regulator drink. It sounds like a kettle that never boils. Every night it drinks a little less, and that is my doing." },
+  { id: "l16", job: "dg", title: "The Festival of Hours", text: "Pell means to overwind it at the Festival of Hours: every district's time, all at once, wound into one spring. It would hold Coilhaven still for good, and he would call it order. I can slow it. I can't stop it. Someone must rebuild it, and it can't be me: they know my hands." },
+  // The Belltower
+  { id: "l17", job: "e4", title: "The Bench", text: "I built this bench to answer the bells, and it never once agreed with them. An Echo hears what you send it and says it again the turn after. That is all the Heartspring is, really: a clock that listens to itself instead of to the city." },
+  { id: "l18", job: "e6", title: "Aurelian", text: "Aurelian Pell was the best student the Guild ever had, and the loneliest. He believes time is scarce, so he keeps it. He has never had to make do, and so he has never learned that making do is where new things come from." },
+  { id: "l19", job: "e7", title: "Four, Then Five", text: "A Living Core, a Clockwork of Time, a Dream Architecture, a Thinking Ecosystem: each is a shape, used on purpose. Fold all four into one and the fifth keeps time without taking it. I worked it out on the back of a coal bill. I'm almost sure." },
+  { id: "l20", job: "eg", title: "The Last Page", text: "If you are reading this, it is wound, and nobody wound it. I left you the shop, the bench and the Ledger because you answer every commission, even the dull ones. That is all a clockmaker is. Keep the Ledger. Write the next page yourself." },
+].map((p) => Object.freeze({ ...p, act: JOB[p.job].act, needs: JOB[p.job].type === "grand" ? 3 : 1 })));
+export const PAGE_OF = Object.freeze(Object.fromEntries(LEDGER.map((p) => [p.job, p])));
+export const pageFound = (page, progress) => (progress?.[page.job]?.stars || 0) >= page.needs;
+export const pagesFound = (progress) => LEDGER.filter((p) => pageFound(p, progress)).map((p) => p.id);

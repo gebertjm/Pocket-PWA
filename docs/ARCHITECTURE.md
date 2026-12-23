@@ -964,6 +964,28 @@ for them. Every job has a winning and a three-star replay, as before.
   them; the save's shape is otherwise unchanged, so the backup version
   stays 26.
 
+## Fold: the Ledger (1.26.0)
+
+Master Vance's twenty pages (`LEDGER` in `campaign.js`), four to each of
+the five acts: one each from its restoration, duel and trial, found by
+finishing them (`needs: 1`), and one from its Grand Work at three stars
+(`needs: 3`). Each page names its job, and its act and `needs` are worked
+out from that job, so a page can't drift from where it's found.
+
+- **Nothing is saved.** `pageFound(page, progress)` reads the job's stars,
+  as the Curios do, so a page can't be lost, can't be earned twice, and
+  an old save or an imported backup shows exactly the pages its stars
+  have found. The backup version stays 26.
+- **Telling the person.** `main.js` counts the pages found before and
+  after `recordJob` and the result lists any new one. The job card says
+  whether a job holds a page and for what; each district's card
+  (`#fold-ledger-act`) holds its four; the Journal (`#fold-ledger`) holds
+  all twenty, by act, once the campaign has begun. `ledgerList` in
+  `campaign-ui.js` draws both lists. A missing page names its job only
+  once that job is open, so the list doesn't give the story away.
+- **Proof.** A unit test plays each page's job from its best replay and
+  checks the page is found, so every page can be had.
+
 ## Fold: the post-game (1.25.0)
 
 After the story: Masterwork, the Hours, the Curios and the Regulator

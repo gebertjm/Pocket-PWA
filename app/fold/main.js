@@ -15,8 +15,8 @@ import {
   deckOf, foggy, isSeen, seenSites, miteWalks, chimes, rewinds, rewindCheck, rewind,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, STYLE_LOCKED, recordJob } from "./save.js";
-import { JOB, jobPlan, starsOf, movementStart, masterStar, masterworkOpen, storyDone, lookOf, progressOf } from "./campaign.js";
-import { mountCampaign, campaignSummary, STARS_MAX } from "./campaign-ui.js";
+import { JOB, ACTS, jobPlan, starsOf, movementStart, masterStar, masterworkOpen, storyDone, lookOf, progressOf, LEDGER, pagesFound } from "./campaign.js";
+import { mountCampaign, campaignSummary, STARS_MAX, ledgerList } from "./campaign-ui.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 import { cue, wake, beatCues, changeCues, turnCues, setSoundSet, ambient } from "./sound.js";
@@ -73,6 +73,7 @@ let st = null; // the run on the board
 // "campaign", the job under way. Each is saved in its own place.
 let slot = "run";
 let campaign = null; // the campaign screen (campaign-ui.js), once mounted
+let pagesNew = []; // Ledger pages the job just finished found (1.26.0)
 const inCampaign = () => slot === "campaign";
 let history = []; // undo, within a turn
 let trace = null; // the preview: execute(st)
@@ -1672,7 +1673,9 @@ function runTheTurn() {
     if (inCampaign()) {
       // A job's stars are kept with its best; a movement that begins is
       // where it can be begun again.
+      const had = pagesFound(progressOf(data.campaign));
       if (st.phase === "won") data = { ...data, campaign: recordJob(data.campaign, st.plan.job, starsOf(st), masterStar(st)) };
+      pagesNew = pagesFound(progressOf(data.campaign)).filter((id) => !had.includes(id));
       if (st.phase === "play" && !st.plan.masterwork && movementStart(st.plan, st.turn) === st.turn) data = { ...data, campaign: { ...data.campaign, checkpoint: st } };
     } else if (st.phase !== "play") data = addRecord({ ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) }, st, st.phase);
     persist();
@@ -1738,8 +1741,10 @@ function showResult(before, r) {
   }
   if (inCampaign() && st.phase !== "play") {
     el.resultList.replaceChildren(...items);
-    if (st.phase === "won") el.resultList.append(html("li", { class: "is-note fresult__stars" }, [starLines(starsOf(st))]));
-    else el.resultList.append(html("li", { class: "is-note", text: "Stability ran out." }));
+    if (st.phase === "won") {
+      el.resultList.append(html("li", { class: "is-note fresult__stars" }, [starLines(starsOf(st))]));
+      for (const id of pagesNew) el.resultList.append(html("li", { class: "is-ok fresult__page", text: `❡ A Ledger page: ${LEDGER.find((p) => p.id === id).title}. It's in the Journal.` }));
+    } else el.resultList.append(html("li", { class: "is-note", text: "Stability ran out." }));
     el.resultNext.textContent = st.phase === "won" ? "To the map" : "Try again";
     el.resultHome.textContent = st.phase === "won" ? "Play again" : "To the map";
     el.resultHome.hidden = false;
@@ -2178,13 +2183,28 @@ function wonderList() {
   ]);
 }
 
+// The Ledger (1.26.0): Master Vance's twenty pages, by act, once the
+// campaign has begun.
+function ledgerJournal() {
+  if (!Object.keys(data.campaign.jobs).length) return null;
+  const prog = progressOf(data.campaign);
+  return html("div", { class: "fjournal__ledger", id: "fold-ledger" }, [
+    html("p", { class: "card__text card__text--small fwonders__head", text: `The Ledger: ${pagesFound(prog).length} of ${LEDGER.length} pages` }),
+    html("p", { class: "card__text card__text--small", text: "Master Vance's notes, from the campaign's side jobs and from each Grand Work at three stars." }),
+    ...ACTS.filter((a) => LEDGER.some((p) => p.act === a.id)).flatMap((a) => [
+      html("p", { class: "fledger__act", text: a.place }),
+      ledgerList(LEDGER.filter((p) => p.act === a.id), prog),
+    ]),
+  ]);
+}
+
 function renderJournal() {
   if (!data.journal.length) {
-    el.journal.replaceChildren(html("p", { class: "card__text", text: "Nothing yet. Fold two parts that worked together, and the invention is written here." }), wonderList());
+    el.journal.replaceChildren(html("p", { class: "card__text", text: "Nothing yet. Fold two parts that worked together, and the invention is written here." }), wonderList(), ...[ledgerJournal()].filter(Boolean));
     return;
   }
   const byKey = new Map(data.journal.map((e) => [e.key, e]));
-  el.journal.replaceChildren(wonderList(), html("ul", { class: "fjournal" }, data.journal.map((e) => html("li", { class: `fjournal__item${e.wonders?.length ? " is-wonder" : ""}` }, [
+  el.journal.replaceChildren(...[ledgerJournal()].filter(Boolean), wonderList(), html("ul", { class: "fjournal" }, data.journal.map((e) => html("li", { class: `fjournal__item${e.wonders?.length ? " is-wonder" : ""}` }, [
     html("details", {}, [
       html("summary", {}, [
         html("strong", { text: e.name }),

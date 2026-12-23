@@ -53,7 +53,7 @@ test("the campaign: the home card opens the dial, a scene, a job played on the b
   await page.getByRole("link", { name: "Begin the campaign" }).click();
   await expect(page).toHaveURL(/#\/fold\/campaign$/);
   await expect(page.getByRole("heading", { name: "The Regulator", exact: true })).toBeVisible();
-  await expect(page.locator(".fcamp__count")).toHaveText(`★ 0 of ${MAX}`);
+  await expect(page.locator(".fcamp__count")).toHaveText(`★ 0 of ${MAX} · ❡ 0 of 20`);
   await expect(page.locator(".fcamp__job:not([disabled])")).toHaveCount(1);
   await expect(page.locator("#fold-job-name")).toHaveText("Sweeping Up");
 
@@ -89,11 +89,11 @@ test("the campaign: the home card opens the dial, a scene, a job played on the b
   await expect(page.locator("#fold-scene-name")).toHaveText("Master Odile Vance");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("#fold-scene")).toBeHidden();
-  await expect(page.locator(".fcamp__count")).toHaveText(`★ 3 of ${MAX}`);
+  await expect(page.locator(".fcamp__count")).toHaveText(`★ 3 of ${MAX} · ❡ 0 of 20`);
   await expect(page.locator("#fold-job-name")).toHaveText("The Second Hand");
   await page.reload();
   await expect(page.locator("#fold-scene")).toBeHidden();
-  await expect(page.locator(".fcamp__count")).toHaveText(`★ 3 of ${MAX}`);
+  await expect(page.locator(".fcamp__count")).toHaveText(`★ 3 of ${MAX} · ❡ 0 of 20`);
 
   // The run under way is where it was.
   await page.locator("#fold-campaign-back").click();
