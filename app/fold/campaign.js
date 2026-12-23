@@ -1010,7 +1010,7 @@ export const JOBS = [
       turns: [
         turn("Watchmen", "A Sentry: Mites won't come next to it. It takes no links.", { spark: 2, quarry: 2, kiln: 1 }, [goal("house", "cell", 1)], { mites: [["s20", "s21", "s22"]] }),
         turn("From the crack", "Cells and a Signal.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s22", "s23"]] }),
-        turn("Doubling back", "The same.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s12", "s13"]] }),
+        turn("Doubling back", "The same.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s11", "s12", "s13"]] }),
         turn("Upward", "Two Cells.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 2), goal("lamp", "signal", 1)], { mites: [["s20", "s10", "s11", "s12", "s13"]] }),
         turn("A second crack", "A Mite from the other wall too.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 2), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s22"], ["s24", "s23", "s22"]] }),
         turn("Swarming", "Two Signals.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 2)], { mites: [["s20", "s21", "s22", "s23", "s24"], ["s24", "s14", "s13"]] }),
@@ -1081,8 +1081,8 @@ export const JOBS = [
         turn("More", "The Nest keeps breeding.", { spark: 2, quarry: 1, kiln: 1, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)], { mites: [["s22", "s32", "s31"], ["s22", "s12", "s02"]] }),
         turn("Three walks", "Three.", { spark: 2, quarry: 1, kiln: 1, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)], { mites: [["s22", "s21", "s20"], ["s22", "s23", "s13"], ["s22", "s31", "s30"]] }),
         turn("Swarm", "Three more.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s22", "s11", "s10"], ["s22", "s23", "s33"], ["s22", "s32", "s33"]] }),
-        turn("The Queen", "Everything she has.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s22", "s21", "s30"], ["s22", "s12", "s03"], ["s22", "s23", "s34"]] }),
-        turn("Last of the brood", "The end of the job.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2, { reward: 2 }), goal("beacon", "signal", 1)], { mites: [["s22", "s11", "s01"], ["s22", "s32", "s31"], ["s22", "s23", "s14"]] }),
+        turn("The Queen", "Everything she has.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s22", "s21", "s30"], ["s22", "s12", "s03"], ["s22", "s23", "s24", "s34"]] }),
+        turn("Last of the brood", "The end of the job.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2, { reward: 2 }), goal("beacon", "signal", 1)], { mites: [["s22", "s11", "s01"], ["s22", "s32", "s31"], ["s22", "s23", "s13", "s14"]] }),
       ],
     },
     stars: [S.cleared("nest", 6), S.noSeize],
@@ -1169,7 +1169,7 @@ export const JOBS = [
       turns: [
         turn("The roots", "A Cell for the Clinic. Below, Vance's Tuner feeds the Roots: keep its links clear of the Mites.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s22"]] }),
         turn("Down the Shaft", "A Cell for the Cistern on the lower deck: send it down the Shaft.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["u24", "u23", "u22", "u21"]] }),
-        turn("Both decks", "Both decks at once. Instant links arrive: they carry what a part makes in the beat it makes it. Fold two parts an Instant link joins, and see what you have.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s12"], ["u24", "u14", "u13"]] }),
+        turn("Both decks", "Both decks at once. Instant links arrive: they carry what a part makes in the beat it makes it. Fold two parts an Instant link joins, and see what you have.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s11", "s12"], ["u24", "u14", "u13"]] }),
         turn("The Lamp", "A Signal for the Lamp.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("lamp", "signal", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["u24", "u23", "u12", "u11"]] }),
         turn("Busy roots", "Everything.", { spark: 3, quarry: 3, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s10", "s11"], ["u24", "u23", "u22"]] }),
         turn("Starving it", "The same.", { spark: 3, quarry: 3, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s22", "s23"], ["u24", "u34", "u33"]] }),
