@@ -1110,6 +1110,28 @@ export const JOBS = [
     },
     stars: [S.found("kiln", "Vault Kiln", 3), S.nexusTurns(3)],
   },
+  {
+    id: "d7", act: "undercroft", type: "duel", main: true, client: "ines", needs: ["d6a", "d6b"],
+    name: "Ines Lark",
+    letter: "The Guild's contest for the Undercroft Chair, the old way: the same works, the same eight turns, and we count shapes. A Triad, a Circuit, a Redundant terminal, a Bridge, a Nexus: each one your network makes at once counts one. The most at once wins. — Ines Lark",
+    before: [["ines", `I made ${INES.shapes} at once, the last time anyone asked. Nobody has asked since.`], ["tamsin", "She's not trying to beat you. She wants to see what you see."]],
+    after: [["ines", "More than mine. I'll write that in the survey, in ink."], ["ines", "Something you should know. The Mites: I've mapped every walk for a year. They all lead to the same place, the Regulator's roots. Someone's sending them there. Someone who knows the way."]],
+    plan: {
+      insight: 6, slots: 8, board: WIDE, unlocks: { triad: 1, circuit: 1, redundancy: 1, twoway: 1, bridge: 3, synchronizer: 3, nexus: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s32", "Survey Lamp"), term("depot", "charge", "s34", "Depot")],
+      turns: [
+        turn("The contest", "A Cell for the Clinic. Shapes count from the first turn.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("A Triad", "Three parts that make things, each linked to the other two: a Triad. A Separator splits a Cell back into Charge and Matter.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1), opt("depot", "charge", 1)]),
+        turn("The Survey Lamp", "A Signal for the Survey Lamp. Bridges, Synchronizers and Nexus arrive.", { spark: 3, quarry: 3, kiln: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Two routes", "A terminal fed by two routes that share no source and no part is Redundant.", { spark: 3, quarry: 3, kiln: 3 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Crossroads", "A part that works on what came from all three kinds of source is a Nexus.", { spark: 3, quarry: 3, kiln: 4 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), opt("depot", "charge", 1)]),
+        turn("Counting", "The judges count.", { spark: 3, quarry: 3, kiln: 4 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 2)]),
+        turn("Recounting", "And count again.", { spark: 4, quarry: 4, kiln: 4 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 2), opt("depot", "charge", 1)]),
+        turn("The Chair", "The last turn of the contest.", { spark: 4, quarry: 4, kiln: 4 }, [goal("lamp", "signal", 1, { reward: 3 }), goal("clinic", "cell", 2)]),
+      ],
+    },
+    stars: [S.matchInes, S.beatInes],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
