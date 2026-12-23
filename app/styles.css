@@ -3551,6 +3551,8 @@ body.in-game {
   --r-core: #c0392b;
   --r-steam: #3f8ea6;
   --r-alloy: #5d6470;
+  --r-oil: #7a6a1c;
+  --r-fine: #c9a227;
   --f-circuit: #1f8a8a;
   --f-triad: #b0662a;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
@@ -3572,6 +3574,8 @@ body.in-game {
   --r-core: #ff7a66;
   --r-steam: #aee3f2;
   --r-alloy: #c3c9d4;
+  --r-oil: #e3cf6a;
+  --r-fine: #ffe08a;
   --f-circuit: #5fe0dc;
   --f-triad: #ffad6b;
   background: radial-gradient(ellipse at 50% 35%, #181c3c 0%, #0e1020 72%);
@@ -3982,6 +3986,76 @@ body.in-game {
 .fg--core { fill: var(--r-core); }
 .fg--steam { fill: var(--r-steam); }
 .fg--alloy { fill: var(--r-alloy); }
+.fg--oil { fill: var(--r-oil); }
+
+/* Lantern Row (1.22.0): Fine tokens glint; a part's Wear; Lamps, Skylights and the night. */
+.fg.is-fine {
+  stroke: var(--r-fine);
+  stroke-width: 1.6;
+}
+
+.fb-glint {
+  fill: var(--r-fine);
+  stroke: var(--f-ink);
+  stroke-width: 0.5;
+}
+
+.fb-wear__bg {
+  fill: var(--f-node);
+  stroke: var(--f-line);
+  stroke-width: 1;
+}
+
+.fb-wear__fill { fill: var(--r-oil); }
+.fb-wear.is-near .fb-wear__fill { fill: var(--r-charge); }
+.fb-wear.is-seized .fb-wear__fill { fill: var(--danger); }
+
+.fb-seized {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.fb-site.is-seized .fb-part,
+.fb-site.is-seized .fb-mark {
+  opacity: 0.45;
+}
+
+.fb-sky circle {
+  fill: var(--f-node);
+  stroke: var(--f-line);
+  stroke-width: 1.5;
+}
+
+.fb-sky--lamp path { fill: var(--r-fine); stroke: var(--f-ink); stroke-width: 0.8; }
+
+.fb-sky--skylight path {
+  fill: none;
+  stroke: var(--r-charge);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.fb-site.is-off .fb-terminal,
+.fb-site.is-off .fb-source,
+.fb-site.is-off .fg {
+  opacity: 0.4;
+}
+
+.fb-site.is-lamp:not(.is-off) .fb-terminal {
+  stroke: var(--r-fine);
+  stroke-width: 3;
+}
+
+.fold.is-night .fold__board {
+  background: color-mix(in srgb, #1c2a6e 16%, var(--f-bg));
+  border-radius: 14px;
+}
+
+:root[data-theme="dark"] .fold.is-night .fold__board {
+  background: rgb(0 0 0 / 28%);
+}
 
 /* A Boiler's Pressure gauge (1.21.0): a pip for each point, to the burst. */
 .fb-press__case {
@@ -4067,6 +4141,30 @@ body.in-game {
 
 .fold__run:disabled {
   opacity: 0.5;
+}
+
+/* The narrowest phones (320 across): the beats bar keeps 44px targets but
+   tightens, and "Run turn" says only "Run" (1.22.0). */
+@media (max-width: 359px) {
+  .fold__beats {
+    gap: 6px;
+    margin-right: calc(var(--safe-right) + 6px);
+    margin-left: calc(var(--safe-left) + 6px);
+  }
+
+  .fold__scrub { min-width: 0; }
+
+  /* Fixed widths, so it fits whatever font the phone draws it in. */
+  .fold__beat {
+    width: 44px;
+    padding: 0;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .fold__beat:first-child { font-size: 12px; }
+  .fold__run { padding: 0 12px; }
+  .fold__run-more { display: none; }
 }
 
 .fold__beat {
@@ -4333,6 +4431,8 @@ body.in-game {
 .fevent--drought,
 .fevent--fault { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
 .fevent--storm { background: color-mix(in srgb, #3f67a8 16%, var(--surface)); color: #2f5592; }
+.fevent--night { background: color-mix(in srgb, #1c2250 18%, var(--surface)); color: #2a3170; }
+:root[data-theme="dark"] .fevent--night { color: #c9cfff; }
 :root[data-theme="dark"] .fevent--storm { color: #86b2ff; }
 .fevent--boom { background: color-mix(in srgb, #2c8a55 16%, var(--surface)); color: #22744a; }
 :root[data-theme="dark"] .fevent--boom { color: #6fe3a0; }
@@ -4814,6 +4914,8 @@ body.in-guide {
   --r-core: #ff7a62;
   --r-steam: #b9e6f0;
   --r-alloy: #cfd3da;
+  --r-oil: #e8d36e;
+  --r-fine: #ffe39a;
   background:
     radial-gradient(ellipse 110% 60% at 50% 18%, rgb(255 170 70 / 16%), transparent 70%),
     linear-gradient(180deg, #1a130c, #0b0805);

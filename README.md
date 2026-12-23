@@ -63,11 +63,12 @@ folder is the whole site.
   working clockwork of brass gears, mainspring barrels and gauges that
   winds, ticks and slams (or Plain); and it has sound and haptics. An
   campaign, The Regulator, tells a story in hand-made jobs on a clock-face
-  map of Coilhaven: the Prologue, Act I, Brasswick, and Act II, the
-  Steamworks (26 jobs, three stars each), with Order Books, riveted
-  Restorations, Market Stalls, Rhythm goals, Boilers whose Steam won't wait
-  and whose Pressure bursts, and the Press's heavy Alloy, and an assist
-  for more Stability. An
+  map of Coilhaven: the Prologue, Act I, Brasswick, Act II, the
+  Steamworks, and Act III, Lantern Row (37 jobs, three stars each), with
+  Order Books, riveted Restorations, Market Stalls, Rhythm goals, Boilers
+  whose Steam won't wait and whose Pressure bursts, the Press's heavy
+  Alloy, boards five wide, the Lens Grinder's Fine work, Day and Night,
+  Wear and Oil, and an assist for more Stability. An
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).

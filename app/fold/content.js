@@ -23,6 +23,9 @@ export const RES = {
   // only a Reinforced link carries it, one a beat.
   steam: { name: "Steam", atoms: { q: 1, m: 0 }, fleeting: true },
   alloy: { name: "Alloy", atoms: { q: 1, m: 2 }, heavy: true },
+  // Lantern Row (1.22.0, campaign only). Oil, from an Oil source, oils the
+  // first part it reaches: that part's Wear goes back to nothing.
+  oil: { name: "Oil", atoms: { q: 0, m: 1 }, oil: true },
 };
 export const RES_IDS = Object.keys(RES);
 
@@ -66,13 +69,21 @@ export const KINDS = {
     name: "Relay", cost: 0, slot: false, pass: true, minor: true,
     text: "Passes one token a beat. Free to build, and building one isn't your turn's change.",
   },
+  lens: {
+    name: "Lens Grinder", cost: 2, slot: true, pass: true, grind: true, unlock: true,
+    text: "Passes one token a beat, ground Fine. A Fine delivery counts twice toward a goal or an Order Book, and a Market Stall pays twice for it. It stays Fine through Relays, Reservoirs and other Lens Grinders, but a part that works it makes something plain, and nothing stays Fine overnight. It can't be folded: fine work is done by hand.",
+  },
 };
-export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "reservoir", "relay"];
+export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "lens", "reservoir", "relay"];
 // Parts and resources only a campaign job offers: never in seeded runs.
-export const CAMPAIGN_UNLOCKS = ["press"];
+export const CAMPAIGN_UNLOCKS = ["press", "lens"];
 // A Boiler's Pressure: Steam left in it at the end of a turn adds to it, a
 // turn that draws it dry lets one off, and at BURST it bursts.
 export const BURST = 6;
+// Wear (1.22.0): in a job with Wear, a part that works wears one a work,
+// and at WEAR it seizes until Oil reaches it. Relays and Reservoirs don't.
+export const WEAR = 6;
+
 
 // Link upgrades. Besides its one change, a turn may upgrade one link; a
 // link has at most one upgrade. Filters are free, as before.
@@ -126,13 +137,19 @@ export const WONDER_IDS = Object.keys(WONDERS);
 export const UNLOCKABLE = ["synchronizer", "catalyst", ...UPGRADE_IDS, ...TOPOLOGY_IDS];
 
 // The board: four rows of four sites, every other row set half a step in.
+// A campaign job may be wider or deeper (`plan.board`, 1.22.0), up to
+// MAX_COLS by MAX_ROWS; ALL_SITES holds every site any board can have, and
+// SITES the standard four by four, in the order it always had.
 export const COLS = 4;
 export const ROWS = 4;
-export const SITES = [];
-for (let r = 0; r < ROWS; r++) {
-  for (let c = 0; c < COLS; c++) SITES.push({ id: `s${r}${c}`, r, c, x: c + (r % 2 ? 0.5 : 0), y: r * 0.9 });
+export const MAX_COLS = 5;
+export const MAX_ROWS = 5;
+export const ALL_SITES = [];
+for (let r = 0; r < MAX_ROWS; r++) {
+  for (let c = 0; c < MAX_COLS; c++) ALL_SITES.push({ id: `s${r}${c}`, r, c, x: c + (r % 2 ? 0.5 : 0), y: r * 0.9 });
 }
-export const SITE = Object.fromEntries(SITES.map((s) => [s.id, s]));
+export const SITES = ALL_SITES.filter((s) => s.r < ROWS && s.c < COLS);
+export const SITE = Object.fromEntries(ALL_SITES.map((s) => [s.id, s]));
 
 // Fixtures: sources and terminals, placed in advance. Each arrives on turn
 // `from`; until then its site is reserved (and shown on the forecast).
@@ -240,6 +257,7 @@ export const INVENTION_NAMES = {
   core: "Core Crucible",
   alloy: "Alloy Forge",
   steam: "Steam Still",
+  oil: "Oil Press",
 };
 
 // A run's plan: its fixtures and its turns. The tutorial is the eight turns

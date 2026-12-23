@@ -253,7 +253,7 @@ test("the Steamworks: Steam through a Relay is lost, the Boiler's gauge shows it
 });
 
 test("the Press is the Steamworks' own: offered there, with Alloy's links explained, and never in Brasswick", async ({ page }) => {
-  expect(CAMPAIGN_UNLOCKS).toEqual(["press"]);
+  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens"]);
   await seed(page, { campaign: upTo("b3") });
   await page.goto("./#/fold/campaign");
   await page.locator(".fcamp__job").filter({ has: page.locator(".fcamp__job-name", { hasText: /^The Press$/ }) }).click();
@@ -280,6 +280,74 @@ test("the Press is the Steamworks' own: offered there, with Alloy's links explai
   await tap(page, "s11");
   await expect(sheet(page).getByRole("button", { name: /^Press/ })).toHaveCount(0);
   await expect(sheet(page).getByRole("button", { name: "Relay" })).toBeVisible();
+});
+
+test("Lantern Row: a board five wide, a Lens Grinder whose Fine work counts twice, a Lamp shut by day, and a part's Wear", async ({ page }) => {
+  await seed(page, { campaign: upTo("c3") });
+  await page.goto("./#/fold/campaign");
+  await expect(page.getByRole("heading", { name: "Act III: Lantern Row" })).toBeVisible();
+  await page.locator(".fcamp__job").filter({ hasText: /The Lens Grinder's Daughter/ }).click();
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play again" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^The Lens Grinder's Daughter · turn 1 of/);
+  await expect(page.locator("#fold-board [data-site]")).toHaveCount(20);
+  // A Lens Grinder grinds the Charge Fine: one delivery counts as two.
+  await tap(page, "s20");
+  await sheet(page).getByRole("button", { name: "Lens Grinder ◆2" }).click();
+  await link(page, "s01", "s20");
+  await link(page, "s20", "s30");
+  await expect(site(page, "s30")).toContainText("Optician 2/2");
+  await runTurn(page);
+  await expect(page.locator("#fold-result-list")).toContainText("Fine deliveries: 1, each counted twice.");
+  await expect(page.locator("#fold-result-list")).not.toContainText("Stability");
+
+  // Lamplight: the Lamps are shut by day, and say so.
+  await page.getByRole("button", { name: "Next turn" }).click();
+  await page.locator("#fold-back").click();
+  await page.locator(".fcamp__job").filter({ hasText: /Lamplight/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play again" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^Lamplight · turn 1 of/); // the new board is up
+  await expect(page.locator("#fold").first()).not.toHaveClass(/is-night/);
+  await expect(site(page, "s30")).toHaveClass(/is-lamp/);
+  await expect(site(page, "s30")).toHaveClass(/is-off/);
+  await tap(page, "s30");
+  await expect(sheet(page)).toContainText("A Lamp: it takes only at night.");
+
+  // Squeak: a Binder wears as it works, and the sheet says when it seizes.
+  await page.locator("#fold-back").click();
+  await page.locator(".fcamp__job").filter({ hasText: /Squeak/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^Squeak · turn 1 of/); // the new board is up
+  await tap(page, "s11");
+  await sheet(page).getByRole("button", { name: "Binder" }).click();
+  await link(page, "s00", "s11");
+  await link(page, "s04", "s11");
+  await tap(page, "s11");
+  await expect(sheet(page)).toContainText("Wear 0 of 6, and 2 after this turn as it stands");
+  await expect(site(page, "s11").locator(".fb-wear")).toHaveCount(1);
+});
+
+test("a five-wide board and its beats bar fit the smallest phone, 320 across, with no sideways scroll", async ({ page }) => {
+  // 1.22.0 regression: at 320px the beats bar ran off both sides of the screen.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await seed(page, { campaign: upTo("c2") });
+  await page.goto("./#/fold/campaign");
+  await page.locator(".fcamp__job").filter({ hasText: /Lamplight/ }).click();
+  await page.locator("#fold-job-card").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator("#fold-board [data-site]")).toHaveCount(20);
+  const run = page.locator("#fold-beats").getByRole("button", { name: "Run turn" });
+  await expect(run).toBeVisible();
+  const fits = await page.evaluate(() => {
+    const bar = document.querySelector("#fold-beats");
+    const boxes = [...bar.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+    return {
+      inside: boxes.every((r) => r.left >= 0 && r.right <= innerWidth),
+      tall: boxes.every((r) => r.height >= 44 && r.width >= 44),
+      scroll: document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+  expect(fits).toEqual({ inside: true, tall: true, scroll: true });
 });
 
 test("the campaign screen fits a phone in light and dark, with no sideways scroll", async ({ page }) => {

@@ -39,6 +39,10 @@ export const LAWS = {
   Alloy: "Iron",
   Press: "Anvil",
   Presses: "Anvils",
+  // Lantern Row (1.22.0).
+  Oil: "Dew",
+  "Lens Grinder": "Prism",
+  "Lens Grinders": "Prisms",
 };
 
 // Whole lines that read better rewritten than word for word: what each

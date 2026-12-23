@@ -5,8 +5,8 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **1.21.0 built**: the frame, the Prologue, Act I and Act II. The
-tables below for those three acts show the jobs as built; the acts after
+Status: **1.22.0 built**: the frame, the Prologue and Acts I to III. The
+tables below for those four show the jobs as built; the acts after
 them are still the plan. The owner's answers to §9: the new mechanics stay
 campaign-only, an assist mode (+1 Stability, no star penalty, off by
 default) is in, and the draft names stand.
@@ -278,23 +278,42 @@ the campaign's own part: never in seeded runs or the tutorial.
 
 ### Act III: Lantern Row (V–VI)
 
-Board **5×4** · 7 slots · 6 to 9 turns · Grand Work 12 · events every other turn.
-**New:** Fine work (the Lens Grinder), Wear and Oil, Day and Night,
-Skylights.
+Board **5×4** · 7 slots · 5 to 8 turns · Grand Work 12.
+**New:** Fine work (the Lens Grinder), Wear and Oil, Day and Night (Lamps
+and Skylights).
+As built (1.22.0): a Lens Grinder passes one token a beat and grinds it
+Fine; a Fine delivery counts twice toward goals and books, and a stall
+pays twice for it. Fine stays Fine through Relays, Reservoirs and other
+Lens Grinders, but anything a recipe part makes is plain, and nothing
+stays Fine overnight; the Lens Grinder can't be folded. Night-only
+terminals are called **Lamps** (Act IV's Lantern is a part): by day their
+links carry nothing and what's sent waits. Parts that work (recipe parts,
+Lens Grinders, inventions) wear one a work and seize at 6, inventions at
+12; Oil reaching one resets it at once.
 
 | # | Job | Type | Focus | ★★ / ★★★ |
 | --- | --- | --- | --- | --- |
-| III-1 | The Lens Grinder's Daughter | ⚙ | **Lens Grinder** makes a token **Fine**; Fine pays double | 3 Fine / Fine only |
-| III-2 | Lamplight | ⚙ | **Day and Night**: Lanterns take only at night; **Skylights** give only by day | Reservoirs carry day to night / no token lost |
-| III-3 | Squeak | ⚙ | **Wear**: parts seize at 6 works; **Oil** resets them | No seized part / one Oil source |
-| III-4 | The Orrery | ⚒ | Riveted; meet Professor Ash; a Wonder, guided | 2 changes / Dream Architecture |
-| III-5a | Stained Glass | ⚙ | Fine and a Triad | Fine in all three / a Thinking Ecosystem |
-| III-5b | The Nightwatch | ⚙ | Night and Redundancy | No Stability lost / shielded twice |
-| III-6 | Cassius Vane | ⚔ | Duel: a deeper invention than the Architect | Equal depth / one deeper |
-| III-7 | Oil Shortage | ⧖ | Wear is heavy; one Oil a turn | No seize / ◆6 left |
-| III-8 | The Missing Pages | ✉ ⚙ | **The midpoint reveal**; a job inside the Observatory's archive | 5 parts / a Bridge |
+| III-1 | The Lens Grinder's Daughter | ⚙ | **Lens Grinder** makes a token **Fine**; Fine counts twice | Every goal met / Fine only |
+| III-2 | Lamplight | ⚙ | **Day and Night**: Lamps take only at night; **Skylights** give only by day | Every Lamp lit / 8 kept from day into night |
+| III-3 | Squeak | ⚙ | **Wear**: parts seize at 6 works; **Oil** resets them | No seized part / oiled twice at most |
+| III-4 | The Orrery | ⚒ | Riveted, a budget of 3; meet Professor Ash; a Wonder, guided | Every goal met / a Wonder |
+| III-5a | Stained Glass | ⚙ | Fine and a Triad of Cells | Fine at every terminal / a Thinking Ecosystem |
+| III-5b | The Nightwatch | ⚙ | Night, Redundancy and a Fault | Stability 3 / shielded twice |
+| III-6 | Cassius Vane | ⚔ | Duel: a deeper invention than the Architect, by his own replay | Equal depth (2) / one deeper |
+| III-7 | Oil Shortage | ⧖ | Wear is heavy; little Oil | No seize / ◆10 left |
+| III-8 | The Missing Pages | ✉ ⚙ | **The midpoint reveal**; a job inside the Observatory's archive | Every goal met / a Bridge |
 | III-9 | The Kaleidoscope | ⚙ | Folds in folds, Fine | Depth 2 / depth 3 |
-| III-G | **The Lighthouse at World's End** | ⛭ | 12 turns, 3 movements: build by day, Fine Signal by night, then hold it through Storms | Every night lit / Living Core |
+| III-G | **The Lighthouse at World's End** | ⛭ | 12 turns, 3 movements: build by day, a Fine Signal by night, then hold it through Storms | Every night lit / Living Core |
+
+Where the build differs from the plan: Fine is lost on any worked part,
+not only a Separator, and inventions don't keep it (a Lens Grinder can't
+be folded); inventions seize at 12 rather than "wearing slowly"; Lamps
+wait by day rather than turn tokens away. Some stars changed once the
+jobs were solved: The Orrery's budget makes 2 changes and Dream
+Architecture impossible together, so it asks for every goal and any
+Wonder; Lamplight's "no token lost" became keeping 8 into the night;
+Squeak's "one Oil source" (it has only one) became oiling twice at most;
+The Missing Pages asks for every goal, not 5 parts.
 
 ### Act IV: The Undercroft (VII–IX)
 
@@ -544,7 +563,7 @@ Each release is playable on its own and keeps everything before it working.
 | --- | --- | --- |
 | **1.20.0** (built) | The campaign frame: dial, district maps, job card, scenes, saves; Great Machine v1; Prologue and Act I (15 jobs) | Order Books, Riveted parts, Market Stalls, Rhythm goals |
 | **1.21.0** (built) | Act II: The Steamworks (11 jobs) | Boiler and Pressure, Steam, Press and Alloy |
-| **1.22.0** | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
+| **1.22.0** (built) | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
 | **1.23.0** | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
 | **1.24.0** | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
 | **1.25.0** | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |

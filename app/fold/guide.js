@@ -3,7 +3,7 @@
 // are real networks, run and folded with the real rules when the guide is
 // drawn, so what the guide shows is what the game does. A unit test checks
 // each example's recipe against what its text says.
-import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST } from "./content.js";
+import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST, WEAR } from "./content.js";
 import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf, topology } from "./sim.js";
 
 // The board the examples are drawn on: every kind of source and terminal.
@@ -170,6 +170,7 @@ export const GUIDE = [
         ["Synchronizer", "◆2", "Cell + Signal → Core", "Both in the same beat. What it can't join is lost at the end of each beat."],
         ["Catalyst", "◆2", "Signal → (kept)", "Keeps the first Signal it gets for good; anything else sent to it is lost. Then the parts next to it work twice a beat, and their links carry two."],
         ["Press", "◆2", "2 Matter + Steam → Alloy", "Steamworks jobs only. The Steam must arrive in the beat it works; only Reinforced links carry Alloy, one a beat."],
+        ["Lens Grinder", "◆2", "any → the same, Fine", "Lantern Row jobs only. Passes one a beat, ground Fine: a Fine delivery counts twice. Can't be folded."],
         ["Reservoir", "◆1", "passes one a beat", "Up to 2 tokens left inside at the end of a turn are kept for the next."],
         ["Relay", "free", "passes one a beat", "Not a change, and takes no slot."],
         ["Invention", "◆1 to install", "its recipe", "Works in one beat. See Folding."],
@@ -296,11 +297,23 @@ export const GUIDE = [
       { p: "The campaign's second district, **the Steamworks**, runs on Steam. It plays by the same rules as everything else, with three more." },
       { list: [
         "**Steam won't wait.** A Boiler gives Steam like any source, but Steam that a part can't use in the beat it arrives is lost, and so is Steam left in a part at the end of a beat. It can't be kept in a Reservoir or a Capacitive link. A Relay holds a token for a beat, so Steam through one is lost; across an Instant link, it arrives in time.",
-        `**Steam won't be ignored.** Steam still in a Boiler at the end of a turn adds to its **Pressure**, one for each; a turn it ends empty lets one off. The gauge under the Boiler shows it, and the dashed pips what this turn will add. At ${BURST} it **bursts**: −1 Stability, the gauge back to nothing, and the Boiler is cold for the next turn. Link it to more, or send Steam somewhere it will simply be lost.`,
+        `**Steam won't be ignored.** Steam still in a Boiler at the end of a turn adds to its **Pressure**, one for each; a turn it ends empty lets one off. The gauge beside the Boiler shows it, and the dashed pips what this turn will add. At ${BURST} it **bursts**: −1 Stability, the gauge back to nothing, and the Boiler is cold for the next turn. Link it to more, or send Steam somewhere it will simply be lost.`,
         "**The Press** (Steamworks jobs only) makes **Alloy** from two Matter and a Steam, so the Steam has to arrive in the beat it works: make its link wait, or put it first.",
         "**Alloy is heavy.** Only a Reinforced link carries it, and only one a beat (a light token can go with it).",
       ] },
       { p: "Some Steamworks jobs have **no Relays** at all, and some start with the gauge already up." },
+    ],
+  },
+  {
+    id: "lantern",
+    title: "Fine, Night and Wear",
+    blocks: [
+      { p: "The campaign's third district, **Lantern Row**, is played on a wider board, five sites across. It adds three things." },
+      { list: [
+        "**Fine work.** A **Lens Grinder** (Lantern Row jobs only) passes one token a beat and grinds it **Fine**: it glints. A Fine delivery counts twice toward goals and order books, and a stall pays twice for it. A Fine token stays Fine through Relays, Reservoirs and other Lens Grinders, but anything a recipe part makes from it is plain, and nothing stays Fine overnight. Some goals ask for Fine deliveries only. A Lens Grinder can't be folded.",
+        "**Day and night.** Some turns are **nights**: the board darkens and the turn says so. A **Lamp** (a terminal with a moon) takes only at night; by day its links carry nothing, and what's sent waits where it is. A **Skylight** (a source with a sun) gives only by day. Make by day, keep it in a Reservoir or a Circuit, and light the Lamps at night.",
+        `**Wear and Oil.** In some jobs parts wear: each time a recipe part, a Lens Grinder or an invention works, it gains a point of **Wear**, shown by the bar above it. At ${WEAR} it **seizes** and does nothing (an invention is well made, and lasts to ${WEAR * 2}). **Oil** from an Oil source, reaching a part that wears, takes its Wear back to nothing; it crosses Relays. A part keeps its Wear when it moves; a new invention starts fresh.`,
+      ] },
     ],
   },
   {

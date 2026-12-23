@@ -10,7 +10,7 @@
 import { RES, SITES, SITE, EVENTS, KINDS, UPGRADES, TOPOLOGY, TOPOLOGY_IDS, BOOM_REWARD } from "./content.js";
 import {
   newRun, execute, runTurn, applyAction, buildCheck, installCheck, linkCheck, foldPlan, portsUsed, slotsUsed, isActive,
-  expandCheck, isUnlocked, NEIGHBOURS, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount, pairBeats, deepenCheck, deepenCost,
+  expandCheck, isUnlocked, NEIGHBOURS, onBoard, goalsMet, turnDef, overtimeCheck, overtimeCost, topoCount, pairBeats, deepenCheck, deepenCost,
 } from "./sim.js";
 
 export const MIN_TURNS = 12;
@@ -380,7 +380,7 @@ function boostStep(g, line) {
     const feeders = ins.map((l) => l.from);
     if (!feeders.length || feeders.some((f) => !(left[f] || []).some((t) => t.ready))) return false;
     const signal = Object.keys(st.nodes).find((s) => s !== part && recipeOutputs(st, s, "signal") && portsUsed(st, s) < 4);
-    const site = NEIGHBOURS[part].find((s) => !st.nodes[s] && !st.plan.features.some((f) => f.site === s));
+    const site = NEIGHBOURS[part].find((s) => onBoard(st, s) && !st.nodes[s] && !st.plan.features.some((f) => f.site === s));
     if (!signal || !site || !attemptSafe(g, [["build", site, "catalyst"], ["link", signal, site], ["first", signal, site]])) return false;
     line.boost = Object.assign(b, { stage: 1, cat: site, from: signal });
     return true;

@@ -1,7 +1,7 @@
 // Fold: the screen. The home view (#/fold) shows the run and the Journal;
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
-  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
+  BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
   WONDERS, WONDER_IDS, BURST,
 } from "./content.js";
 import {
@@ -11,7 +11,7 @@ import {
   runLength, expand, overtime, overtimeCheck, overtimeCost, move, moveCheck, MOVE_COST, expandCheck, expandCost, upgradeCheck, upgradeLink, unlockTurn, NEIGHBOURS,
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
   budgeted, changesLeft, stallPay, bookProgress, bookOpen, maxStability, linkEditWhy, demolishCheck,
-  resInPlay, pressureOf, pressureAfter,
+  resInPlay, pressureOf, pressureAfter, boardOf, boardSites, isNight, wearOf, wearLimit, wears, isSeized, worth,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, recordJob } from "./save.js";
 import { JOB, jobPlan, starsOf, movementStart } from "./campaign.js";
@@ -201,6 +201,13 @@ function html(tag, props = {}, children = []) {
 const button = (label, onclick, { primary = false, disabled = false, title, cls = "" } = {}) =>
   html("button", { type: "button", class: `button${primary ? "" : " button--ghost"} ${cls}`.trim(), text: label, onclick, disabled, title });
 
+// The board's size in pixels: four by four, or Lantern Row's five wide
+// (1.22.0). Odd rows sit half a column right.
+function boardBox(run) {
+  const { cols, rows } = boardOf(run);
+  return { w: PAD_X * 2 + (cols - 0.5) * U, h: PAD_Y * 2 + (rows - 1) * ROW * U + 8 };
+}
+
 const px = (site) => ({ x: PAD_X + SITE[site].x * U, y: PAD_Y + (SITE[site].y / 0.9) * ROW * U });
 
 // Resource glyphs: shape as well as colour, so they read without colour.
@@ -216,6 +223,8 @@ function glyph(res, size, parent, attrs = {}) {
     const r = s * 0.46;
     return make("path", { ...a, d: `M${-s * 0.5} ${s * 0.45}a${r} ${r} 0 1 1 ${s * 0.1} ${-s * 0.9}a${r * 1.15} ${r * 1.15} 0 0 1 ${s * 0.85} ${-s * 0.1}a${r} ${r} 0 1 1 ${s * 0.15} ${s * 1}Z` }, parent);
   }
+  // Oil (1.22.0): a drop.
+  if (res === "oil") return make("path", { ...a, d: `M0 ${-s * 1.1}C${s * 0.5} ${-s * 0.35} ${s * 0.95} ${s * 0.05} ${s * 0.95} ${s * 0.45}A${s * 0.95} ${s * 0.95} 0 0 1 ${-s * 0.95} ${s * 0.45}C${-s * 0.95} ${s * 0.05} ${-s * 0.5} ${-s * 0.35} 0 ${-s * 1.1}Z` }, parent);
   if (res === "alloy") return make("path", { ...a, d: `M${-s * 0.62} ${-s * 0.55}H${s * 0.62}L${s * 1.05} ${s * 0.6}H${-s * 1.05}Z` }, parent);
   if (res === "core") {
     const o = s * 1.05;
@@ -235,7 +244,18 @@ const MARKS = {
   synchronizer: "M-10 -7L-3 0L-10 7M10 -7L3 0L10 7M0 -9V9",
   catalyst: "M0 -9V9M-8 -4.5L8 4.5M-8 4.5L8 -4.5",
   press: "M-9 -8H9M0 -8V1M-6 1H6M-9 8H9",
+  lens: "M0 -10Q9 0 0 10Q-9 0 0 -10ZM-11 0H-6M6 0H11",
 };
+
+// A Fine token (1.22.0): a small four-point glint beside it.
+const GLINT = "M0 -4.5L1.1 -1.1L4.5 0L1.1 1.1L0 4.5L-1.1 1.1L-4.5 0L-1.1 -1.1Z";
+function token(t, size, parent, attrs = {}) {
+  if (!t.fine) return glyph(t.res, size, parent, attrs);
+  const g = make("g", { class: "fb-fine", transform: attrs.transform }, parent);
+  glyph(t.res, size, g, { ...attrs, transform: undefined, class: `${attrs.class || ""} is-fine` });
+  make("path", { class: "fb-glint", d: GLINT, transform: `translate(${size + 1} ${-size - 1})` }, g);
+  return g;
+}
 
 function hexPath(r) {
   const p = [];
@@ -298,6 +318,7 @@ function render() {
   el.name.textContent = turn.name;
   el.sub.textContent = st.phase === "play" ? `${runLabel(st)} · turn ${st.turn} of ${runLength(st)}` : st.phase === "won" ? (inCampaign() ? "Job done" : "Run complete") : inCampaign() ? "The job failed" : "Network failed";
   el.undo.disabled = !history.length || ui.playing;
+  el.root.classList.toggle("is-night", isNight(st));
   renderStats();
   renderBoard();
   renderBeats();
@@ -336,8 +357,7 @@ function frameAt(beat) {
 
 function renderBoard({ moving = null } = {}) {
   const svg = el.board;
-  const w = PAD_X * 2 + 3.5 * U;
-  const h = PAD_Y * 2 + 3 * ROW * U + 8;
+  const { w, h } = boardBox(st);
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   works?.viewBox(`0 0 ${w} ${h}`);
   svg.replaceChildren();
@@ -371,7 +391,7 @@ function renderBoard({ moving = null } = {}) {
   const wx = weatherSites(st);
 
   // Sites, fixtures and parts.
-  for (const site of SITES) {
+  for (const site of boardSites(st)) {
     const { x, y } = px(site.id);
     const info = siteInfo(st, site.id);
     const selected = ui.sel?.site === site.id;
@@ -403,7 +423,7 @@ function renderBoard({ moving = null } = {}) {
     held.slice(0, 6).forEach((t, k) => {
       const n = Math.min(held.length, 6);
       const tx = (k - (n - 1) / 2) * 13;
-      glyph(t.res, 5, g, { class: `fb-token${t.ready ? " is-ready" : ""}`, transform: `translate(${tx} ${R + 12})` });
+      token(t, 5, g, { class: `fb-token${t.ready ? " is-ready" : ""}`, transform: `translate(${tx} ${R + 12})` });
     });
     if (held.length > 6) make("text", { class: "fb-more", x: 46, y: R + 16 }, g).textContent = `+${held.length - 6}`;
     // Tokens lost here this beat: a Synchronizer's leftovers, or what a Catalyst can't take.
@@ -417,7 +437,7 @@ function renderBoard({ moving = null } = {}) {
 
   if (moving) {
     moving.tokens = frameAt(moving.beat).moves.map((m) => {
-      const node = glyph(m.res, 6, gTokens, { class: "fb-token is-moving" });
+      const node = token(m, 6, gTokens, { class: "fb-token is-moving" });
       return { node, a: px(m.from), b: px(m.to) };
     });
   }
@@ -560,7 +580,7 @@ function drawFeature(g, f, live, frame) {
     // A gauge: a dial with a mark for each delivery asked, and a needle
     // that swings, weighted, to what has arrived.
     const want = wantAt(f.id);
-    const got = frame.got.filter((d) => d.at === f.id).length;
+    const got = frame.got.filter((d) => d.at === f.id).reduce((n, d) => n + worth(d), 0);
     const marks = want || 4;
     const frac = Math.min(1.06, got / marks);
     make("rect", { class: "fb-terminal fsw-case", x: -R, y: -R, width: R * 2, height: R * 2, rx: 9 }, g);
@@ -581,18 +601,19 @@ function drawFeature(g, f, live, frame) {
     f.accepts.forEach((r, i) => glyph(r, 8, g, { transform: `translate(${(i - (f.accepts.length - 1) / 2) * 18} 0)` }));
   }
   if (f.boiler && live) boilerGauge(g, f);
+  if (f.night || f.day) skyMark(g, f, live);
   const label = make("text", { class: "fb-label", y: -R - 9 }, g);
   if (!live) label.textContent = `${f.name} · turn ${f.from}`;
   else if (f.kind === "source") label.textContent = `${f.name} ×${supplyOf(st, f)}${st.deep?.[f.id] ? ` ${"↑".repeat(st.deep[f.id])}` : ""}`;
   else {
     const want = wantAt(f.id);
-    const got = frame.got.filter((d) => d.at === f.id).length;
+    const got = frame.got.filter((d) => d.at === f.id).reduce((n, d) => n + worth(d), 0);
     label.textContent = want ? `${f.name} ${got}/${want}` : f.name;
     if (want && got >= want) g.classList.add("is-served");
     // A Market Stall (1.20.0): what it has paid so far this turn.
     if (f.stall && live) {
       g.classList.add("is-stall");
-      const pay = f.stall.slice(0, got).reduce((a, b) => a + b, 0);
+      const pay = frame.got.filter((d) => d.at === f.id).sort((a, b) => a.beat - b.beat || a.id - b.id).reduce((n, d, k) => n + (f.stall[k] || 0) * worth(d), 0);
       const tag = make("g", { class: "fb-stall", transform: `translate(${R - 2} ${R - 2})` }, g);
       make("rect", { x: -15, y: -10, width: 30, height: 20, rx: 10 }, tag);
       make("text", { y: 4.5 }, tag).textContent = `◆${pay}`;
@@ -612,6 +633,23 @@ function drawFeature(g, f, live, frame) {
       shieldMark(g);
     }
   }
+}
+
+// Lantern Row (1.22.0): a Lamp's moon, a Skylight's sun. A Lamp is shut
+// by day, a Skylight dark at night.
+const MOON = "M3 -7A7 7 0 1 0 3 7A5.4 5.4 0 1 1 3 -7Z";
+const SUN = "M0 -3.6A3.6 3.6 0 1 1 0 3.6A3.6 3.6 0 1 1 0 -3.6ZM0 -9V-6M0 6V9M-9 0H-6M6 0H9M-6.4 -6.4L-4.3 -4.3M4.3 4.3L6.4 6.4M-6.4 6.4L-4.3 4.3M4.3 -4.3L6.4 -6.4";
+function skyMark(g, f, live) {
+  const night = isNight(st);
+  const off = live && (f.night ? !night : night);
+  g.classList.add(f.night ? "is-lamp" : "is-skylight");
+  if (off) g.classList.add("is-off");
+  const b = make("g", { class: `fb-sky fb-sky--${f.night ? "lamp" : "skylight"}`, transform: `translate(${-R + 1} ${R - 1})` }, g);
+  make("circle", { r: 10 }, b);
+  make("path", { d: f.night ? MOON : SUN }, b);
+  make("title", {}, b).textContent = f.night
+    ? `A Lamp: it takes only at night.${off ? " Shut now: what's sent waits." : ""}`
+    : `A Skylight: it gives only by day.${off ? " Dark tonight." : ""}`;
 }
 
 // How many a terminal is asked for this turn: a Rhythm goal asks for each
@@ -711,6 +749,7 @@ function drawPart(g, node, frame, boosted, run = st, topo = null) {
       make("text", { y: 4.5 }, b).textContent = WONDERS[inv.wonders[0]].mark;
     }
     shapeMarks(g, site, topo);
+    wearGauge(g, node, run);
     return;
   }
   if (node.kind === "relay") {
@@ -730,6 +769,23 @@ function drawPart(g, node, frame, boosted, run = st, topo = null) {
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) make("circle", { class: "fb-rivet", cx: x * at * 0.72, cy: y * at * 0.72, r: 2.8 }, g);
   }
   shapeMarks(g, site, topo);
+  wearGauge(g, node, run);
+}
+
+// Wear (1.22.0): a row of notches over the part, one for each work it has
+// done since it was last oiled. Full, it seizes.
+function wearGauge(g, node, run) {
+  if (!run.plan.wear || !wears(node)) return;
+  const w = Math.min(wearOf(run, node), wearLimit(node));
+  const max = wearLimit(node);
+  const seized = isSeized(run, node);
+  if (seized) g.classList.add("is-seized");
+  const b = make("g", { class: `fb-wear${seized ? " is-seized" : w >= max - 2 ? " is-near" : ""}`, transform: `translate(0 ${-R - 4})` }, g);
+  const width = 34;
+  make("rect", { class: "fb-wear__bg", x: -width / 2, y: -2.5, width, height: 5, rx: 2.5 }, b);
+  if (w) make("rect", { class: "fb-wear__fill", x: -width / 2, y: -2.5, width: (width * w) / max, height: 5, rx: 2.5 }, b);
+  make("title", {}, b).textContent = seized ? "Seized: it does nothing until Oil reaches it." : `Wear ${w} of ${max}`;
+  if (seized) make("path", { class: "fb-seized", d: "M-9 -9L9 9M9 -9L-9 9" }, g);
 }
 
 function renderBeats() {
@@ -743,9 +799,10 @@ function renderBeats() {
     type: "button", class: "fold__beat fold__play", "aria-label": "Play the preview", disabled: ui.playing,
     onclick: () => playPreview(),
   }, [html("span", { "aria-hidden": "true", text: "▶" })]);
+  // "Run turn", shortened to "Run" on the narrowest phones (1.22.0).
   const run = html("button", {
-    type: "button", class: "button fold__run", text: "Run turn", disabled: ui.playing || st.phase !== "play", onclick: runTheTurn,
-  });
+    type: "button", class: "button fold__run", "aria-label": "Run turn", disabled: ui.playing || st.phase !== "play", onclick: runTheTurn,
+  }, [html("span", { text: "Run" }), html("span", { class: "fold__run-more", text: " turn" })]);
   el.beats.replaceChildren(html("div", { class: "fold__scrub" }, [...buttons, play]), run);
 }
 
@@ -843,7 +900,7 @@ function today() {
 }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
-const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores", steam: "Steam", alloy: "Alloy" };
+const PLURAL = { charge: "Charge", matter: "Matter", cell: "Cells", signal: "Signals", core: "Cores", steam: "Steam", alloy: "Alloy", oil: "Oil" };
 
 function goalList() {
   if (!turnDef(st).goals.length) return text("Nothing is asked this turn: a turn to build.", "lsheet__fight");
@@ -914,7 +971,7 @@ function forecast() {
     const goals = turn.goals.map((g) => goalText(st, g)).join("; ");
     const part = grandPart(st.plan, t);
     const label = turn.grand ? `the Grand Work${part.of > 1 ? ` (part ${part.k} of ${part.of})` : ""}, ${turn.name}` : turn.name;
-    return `${full ? "Next" : "Then"}: ${label}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${full && goals ? ` ${cap(goals)}.` : ""}`;
+    return `${full ? "Next" : "Then"}: ${label}${turn.night ? ", a night" : ""}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${full && goals ? ` ${cap(goals)}.` : ""}`;
   };
   const out = [text(line(st.turn + 1, true), "lsheet__text fsheet__forecast")];
   if (st.turn + 2 <= L) out.push(text(line(st.turn + 2, false), "lsheet__text fsheet__forecast"));
@@ -929,7 +986,8 @@ function sheetTurn() {
     commit(expand(st), { sound: "upgrade" });
     showHint(`Room for ${st.slots} parts.`);
   }), { disabled: Boolean(why), title: why || "Room for one more processing part." }) : null;
-  const ev = turn.event ? html("span", { class: `fevent fevent--${turn.event.kind}`, text: EVENTS[turn.event.kind].name }) : null;
+  const ev = turn.event ? html("span", { class: `fevent fevent--${turn.event.kind}`, text: EVENTS[turn.event.kind].name })
+    : turn.night ? html("span", { class: "fevent fevent--night", text: "Night" }) : null;
   const part = grandPart(st.plan, st.turn);
   const head = sheetHead(turn.grand ? `Grand Work${part.of > 1 ? ` ${part.k}/${part.of}` : ""}: ${turn.name}` : turn.name, { close: false, sub: `Turn ${st.turn}/${runLength(st)}` });
   if (ev) head.insertBefore(ev, head.children[1]);
@@ -1120,8 +1178,10 @@ function sheetFeature(site, f, live) {
   }
   if (f.kind === "source") {
     return [
-      sheetHead(f.name, { sub: "Source" }),
+      sheetHead(f.name, { sub: f.day ? "Skylight" : "Source" }),
       text(`Releases ${RES[f.res].name}: ${supplyOf(st, f)} this turn, one down each link a beat, its links in turn.${st.deep?.[f.id] ? ` Deepened: ${st.deep[f.id]} more every turn.` : ""}`),
+      f.day ? text("A Skylight: it gives only by day, and nothing at night.", "lsheet__fight") : null,
+      f.res === "oil" ? text("Oil reaching a part that wears (a recipe part, a Lens Grinder or an invention) takes its Wear back to nothing, and it goes no further. It crosses Relays.", "lsheet__fight") : null,
       deepenOffer(f),
       heldText(site),
       linkButtons(site),
@@ -1131,7 +1191,8 @@ function sheetFeature(site, f, live) {
   const wants = turnDef(st).goals.filter((g) => g.at === f.id).map((g) => goalText(st, g));
   const redundant = trace.topo.redundant.includes(f.id);
   return [
-    sheetHead(f.name, { sub: "Terminal" }),
+    sheetHead(f.name, { sub: f.night ? "Lamp" : "Terminal" }),
+    f.night ? text(isNight(st) ? "A Lamp, lit tonight: it takes what reaches it." : "A Lamp: it takes only at night. By day its links carry nothing, and what's sent waits where it is.", "lsheet__fight") : null,
     text(`Takes only ${f.accepts.map((r) => PLURAL[r]).join(" and ")}; anything else sent here is lost.${f.accepts.includes("core") ? " Cores cross only Insulated links." : ""}`),
     text(wants.length ? `This turn: ${wants.join("; ")}.` : "Nothing wanted this turn."),
     redundant ? text("Redundant: two deliveries reach it by routes that share no source and no part. A must-goal here that falls short costs no Stability.", "lsheet__fight fsheet__shape") : null,
@@ -1157,6 +1218,7 @@ function sheetPart(site, node) {
     text(what),
     node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
     held ? text(held, "lsheet__fight fsheet__rivet") : null,
+    wearText(node),
     boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
     ...(inv?.wonders || []).map((w) => text(`A Wonder: ${WONDERS[w].name} ${WONDERS[w].mark}. ${WONDERS[w].text}`, "lsheet__fight fsheet__wonder")),
@@ -1171,6 +1233,15 @@ function sheetPart(site, node) {
       button("Take down", () => tryDo(() => commit(demolish(st, site))), { disabled: Boolean(held), title: held || undefined }),
     ),
   ].filter(Boolean);
+}
+
+function wearText(node) {
+  if (!st.plan.wear || !wears(node)) return null;
+  const w = wearOf(st, node);
+  const max = wearLimit(node);
+  if (isSeized(st, node)) return text(`Seized: Wear ${max} of ${max}. It does nothing until Oil reaches it.`, "lsheet__fight fsheet__wear");
+  const after = trace.seized?.includes(Object.keys(st.nodes).find((x) => st.nodes[x] === node)) ? max : trace.wear?.[node.uid] || 0;
+  return text(`Wear ${w} of ${max}, and ${after} after this turn as it stands: one more each time it works${node.kind === "fold" ? " (an invention is well made, and lasts twice as long)" : ""}. At ${max} it seizes. Oil reaching it takes its Wear back to nothing.`, "lsheet__text fsheet__wear");
 }
 
 // What the network's shape does for a part: a Circuit, a Triad, a Nexus.
@@ -1422,6 +1493,11 @@ function showResult(before, r) {
     const p = pressureOf(st, f.id);
     if (p > 0 || pressureOf(before, f.id) > 0) items.push(html("li", { class: "is-note", text: `${f.name}: Pressure ${p} of ${BURST}.` }));
   }
+  // Lantern Row's own lines: Fine work, Lamps, Wear.
+  const fineN = r.trace.delivered.filter((d) => d.fine).length;
+  if (fineN) items.push(html("li", { class: "is-ok", text: `Fine deliveries: ${fineN}, each counted twice.` }));
+  if (r.trace.seized?.length) items.push(html("li", { class: "", text: `Seized for want of Oil: ${andList([...new Set(r.trace.seized)].map(theName))}.` }));
+  if (r.trace.oiled?.length) items.push(html("li", { class: "is-note", text: `Oiled: ${r.trace.oiled.length}.` }));
   const steamLost = r.trace.lost.filter((x) => x.fleeting).length;
   if (steamLost) items.push(html("li", { class: "is-note", text: `Steam lost on the way: ${steamLost}.` }));
   // The campaign's own lines: the Stalls' takings and an Order Book.
@@ -2011,14 +2087,13 @@ function guideExample(ex) {
 // A small, still copy of the board for the guide: only the fixtures in use,
 // the parts, the links, and a numbered badge on each part to be folded.
 function miniBoard(run, tr, foldSites, label) {
-  const w = PAD_X * 2 + 3.5 * U;
-  const h = PAD_Y * 2 + 3 * ROW * U + 8;
+  const { w, h } = boardBox(run);
   const svg = make("svg", { class: "fold__board fguide__board", viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label });
   const used = new Set(run.links.flatMap((l) => [l.from, l.to]));
   drawLinks(make("g", { class: "fb-links" }, svg), run, { topo: tr.topo });
   const frame = tr.frames[BEATS];
   const boosted = new Set(frame.primed.flatMap((s) => NEIGHBOURS[s]));
-  for (const site of SITES) {
+  for (const site of boardSites(run)) {
     const { x, y } = px(site.id);
     const g = make("g", { class: "fb-site", "data-site": site.id, transform: `translate(${x} ${y})` }, svg);
     const f = run.plan.features.find((k) => k.site === site.id);
