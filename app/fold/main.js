@@ -2,7 +2,7 @@
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
   BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
-  WONDERS, WONDER_IDS, BURST, NEST_CLEAR,
+  WONDERS, WONDER_IDS, BURST, NEST_CLEAR, MOMENT_MAX,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
@@ -12,7 +12,7 @@ import {
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
   budgeted, changesLeft, stallPay, bookProgress, bookOpen, maxStability, linkEditWhy, demolishCheck,
   resInPlay, pressureOf, pressureAfter, boardOf, boardSites, isNight, wearOf, wearLimit, wears, isSeized, worth,
-  deckOf, foggy, isSeen, seenSites, miteWalks,
+  deckOf, foggy, isSeen, seenSites, miteWalks, chimes, rewinds, rewindCheck, rewind,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, recordJob } from "./save.js";
 import { JOB, jobPlan, starsOf, movementStart } from "./campaign.js";
@@ -82,6 +82,8 @@ let anim = 0;
 function fresh() {
   return { sel: null, mode: null, foldSites: [], beat: BEATS, playing: false, deck: 0 };
 }
+// The beats this turn runs: three, or four when it chimes (1.24.0).
+const lastBeat = () => trace?.beats ?? BEATS;
 
 // ---------- Springworks (1.19.0) ----------
 // The board's style: the clockwork (default) or Plain. Springworks adds the
@@ -227,6 +229,8 @@ function glyph(res, size, parent, attrs = {}) {
   // Oil (1.22.0): a drop.
   if (res === "oil") return make("path", { ...a, d: `M0 ${-s * 1.1}C${s * 0.5} ${-s * 0.35} ${s * 0.95} ${s * 0.05} ${s * 0.95} ${s * 0.45}A${s * 0.95} ${s * 0.95} 0 0 1 ${-s * 0.95} ${s * 0.45}C${-s * 0.95} ${s * 0.05} ${-s * 0.5} ${-s * 0.35} 0 ${-s * 1.1}Z` }, parent);
   if (res === "alloy") return make("path", { ...a, d: `M${-s * 0.62} ${-s * 0.55}H${s * 0.62}L${s * 1.05} ${s * 0.6}H${-s * 1.05}Z` }, parent);
+  // A Moment (1.24.0): an hourglass.
+  if (res === "moment") return make("path", { ...a, d: `M${-s * 0.75} ${-s}H${s * 0.75}L${s * 0.12} 0L${s * 0.75} ${s}H${-s * 0.75}L${-s * 0.12} 0Z` }, parent);
   if (res === "core") {
     const o = s * 1.05;
     const i = s * 0.42;
@@ -248,6 +252,8 @@ const MARKS = {
   lens: "M0 -10Q9 0 0 10Q-9 0 0 -10ZM-11 0H-6M6 0H11",
   lantern: "M-5 -10H5M0 -10V-7M-6 -7H6L4 7H-4ZM-6 10H6M0 -3V3",
   sentry: "M-11 0Q0 -10 11 0Q0 10 -11 0ZM0 -3.5A3.5 3.5 0 1 1 0 3.5A3.5 3.5 0 1 1 0 -3.5Z",
+  // The Belltower (1.24.0): an Echo's ripples, one ring passing, one heard back.
+  echo: "M-9 -8A11 11 0 0 1 -9 8M-4 -5A6.5 6.5 0 0 1 -4 5M4 -5A6.5 6.5 0 0 0 4 5M9 -8A11 11 0 0 0 9 8",
 };
 
 // The Undercroft (1.23.0): a wisp over a site still in the fog; a Mite;
@@ -316,7 +322,7 @@ function tryDo(fn) {
 
 function refresh() {
   trace = execute(st);
-  if (!ui.playing) ui.beat = BEATS;
+  if (!ui.playing) ui.beat = lastBeat();
   render();
 }
 
@@ -383,12 +389,16 @@ function renderStats() {
     stat("Parts", `${slotsUsed(st)}/${st.slots}`, "fstat--parts", "parts"),
     change,
     ...books,
-    ...[deckSwitch()].filter(Boolean),
+    // The Belltower (1.24.0): Moments kept in the Chronometer, to Rewind with.
+    ...[
+      rewinds(st) ? stat(`Moments in the Chronometer: ${st.moments || 0} of ${MOMENT_MAX}`, `⧗ ${st.moments || 0}`, `fstat--moments${st.moments ? " is-ready" : ""}`, st.moments === 1 ? "moment" : "moments") : null,
+      deckSwitch(),
+    ].filter(Boolean),
   );
 }
 
 function frameAt(beat) {
-  return trace.frames[Math.max(0, Math.min(BEATS, beat))];
+  return trace.frames[Math.max(0, Math.min(lastBeat(), beat))];
 }
 
 function renderBoard({ moving = null } = {}) {
@@ -421,7 +431,7 @@ function renderBoard({ moving = null } = {}) {
     chewed: (i) => chewed.has(i),
     // A Capacitive link shows, at the start, what it kept from last turn
     // (to cross first), and at the end what it will keep for next turn.
-    kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [],
+    kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === lastBeat() ? trace.charged[key] : null) || [],
     topo: trace.topo,
     blocked: (l) => weatherBlocks(st, l),
     // The chains that run this beat, while tokens cross.
@@ -687,11 +697,18 @@ function drawFeature(g, f, live, frame) {
       });
     }
     // Redundant: drawn once the turn's deliveries prove it.
-    if (ui.beat === BEATS && trace.topo.redundant.includes(f.id)) {
+    if (ui.beat === lastBeat() && trace.topo.redundant.includes(f.id)) {
       shieldMark(g);
     }
   }
   if (f.nest && live) nestMark(g, f);
+  // A Chronometer (1.24.0): the Moments it holds, to Rewind with.
+  if (f.chrono && live) {
+    g.classList.add("is-chrono");
+    const b = make("g", { class: "fb-chrono", transform: `translate(${R - 2} ${R - 2})` }, g);
+    make("rect", { x: -15, y: -10, width: 30, height: 20, rx: 10 }, b);
+    make("text", { y: 4.5 }, b).textContent = `⧗${st.moments || 0}`;
+  }
 }
 
 // A Shaft (1.23.0): a stair, drawn at both its ends, with the way things
@@ -869,6 +886,17 @@ function drawPart(g, node, frame, boosted, run = st, topo = null) {
     make("circle", { class: "fb-part", r: R }, g);
   }
   make("path", { class: "fb-mark", d: MARKS[node.kind] }, g);
+  // An Echo (1.24.0): what it remembers from last turn, to send again this
+  // turn, a copy for each beat it heard something.
+  if (node.kind === "echo") {
+    const copies = (run.echo?.[node.uid] || []).filter(Boolean);
+    if (copies.length) {
+      g.classList.add("is-echoing");
+      const b = make("g", { class: "fb-echo", transform: `translate(${R - 4} ${-R + 4})` }, g);
+      make("circle", { r: 9 }, b);
+      make("text", { y: 4 }, b).textContent = `↺${copies.length}`;
+    }
+  }
   if (node.riveted) {
     // Riveted (1.20.0): four rivets over the part.
     g.classList.add("is-riveted");
@@ -896,10 +924,11 @@ function wearGauge(g, node, run) {
 }
 
 function renderBeats() {
-  const labels = ["Start", "1", "2", "3"];
+  // A chiming turn (1.24.0) has a fourth beat, marked with its bell.
+  const labels = ["Start", ...Array.from({ length: lastBeat() }, (_, k) => String(k + 1))];
   const buttons = labels.map((label, beat) =>
     html("button", {
-      type: "button", class: "fold__beat", text: label, "aria-label": beat ? `Beat ${beat}` : "Start",
+      type: "button", class: `fold__beat${beat > BEATS ? " is-chime" : ""}`, text: label, "aria-label": beat ? `Beat ${beat}${beat > BEATS ? ", the chime" : ""}` : "Start",
       "aria-pressed": String(ui.beat === beat && !ui.playing), disabled: ui.playing, onclick: () => { ui.beat = beat; render(); },
     }));
   const play = html("button", {
@@ -910,6 +939,7 @@ function renderBeats() {
   const run = html("button", {
     type: "button", class: "button fold__run", "aria-label": "Run turn", disabled: ui.playing || st.phase !== "play", onclick: runTheTurn,
   }, [html("span", { text: "Run" }), html("span", { class: "fold__run-more", text: " turn" })]);
+  el.beats.classList.toggle("has-chime", lastBeat() > BEATS);
   el.beats.replaceChildren(html("div", { class: "fold__scrub" }, [...buttons, play]), run);
 }
 
@@ -921,9 +951,9 @@ function playPreview(done) {
   ui.playing = true;
   let beat = 1;
   const step = () => {
-    if (beat > BEATS) {
+    if (beat > lastBeat()) {
       ui.playing = false;
-      ui.beat = BEATS;
+      ui.beat = lastBeat();
       render();
       if (done) done();
       return;
@@ -1056,8 +1086,36 @@ function campaignNotes() {
     const sold = Object.values(pays).reduce((n, x) => n + x.pay, 0);
     out.push(text(`Market Stalls pay ${stalls[0].stall.map((x) => `◆${x}`).join(", ")} for the first they take each turn, then nothing. This turn they'd pay ◆${sold}${sold ? ` (${stalls.filter((f) => pays[f.id].pay).map((f) => `${f.name} ◆${pays[f.id].pay}`).join(", ")})` : ""}.`, "lsheet__text fsheet__stall"));
   }
+  // The Belltower (1.24.0): the chime, and the Rewind.
+  if (chimes(st)) out.push(text("Chime: four beats this turn, not three.", "lsheet__text fsheet__chime"));
+  if (rewinds(st)) out.push(rewindOffer());
   if (budgeted(st)) out.push(text(`A Restoration: ${changesLeft(st)} of ${st.plan.budget} changes left for the whole job. Every edit counts, a link or a filter as much as a part; there's no change a turn and no Overtime. Riveted parts and links can't be moved or rewired.`, "lsheet__text fsheet__budget"));
   return out;
+}
+
+// Rewind (1.24.0): a Moment the Chronometer holds buys the last turn back,
+// to the start of it, to play again.
+function rewindOffer() {
+  const why = rewindCheck(st);
+  const n = st.moments || 0;
+  return html("div", { class: "fsheet__rewind" }, [
+    text(`Moments: ${n} of ${MOMENT_MAX}. A Moment delivered to the Chronometer is kept; one spent takes you back to the start of the turn before, to play it again. Only one turn back, once.`, "lsheet__text"),
+    actions(button("Rewind a turn ⧗1", doRewind, { disabled: Boolean(why), title: why || "Back to the start of the last turn, for one Moment.", cls: "fsheet__rewindbtn" })),
+  ]);
+}
+
+function doRewind() {
+  tryDo(() => {
+    const next = rewind(st);
+    st = next;
+    history = [];
+    ui.sel = null;
+    ui.mode = null;
+    persist();
+    refresh();
+    cue(["rewind"]);
+    showHint(`Rewound to the start of turn ${st.turn}. ${st.moments || 0} Moment${st.moments === 1 ? "" : "s"} left.`);
+  });
 }
 
 // The forecast: the next turn in full, and the one after only in outline.
@@ -1079,7 +1137,7 @@ function forecast() {
     const part = grandPart(st.plan, t);
     const label = turn.grand ? `the Grand Work${part.of > 1 ? ` (part ${part.k} of ${part.of})` : ""}, ${turn.name}` : turn.name;
     const mites = miteWalks(st, t).length;
-    return `${full ? "Next" : "Then"}: ${label}${turn.night ? ", a night" : ""}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${mites ? ` ${mites === 1 ? "A Mite comes" : `${mites} Mites come`} (their walks are drawn faintly).` : ""}${full && goals ? ` ${cap(goals)}.` : ""}`;
+    return `${full ? "Next" : "Then"}: ${label}${turn.night ? ", a night" : ""}${turn.chime ? ", and the bells chime (four beats)" : ""}.${turn.lift ? " The fog lifts." : ""}${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${mites ? ` ${mites === 1 ? "A Mite comes" : `${mites} Mites come`} (their walks are drawn faintly).` : ""}${full && goals ? ` ${cap(goals)}.` : ""}`;
   };
   const out = [text(line(st.turn + 1, true), "lsheet__text fsheet__forecast")];
   if (st.turn + 2 <= L) out.push(text(line(st.turn + 2, false), "lsheet__text fsheet__forecast"));
@@ -1339,6 +1397,13 @@ function sheetFeature(site, f, live) {
   ].filter(Boolean);
 }
 
+// An Echo (1.24.0): what it heard last turn, and so sends again this turn.
+function echoText(node) {
+  const was = st.echo?.[node.uid] || [];
+  const copies = was.map((r, k) => (r ? `${RES[r]?.name || r} on beat ${k + 1}` : null)).filter(Boolean);
+  return text(copies.length ? `This turn it echoes what it passed last turn: ${andList(copies)}, as copies, besides whatever it passes now.` : "It heard nothing last turn, so it has nothing to echo this turn.", "lsheet__fight fsheet__echo");
+}
+
 function sheetPart(site, node) {
   const recipe = recipeOf(st, node);
   const name = nodeName(st, node);
@@ -1356,6 +1421,7 @@ function sheetPart(site, node) {
     text(what),
     node.kind === "catalyst" ? text(primed ? "It holds a Signal: the parts next to it work twice a beat." : "Waiting for its Signal.", "lsheet__fight") : null,
     held ? text(held, "lsheet__fight fsheet__rivet") : null,
+    node.kind === "echo" ? echoText(node) : null,
     wearText(node),
     boostedBy.length && node.kind !== "catalyst" ? text("A Catalyst beside it lets it work twice a beat.", "lsheet__fight") : null,
     inv ? text(`Folded from ${partsText(inv)}.`) : null,
@@ -1561,6 +1627,7 @@ function sheetOver() {
     return [
       sheetHead(won ? `Job done: ${JOB[st.plan.job].name}` : "The job failed", { close: false }),
       won ? starLines(stars) : text("Stability ran out. Try again from the start, or from the movement under way."),
+      !won && rewinds(st) && !rewindCheck(st) ? rewindOffer() : null,
       actions(button("To the map", () => location.replace("#/fold/campaign"), { primary: true }), button("Play again", () => startJob(st.plan.job, { restart: true }))),
     ];
   }
@@ -1864,7 +1931,7 @@ function campaignCard() {
     : sum.next ? `Next: ${sum.next.name}.` : "Every job open so far is done.";
   return html("div", { class: "card card--accent fold-campaign", id: "fold-campaign-entry" }, [
     html("h3", { class: "card__title", text: "Campaign: The Regulator" }),
-    html("p", { class: "card__text", text: `Hand-made jobs for the people of Coilhaven, each with three stars to earn, and a new idea every few jobs. The Prologue and Act I, Brasswick: ${sum.total} jobs. ★ ${sum.stars} of ${STARS_MAX}. ${status}` }),
+    html("p", { class: "card__text", text: `Hand-made jobs for the people of Coilhaven, each with three stars to earn, and a new idea every few jobs. The whole tale, from the Prologue to the Belltower: ${sum.total} jobs. ★ ${sum.stars} of ${STARS_MAX}. ${status}` }),
     html("div", { class: "button-row" }, [
       html("a", { class: "button", href: "#/fold/campaign", text: sum.stars || run ? "Open the map" : "Begin the campaign" }),
       run ? html("a", { class: "button button--ghost", href: "#/fold/job", text: "Continue the job" }) : null,
@@ -2070,7 +2137,7 @@ function ancestry(entry, byKey) {
   return svg;
 }
 
-// The four Wonders (1.18.0), found or not: how to earn the ones still to find.
+// The Wonders (1.18.0; the Heartspring, 1.24.0), found or not: how to earn the ones still to find.
 function wonderList() {
   const found = new Set(wondersFound(data.journal));
   return html("div", { class: "fwonders" }, [
@@ -2079,7 +2146,7 @@ function wonderList() {
       html("span", { class: "fwonder__mark", "aria-hidden": "true", text: found.has(w) ? WONDERS[w].mark : "?" }),
       html("span", {}, [
         html("strong", { text: WONDERS[w].name }),
-        html("span", { class: "fwonder__how", text: ` ${found.has(w) ? `${WONDERS[w].text} Found: ${data.journal.find((e) => e.wonders?.includes(w)).name}.` : WONDERS[w].how}` }),
+        html("span", { class: "fwonder__how", text: ` ${found.has(w) ? `${WONDERS[w].text} Found: ${data.journal.find((e) => e.wonders?.includes(w)).name}.` : `${WONDERS[w].how}${WONDERS[w].campaign ? " Only the campaign's last Grand Work makes one." : ""}`}` }),
       ]),
     ]))),
   ]);
@@ -2230,7 +2297,7 @@ function miniBoard(run, tr, foldSites, label) {
   const svg = make("svg", { class: "fold__board fguide__board", viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label });
   const used = new Set(run.links.flatMap((l) => [l.from, l.to]));
   drawLinks(make("g", { class: "fb-links" }, svg), run, { topo: tr.topo });
-  const frame = tr.frames[BEATS];
+  const frame = tr.frames[tr.frames.length - 1];
   const boosted = new Set(frame.primed.flatMap((s) => NEIGHBOURS[s]));
   for (const site of boardSites(run)) {
     const { x, y } = px(site.id);

@@ -44,6 +44,10 @@ export const CAST = {
   moss: { name: "Moss Underhill", short: "Moss", role: "The last pumpman of the Drowned Pumps" },
   ines: { name: "Ines Lark", short: "Ines", role: "Chair of the Undercroft surveys: sees shapes in everything" },
   unwinder: { name: "The Unwinder", short: "The Unwinder", role: "Signs with a key, winding the wrong way" },
+  // The Belltower (1.24.0).
+  tallis: { name: "Mother Tallis", short: "Tallis", role: "Keeper of the Belltower's bells" },
+  pell: { name: "Guildmaster Aurelian Pell", short: "Pell", role: "Head of the Guild: the fewest parts, the cleanest lines" },
+  lettie2: { name: "Lettie Crane", short: "Lettie", role: "Speaks for the Commons now" },
 };
 
 // The kinds of job, and the mark each has on the map.
@@ -53,6 +57,7 @@ export const TYPES = {
   duel: { name: "Duel", mark: "⚔" },
   trial: { name: "Trial", mark: "⧖" },
   grand: { name: "Grand Work", mark: "⛭" },
+  scene: { name: "Scene", mark: "✉" },
 };
 
 // ---------- Building blocks ----------
@@ -79,6 +84,16 @@ const WIDE = { cols: 5, rows: 4 };
 const shaft = (id, site, to, name = "Shaft", from = 1) => ({ id, kind: "shaft", site, to, from, name });
 const hide = (f) => ({ ...f, hidden: true });
 const nest = (id, site, name = "Nest", from = 1) => ({ ...term(id, "oil", site, name, from), nest: true });
+// The Belltower (1.24.0): a turn that chimes has a fourth beat, and its
+// goals run to the end of it unless they say otherwise; a goal `on` a beat
+// counts only that beat. An Escapement gives Moments; a Chronometer banks
+// them, for Rewinds. Its boards are five by five.
+const chime = (name, text, supply, goals, extra = {}) => turn(name, text, supply, goals.map((g) => (g.by === 3 && !g.early && !g.topo && !g.wonder ? { ...g, by: 4 } : g)), { chime: true, ...extra });
+const on4 = (at, res, extra = {}) => ({ ...goal(at, res, 1, { must: false, reward: 2, by: 4, ...extra }), on: 4 });
+const escapement = (id, site, name = "Escapement", from = 1) => src(id, "moment", site, name, from);
+const chronometer = (id, site, name = "Chronometer", from = 1) => ({ ...term(id, "moment", site, name, from), chrono: true });
+const wonderGoal = (w, extra = {}) => ({ wonder: w, n: 1, by: 3, must: false, reward: 3, ...extra });
+const SQUARE = { cols: 5, rows: 5 };
 
 // The Duel's rival: the most parts Wendell Pike had built at once when he
 // finished the job. His own replay (tests/unit/fold-campaign-solutions.js)
@@ -94,6 +109,30 @@ export const CASSIUS = { job: "c6", depth: 2 };
 // Ines Lark, the Topologist: the most shapes her network made at once in the
 // Duel of Act IV, by her own replay, which a test plays to check it.
 export const INES = { job: "d7", shapes: 3 };
+// Guildmaster Pell, the true Minimalist: the most parts he had at once when
+// he finished the Duel of Act V, by his own replay, which a test plays.
+export const PELL = { job: "e6", parts: 4 };
+
+// An Echo loop (1.24.0): Echoes whose links lead from one back to itself,
+// each Echo in it listed once.
+export function echoLoops(st) {
+  const echoes = Object.keys(st.nodes).filter((x) => st.nodes[x].kind === "echo").sort();
+  return echoes.filter((e) => {
+    const seen = new Set();
+    const queue = st.links.filter((l) => l.from === e).map((l) => l.to);
+    while (queue.length) {
+      const x = queue.shift();
+      if (x === e) return true;
+      if (seen.has(x) || !st.nodes[x]) continue;
+      seen.add(x);
+      for (const l of st.links) {
+        if (l.from === x) queue.push(l.to);
+        if (l.up === "twoway" && l.to === x) queue.push(l.from);
+      }
+    }
+    return st.links.some((l) => l.up === "twoway" && l.to === e && st.nodes[l.from]);
+  });
+}
 
 // Stars: the first is for finishing the job; the other two each have a
 // test on the job's last state, and the words the job card shows.
@@ -162,7 +201,19 @@ const S = {
   nexusTurns: (n) => star(`A Nexus on ${n} turns`, (st) => st.stats.nexusTurns >= n),
   matchInes: star(`As many shapes at once as Ines's ${INES.shapes}`, (st) => st.stats.shapesPeak >= INES.shapes),
   beatInes: star(`Two more shapes at once than Ines`, (st) => st.stats.shapesPeak >= INES.shapes + 2),
+  matchPell: star(`No more parts at once than Pell's ${PELL.parts}`, (st) => st.stats.peak <= PELL.parts),
+  beatPell: star(`Fewer parts at once than Pell`, (st) => st.stats.peak < PELL.parts),
   wonders: (n) => star(`${n} different Wonders in one run`, (st) => new Set(st.inventions.flatMap((i) => i.wonders || [])).size >= n),
+  // The Belltower (1.24.0).
+  beat4Turns: (n) => star(`Something delivered on beat 4, on ${n} turns`, (st) => st.stats.beat4Turns >= n),
+  rewinds: (n) => star(`${n} Rewind${n > 1 ? "s" : ""} at most`, (st) => st.stats.rewinds <= n),
+  noRewind: star("No Rewind", (st) => st.stats.rewinds === 0),
+  metRewinds: (n) => star(`Every goal met, with ${n ? `${n} Rewind${n > 1 ? "s" : ""} at most` : "no Rewind"}`, (st) => allMet(st) && st.stats.rewinds <= n),
+  banked: (n) => star(`${n} Moments banked`, (st) => st.stats.banked >= n),
+  echoes: (n) => star(`${n} Echoes on the board at the end`, (st) => Object.values(st.nodes).filter((x) => x.kind === "echo").length >= n),
+  echoed: (n) => star(`${n} echoes sent`, (st) => st.stats.echoed >= n),
+  echoLoop: star("Finish with an Echo loop", (st) => echoLoops(st).length > 0),
+  heart: (n) => star(`Fold the Heartspring, with ◆${n} or more left`, (st) => hasWonder(st, "heart") && st.insight >= n),
 };
 
 // ---------- The jobs ----------
@@ -1208,6 +1259,244 @@ export const JOBS = [
     },
     stars: [S.full(2), S.wonders(2)],
   },
+  // ===== Act V: The Belltower =====
+  {
+    id: "e1", act: "belltower", type: "commission", main: true, client: "tallis", needs: ["dg"],
+    name: "The Bell Rope",
+    letter: "The Belltower keeps the hours by bells, and up here the hours run long: some turns chime, and have a fourth beat. I'll tell you which, ahead of time. Keep the Clinic in Cells, and my Great Bell in Signals, on the fourth beat itself when you can. — Mother Tallis",
+    before: [["vance", "Inside the Regulator, a beat isn't fixed. Listen for the chime."], ["tallis", "Pull the rope gently. It pulls back."]],
+    after: [["tallis", "Four beats and not a Signal wasted. The Bell hasn't rung that true in years."], ["tamsin", "Pell's men are on the stair. They know we're here."]],
+    plan: {
+      insight: 4, slots: 9, board: SQUARE,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("bell", "signal", "s44", "Great Bell")],
+      turns: [
+        turn("The rope", "A Cell for the Clinic.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        chime("The first chime", "The tower chimes: this turn has four beats. A Signal for the Great Bell by the end of beat 4.", { spark: 2, quarry: 2, kiln: 1 }, [goal("bell", "signal", 1), opt("clinic", "cell", 1)]),
+        turn("Three again", "Three beats. Both.", { spark: 2, quarry: 2, kiln: 1 }, [goal("bell", "signal", 1), goal("clinic", "cell", 1)]),
+        chime("On the fourth", "A chime, and the Bell would like a Signal on beat 4 itself. Two Signals in time, one of them late: a Relay on the way makes anything a beat later.", { spark: 2, quarry: 2, kiln: 2 }, [goal("bell", "signal", 2), on4("bell", "signal"), goal("clinic", "cell", 1)]),
+        turn("Between bells", "Two Cells for the Clinic.", { spark: 3, quarry: 3, kiln: 2 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1)]),
+        chime("The half hour", "A chime: everything, and the fourth beat for the Bell.", { spark: 3, quarry: 3, kiln: 2 }, [goal("bell", "signal", 2), on4("bell", "signal"), goal("clinic", "cell", 2)]),
+        turn("Quiet", "Three beats.", { spark: 3, quarry: 3, kiln: 2 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1)]),
+        chime("The hour", "The hour strikes. The fourth beat for the Clinic too.", { spark: 2, quarry: 2, kiln: 2 }, [goal("bell", "signal", 2), on4("bell", "signal"), goal("clinic", "cell", 2), on4("clinic", "cell")]),
+      ],
+    },
+    stars: [S.beat4Turns(2), S.allGoals],
+  },
+  {
+    id: "e2", act: "belltower", type: "commission", main: true, client: "vance", needs: ["e1"],
+    name: "Borrowed Time",
+    letter: "The Regulator's Escapement lets time out a tick at a time. Catch the ticks in a Chronometer: each is a Moment, and a Moment buys a Rewind, the last turn undone, its change and all, to play again. It's an undo you have to earn. Earn some, and try not to need them. — V.",
+    before: [["vance", "Pell has spent the city's hours for years. We'll borrow a few, and pay them back."], ["tamsin", "A turn, undone? That's cheating."], ["vance", "It's clockwork. Clockwork can run backwards."]],
+    after: [["vance", "You banked them and didn't spend them. That's more than the Guild ever managed."], ["ash", "The old texts say the fifth Wonder keeps time without taking it. Moments like these are how."]],
+    plan: {
+      insight: 4, slots: 9, board: SQUARE,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), escapement("esc", "s04", "Escapement"), term("clinic", "cell", "s40", "Clinic"), term("bell", "signal", "s42", "Great Bell", 3), chronometer("chrono", "s44", "Chronometer")],
+      turns: [
+        turn("Tick", "A Cell for the Clinic. The Escapement gives Moments: link it to the Chronometer to bank them, three at most.", { spark: 2, quarry: 2, esc: 1 }, [goal("clinic", "cell", 1), opt("chrono", "moment", 1)]),
+        turn("Tock", "Two Cells. Bank another Moment.", { spark: 2, quarry: 2, esc: 1 }, [goal("clinic", "cell", 2), opt("chrono", "moment", 1)]),
+        turn("The Bell", "The Great Bell wants a Signal. If a turn goes wrong, spend a Moment on a Rewind, and play it again.", { spark: 2, quarry: 2, esc: 1 }, [goal("bell", "signal", 1), goal("clinic", "cell", 1)]),
+        chime("A long hour", "A chime: four beats. Two Signals, and two Cells.", { spark: 4, quarry: 4, esc: 1 }, [goal("bell", "signal", 2), goal("clinic", "cell", 2)]),
+        turn("Borrowed", "Three beats again: a Signal, and two Cells.", { spark: 3, quarry: 3, esc: 1 }, [goal("bell", "signal", 1), goal("clinic", "cell", 2)]),
+        turn("Repaid", "Two Signals in three beats, and a Cell.", { spark: 4, quarry: 4, esc: 1 }, [goal("bell", "signal", 2), goal("clinic", "cell", 1)]),
+        chime("On time", "The last: four beats, and everything, a Signal on beat 4 itself.", { spark: 4, quarry: 4, esc: 1 }, [goal("bell", "signal", 2), goal("clinic", "cell", 2), on4("bell", "signal")]),
+      ],
+    },
+    stars: [S.metRewinds(1), S.metRewinds(0)],
+  },
+  {
+    id: "e3", act: "belltower", type: "commission", main: true, client: "ash", needs: ["e2"],
+    name: "Echoes",
+    letter: "In the Belltower the walls remember. Build an Echo: it passes what you send it, and next turn, in the same beat, sends it again. My sources here are failing, turn by turn, and the Clinic's needs aren't. Make the past pay. — Professor Ash",
+    before: [["ash", "An Echo is a part with a memory. Nothing else in Fold has one."], ["tamsin", "What does it remember?"], ["ash", "Whatever you taught it last turn."]],
+    after: [["ash", "The hall is ringing with it. Last turn's work, this turn's Cells."], ["vance", "Pell keeps his bench on the floor above. He'll have heard."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE, unlocks: { echo: 1, twoway: 4 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("bell", "signal", "s44", "Great Bell")],
+      turns: [
+        turn("The hall", "A Cell for the Clinic. Build an Echo on the way, and it will send it again next turn.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("Answer", "Two Cells, from a Spark and a Quarry with one each.", { spark: 1, quarry: 1, kiln: 1 }, [goal("clinic", "cell", 2)]),
+        turn("The Bell", "A Signal for the Great Bell, and the Clinic's two.", { spark: 1, quarry: 1, kiln: 2 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1)]),
+        chime("A long echo", "A chime. An Echo hears four beats now, and next turn has only three. Two-way links arrive.", { spark: 1, quarry: 1, kiln: 2 }, [goal("clinic", "cell", 2), goal("bell", "signal", 2)]),
+        turn("Fading", "The Kiln is failing.", { spark: 1, quarry: 1, kiln: 1 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1)]),
+        turn("Faint", "The Spark and the Quarry too.", { spark: 0, quarry: 0, kiln: 1 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1)]),
+        turn("Last echo", "Almost nothing comes in, and the Clinic still wants two. Echoes that hear each other keep it going.", { spark: 0, quarry: 0, kiln: 1 }, [goal("clinic", "cell", 2, { reward: 2 }), goal("bell", "signal", 1)]),
+      ],
+    },
+    stars: [S.echoes(2), S.echoLoop],
+  },
+  {
+    id: "e4", act: "belltower", type: "restoration", main: true, client: "vance", needs: ["e3"],
+    name: "The Master's Bench",
+    letter: "My bench in the Belltower, as I left it the night I went under the city. The Binder and the Echo are riveted; the rest was never finished. Four changes, no more, and I'd rather you used two. I'll talk you through it. — V.",
+    before: [["vance", "I built this to answer the bells. I never got it right."], ["vance", "The Echo hears what the Binder sends it. Think about what it will say next turn."]],
+    after: [["vance", "Two changes. I spent a year on it."], ["tamsin", "You spent a year starving a clock. This was the easy part."]],
+    plan: {
+      insight: 4, slots: 9, board: SQUARE, budget: 4, unlocks: { echo: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("bell", "signal", "s44", "Great Bell")],
+      prebuilt: {
+        nodes: { s11: { kind: "binder", riveted: true }, s22: { kind: "echo", riveted: true }, s23: { kind: "tuner" } },
+        links: [{ from: "s00", to: "s11", riveted: true }, { from: "s02", to: "s11", riveted: true }, { from: "s11", to: "s22", riveted: true }, { from: "s22", to: "s40" }, { from: "s22", to: "s23" }],
+      },
+      turns: [
+        turn("The bench", "A Cell for the Clinic, and a Signal for the Bell. The Tuner was never linked on.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1), goal("bell", "signal", 1)]),
+        chime("Her chime", "A chime: four beats.", { spark: 1, quarry: 1, kiln: 1 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1), on4("bell", "signal")]),
+        turn("Answering", "Two Signals.", { spark: 1, quarry: 1, kiln: 2 }, [goal("clinic", "cell", 1), goal("bell", "signal", 2)]),
+        chime("The bells", "Everything, on four beats.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 2), goal("bell", "signal", 2), on4("bell", "signal")]),
+        turn("Quiet bench", "Little comes in.", { spark: 1, quarry: 1, kiln: 1 }, [goal("clinic", "cell", 2), goal("bell", "signal", 1)]),
+        chime("Her hour", "The last chime.", { spark: 2, quarry: 2, kiln: 2 }, [goal("clinic", "cell", 2), goal("bell", "signal", 2), on4("bell", "signal"), on4("clinic", "cell")]),
+      ],
+    },
+    stars: [S.changes(3), S.changes(2)],
+  },
+  {
+    id: "e5a", act: "belltower", type: "commission", main: true, client: "tamsin", needs: ["e4"], branch: "e5",
+    name: "The Guild Vault",
+    letter: "Under the bells is the Guild Vault, where Pell keeps the hours he took from us. We're taking them back: Signals, a great many, into the Vault's own counting-house, so the ledger shows them returned. Lots of them, and soon. — Tamsin",
+    before: [["tamsin", "Every Signal we put in that Vault is an hour back to Brasswick. Pell's own books will say so."], ["vance", "It's a big order. Fold what works, and make it work twice."]],
+    after: [["tamsin", "The Vault's ledger says the hours are ours. In Pell's own hand."], ["ash", "He'll know by morning. He'll want to meet you himself."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE, unlocks: { echo: 1, reinforced: 3, instant: 5 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("vault", "signal", "s43", "Guild Vault"), term("house", "signal", "s24", "Counting-house", 4)],
+      books: [{ id: "hours", name: "The hours returned", res: "signal", n: 20, from: 1, until: 8, must: true, reward: 6 }],
+      turns: [
+        turn("The Vault door", "The order book: twenty Signals, at the Vault or its counting-house, by the end of turn 8. A Cell for the Clinic first.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("First hours", "Signals count toward the book wherever they're taken.", { spark: 2, quarry: 2, kiln: 2 }, [opt("vault", "signal", 1)]),
+        chime("A long hour", "A chime: four beats, four chances.", { spark: 3, quarry: 3, kiln: 2 }, [opt("vault", "signal", 2)]),
+        turn("The counting-house", "The counting-house opens beside the Vault. Reinforced links arrive.", { spark: 3, quarry: 3, kiln: 2 }, [opt("house", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Heavy hours", "Instant links arrive.", { spark: 3, quarry: 3, kiln: 3 }, [opt("vault", "signal", 2)]),
+        chime("The Guild sleeps", "A chime.", { spark: 4, quarry: 4, kiln: 3 }, [opt("vault", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("Before dawn", "The book closes at the end of turn 8.", { spark: 4, quarry: 4, kiln: 3 }, [opt("house", "signal", 2)]),
+        chime("Dawn bell", "The last chance to fill it.", { spark: 4, quarry: 4, kiln: 3 }, [goal("clinic", "cell", 1), opt("vault", "signal", 2)]),
+      ],
+    },
+    stars: [S.peak(5), S.bookBy("hours", 6)],
+  },
+  {
+    id: "e5b", act: "belltower", type: "commission", main: true, client: "lettie2", needs: ["e4"], branch: "e5",
+    name: "The Commons' Clock",
+    letter: "Brasswick's people have built a clock of their own in the Commons, to keep their own time. Pell's weather is coming for it: storms off the Belltower and faults in the works, every turn. Feed it Cells by two roads that share nothing, so when one fails, the Clock holds. — Lettie Crane, for the Commons",
+    before: [["lettie2", "The Guild says a clock that isn't licensed isn't a clock. We say it's ours."], ["vance", "Two roads to it, that share nothing. Then no one fault can stop it."]],
+    after: [["lettie2", "It held. Through all of it, it held."], ["tamsin", "Pell's sent a card. He'd like a game, he says. At his own bench."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE, unlocks: { redundancy: 1, insulated: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s01", "Quarry"), src("kiln", "cell", "s04", "Kiln"), src("well", "cell", "s20", "Commons Well"), term("clock", "cell", "s42", "Commons' Clock"), term("lamp", "signal", "s44", "Lamp")],
+      turns: [
+        turn("Our own time", "Two Cells for the Commons' Clock. Two deliveries there by roads that share no source and no part make it Redundant: a goal it misses then costs nothing.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("clock", "cell", 2)]),
+        turn("A fault", "A Fault in the middle of the Commons, and four Cells wanted: more than two roads can bring. Keep the Clock Redundant, and it costs nothing.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("clock", "cell", 4), goal("lamp", "signal", 1)], { event: { kind: "fault", site: "s21" } }),
+        turn("Storm", "A storm over the Clock: only Insulated links reach it, and they arrive now.", { spark: 2, quarry: 2, kiln: 2, well: 1 }, [goal("clock", "cell", 2), goal("lamp", "signal", 1)], { event: { kind: "storm", at: "clock" } }),
+        turn("Another fault", "A Fault a site over.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("clock", "cell", 4), goal("lamp", "signal", 1)], { event: { kind: "fault", site: "s22" } }),
+        chime("Storm on the Lamp", "A chime, and a storm over the Lamp.", { spark: 3, quarry: 3, kiln: 2, well: 1 }, [goal("clock", "cell", 3), goal("lamp", "signal", 1)], { event: { kind: "storm", at: "lamp" } }),
+        turn("The Well runs dry", "No water from the Commons Well this turn.", { spark: 3, quarry: 3, kiln: 2, well: 2 }, [goal("clock", "cell", 4), goal("lamp", "signal", 1)], { event: { kind: "drought", at: "well" } }),
+        turn("The great storm", "A storm over the Clock again.", { spark: 3, quarry: 3, kiln: 2, well: 2 }, [goal("clock", "cell", 3), goal("lamp", "signal", 1)], { event: { kind: "storm", at: "clock" } }),
+        chime("Commons' hour", "The last: a chime, and a Fault at the Kiln's door.", { spark: 3, quarry: 3, kiln: 2, well: 2 }, [goal("clock", "cell", 4), goal("lamp", "signal", 2)], { event: { kind: "fault", site: "s14" } }),
+      ],
+    },
+    stars: [S.full(3), S.shielded(3)],
+  },
+  {
+    id: "e6", act: "belltower", type: "duel", main: true, client: "pell", needs: ["e5a", "e5b"],
+    name: "Guildmaster Pell",
+    letter: "Apprentice. Your master taught you to fold; let me teach you economy. My own bench, my own commission: Cells for the Clinic, Signals for the Great Bell, through the chimes. I finished it with the fewest parts anyone has. Match me, if you can. Better me, and I'll listen to what you have to say about my Regulator. — Aurelian Pell, Guildmaster",
+    before: [["pell", "Every part is a cost. Every link, a risk. The Guild sells time because time is scarce; I simply keep it tidy."], ["vance", "He's very good. He's also never had to make do."]],
+    after: [["pell", "Fewer than mine. With an Echo, of all things: last turn's work, spent again."], ["pell", "Very well. The Festival of Hours is tomorrow. Come to the Belltower, and show me your answer."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE, unlocks: { echo: 1, twoway: 1, reinforced: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("bell", "signal", "s44", "Great Bell")],
+      turns: [
+        turn("His bench", "A Cell for the Clinic. Pell measures the most parts you have at once.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("The Bell", "A Signal for the Great Bell.", { spark: 2, quarry: 2, kiln: 1 }, [goal("bell", "signal", 1), goal("clinic", "cell", 1)]),
+        chime("A chime", "Four beats: two Cells, and a Signal.", { spark: 3, quarry: 3, kiln: 1 }, [goal("bell", "signal", 1), goal("clinic", "cell", 2)]),
+        turn("Economy", "Two Signals in three beats.", { spark: 2, quarry: 2, kiln: 2 }, [goal("bell", "signal", 2), goal("clinic", "cell", 1)]),
+        turn("Tidy", "Two of each.", { spark: 3, quarry: 3, kiln: 1 }, [goal("bell", "signal", 2), goal("clinic", "cell", 2)]),
+        chime("The Guild's hour", "Three Signals, on four beats.", { spark: 3, quarry: 3, kiln: 2 }, [goal("bell", "signal", 3), goal("clinic", "cell", 2)]),
+        turn("Scarce", "The Kiln gives one.", { spark: 3, quarry: 3, kiln: 1 }, [goal("bell", "signal", 2), goal("clinic", "cell", 2)]),
+        chime("His last word", "The last: three of each.", { spark: 4, quarry: 4, kiln: 2 }, [goal("bell", "signal", 3), goal("clinic", "cell", 3)]),
+      ],
+    },
+    stars: [S.matchPell, S.beatPell],
+  },
+  {
+    id: "e7", act: "belltower", type: "trial", main: false, client: "ash", needs: ["e6"],
+    name: "Every Wonder",
+    letter: "Before the Festival, a trial of my own. The old texts name four Wonders: a Living Core, a Clockwork of Time, a Dream Architecture, a Thinking Ecosystem. Fold all four in one job, and you'll know every way the fifth is made. — Professor Ash",
+    before: [["ash", "Each Wonder is a shape's gift, used on purpose. None of them comes by chance."], ["vance", "And the fifth holds all four at once."]],
+    after: [["ash", "All four. I've waited my whole life to see one."], ["ash", "The Heartspring is those four, folded into one. You know how now."]],
+    plan: {
+      insight: 8, slots: 9, board: SQUARE,
+      unlocks: { synchronizer: 1, catalyst: 1, instant: 1, twoway: 1, insulated: 1, reinforced: 1, capacitive: 1, triad: 1, circuit: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("crucible", "core", "s42", "Crucible"), term("bell", "signal", "s44", "Great Bell")],
+      turns: [
+        turn("The texts", "A Cell for the Clinic.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("A Signal", "A Signal for the Great Bell.", { spark: 2, quarry: 2, kiln: 1 }, [goal("bell", "signal", 1), opt("clinic", "cell", 1)]),
+        turn("A spark", "A Catalyst that holds a Signal makes the parts beside it work twice, and their links carry two.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 1), opt("bell", "signal", 1)]),
+        turn("Two roads", "A Cell for the Clinic, and a Signal if you can.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 1), opt("bell", "signal", 1)]),
+        turn("A Core", "A Synchronizer joins a Cell and a Signal that arrive in the same beat into a Core. An Instant link carries what a part makes in the beat it makes it.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("The loop", "A Triad shares what waits in its three parts; a Circuit is a loop. The parts that make a Core can be both.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("Living, timely, thinking", "Fold them: made in a Circuit beside a primed Catalyst, a Core is a Living Core; an Instant link inside is a Clockwork of Time; a Triad that shared is a Thinking Ecosystem.", { spark: 3, quarry: 3, kiln: 2 }, [wonderGoal("life"), wonderGoal("time"), wonderGoal("ecosystem")]),
+        turn("A room", "Feed the invention from a new part.", { spark: 3, quarry: 3, kiln: 2 }, [goal("clinic", "cell", 1)]),
+        turn("A room inside it", "Fold it with what feeds it.", { spark: 3, quarry: 3, kiln: 2 }, [{ fold: 2, n: 1, by: 3, must: false, reward: 2 }, goal("clinic", "cell", 1)]),
+        turn("Another", "Again.", { spark: 3, quarry: 3, kiln: 3 }, [goal("clinic", "cell", 1)]),
+        turn("Every Wonder", "Three folds deep.", { spark: 3, quarry: 3, kiln: 3 }, [wonderGoal("dream"), goal("clinic", "cell", 1)]),
+      ],
+    },
+    stars: [S.wonders(3), S.wonders(4)],
+  },
+  {
+    id: "e8", act: "belltower", type: "scene", main: true, client: "vance", needs: ["e6"],
+    name: "The Choice",
+    letter: "Before we make it, we have to decide who keeps its key. The Heartspring will keep Coilhaven's time without taking it, but someone will hold the key that winds it. I won't choose for you. — V.",
+    before: [["vance", "The Guild could hold it: order, and Pell's people reformed from inside."], ["tamsin", "Or the Commons: every district keeps its own time, its own way."], ["ash", "Or no one. The key goes in the furnace, and the Regulator runs free."]],
+    choice: {
+      prompt: "Who keeps the Heartspring's key?",
+      options: [
+        { id: "guild", name: "The Guild", text: "Order, and reform from inside. Pell keeps the key, and answers for it." },
+        { id: "commons", name: "The Commons", text: "The districts keep their own time. The key passes from ward to ward." },
+        { id: "free", name: "No one", text: "The key goes into the furnace. The Regulator runs free, and so does the city." },
+      ],
+    },
+    after: [["vance", "Then that's what we'll build toward. Up the tower, apprentice. The Festival of Hours starts at dusk."]],
+    stars: [],
+  },
+  {
+    id: "eg", act: "belltower", type: "grand", main: true, client: "vance", needs: ["e8"],
+    name: "The Heartspring",
+    letter: "The Festival of Hours. Pell winds the Regulator at midnight, and we won't let him. Eighteen turns, in three movements: unwind the old works below without a burst; rebuild by day and by night when the fog lifts; then, while every turn chimes, fold the Heartspring, all four Wonders at once, and send its Core up to the Belltower. — Odile Vance",
+    before: [["pell", "You've come to stop me winding it."], ["vance", "We've come to make it so no one has to."], ["tamsin", "Pull the rope gently. It pulls back."]],
+    after: [["pell", "It's... keeping time. And taking none."], ["vance", "A spring that keeps time without taking it. My master told me about it when I was your age. I never believed her."], ["ash", "The fifth Wonder. In the Journal, for good."]],
+    endings: {
+      guild: [["pell", "The key, then. I'll keep it, and I'll answer for every hour."], ["vance", "See that you do. Coilhaven's watching now."], ["tamsin", "The Guild's clocks run on time. Its books are open. It's a start."]],
+      commons: [["lettie2", "Brasswick keeps it this year. The Steamworks next, then Lantern Row, then the Undercroft."], ["vance", "Every district its own hours. The Regulator just keeps them in step."], ["tamsin", "Nobody's selling time any more. Nobody's buying it, either."]],
+      free: [["ash", "The key's gone in the Great Furnace. Magda lit it herself."], ["vance", "No one winds it now. The Heartspring keeps it, and nothing else."], ["tamsin", "The clocks are all a little different. Nobody minds."]],
+    },
+    plan: {
+      insight: 7, slots: 9, board: SQUARE, decks: true, fog: true, movements: [1, 7, 13], heart: true,
+      pressure: { boiler: 5 },
+      unlocks: { insulated: 1, echo: 1, lens: 7, catalyst: 8, synchronizer: 11, instant: 11, twoway: 11, triad: 11, circuit: 11 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s40", "Clinic"), term("belfry", "signal", "s44", "Belfry"), lamp("lantern", "signal", "s34", "Tower Lantern", 7), term("tower", "core", "s42", "Belltower", 13),
+        boiler("boiler", "u02", "Old Boiler"), term("engine", "steam", "u42", "Old Engine"), nest("nest", "u44", "Pell's Nest")],
+      turns: [
+        turn("I. Unwind", "The first movement: the old Regulator. Its Boiler below stands at Pressure 5, and at 6 it bursts: draw its Steam to the Old Engine, every turn. Pell's Mites are loose on the lower deck. A Cell for the Clinic.", { spark: 2, quarry: 2, kiln: 1, boiler: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)], { mites: [["u44", "u33", "u23", "u22", "u21"]] }),
+        turn("I. The old works", "A Signal for the Belfry, if you can.", { spark: 2, quarry: 2, kiln: 1, boiler: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1), opt("belfry", "signal", 1)], { mites: [["u44", "u34", "u24", "u23", "u22"]] }),
+        turn("I. Gnawing", "Two Cells.", { spark: 3, quarry: 3, kiln: 1, boiler: 3 }, [goal("engine", "steam", 2), goal("clinic", "cell", 2)], { mites: [["u44", "u33", "u32", "u31", "u21"]] }),
+        turn("I. Slower", "A Signal for the Belfry.", { spark: 3, quarry: 3, kiln: 1, boiler: 3 }, [goal("engine", "steam", 2), goal("belfry", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u44", "u33", "u23", "u13", "u12"]] }),
+        turn("I. Slower still", "Everything.", { spark: 3, quarry: 3, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("belfry", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u44", "u33", "u23", "u22", "u12"]] }),
+        turn("I. Unwound", "The first movement ends.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 2), goal("belfry", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u44", "u33", "u32", "u22", "u21"]] }),
+        turn("II. Rebuild", "The second movement: the fog lifts for good. Lens Grinders arrive: a Fine Signal for the Belfry counts twice.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 2), fine("belfry", "signal", 1, { must: false, reward: 2 }), goal("clinic", "cell", 1)], { lift: true }),
+        night("II. Night", "Night: the Tower Lantern takes Signals. Catalysts arrive.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 2), goal("lantern", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("II. Day", "A Fine Signal for the Belfry.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), fine("belfry", "signal", 1), goal("clinic", "cell", 1)]),
+        night("II. Night again", "The Lantern.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), goal("lantern", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("II. Dawn", "Synchronizers arrive, with Instant and Two-way links, Triads and Circuits: everything the Heartspring needs.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), fine("belfry", "signal", 1, { must: false, reward: 2 }), goal("clinic", "cell", 1)]),
+        night("II. The last night", "The second movement ends.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), goal("lantern", "signal", 1), goal("clinic", "cell", 1)]),
+        chime("III. Wind", "The third movement: every turn chimes. The Belltower opens, and wants Cores.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), opt("tower", "core", 1, { reward: 2 })]),
+        chime("III. A Core", "Make a Core in a Circuit, a Triad, beside a primed Catalyst, with an Instant link inside.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), opt("tower", "core", 1, { reward: 2 })]),
+        chime("III. Three Wonders", "Fold it.", { spark: 3, quarry: 3, kiln: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), wonderGoal("life"), wonderGoal("time"), wonderGoal("ecosystem")]),
+        chime("III. Rooms", "Fold again.", { spark: 3, quarry: 3, kiln: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), { fold: 2, n: 1, by: 4, must: false, reward: 2 }]),
+        chime("III. The fifth", "Three folds deep, holding all four: the Heartspring.", { spark: 3, quarry: 3, kiln: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), wonderGoal("heart", { reward: 4 })]),
+        chime("III. The Heartspring", "The Grand Work: a Core up to the Belltower at midnight.", { spark: 3, quarry: 3, kiln: 3, boiler: 2 }, [goal("tower", "core", 1, { reward: 3 }), goal("engine", "steam", 1), goal("clinic", "cell", 1)], { grand: true }),
+      ],
+    },
+    stars: [S.full(3), S.heart(30)],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
@@ -1219,13 +1508,13 @@ export const ACTS = [
   { id: "steamworks", name: "Act II", place: "The Steamworks", hours: "III–IV", text: "The furnaces that heat the city. The shifts run long, the stokers say the hours are shorter than they were, and a strike is coming.", jobs: JOBS.filter((j) => j.act === "steamworks").map((j) => j.id) },
   { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI", text: "The glassworks, the lens grinders and the Observatory, where the Row works by day and by night. The nights are getting longer, and only the Guild's clock agrees.", jobs: JOBS.filter((j) => j.act === "lantern").map((j) => j.id) },
   { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX", text: "Below the city: flooded pumps, works on two decks in the dark, and mites in the walls. Somewhere down here are the Regulator's roots, and Master Vance.", jobs: JOBS.filter((j) => j.act === "undercroft").map((j) => j.id) },
+  { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI", text: "Inside the Regulator itself, under the bells, where beats run long and the walls remember. Pell means to overwind it at the Festival of Hours.", jobs: JOBS.filter((j) => j.act === "belltower").map((j) => j.id) },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 // The districts still to come, shown dark on the dial.
 export const LATER = [
-  { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI" },
-  { id: "heart", name: "Finale", place: "The Heartspring", hours: "◎" },
+  { id: "hours", name: "After the story", place: "The Hours", hours: "◎" },
 ];
 
 // ---------- Plans and progress ----------
@@ -1235,7 +1524,7 @@ export const LATER = [
 export const ASSIST = 1;
 export function jobPlan(id, { assist = false } = {}) {
   const job = JOB[id];
-  if (!job) return null;
+  if (!job?.plan) return null; // a Scene has no board
   const plan = JSON.parse(JSON.stringify(job.plan));
   return {
     ...plan, kind: "campaign", job: id,
@@ -1261,13 +1550,23 @@ export function isOpen(id, progress) {
   const job = JOB[id];
   if (!job) return false;
   if (!job.needs?.length) return true;
-  return job.needs.some((a) => (progress[a]?.stars || 0) >= 1);
+  return job.needs.some((a) => done(progress[a]));
 }
+// A job is done once it has a star; a Scene (1.24.0), once its choice is made.
+const done = (p) => (p?.stars || 0) >= 1 || Boolean(p?.chosen);
+// Each job's progress, with the Scene's choice as its own entry: what
+// isOpen and nextJob read.
+export function progressOf(campaign) {
+  const out = { ...(campaign?.jobs || {}) };
+  for (const j of JOBS) if (j.choice && campaign?.choice) out[j.id] = { stars: 0, chosen: campaign.choice };
+  return out;
+}
+export const CHOICES = Object.freeze(JOBS.find((j) => j.choice)?.choice.options.map((o) => o.id) || []);
 // The act a job belongs to is open when its first job is.
 export const actOpen = (actId, progress) => ACT[actId]?.jobs.some((id) => isOpen(id, progress)) ?? false;
 // The job to play next: the first open main-line job without a star.
 export function nextJob(progress) {
-  return JOBS.find((j) => j.main && isOpen(j.id, progress) && !(progress[j.id]?.stars >= 1) && !(j.branch && JOBS.some((k) => k.branch === j.branch && k !== j && progress[k.id]?.stars >= 1)))?.id ?? null;
+  return JOBS.find((j) => j.main && isOpen(j.id, progress) && !done(progress[j.id]) && !(j.branch && JOBS.some((k) => k.branch === j.branch && k !== j && progress[k.id]?.stars >= 1)))?.id ?? null;
 }
 // The turn a movement of a Grand Work starts on, at or before `turn`.
 export function movementStart(plan, turn) {

@@ -822,7 +822,7 @@ test("fold a Wonder: the hint names it, the board marks it, its sheet and the Jo
   const ran = F.runTurn(guideRun({ spring: 3 }, net)).state;
   await seed_(page, { run: ran, journal: [], runs: 1, wins: 0, history: [] });
   await page.goto("./#/fold");
-  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 0 of 4");
+  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 0 of 5");
   await expect(page.locator(".fwonder.is-found")).toHaveCount(0);
   await page.goto("./#/fold/play");
   await sheet(page).getByRole("button", { name: "Fold…" }).click();
@@ -835,11 +835,11 @@ test("fold a Wonder: the hint names it, the board marks it, its sheet and the Jo
   await tap(page, "s11");
   await expect(sheet(page)).toContainText("A Wonder: Clockwork of Time ⧗.");
   await page.locator("#fold-back").click();
-  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 4");
+  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 5");
   await expect(page.locator(".fwonder.is-found")).toContainText("Clockwork of Time");
   await expect(page.locator(".fjournal__item.is-wonder summary")).toContainText("⧗");
   await page.reload();
-  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 4");
+  await expect(page.locator(".fwonders__head")).toHaveText("Wonders: 1 of 5");
 });
 
 // 1.19.0: the Springworks style, the clockwork board, is the default; Plain

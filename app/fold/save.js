@@ -1,7 +1,7 @@
 // Fold on this device: the run under way, and the Journal of everything ever
 // invented, which outlasts runs. Included in the backup file.
 import { cleanRun } from "./sim.js";
-import { JOB, JOBS, planOf } from "./campaign.js";
+import { JOB, JOBS, CHOICES, planOf } from "./campaign.js";
 import { RES, RES_IDS, WONDERS, WONDER_IDS } from "./content.js";
 
 export const FOLD_KEY = "pocket-fold-v1";
@@ -12,8 +12,10 @@ const empty = () => ({ run: null, journal: [], runs: 0, wins: 0, history: [], da
 // The campaign (1.20.0): each job's stars (the best it has had, each star
 // kept once earned), the job under way in its own slot, so a run of the
 // roguelite is never lost to it, the start of the Grand Work's movement
-// under way, the scenes seen, and whether the assist is on.
-export const emptyCampaign = () => ({ jobs: {}, run: null, checkpoint: null, seen: [], assist: false });
+// under way, the scenes seen, and whether the assist is on. The Belltower
+// (1.24.0) adds `choice`: who keeps the Heartspring's key (The Choice's
+// answer, null until it is made), which picks the ending.
+export const emptyCampaign = () => ({ jobs: {}, run: null, checkpoint: null, seen: [], assist: false, choice: null });
 const SCENE = /^[a-z0-9]+:(before|after)$/;
 export function cleanCampaign(raw) {
   const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -21,7 +23,7 @@ export function cleanCampaign(raw) {
   const jobs = input.jobs && typeof input.jobs === "object" ? input.jobs : {};
   for (const j of JOBS) {
     const r = jobs[j.id];
-    if (!r || !Array.isArray(r.got)) continue;
+    if (!j.plan || !r || !Array.isArray(r.got)) continue; // a Scene has no stars
     const got = [0, 1, 2].map((i) => r.got[i] === true);
     if (!got[0]) continue; // a star is earned by finishing
     out.jobs[j.id] = { got, stars: got.filter(Boolean).length, plays: Number.isInteger(r.plays) && r.plays > 0 ? Math.min(r.plays, 9999) : 1 };
@@ -32,6 +34,7 @@ export function cleanCampaign(raw) {
   out.checkpoint = cp && cp.plan.job === out.run.plan.job && cp.turn <= out.run.turn ? cp : null;
   out.seen = (Array.isArray(input.seen) ? input.seen : []).filter((k, i, a) => typeof k === "string" && SCENE.test(k) && JOB[k.split(":")[0]] && a.indexOf(k) === i);
   out.assist = input.assist === true;
+  out.choice = CHOICES.includes(input.choice) ? input.choice : null;
   return out;
 }
 

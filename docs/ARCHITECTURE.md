@@ -964,6 +964,68 @@ for them. Every job has a winning and a three-star replay, as before.
   them; the save's shape is otherwise unchanged, so the backup version
   stays 26.
 
+## Fold: The Belltower, Act V (1.24.0)
+
+Act V of the campaign: 10 jobs (e1 to eg) in `campaign.js`, on a square
+board five by five (`SQUARE`), with three new rules in `sim.js`, a fifth
+Wonder, a Scene with no board, and the endings. Every job with a board has
+a winning and a three-star replay, as before.
+
+- **The Fourth Beat.** A turn with `chime` runs `CHIME_BEATS` (4) beats:
+  `beatsOf(st, t)` says how many, and `execute` runs that many and returns
+  `beats`. Goals can say `on: 4` (that beat exactly) or `by: 4`; `goalText`
+  words them. The screen reads `trace.beats` everywhere it used `BEATS`
+  (the beat bar, the preview's last frame, the guide's mini boards), and
+  the beat bar adds a bronze fourth button. On a phone under 430 across a
+  chiming turn's beat buttons take fixed 44px widths and Run says only
+  "Run", without its key (CI's fallback font is wider than ours, and an
+  earlier, text-sized bar ran off a 375 screen there); under 360 the bar
+  wraps and Run takes a row of its own, so every target stays 44px.
+- **Moments and Rewind.** `RES.moment` (an hourglass) comes from an
+  Escapement (a source) and is kept, up to `MOMENT_MAX` (3), when it
+  reaches a Chronometer (a terminal with `chrono`). Where a job has a
+  Chronometer (`rewinds(st)`), each new turn stores `mark`, a snapshot of
+  the run at its start, and `back`, the turn before's mark. `rewind`
+  returns `back` with Moments the fewer of what it held and one less than
+  now (so the Moment the undone turn banked can pay), counts the Rewind and
+  clears `back`: one turn, once. A lost run can rewind; a won one can't.
+  `cleanRun` rebuilds `mark` and `back` as inner states (no nesting) and
+  refuses any that don't sit at the right turn.
+- **Echoes.** `KINDS.echo` passes one token a beat and records the first
+  it passes each beat; `execute` returns that as `trace.echo` (uid → one
+  entry a beat), `runTurn` keeps it as `st.echo`, and next turn the Echo
+  pushes a plain copy of each into its outbox at the start of the same
+  beat. Echoes can't be folded (`foldPlan`). `echoLoops` finds Echoes whose
+  links lead back to themselves, for a star. The board shows "↺n", the
+  copies it will send; its sheet says what they are.
+- **The Heartspring.** `WONDERS.heart` (`campaign: true`): `wondersOf`
+  walks the inventions folded into a new one and, where `plan.heart`, adds
+  "heart" when all four Wonders are held. `st.wondered` (the Wonders
+  earned this turn) lets a goal `{wonder}` count a fold. The Journal shows
+  five Wonders, the fifth marked as the last Grand Work's.
+- **The Choice and the endings.** A job of `type: "scene"` has no `plan`
+  and no stars: `jobPlan` returns null, the card plays its scene and then
+  offers its `choice.options`. The answer is `campaign.choice` in the save
+  (`cleanCampaign` keeps only the three ids; a Scene's entry in `jobs` is
+  dropped). `progressOf(campaign)` adds `{chosen}` for the Scene, which
+  `isOpen` and `nextJob` count as done. The Grand Work's `endings` are
+  keyed by choice; its closing scene plays `after` then the ending chosen,
+  and an epilogue card plays them again. `STARS_MAX` counts only jobs
+  with a board (171).
+- **Stars and stats.** New stats: Rewinds, Moments banked, Echo copies
+  sent, deliveries on beat 4 and the turns they came on. New stars count
+  them, plus Echoes on the board, an echo loop, Pell's parts (a recorded
+  replay, `PELL.parts` checked against it) and the Heartspring with ◆
+  left.
+- **Sound.** The fourth beat rings a bronze bell (`chime`), and a Rewind
+  runs the train backwards a few teeth (`rewind`), in both sound sets.
+- **Saves.** `echo`, `moments`, `mark`, `back`, `wondered` and the new
+  stats live in the run, and `campaign.choice` in the campaign; all are
+  bounded by `cleanRun` and `cleanCampaign`. The backup version stays 26.
+- **Fix on the way.** The stats row read "null" on a job with no
+  Chronometer (a `null` child in `replaceChildren` is drawn as text),
+  caught before release; it has a regression test.
+
 ## Fold: The Undercroft, Act IV (1.23.0)
 
 Act IV of the campaign: 11 jobs (d1 to dg) in `campaign.js`, five wide,

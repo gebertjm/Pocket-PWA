@@ -3,7 +3,7 @@
 // are real networks, run and folded with the real rules when the guide is
 // drawn, so what the guide shows is what the game does. A unit test checks
 // each example's recipe against what its text says.
-import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST, WEAR, NEST_CLEAR } from "./content.js";
+import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST, WEAR, NEST_CLEAR, MOMENT_MAX } from "./content.js";
 import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf, topology } from "./sim.js";
 
 // The board the examples are drawn on: every kind of source and terminal.
@@ -173,6 +173,7 @@ export const GUIDE = [
         ["Lens Grinder", "◆2", "any → the same, Fine", "Lantern Row jobs only. Passes one a beat, ground Fine: a Fine delivery counts twice. Can't be folded."],
         ["Lantern", "◆1", "—", "Undercroft jobs only. Lights the fog two sites round, for good. Takes no links."],
         ["Sentry", "◆1", "—", "Undercroft jobs only. Mites won't come next to it. Takes no links."],
+        ["Echo", "◆2", "passes one a beat", "Belltower jobs only. Next turn, in the same beat, it sends a plain copy of what it passed, as well. Can't be folded."],
         ["Reservoir", "◆1", "passes one a beat", "Up to 2 tokens left inside at the end of a turn are kept for the next."],
         ["Relay", "free", "passes one a beat", "Not a change, and takes no slot."],
         ["Invention", "◆1 to install", "its recipe", "Works in one beat. See Folding."],
@@ -287,7 +288,7 @@ export const GUIDE = [
     id: "wonders",
     title: "Wonders",
     blocks: [
-      { p: "Some inventions are **Wonders**. A fold earns one by how it was made, using a shape or a link's gift on purpose. The invention keeps the title, with its mark, on the board and in the Journal, and the Journal shows the four, found or not. A Wonder is a title, not a power: the invention works as it did." },
+      { p: "Some inventions are **Wonders**. A fold earns one by how it was made, using a shape or a link's gift on purpose. The invention keeps the title, with its mark, on the board and in the Journal, and the Journal shows them all, found or not. A Wonder is a title, not a power: the invention works as it did." },
       { table: { head: ["Wonder", "How to fold one"], rows: WONDER_IDS.map((w) => [`${WONDERS[w].mark} ${WONDERS[w].name}`, WONDERS[w].how]) } },
       { p: "An invention you already know can earn a Wonder later: fold the same parts the Wonder's way, and its Journal entry gains the title." },
     ],
@@ -327,6 +328,19 @@ export const GUIDE = [
         "**Fog.** In a foggy job you see only some of the board: sites in the fog show a wisp, and you can't build on them or link to them. A site is **found** once you build or link next to it, and what's found stays found. A **Lantern** (Undercroft jobs only, ◆1) lights every site within two of it. It takes a slot and no links. Some fixtures are hidden in the fog until you find them.",
         `**Mites.** Some turns send **Mites**: each walks from site to next-door site, drawn as a dotted red trail with its Mite where it stops, and next turn's walks drawn faintly. A link a Mite's walk crosses is **chewed** and carries nothing all turn, unless it's **Insulated**; a link that only ends where a Mite walks is safe. Where parts wear, a Mite adds Wear to every part on its walk. Mites won't come next to a **Sentry** (Undercroft jobs only, ◆1, a slot, no links): a walk stops before it. Many come out of a **Nest**: ${NEST_CLEAR} Oil delivered to a Nest, over the job, clears it.`,
         "**Two decks.** Some jobs have a lower deck under the upper one; the buttons over the board switch between them. The slots are the same slots on either deck, and a link can't join the two: send it down a **Shaft**. What reaches a Shaft's mouth comes out of its foot, on the other deck, a beat later, ready to send on. Steam is lost in a Shaft, and a Circuit can run through one.",
+      ] },
+    ],
+  },
+  {
+    id: "belltower",
+    title: "Chimes, Moments and Echoes",
+    blocks: [
+      { p: "The campaign's last district, **the Belltower**, is played on a square board, five sites by five. It adds three things, and a fifth Wonder." },
+      { list: [
+        "**The fourth beat.** Some turns **chime**: they run four beats, not three, and the beat bar shows the fourth in bronze. A token can travel further, a part can work once more, and some goals ask for a delivery **on beat 4** exactly. The forecast says which turns chime.",
+        `**Moments and Rewind.** An **Escapement** gives **Moments**; a Moment delivered to the **Chronometer** is kept there, up to ${MOMENT_MAX}. A kept Moment buys a **Rewind**: back to the start of the turn before, to play it again (a Moment that turn delivered can pay for it). Only one turn back, and once; a failed job can be rewound, a finished one can't.`,
+        "**Echoes.** An **Echo** (Belltower jobs only, ◆2) passes one token a beat and remembers it. Next turn, in the same beat, it sends a plain copy of what it passed, as well as whatever it passes then: a turn's work, heard twice. The mark on an Echo counts the copies it will send. Copies are never Fine, and an Echo can't be folded. Two Echoes linked back to each other make an **echo loop**.",
+        `**The Heartspring** ${WONDERS.heart.mark}, the fifth Wonder, is the Belltower's own: fold an invention that holds all four Wonders at once, in itself or in the inventions folded into it. Only the last Grand Work asks for it.`,
       ] },
     ],
   },

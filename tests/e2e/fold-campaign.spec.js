@@ -7,7 +7,7 @@ import { jobPlan, JOBS } from "../../app/fold/campaign.js";
 import { CAMPAIGN_UNLOCKS } from "../../app/fold/content.js";
 import { CAMPAIGN_SOLUTIONS as SOL } from "../unit/fold-campaign-solutions.js";
 
-const MAX = JOBS.length * 3;
+const MAX = JOBS.filter((j) => j.plan).length * 3;
 const problems = new WeakMap();
 test.beforeEach(async ({ page }) => {
   const found = [];
@@ -253,7 +253,7 @@ test("the Steamworks: Steam through a Relay is lost, the Boiler's gauge shows it
 });
 
 test("the Press is the Steamworks' own: offered there, with Alloy's links explained, and never in Brasswick", async ({ page }) => {
-  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens", "lantern", "sentry"]);
+  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens", "lantern", "sentry", "echo"]);
   await seed(page, { campaign: upTo("b3") });
   await page.goto("./#/fold/campaign");
   await page.locator(".fcamp__job").filter({ has: page.locator(".fcamp__job-name", { hasText: /^The Press$/ }) }).click();
@@ -279,7 +279,7 @@ test("the Press is the Steamworks' own: offered there, with Alloy's links explai
   await expect(page.locator("#fold-sub")).toHaveText(/^Market Day · turn 1 of/); // the new board is up
   await tap(page, "s11");
   await expect(sheet(page).getByRole("button", { name: /^Press/ })).toHaveCount(0);
-  await expect(sheet(page).getByRole("button", { name: /^(Lantern|Sentry)/ })).toHaveCount(0); // nor the Undercroft's parts
+  await expect(sheet(page).getByRole("button", { name: /^(Lantern|Sentry|Echo)/ })).toHaveCount(0); // nor the Undercroft's or the Belltower's parts
   await expect(sheet(page).getByRole("button", { name: "Relay" })).toBeVisible();
 });
 
@@ -456,4 +456,138 @@ test("the Undercroft: two decks, one shown at a time, joined by Shafts that say 
   await decks.getByRole("button", { name: "Upper deck" }).click();
   await expect(page.locator("#fold-board .fb-link")).toHaveCount(0);
   await expect(page.locator("#fold-stats")).toContainText("1/8");
+});
+
+// ---------- The Belltower (1.24.0) ----------
+
+test("the Belltower: a chiming turn has a fourth beat, forecast a turn ahead, and the bar still fits 320 across", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await onJob(page, "e1", F.newRun(jobPlan("e1")));
+  await expect(page.locator("#fold-board [data-site]")).toHaveCount(25); // five by five
+  const beats = page.locator("#fold-beats");
+  await expect(beats.getByRole("button", { name: /^Beat 4/ })).toHaveCount(0);
+  await expect(sheet(page)).toContainText("and the bells chime (four beats)");
+  await runTurn(page);
+  await page.locator("#fold-result-next").click();
+  await expect(page.locator("#fold-sub")).toHaveText(/turn 2 of/);
+  await expect(beats.getByRole("button", { name: "Beat 4, the chime" })).toBeVisible();
+  await expect(sheet(page)).toContainText("Chime: four beats this turn, not three.");
+  await expect(page.locator("#fold-stats")).not.toContainText("null"); // 1.24.0 regression: a missing Moments count read "null"
+  const fits = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll("#fold-beats button")].map((b) => b.getBoundingClientRect());
+    return {
+      inside: boxes.every((r) => r.left >= 0 && r.right <= innerWidth),
+      tall: boxes.every((r) => r.height >= 44 && r.width >= 44),
+      scroll: document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+  expect(fits).toEqual({ inside: true, tall: true, scroll: true });
+  // And on a 375 phone, where the bar keeps to one row.
+  await page.setViewportSize({ width: 375, height: 667 });
+  const row = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll("#fold-beats button")].map((b) => b.getBoundingClientRect());
+    return { inside: boxes.every((r) => r.left >= 0 && r.right <= innerWidth), oneRow: new Set(boxes.map((r) => Math.round(r.top))).size === 1 };
+  });
+  expect(row).toEqual({ inside: true, oneRow: true });
+});
+
+test("the Belltower: a Moment kept in the Chronometer buys a Rewind to the start of the last turn", async ({ page }) => {
+  let st = F.newRun(jobPlan("e2"));
+  st = F.applyAction(st, ["link", "s04", "s44"]); // the Escapement's Moments to the Chronometer
+  st = F.runTurn(st).state;
+  expect(st.moments).toBeGreaterThan(0);
+  await onJob(page, "e2", st);
+  await expect(page.locator("#fold-stats")).toContainText(`⧗ ${st.moments}`);
+  await expect(site(page, "s44")).toContainText(`⧗${st.moments}`);
+  await sheet(page).getByRole("button", { name: "Rewind a turn ⧗1" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/turn 1 of/);
+  await expect(page.locator("#fold-board .fb-link")).toHaveCount(0); // back before the link was made
+  await expect(sheet(page).getByRole("button", { name: "Rewind a turn ⧗1" })).toBeDisabled(); // once, one turn back
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-fold-v1")).campaign.run);
+  expect(saved.turn).toBe(1);
+  expect(saved.stats.rewinds).toBe(1);
+});
+
+test("the Belltower: an Echo says what it will echo, and shows how many copies it sends", async ({ page }) => {
+  let st = F.newRun(jobPlan("e3"));
+  for (const a of SOL.e3.best[0]) st = F.applyAction(st, a);
+  st = F.runTurn(st).state;
+  const uid = Object.values(st.nodes).find((n) => n.kind === "echo").uid;
+  const copies = st.echo[uid].filter(Boolean).length;
+  expect(copies).toBeGreaterThan(0);
+  await onJob(page, "e3", st);
+  const at = Object.entries(st.nodes).find(([, n]) => n.kind === "echo")[0];
+  await expect(site(page, at).locator(".fb-echo")).toHaveText(`↺${copies}`);
+  await tap(page, at);
+  await expect(sheet(page)).toContainText("This turn it echoes what it passed last turn");
+  await expect(sheet(page)).toContainText("an Echo can't be folded");
+});
+
+test("The Choice: hear them out, choose who keeps the key, and the Heartspring opens; the choice is kept and can change", async ({ page }) => {
+  const at = upTo("e8");
+  await seed(page, { campaign: { ...at, seen: at.seen.filter((k) => !k.startsWith("e8:")) } });
+  await page.goto("./#/fold/campaign");
+  const grand = page.locator(".fcamp__job").last(); // the Belltower's last job: locked, it reads "Not yet"
+  await expect(grand).toBeDisabled();
+  await page.locator(".fcamp__job").filter({ hasText: "The Choice" }).click();
+  const card = page.locator("#fold-job-card");
+  await expect(card).toContainText("Scene");
+  await expect(card.getByRole("button", { name: /^Play/ })).toHaveCount(0); // no board
+  await card.getByRole("button", { name: "Hear them out" }).click();
+  const scene = page.locator("#fold-scene");
+  for (let i = 0; i < 3; i++) await scene.locator("#fold-scene-next").click();
+  await expect(scene).toBeHidden();
+  const choice = page.locator("#fold-choice");
+  await expect(choice).toContainText("Who keeps the Heartspring's key?");
+  await choice.getByRole("button", { name: /^No one/ }).click();
+  // Vance's line after the choice, once.
+  await expect(scene).toBeVisible();
+  await expect(scene).toContainText("Up the tower");
+  await scene.locator("#fold-scene-next").click();
+  await expect(grand).toBeEnabled();
+  await expect(grand).toContainText("The Heartspring");
+  await page.locator(".fcamp__job").filter({ hasText: "The Choice" }).click();
+  await expect(page.locator("#fold-choice").getByRole("button", { name: /^No one/ })).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#fold-choice").getByRole("button", { name: /^The Commons/ }).click();
+  await expect(page.locator("#fold-choice").getByRole("button", { name: /^The Commons/ })).toHaveAttribute("aria-pressed", "true");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-fold-v1")).campaign);
+  expect(saved.choice).toBe("commons");
+  expect(saved.jobs.e8).toBeUndefined(); // a Scene earns no stars
+});
+
+test("the Heartspring finished: its closing scene goes on into the ending chosen, and the ending can be heard again", async ({ page }) => {
+  const at = upTo("eg");
+  await seed(page, { campaign: { jobs: { ...at.jobs, eg: { got: [true, true, false] } }, seen: at.seen.filter((k) => k !== "eg:after"), choice: "commons" } });
+  await page.goto("./#/fold/campaign");
+  const scene = page.locator("#fold-scene");
+  await expect(scene).toBeVisible();
+  let lines = 0;
+  for (; lines < 10 && (await scene.isVisible()); lines++) {
+    if (/Brasswick keeps it this year/.test(await scene.textContent())) break;
+    await scene.locator("#fold-scene-next").click();
+  }
+  await expect(scene).toContainText("Brasswick keeps it this year"); // the Commons' ending
+  await scene.getByRole("button", { name: "Skip" }).or(scene.locator("#fold-scene-next")).first().click();
+  while (await scene.isVisible()) await scene.locator("#fold-scene-next").click();
+  const epilogue = page.locator("#fold-epilogue");
+  await expect(epilogue).toContainText("The Commons keeps the key");
+  await epilogue.getByRole("button", { name: "Hear the ending again" }).click();
+  await expect(scene).toBeVisible();
+  await expect(page.locator(".fcamp__later")).toContainText("The Hours");
+});
+
+test("the Belltower's map and the Choice fit a phone in light and dark", async ({ page }) => {
+  const at = upTo("e8");
+  for (const theme of ["light", "dark"]) {
+    await page.addInitScript((t) => localStorage.setItem("pocket-preferences-v1", JSON.stringify({ theme: t })), theme);
+    await seed(page, { campaign: { ...at, choice: "guild" } });
+    await page.goto("./#/fold/campaign");
+    await page.locator(".fcamp__job").filter({ hasText: "The Choice" }).click();
+    await expect(page.locator("#fold-choice")).toBeVisible();
+    const out = await page.evaluate(() => ({
+      wide: document.documentElement.scrollWidth > innerWidth,
+      small: [...document.querySelectorAll(".fcamp__option")].some((b) => b.getBoundingClientRect().height < 44),
+    }));
+    expect(out).toEqual({ wide: false, small: false });
+  }
 });

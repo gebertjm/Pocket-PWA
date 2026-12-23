@@ -551,3 +551,9 @@ The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
    links and Sentries that turn them away, a Duel of shapes with Ines Lark,
    the twist (the Unwinder is Master Vance) and the Roots of the Regulator.
    Done.
+12. **1.24.0, The Belltower.** Act V: 10 jobs (9 with boards, 27 more
+   stars) on square boards five by five, bringing turns that chime a
+   fourth beat, Moments and the Chronometer's Rewind, the Echo, a Duel of
+   parts with Guildmaster Pell, a trial of every Wonder, The Choice (who
+   keeps the key), and the Heartspring: 18 turns, the fifth Wonder, and one
+   of three endings. The story is done; the Hours come after it. Done.

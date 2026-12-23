@@ -4,7 +4,7 @@
 import {
   BEATS, PORTS, SLOTS, START, RES, RES_IDS, KINDS, BUILDABLE, SITES, SITE, TUTORIAL, MAX_TURNS, EVENTS,
   INVENTION_NAMES, UPGRADES, UNLOCKABLE, TOPOLOGY, WONDERS, WONDER_IDS, CAMPAIGN_UNLOCKS, BURST,
-  ALL_SITES, COLS, ROWS, MAX_COLS, MAX_ROWS, WEAR, NEST_CLEAR, MITE_WEAR,
+  ALL_SITES, COLS, ROWS, MAX_COLS, MAX_ROWS, WEAR, NEST_CLEAR, MITE_WEAR, CHIME_BEATS, MOMENT_MAX,
 } from "./content.js";
 
 export const INSTALL_COST = 1;
@@ -53,6 +53,10 @@ export function newRun(plan = TUTORIAL) {
   st.wear = {};
   // The Undercroft (1.23.0): the Oil each Nest has taken.
   st.nests = {};
+  // The Belltower (1.24.0): what each Echo heard last turn, by uid, and in
+  // a job with a Chronometer, the Moments banked.
+  st.echo = {};
+  if (rewinds(st)) st.moments = 0;
   const pre = plan.prebuilt;
   if (pre) {
     for (const [site, n] of Object.entries(pre.nodes || {})) st.nodes[site] = { kind: n.kind, uid: st.uid++, ...(n.riveted ? { riveted: true } : {}) };
@@ -64,6 +68,7 @@ export function newRun(plan = TUTORIAL) {
     st.found = [...firstSeen(st)].filter((x) => onBoard(st, x)).sort();
     discover(st);
   }
+  if (rewinds(st)) st.mark = snapshot(st);
   return st;
 }
 
@@ -73,6 +78,7 @@ export const freshStats = () => ({
   delivered: 0, steamLost: 0, steamLeft: 0, pressurePeak: 0, bursts: 0,
   fine: 0, plain: 0, seized: 0, oiled: 0, carried: 0, nightLit: 0, nights: 0, fineAt: [],
   chewed: 0, chewedTwice: 0, chews: [], shapesPeak: 0, nexusTurns: 0, foundAt: {}, cleared: {},
+  rewinds: 0, banked: 0, echoed: 0, beat4: 0, beat4Turns: 0,
 });
 // The board a run is played on (1.22.0): a campaign job may be wider or
 // deeper than four by four. Every other run keeps the standard board.
@@ -94,6 +100,9 @@ export const boardSites = (st) => ALL_SITES.filter((s) => onBoard(st, s.id));
 // Day and Night (1.22.0): a campaign turn may be a night. Lanterns take only
 // at night, Skylights give only by day.
 export const isNight = (st, t = st.turn) => Boolean(turnDef(st, t)?.night);
+// The Fourth Beat (1.24.0): a turn that chimes has four beats, not three.
+export const chimes = (st, t = st.turn) => Boolean(turnDef(st, t)?.chime);
+export const beatsOf = (st, t = st.turn) => (chimes(st, t) ? CHIME_BEATS : BEATS);
 // Wear (1.22.0): each part's wear, by its uid, in a job that has Wear.
 export const wearOf = (st, node) => (st.plan.wear && node ? st.wear?.[node.uid] || 0 : 0);
 export const wears = (node) => Boolean(node) && (node.kind === "fold" || Boolean(KINDS[node.kind]?.recipe) || Boolean(KINDS[node.kind]?.grind));
@@ -192,7 +201,8 @@ function canReceive(st, site) {
 // sources and Shafts. Building next to a site finds it, as does a link to a
 // site next to it; a Lantern finds everything two sites round. Once found,
 // a site stays found.
-export const foggy = (st) => Boolean(st.plan.fog);
+// A turn marked `lift` (1.24.0) lifts the fog for good.
+export const foggy = (st) => Boolean(st.plan.fog) && !st.plan.turns.slice(0, st.turn).some((t) => t.lift);
 const ring = (site, n) => {
   let seen = new Set([site]);
   let edge = [site];
@@ -921,6 +931,7 @@ export function execute(st) {
       primed: Boolean(k.catalyst && node.primed), inbox: [], outbox: kept, rr: 0, rri: 0, worked: 0,
       pool: topo.pool[site] || [], nexus: false, grind: Boolean(k.grind),
       wears: wearOn && wears(node), wear: wearOf(st, node), wearMax: wearLimit(node),
+      ...(k.echo ? { echo: true, was: st.echo?.[node.uid] || [], heard: [] } : {}),
     };
   }
   // Fixtures, then parts in the order they were built: a part's place on
@@ -1084,6 +1095,8 @@ export function execute(st) {
       } else if (n.pass && n.inbox.length) {
         // Oil only oils a part that wears: past a Relay it carries on.
         ins = [n.inbox.shift()];
+        // An Echo remembers the first token it passes each beat.
+        if (n.echo && !n.heard[beat - 1]) n.heard[beat - 1] = toks[ins[0]];
       } else break;
       const kind = ins.reduce((m, id) => m | kinds[id], 0);
       const path = ins.reduce((m, id) => m | route[id], SITE_BIT[s]);
@@ -1116,8 +1129,18 @@ export function execute(st) {
     }
   }
 
-  for (let beat = 1; beat <= BEATS; beat++) {
+  const beats = beatsOf(st);
+  const echoes = []; // { site, beat, res }: copies an Echo sent (1.24.0)
+  for (let beat = 1; beat <= beats; beat++) {
     for (const s of order) live[s].worked = 0;
+    // An Echo sends a copy of what it passed in this beat last turn.
+    for (const s of order) {
+      const n = live[s];
+      const res = n.echo && !n.dead ? n.was[beat - 1] : null;
+      if (!res || !RES[res]) continue;
+      n.outbox.push(made(res, 0, SITE_BIT[s]));
+      echoes.push({ site: s, beat, res });
+    }
     // What fell down a Shaft last beat is ready to leave its foot.
     for (const s of order) {
       const n = live[s];
@@ -1219,9 +1242,16 @@ export function execute(st) {
       if (live[s].wear) wear[st.nodes[s].uid] = live[s].wear;
     }
   }
+  // What each Echo heard this turn, by uid, for the next.
+  const echo = {};
+  for (const s of sites) {
+    const n = live[s];
+    if (!n.echo || !n.heard.some(Boolean)) continue;
+    echo[n.node.uid] = Array.from({ length: beats }, (_, b) => n.heard[b] || null);
+  }
   return {
     frames, delivered, rejected, lost, ops, toks, held, charged, primed: primedNow, left, fine, wear, seized, oiled,
-    mites: walks, chewed, gnawed,
+    mites: walks, chewed, gnawed, echo, echoes, beats,
     topo: { circuits: topo.circuits, triads: topo.triads, nexus: [...nexusNow].sort(), redundant, bridges: topo.bridges },
   };
 }
@@ -1231,12 +1261,14 @@ export function execute(st) {
 export function goalCounts(st, trace) {
   return turnDef(st).goals.map((g) => {
     if (g.fold) return Number((st.folded || 0) >= g.fold);
+    if (g.wonder) return Number((st.wondered || []).includes(g.wonder));
     if (g.topo) return topoCount(trace, g.topo);
     if (g.pair) return pairBeats(trace, g.pair, g.by).length;
     if (g.rhythm) return Number(rhythmKept(trace, g));
     // Fine work (1.22.0): a Fine goal counts only Fine deliveries; any
     // other counts a Fine one twice.
-    const got = trace.delivered.filter((d) => d.at === g.at && d.res === g.res && d.beat <= g.by);
+    // A goal `on` a beat (1.24.0) counts only what arrives in that beat.
+    const got = trace.delivered.filter((d) => d.at === g.at && d.res === g.res && (g.on ? d.beat === g.on : d.beat <= g.by));
     return g.fine ? got.filter((d) => d.fine).length : got.reduce((n, d) => n + worth(d), 0);
   });
 }
@@ -1372,6 +1404,16 @@ export function runTurn(st) {
       next.nests[f.id] = (st.nests?.[f.id] || 0) + got;
       if (nestCleared(next, f)) s.cleared[f.id] = st.turn;
     }
+    // The Belltower (1.24.0): the fourth beat, Echoes and Moments.
+    const fourth = trace.delivered.filter((d) => d.beat === 4).length;
+    s.beat4 += fourth;
+    if (fourth) s.beat4Turns += 1;
+    s.echoed += trace.echoes.length;
+    if (rewinds(st)) {
+      const got = trace.delivered.filter((d) => d.res === "moment" && featureById(st, d.at)?.chrono).length;
+      next.moments = Math.min(MOMENT_MAX, (st.moments || 0) + got);
+      s.banked += next.moments - (st.moments || 0);
+    }
     const t = trace.topo;
     if (t.nexus.length) s.nexusTurns += 1;
     s.shapesPeak = Math.max(s.shapesPeak, t.circuits.length + t.triads.length + t.nexus.length + t.redundant.length + t.bridges.length);
@@ -1407,8 +1449,10 @@ export function runTurn(st) {
   next.held = trace.held;
   next.charged = trace.charged;
   if (st.plan.wear) next.wear = trace.wear;
+  if (st.plan.kind === "campaign") next.echo = trace.echo;
   for (const s of trace.primed) next.nodes[s].primed = true;
   next.folded = 0;
+  delete next.wondered;
   // Kept-up goals: what's still running carries on to the next turn.
   next.kept = {};
   goals.forEach((g, i) => {
@@ -1428,8 +1472,47 @@ export function runTurn(st) {
     const event = turnDef(next).event?.kind;
     if (event === "windfall") next.insight += 2;
     if (event === "respite") next.stability = Math.min(maxStability(next), next.stability + 1);
+    discover(next); // the fog may have lifted
+  }
+  // Rewind (1.24.0): the turn just played can be undone, back to its start.
+  if (rewinds(st)) {
+    next.back = st.mark || null;
+    next.mark = snapshot(next);
   }
   return { state: next, trace, met, gain, loss, shielded, sold, books: booked, bookGain, burst };
+}
+
+// ---------- Moments and Rewind (1.24.0) ----------
+// In a job with a Chronometer, Moments delivered to it are banked, up to
+// MOMENT_MAX. One pays for a Rewind: the turn just played is undone, its
+// result too, back to its start before its change, and can be played
+// again. A Moment the undone turn banked is lost with it, but can pay for
+// the Rewind. Only the last turn can be undone, once; a lost job can be
+// rewound, a won one can't.
+export const rewinds = (st) => st.plan.kind === "campaign" && st.plan.features.some((f) => f.chrono);
+// The state, for going back to: without its own past.
+function snapshot(st) {
+  const copy = clone(st);
+  delete copy.mark;
+  delete copy.back;
+  return copy;
+}
+export function rewindCheck(st) {
+  if (!rewinds(st)) return "There's no Chronometer here.";
+  if (st.phase === "won") return "This job is finished.";
+  if (!st.back) return "There's no turn to undo.";
+  if ((st.moments || 0) < 1) return "Rewinding costs a Moment, and the Chronometer holds none.";
+  return null;
+}
+export function rewind(st) {
+  const why = rewindCheck(st);
+  if (why) throw new Error(why);
+  const next = clone(st.back);
+  next.moments = Math.min(st.back.moments || 0, st.moments - 1);
+  next.stats.rewinds = st.stats.rewinds + 1;
+  next.mark = snapshot(next);
+  next.back = null;
+  return next;
 }
 
 // ---------- Folding ----------
@@ -1455,7 +1538,7 @@ export function foldPlan(st, sites) {
   for (const s of sites) {
     const n = st.nodes[s];
     if (!n) return { ok: false, reason: "Only parts you built can be folded." };
-    if (!FOLDABLE.has(n.kind)) return { ok: false, reason: `A ${KINDS[n.kind].name} can't be folded.` };
+    if (!FOLDABLE.has(n.kind)) return { ok: false, reason: `${/^[AEIOU]/.test(KINDS[n.kind].name) ? "An" : "A"} ${KINDS[n.kind].name} can't be folded.` };
   }
   const workers = sites.filter((s) => st.nodes[s].kind !== "relay");
   if (workers.length < 2) return { ok: false, reason: "At least two of them must do work, not just pass tokens on." };
@@ -1589,6 +1672,8 @@ export function fold(st, sites) {
   if (next.stats && !next.stats.firstFold) next.stats.firstFold = st.turn;
   // Two folds in a turn (with Overtime): the deeper one counts.
   next.folded = Math.max(st.folded || 0, depthOf(next, inv));
+  // Each Wonder a fold of this turn earned, for a Wonder goal (1.24.0).
+  if (wonders.length) next.wondered = WONDER_IDS.filter((w) => st.wondered?.includes(w) || wonders.includes(w));
   return { state: next, invention: inv, dropped, merged, wonders: earned };
 }
 
@@ -1606,6 +1691,21 @@ export function wondersOf(st, sites, inv, plan = foldPlan(st, sites)) {
   if (st.links.some((l) => set.has(l.from) && set.has(l.to) && (l.up === "instant" || l.up === "capacitive"))) out.push("time");
   if (1 + Math.max(0, ...inv.parts.filter((p) => p.kind === "fold").map((p) => depthOf(st, inventionOf(st, p.inv)))) >= 3) out.push("dream");
   if (plan.shared && topo.triads.some((t) => t.every((x) => set.has(x)))) out.push("ecosystem");
+  // The Heartspring (1.24.0): all four at once, in this fold or in the
+  // inventions folded into it. Only the job that asks for it (`plan.heart`,
+  // the last Grand Work) makes one.
+  if (st.plan.kind === "campaign" && st.plan.heart) {
+    const held = new Set(out);
+    const walk = (i, seen) => {
+      if (!i || seen.has(i.id)) return;
+      seen.add(i.id);
+      (i.wonders || []).forEach((w) => held.add(w));
+      i.parts.filter((p) => p.kind === "fold").forEach((p) => walk(inventionOf(st, p.inv), seen));
+    };
+    const seen = new Set();
+    inv.parts.filter((p) => p.kind === "fold").forEach((p) => walk(inventionOf(st, p.inv), seen));
+    if (["life", "time", "dream", "ecosystem"].every((w) => held.has(w))) out.push("heart");
+  }
   return out;
 }
 
@@ -1622,6 +1722,7 @@ const MASS = new Set(["matter", "steam", "alloy", "oil"]);
 const many = (r) => (MASS.has(r) ? RES[r].name : `${RES[r].name}s`);
 export function goalText(st, g) {
   if (g.topo) return TOPOLOGY[g.topo]?.goal || "shape the network";
+  if (g.wonder) return WONDERS[g.wonder]?.goal || "fold a Wonder";
   if (g.fold) return g.fold >= 3 ? "fold an invention three folds deep" : "fold an invention that holds an invention";
   const one = (r) => `${/^[AEIOU]/.test(RES[r].name) ? "an" : "a"} ${RES[r].name}`;
   if (g.pair) return `${one(g.pair[0])} and ${one(g.pair[1])} delivered in the same beat${g.n > 1 ? `, in ${g.n} beats` : ""}`;
@@ -1633,7 +1734,8 @@ export function goalText(st, g) {
     return `${each} to the ${featureById(st, g.at)?.name || "terminal"} on beat${on.length > 1 ? "s" : ""} ${list(on)}${off.length ? `, and none on ${list(off)}` : ""}`;
   }
   const what = g.n > 1 ? `${g.n} ${many(g.res)}` : one(g.res);
-  const base = `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
+  const when = g.on ? ` on beat ${g.on}` : g.by < beatsOf(st) ? ` by beat ${g.by}` : "";
+  const base = `${what} to the ${featureById(st, g.at)?.name || "terminal"}${when}`;
   return g.keep ? `${base}, ${KEEP_WORDS[g.keep.of] || `${g.keep.of}`} turns running (${g.keep.k} of ${g.keep.of})` : base;
 }
 
@@ -1657,6 +1759,7 @@ export function applyAction(st, [verb, ...a]) {
     case "name": return renameInvention(st, a[0], a[1]);
     case "upgrade": return upgradeLink(st, linkIndex(st, a[0], a[1]), a[2]);
     case "fold": return fold(st, a[0]).state;
+    case "rewind": return rewind(st);
     default: throw new Error(`Unknown action ${verb}.`);
   }
 }
@@ -1755,7 +1858,7 @@ export function atomsOf(m) {
 }
 
 // A saved run, checked: anything that doesn't fit the rules is dropped.
-export function cleanRun(raw, planOf = null) {
+export function cleanRun(raw, planOf = null, inner = false) {
   if (!raw || typeof raw !== "object") return null;
   const plan = cleanPlan(raw.plan, planOf);
   if (!plan) return null;
@@ -1846,7 +1949,7 @@ export function cleanRun(raw, planOf = null) {
     }
     const r = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
     const stats = freshStats();
-    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts", "fine", "plain", "seized", "oiled", "carried", "nightLit", "nights", "chewed", "chewedTwice", "shapesPeak", "nexusTurns"]) stats[key] = int(r[key], 0, 9999, 0);
+    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts", "fine", "plain", "seized", "oiled", "carried", "nightLit", "nights", "chewed", "chewedTwice", "shapesPeak", "nexusTurns", "rewinds", "banked", "echoed", "beat4", "beat4Turns"]) stats[key] = int(r[key], 0, 9999, 0);
     stats.chews = (Array.isArray(r.chews) ? r.chews : []).filter((k, i, a) => typeof k === "string" && /^[su]\d\d>[su]\d\d$/.test(k) && a.indexOf(k) === i).slice(0, 200);
     const ids = (o, test) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([id, n]) => plan.features.some((f) => f.id === id && test(f)) && Number.isInteger(n) && n >= 1 && n <= len));
     stats.foundAt = ids(r.foundAt, (f) => f.hidden);
@@ -1869,6 +1972,26 @@ export function cleanRun(raw, planOf = null) {
       for (const n of Object.values(st.nodes)) {
         const w = int(raw.wear?.[n.uid], 1, wearLimit(n), 0);
         if (w && wears(n)) st.wear[n.uid] = w;
+      }
+    }
+    // The Belltower (1.24.0): what each Echo heard, the Wonders folded this
+    // turn, the Moments banked, and the turn that can be undone.
+    for (const n of Object.values(st.nodes)) {
+      const e = raw.echo?.[n.uid];
+      if (n.kind !== "echo" || !Array.isArray(e) || e.length > CHIME_BEATS) continue;
+      const list = e.map((r) => (RES[r] ? r : null));
+      if (list.some(Boolean)) st.echo[n.uid] = list;
+    }
+    const wondered = WONDER_IDS.filter((w) => Array.isArray(raw.wondered) && raw.wondered.includes(w));
+    if (wondered.length) st.wondered = wondered;
+    if (rewinds(st)) {
+      st.moments = int(raw.moments, 0, MOMENT_MAX, 0);
+      delete st.mark;
+      if (!inner) {
+        const mark = raw.mark ? cleanRun(raw.mark, planOf, true) : null;
+        st.mark = mark && mark.turn === st.turn ? mark : snapshot(st);
+        const back = raw.back ? cleanRun(raw.back, planOf, true) : null;
+        st.back = back && (back.turn === st.turn - 1 || back.turn === st.turn) && back.phase === "play" ? back : null;
       }
     }
   }
