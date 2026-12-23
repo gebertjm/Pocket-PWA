@@ -306,6 +306,7 @@ test("Lantern Row: a board five wide, a Lens Grinder whose Fine work counts twic
   await page.locator(".fcamp__job").filter({ hasText: /Lamplight/ }).click();
   page.once("dialog", (d) => d.accept());
   await page.locator("#fold-job-card").getByRole("button", { name: "Play again" }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^Lamplight · turn 1 of/); // the new board is up
   await expect(page.locator("#fold").first()).not.toHaveClass(/is-night/);
   await expect(site(page, "s30")).toHaveClass(/is-lamp/);
   await expect(site(page, "s30")).toHaveClass(/is-off/);
@@ -317,6 +318,7 @@ test("Lantern Row: a board five wide, a Lens Grinder whose Fine work counts twic
   await page.locator(".fcamp__job").filter({ hasText: /Squeak/ }).click();
   page.once("dialog", (d) => d.accept());
   await page.locator("#fold-job-card").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator("#fold-sub")).toHaveText(/^Squeak · turn 1 of/); // the new board is up
   await tap(page, "s11");
   await sheet(page).getByRole("button", { name: "Binder" }).click();
   await link(page, "s00", "s11");

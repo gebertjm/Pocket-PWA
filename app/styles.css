@@ -4152,7 +4152,17 @@ body.in-game {
     margin-left: calc(var(--safe-left) + 6px);
   }
 
-  .fold__beat { padding: 0 6px; font-size: 13px; }
+  .fold__scrub { min-width: 0; }
+
+  /* Fixed widths, so it fits whatever font the phone draws it in. */
+  .fold__beat {
+    width: 44px;
+    padding: 0;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .fold__beat:first-child { font-size: 12px; }
   .fold__run { padding: 0 12px; }
   .fold__run-more { display: none; }
 }

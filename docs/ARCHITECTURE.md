@@ -956,7 +956,10 @@ for them. Every job has a winning and a three-star replay, as before.
   Lantern Row map sits at V–VI, and the guide has a section, "Fine, Night
   and Wear". On the narrowest phones (320 across) the beats bar tightens
   and "Run turn" reads "Run", keeping its accessible name and 44px targets;
-  before, the bar ran off both sides of the screen.
+  before, the bar ran off both sides of the screen. Its beat buttons are a
+  fixed 44px there, so it fits whatever font the phone has (CI's fallback
+  font is wider than Inter, and a padding-only fix passed here but not
+  there).
 - **Saves.** Wear and the new stats live in the run, and `cleanRun` bounds
   them; the save's shape is otherwise unchanged, so the backup version
   stays 26.
