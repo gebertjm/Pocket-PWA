@@ -83,8 +83,8 @@ test("Lantern Row's stars mean what they say", () => {
   const g = play("cg", SOL.cg.best);
   assert.ok(g.inventions.some((i) => i.wonders?.includes("life")));
   assert.ok(g.links.some((l) => l.up === "insulated" && l.to === "s34"));
-  // Lantern Row's and the Undercroft's boards are five wide; the rest of the campaign is four by four.
-  for (const job of BOARDED) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, ["lantern", "undercroft", "belltower"].includes(job.act) ? 5 : 4, job.id);
+  // Lantern Row's and the Undercroft's boards are five wide; the rest of the story is four by four. The Hours choose their own.
+  for (const job of BOARDED.filter((j) => j.act !== "hours")) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, ["lantern", "undercroft", "belltower"].includes(job.act) ? 5 : 4, job.id);
 });
 
 test("the Steamworks' stars mean what they say", () => {

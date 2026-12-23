@@ -474,4 +474,77 @@ export const CAMPAIGN_SOLUTIONS = {
     // The old works unwound without a burst, Fine Signals by day and the Lantern by night, then three Wonders in one fold, folded three deep: the Heartspring.
     best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s40"], ["link", "u02", "u42"], ["upgrade", "u02", "u42", "insulated"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s44"]], [["link", "s04", "s40"]], [], [], [], [["build", "s13", "lens"], ["unlink", "s12", "s44"], ["link", "s12", "s13"], ["link", "s13", "s44"], ["link", "s04", "s12"]], [["build", "s32", "splitter"], ["link", "s12", "s34"]], [["build", "s20", "catalyst"]], [["build", "s23", "splitter"]], [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["unlink", "s11", "s12"], ["link", "s12", "s20"], ["first", "s12", "s20"]], [["build", "s22", "synchronizer"], ["unlink", "s12", "s20"], ["link", "s21", "s22"], ["first", "s12", "s34"]], [["link", "s12", "s22"], ["upgrade", "s12", "s22", "instant"], ["link", "s22", "s42"]], [["unlink", "s04", "s12"], ["link", "s21", "s12"], ["filter", "s21", "s12", "signal"], ["upgrade", "s21", "s22", "twoway"], ["unlink", "s12", "s13"], ["unlink", "s12", "s34"]], [["fold", ["s22", "s12", "s21"]], ["link", "s04", "s23"], ["link", "s23", "s22"], ["upgrade", "s22", "s42", "insulated"]], [["fold", ["s22", "s23"]], ["link", "s04", "s32"], ["unlink", "s00", "s22"], ["link", "s32", "s22"]], [["fold", ["s22", "s32"]]], []],
   },
+  // The Hours (1.25.0).
+  h1: {
+    // Lamps left dark one night.
+    win: [[["build", "s12", "binder"], ["link", "s01", "s12"], ["link", "s03", "s12"], ["link", "s12", "s30"]], [["build", "s21", "reservoir"], ["link", "s01", "s21"], ["link", "s21", "s32"]], [], [["build", "s23", "tuner"], ["link", "s12", "s23"], ["first", "s12", "s23"], ["link", "s23", "s34"]], [], [], []],
+    // Every Lamp lit and fifteen sold.
+    best: [[["build", "s12", "binder"], ["link", "s01", "s12"], ["link", "s03", "s12"], ["link", "s12", "s30"]], [["build", "s21", "reservoir"], ["link", "s01", "s21"], ["link", "s21", "s32"]], [["build", "s23", "tuner"], ["link", "s12", "s23"], ["first", "s12", "s23"], ["link", "s23", "s34"]], [["build", "s13", "binder"], ["link", "s01", "s13"], ["link", "s03", "s13"], ["link", "s13", "s30"]], [], [["first", "s01", "s21"]], []],
+  },
+  h2: {
+    // Steam lost at the whistle.
+    win: [[["build", "s11", "press"], ["link", "s02", "s11"], ["link", "s00", "s11"], ["link", "s11", "s34"], ["upgrade", "s11", "s34", "reinforced"], ["link", "s00", "s30"]], [["link", "s04", "s11"]], [], [], [["upgrade", "s02", "s11", "reinforced"]], [], []],
+    // Nothing seized, and no Steam lost.
+    best: [[["build", "s11", "press"], ["link", "s02", "s11"], ["link", "s00", "s30"]], [["link", "s00", "s11"], ["wait", "s00", "s11", 2], ["link", "s11", "s34"], ["upgrade", "s11", "s34", "reinforced"], ["link", "s04", "s11"]], [], [["upgrade", "s00", "s30", "reinforced"]], [["upgrade", "s02", "s11", "reinforced"], ["wait", "s00", "s11", 1], ["first", "s00", "s11"]], [], []],
+  },
+  h3: {
+    // The Quarry found, but Steam lost.
+    win: [[["build", "s13", "lantern"]], [["build", "s12", "binder"], ["link", "s04", "s12"], ["link", "s22", "s12"], ["link", "s12", "s30"]], [["build", "s23", "press"], ["link", "s22", "s23"], ["first", "s22", "s23"], ["link", "s00", "s23"], ["wait", "s00", "s23", 2], ["link", "s23", "s34"], ["upgrade", "s23", "s34", "reinforced"]], [["first", "s22", "s12"]], [["first", "s22", "s23"], ["upgrade", "s22", "s23", "reinforced"], ["wait", "s00", "s23", 1]], [], []],
+    // Day and night filters, and no Steam lost.
+    best: [[["build", "s13", "lantern"]], [["build", "s12", "binder"], ["link", "s04", "s12"], ["link", "s22", "s12"], ["link", "s12", "s30"]], [["build", "s23", "press"], ["link", "s22", "s23"], ["first", "s22", "s23"], ["link", "s00", "s23"], ["wait", "s00", "s23", 2], ["link", "s23", "s34"], ["upgrade", "s23", "s34", "reinforced"]], [["filter", "s22", "s23", "charge"], ["filter", "s00", "s23", "matter"]], [["filter", "s22", "s23", null], ["filter", "s00", "s23", null], ["wait", "s00", "s23", 1], ["upgrade", "s22", "s23", "reinforced"]], [["filter", "s22", "s23", "charge"], ["filter", "s00", "s23", "matter"]], [["filter", "s22", "s23", null], ["filter", "s00", "s23", null], ["wait", "s00", "s23", 1]]],
+  },
+  h4: {
+    // Fine short by the end.
+    win: [[["link", "s00", "s10"], ["link", "u10", "u30"], ["build", "s23", "binder"], ["link", "s00", "s23"], ["link", "u04", "u24"], ["link", "s24", "s23"]], [["build", "s21", "lens"], ["link", "s23", "s21"], ["link", "s21", "s30"]], [["build", "s13", "reservoir"], ["link", "s24", "s13"], ["link", "s13", "s23"]], [], [], []],
+    // Four Fine, and every goal.
+    best: [[["link", "s00", "s10"], ["link", "u10", "u30"], ["build", "s23", "binder"], ["link", "s00", "s23"], ["link", "u04", "u24"], ["link", "s24", "s23"]], [["link", "s23", "s30"], ["build", "s13", "reservoir"], ["link", "s24", "s13"], ["link", "s13", "s23"]], [["build", "s21", "lens"], ["unlink", "s23", "s30"], ["link", "s23", "s21"], ["link", "s21", "s30"]], [], [], []],
+  },
+  h5: {
+    // The fourth beat kept only twice.
+    win: [[["link", "s00", "s40"], ["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s04", "s12"]], [["build", "s20", "lens"], ["unlink", "s00", "s40"], ["link", "s00", "s20"], ["link", "s20", "s40"]], [["build", "s33", "tuner"], ["link", "s12", "s33"], ["link", "s33", "s44"]], [], [], []],
+    // Three chimes kept on the fourth beat.
+    best: [[["link", "s00", "s40"], ["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s04", "s12"]], [["build", "s20", "lens"], ["unlink", "s00", "s40"], ["link", "s00", "s20"], ["link", "s20", "s40"], ["wait", "s00", "s20", 3]], [["build", "s33", "tuner"], ["link", "s12", "s33"], ["link", "s33", "s44"], ["wait", "s00", "s20", 1], ["wait", "s20", "s40", 3]], [], [], []],
+  },
+  h6: {
+    // A Relay where the Echo should be: nothing echoed, and Stability lost.
+    win: [[["build", "s01", "binder"], ["link", "s00", "s01"], ["link", "s04", "s01"], ["link", "s01", "s30"]], [["build", "s02", "relay"], ["link", "s01", "s02"], ["first", "s01", "s02"], ["link", "s02", "s30"]], [["build", "s22", "sentry"]], [["build", "s13", "tuner"], ["link", "s14", "s13"], ["link", "s13", "s34"]], [], [], []],
+    // An Echo and a Sentry: nothing chewed.
+    best: [[["build", "s01", "binder"], ["link", "s00", "s01"], ["link", "s04", "s01"], ["link", "s01", "s30"]], [["build", "s02", "echo"], ["link", "s01", "s02"], ["first", "s01", "s02"], ["link", "s02", "s30"]], [["build", "s22", "sentry"]], [["build", "s13", "tuner"], ["link", "s14", "s13"], ["link", "s13", "s34"]], [], [], []],
+  },
+  h7: {
+    // The ledger closed late.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s40"], ["link", "s04", "s24"]], [["build", "s33", "tuner"], ["link", "s11", "s33"], ["link", "s33", "s44"]], [], [], [], []],
+    // The ledger by turn 4, three parts at most.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s40"], ["link", "s04", "s24"]], [["build", "s33", "tuner"], ["link", "s11", "s33"], ["first", "s11", "s33"], ["link", "s33", "s44"]], [["build", "s13", "binder"], ["link", "s00", "s13"], ["link", "s02", "s13"], ["link", "s13", "s33"], ["link", "s13", "s40"]], [], [], []],
+  },
+  h8: {
+    // The old Boiler kept, but a change too many.
+    win: [[["upgrade", "s12", "s44", "reinforced"], ["link", "s00", "s20"], ["link", "s00", "s40"]], [], [], []],
+    // Five changes, all on turn 1: Stability 3 and ◆18.
+    best: [[["upgrade", "s12", "s44", "reinforced"], ["link", "s00", "s20"], ["wait", "s00", "s20", 3], ["first", "s00", "s20"], ["link", "s00", "s40"]], [], [], []],
+  },
+  h9: {
+    // Every rhythm, but the fog not cleared.
+    win: [[["link", "s00", "s30"], ["build", "s21", "lantern"]], [["wait", "s00", "s30", 2], ["build", "s23", "binder"]], [["wait", "s00", "s30", 1], ["link", "s00", "s23"], ["link", "s24", "s23"], ["link", "s23", "s34"], ["wait", "s23", "s34", 3]], [["wait", "s00", "s30", 2]], [["wait", "s00", "s30", 1], ["wait", "s23", "s34", 2]], [["wait", "s23", "s34", 3]]],
+    // Every rhythm, and a Lantern finds every site.
+    best: [[["link", "s00", "s30"], ["build", "s21", "lantern"]], [["wait", "s00", "s30", 2], ["build", "s23", "binder"]], [["wait", "s00", "s30", 1], ["link", "s00", "s23"], ["link", "s24", "s23"], ["link", "s23", "s34"], ["wait", "s23", "s34", 3], ["build", "s13", "lantern"]], [["wait", "s00", "s30", 2], ["wait", "s00", "s23", 2]], [["wait", "s00", "s30", 1], ["wait", "s23", "s34", 1], ["wait", "s00", "s23", 1]], [["wait", "s23", "s34", 3]]],
+  },
+  h10: {
+    // Four parts, but no Clockwork of Time.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s40"]], [["build", "s22", "tuner"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["link", "s22", "s44"]], [["fold", ["s11", "s22"]]], [["build", "s33", "synchronizer"], ["unlink", "s11", "s40"], ["link", "s04", "s33"], ["wait", "s04", "s33", 3], ["link", "s11", "s33"], ["link", "s33", "s42"], ["upgrade", "s33", "s42", "insulated"]], [], []],
+    // An Instant link folded in: the Clockwork of Time.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s40"]], [["build", "s22", "tuner"], ["link", "s11", "s22"], ["first", "s11", "s22"], ["upgrade", "s11", "s22", "instant"], ["link", "s22", "s44"]], [["fold", ["s11", "s22"]]], [["build", "s33", "synchronizer"], ["unlink", "s11", "s40"], ["link", "s04", "s33"], ["link", "s11", "s33"], ["first", "s11", "s33"], ["link", "s33", "s42"], ["upgrade", "s33", "s42", "insulated"]], [], []],
+  },
+  h11: {
+    // The Binder seizes once.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s30"]], [["link", "u00", "u23"]], [["link", "u00", "u10"], ["link", "s10", "s11"], ["first", "u00", "u10"]], [["first", "u00", "u23"], ["build", "u13", "sentry"]], [], [["first", "u00", "u10"]], []],
+    // A second Binder takes over, and the Oil follows it.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s30"]], [["link", "u00", "u23"]], [["link", "u00", "u10"], ["link", "s10", "s11"], ["first", "u00", "u10"]], [["first", "u00", "u23"], ["build", "u13", "sentry"]], [["build", "s13", "binder"], ["unlink", "s00", "s11"], ["unlink", "s04", "s11"], ["link", "s00", "s13"], ["link", "s04", "s13"], ["link", "s13", "s30"]], [["first", "u00", "u10"], ["unlink", "s10", "s11"], ["link", "s10", "s13"]], []],
+  },
+  h12: {
+    // The Lamp dark on the chime nights.
+    win: [[["link", "s04", "s40"], ["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s02", "s12"], ["link", "s12", "s42"]], [["build", "s23", "tuner"], ["link", "s12", "s23"], ["link", "s23", "s44"], ["first", "s12", "s23"]], [["filter", "s12", "s23", "charge"]], [["filter", "s12", "s23", null], ["first", "s12", "s23"]], [["filter", "s12", "s23", "charge"], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s42"]], [["filter", "s12", "s23", null], ["filter", "s23", "s44", "charge"], ["build", "s21", "synchronizer"], ["link", "s21", "s20"], ["upgrade", "s21", "s20", "insulated"], ["unlink", "s11", "s42"], ["link", "s11", "s21"], ["wait", "s11", "s21", 3], ["link", "s23", "s21"], ["first", "s12", "s23"]], [["filter", "s23", "s44", null], ["first", "s23", "s21"]], [["filter", "s23", "s44", "charge"]], [["filter", "s23", "s44", null]], [["filter", "s23", "s44", "charge"]]],
+    // Day and night filters on both movements: ◆29.
+    best: [[["link", "s04", "s40"], ["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s02", "s12"], ["link", "s12", "s42"]], [["build", "s23", "tuner"], ["link", "s12", "s23"], ["link", "s23", "s44"], ["first", "s12", "s23"]], [["filter", "s12", "s23", "charge"]], [["filter", "s12", "s23", null], ["first", "s12", "s23"]], [["filter", "s12", "s23", "charge"], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s42"]], [["filter", "s12", "s23", null], ["filter", "s23", "s44", "charge"], ["build", "s21", "synchronizer"], ["link", "s21", "s20"], ["upgrade", "s21", "s20", "insulated"], ["unlink", "s11", "s42"], ["link", "s11", "s21"], ["wait", "s11", "s21", 3], ["link", "s23", "s21"], ["first", "s12", "s23"]], [["filter", "s23", "s44", null], ["filter", "s12", "s42", "charge"], ["first", "s23", "s21"]], [["filter", "s23", "s44", "charge"], ["filter", "s12", "s42", null]], [["filter", "s23", "s44", null], ["filter", "s12", "s42", "charge"], ["first", "s23", "s21"]], [["filter", "s23", "s44", "charge"], ["filter", "s12", "s42", null]]],
+  },
 };

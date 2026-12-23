@@ -2,7 +2,7 @@
 
 // Bump VERSION on every release that changes any file in PRECACHE.
 // A changed sw.js is what tells installed copies an update exists.
-const VERSION = "1.24.0";
+const VERSION = "1.25.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only.
@@ -52,6 +52,7 @@ const PRECACHE = [
   "fold/machine-specs.js",
   "fold/springsound.js",
   "fold/art/gear-great.svg",
+  "fold/art/heartspring.svg",
   "fold/art/gear-wheel.svg",
   "fold/art/gear-third.svg",
   "fold/art/gear-pinion.svg",

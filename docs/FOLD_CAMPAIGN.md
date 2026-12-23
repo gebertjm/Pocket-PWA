@@ -5,9 +5,10 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **1.24.0 built**: the frame, the Prologue, Acts I to V, The
-Choice and the three endings: the whole story. The tables below show the
-jobs as built; the post-game (section 6) is still the plan. The owner's answers to §9: the new mechanics stay
+Status: **1.25.0 built**: the frame, the Prologue, Acts I to V, The
+Choice and the three endings, and the post-game: Masterwork, the Hours,
+the Curios and the Regulator style. The tables below show the jobs as
+built; section 6 says how the post-game was built. The owner's answers to §9: the new mechanics stay
 campaign-only, an assist mode (+1 Stability, no star penalty, off by
 default) is in, and the draft names stand.
 
@@ -567,6 +568,39 @@ a sheet explanation.
 - **A new style.** "Regulator" is a variant of Springworks: night-blue steel
   and gold, with the Heartspring turning behind the board.
 
+As built (1.25.0):
+
+- **Masterwork** is one less Stability (never below 1), no assist, and no
+  movement to begin again. Its engraved star ✪ asks for every one of the
+  job's stars in one play at Masterwork; a Stability star counts the
+  Stability Masterwork took. Every job's best replay earns it. Tighter
+  budgets were left out: many best replays already sit on theirs.
+- **The Hours**, opened from the Heartspring at the dial's centre, on a
+  clock-face map of their own:
+
+| Hour | Job | Client | What it combines | Stars |
+| --- | --- | --- | --- | --- |
+| I | The Night Market | Silas Wren | Market Stalls, Day and Night, a Skylight | every Lamp lit; ◆15 at the stalls |
+| II | The Long Shift | Hob Danner | Boiler, Press, Wear and Oil | nothing seized; no Steam lost |
+| III | Alloy by Night | Captain Rhee | Steam, the Press, fog, nights | the Quarry found; no Steam lost |
+| IV | Fine from Below | Ida Quell | two decks, the Lens Grinder, a Reservoir | 4 Fine; every goal |
+| V | Fine Chimes | Mother Tallis | Fine work on chiming turns | beat 4 three times; every goal |
+| VI | Echoes in the Walls | Ottilie Grue | Echo, Mites and a Sentry | nothing chewed; 5 echoes |
+| VII | The Ledger Closes | Professor Ash | an Order Book, Moments, chimes | the ledger by turn 4; 3 parts |
+| VIII | The Old Boiler | Magda Furnace | a Restoration with a Boiler | Stability 3; ◆16 left |
+| IX | Rhythm in the Dark | Brother Coil | Rhythms in fog | every rhythm; every site found |
+| X | The Four Chairs | Wendell Pike | a Trial: four parts, no Relays, a Core | the Clockwork of Time; 3 parts |
+| XI | The Nest Below | Moss Underhill | two decks, Wear, Oil, a Nest | nothing seized; the Nest cleared by turn 5 |
+| XII | Midnight | Odile Vance | a Grand Work: day and night, a Boiler, chimes, Cores | Stability 3; ◆28 left |
+
+- **Curios**: twelve. On the Great Machine: the Cuckoo (25★), the Orrery
+  (75★), the Gilded Pendulum (150★), the Moon Dial (every star), the Twelve
+  Bells (every Hour) and the Engraver's Burin (12✪). For the board:
+  rose-gold plate (120★), blued-steel plate (3 Hours), enamel jewels (6
+  Hours), Gaslight (9 Hours), moonstone jewels (30✪) and the Green Shade
+  (50✪). The Ledger is still to come.
+- **The Regulator style** is offered once the story is told.
+
 ---
 
 ## 7. How it's built and tested
@@ -634,7 +668,7 @@ Each release is playable on its own and keeps everything before it working.
 | **1.22.0** (built) | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
 | **1.23.0** (built) | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
 | **1.24.0** (built) | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
-| **1.25.0** | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |
+| **1.25.0** (built) | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |
 
 Then the roguelite, a separate build, can reuse the campaign's mechanics and
 job types as its pool.

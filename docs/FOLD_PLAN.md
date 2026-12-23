@@ -557,3 +557,8 @@ The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
    parts with Guildmaster Pell, a trial of every Wonder, The Choice (who
    keeps the key), and the Heartspring: 18 turns, the fifth Wonder, and one
    of three endings. The story is done; the Hours come after it. Done.
+13. **1.25.0, the post-game.** Masterwork (one less Stability, its own
+   engraved star for every job), the Hours (twelve jobs, one an hour,
+   opened from the Heartspring, 36 more stars), twelve Curios for stars
+   (six on the Great Machine, six board looks) and the Regulator style.
+   Done.

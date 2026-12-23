@@ -5908,6 +5908,7 @@ body.in-guide {
 
 .fcd-hand {
   transform: rotate(var(--hand, 0deg));
+  pointer-events: none; /* the Heartspring under it opens the Hours */
 }
 
 .fcd-hand__blade {
@@ -6112,17 +6113,88 @@ body.in-guide {
 .fcamp__stars li:not(.is-got) .fcamp__star { color: var(--muted); }
 .fcamp__stars--result { margin: 4px 0 0; text-align: left; }
 
-.fcamp__laterlist {
+/* The Masterwork star (1.25.0), beside the job's three. */
+.fcamp__master .fcamp__star { color: var(--muted); }
+.fcamp__master.is-got .fcamp__star { color: var(--c-lit); }
+.fcamp__stars li.fcamp__master.is-had { color: var(--text); }
+
+/* The Curios (1.25.0): what the stars have earned, and the board's looks. */
+.fcamp__curiolist {
   display: grid;
-  gap: 4px;
-  margin: 0 0 8px;
+  gap: 6px;
+  margin: 0 0 10px;
   padding: 0;
   list-style: none;
+}
+
+.fcamp__curiolist li {
+  display: grid;
+  grid-template-columns: 1.2em 1fr;
+  column-gap: 8px;
   color: var(--muted);
 }
 
-.fcamp__laterlist li { display: flex; gap: 10px; }
-.fcamp__later-hours { min-width: 5em; font-weight: 700; }
+.fcamp__curiolist li.is-got { color: var(--text); }
+.fcamp__curio-mark { grid-row: span 2; color: var(--c-lit); }
+.fcamp__curiolist li:not(.is-got) .fcamp__curio-mark { color: var(--muted); }
+.fcamp__curio-name { font-weight: 700; }
+.fcamp__curio-text { font-size: 0.875rem; }
+.fcamp__look { margin-top: 8px; }
+.fcamp__look-name { margin: 0 0 4px; font-weight: 700; font-size: 0.875rem; }
+.fcamp__look .lsheet__actions { flex-wrap: wrap; }
+
+/* The Hours' map: a clock face. */
+.fcm-clock {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c-brass-hi) 60%, transparent);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+
+.fcm-clock__inner {
+  fill: color-mix(in srgb, var(--c-face) 60%, transparent);
+  stroke: color-mix(in srgb, var(--c-steel) 60%, transparent);
+}
+
+.fcm-clock__label,
+.fcm-clock__count {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.fcm-clock__count { fill: var(--muted); font-size: 12px; font-weight: 400; }
+
+/* The dial: the Heartspring opens the Hours once the story is told, and
+   each Hour finished is marked at its hour. */
+.fcd-heart__hit { fill: transparent; cursor: pointer; }
+.fcd-heart.is-open .fcd-heart__case { stroke: var(--c-brass-hi); }
+.fcd-heart.is-current .fcd-heart__case { stroke: var(--c-lit); stroke-width: 4; }
+.fcd-heart:focus { outline: none; }
+.fcd-heart[role="button"]:focus-visible .fcd-heart__case { stroke-width: 6; }
+.fcd-hourdone { fill: var(--c-lit); }
+
+/* The Curios on the Great Machine. */
+.fcd-curio__body { fill: var(--c-brass-hi); stroke: rgb(0 0 0 / 35%); stroke-width: 0.8; }
+:root[data-fold-style="springworks"] .fcd-curio__body { fill: url(#sw-brass); }
+.fcd-curio__eye { fill: var(--c-ink); }
+.fcd-curio__shade { fill: rgb(10 15 40 / 55%); }
+.fcd-bell { fill: var(--c-brass-hi); stroke: rgb(0 0 0 / 40%); stroke-width: 0.6; }
+.fcd-pendulum__rod { stroke: var(--c-brass); stroke-width: 1.6; }
+.fcd-orrery__ring { fill: none; stroke: var(--c-steel); stroke-width: 0.8; }
+.fcd-burin { fill: var(--c-lit); font-size: 5px; text-anchor: middle; }
+.fcd-pendulum { transform-origin: 0 22px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fcd-pendulum { animation: fcd-swing 2.4s ease-in-out infinite alternate; }
+  .fcd-orrery__turn { animation: fcd-turn 30s linear infinite; }
+}
+
+@keyframes fcd-swing {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg); }
+}
 
 /* A scene: a cameo, a name and a line, over the map. */
 .fscene {
@@ -6325,3 +6397,159 @@ body.in-guide {
 
 .fsheet__book.is-full { color: var(--r-cell); }
 .fresult__stars { list-style: none; }
+
+/* ---------- The Regulator (1.25.0) ----------
+   Springworks in night-blue steel and gold, with the Heartspring turning
+   behind the board. It sets data-fold-style="springworks" too, so every
+   Springworks rule applies; these only change colours and add the spring. */
+:root[data-fold-regulator="on"][data-fold-style="springworks"] .fold {
+  --f-bg: #dfe5f2;
+  --f-ink: #0f1838;
+  --f-line: #3a4f8f;
+  --f-node: #eef2fb;
+  --f-muted: #56628a;
+  --f-grid: rgb(30 50 120 / 28%);
+  --f-sel: #a46c00;
+  --sw-chain: #a8832e;
+  --sw-chain-hi: #f4d68a;
+  --sw-groove: rgb(10 20 60 / 30%);
+  --sw-plate: #b4c0dc;
+  --sw-plate-2: #7d8db5;
+  --text: #0f1838;
+  --muted: #44507a;
+  --surface: #f3f5fb;
+  --surface-2: #dde3f1;
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 0%, rgb(255 240 200 / 45%), transparent 70%),
+    linear-gradient(180deg, #cfd8ec, #aab7d6);
+}
+
+:root[data-theme="dark"][data-fold-regulator="on"][data-fold-style="springworks"] .fold {
+  --f-bg: #070b1c;
+  --f-ink: #efe6c6;
+  --f-line: #c9a24e;
+  --f-node: #141b38;
+  --f-muted: #a3abc8;
+  --f-grid: rgb(220 190 110 / 20%);
+  --f-sel: #ffd166;
+  --sw-chain: #c9a24e;
+  --sw-chain-hi: #ffe7a6;
+  --sw-groove: rgb(0 0 0 / 60%);
+  --sw-plate: #1c2650;
+  --sw-plate-2: #0c1230;
+  --text: #efe6c6;
+  --muted: #b0b7d2;
+  --surface: #111834;
+  --surface-2: #1a2344;
+  background:
+    radial-gradient(ellipse 110% 60% at 50% 18%, rgb(240 200 110 / 14%), transparent 70%),
+    linear-gradient(180deg, #0c1230, #04060f);
+}
+
+:root[data-theme="dark"][data-fold-regulator="on"][data-fold-style="springworks"] .fold__stage {
+  background:
+    url("fold/art/grain.svg"),
+    repeating-linear-gradient(112deg, rgb(200 210 255 / 0%) 0 9px, rgb(200 210 255 / 6%) 13px, rgb(200 210 255 / 0%) 17px 26px),
+    radial-gradient(ellipse 90% 80% at 40% 26%, #26346a 0%, #131b3e 50%, #060918 100%);
+  background-size: 160px 160px, auto, auto;
+}
+
+/* The sheet and the result by night: blued steel in a gold edge. */
+:root[data-theme="dark"][data-fold-regulator="on"][data-fold-style="springworks"] .fold .fold__sheet,
+:root[data-theme="dark"][data-fold-regulator="on"][data-fold-style="springworks"] #fold-result .dialog-card {
+  background:
+    url("fold/art/grain.svg"),
+    radial-gradient(ellipse 120% 90% at 30% 0%, #1f2b5a, #0b1129 72%);
+  background-size: 160px 160px, auto;
+  color: #efe6c6;
+}
+
+:root[data-fold-regulator="on"][data-fold-style="springworks"] .fold .fold__sheet,
+:root[data-fold-regulator="on"][data-fold-style="springworks"] #fold-result .dialog-card {
+  color: #0f1838;
+}
+
+:root:not([data-theme="dark"])[data-fold-regulator="on"][data-fold-style="springworks"] .fold .fold__sheet,
+:root:not([data-theme="dark"])[data-fold-regulator="on"][data-fold-style="springworks"] #fold-result .dialog-card {
+  background:
+    url("fold/art/grain.svg"),
+    linear-gradient(180deg, #f6f8fd, #e2e8f5);
+  background-size: 160px 160px, auto;
+}
+
+/* The train in blued steel; the barrel stays gold. */
+:root[data-fold-regulator="on"] .fsw-gear:not(.fsw-gear--barrel) {
+  filter: drop-shadow(0 5px 6px rgb(0 10 40 / 45%)) hue-rotate(185deg) saturate(0.7);
+}
+
+.fsw-heartspring { display: none; }
+
+:root[data-fold-regulator="on"][data-fold-style="springworks"] .fsw-heartspring {
+  display: block;
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  width: min(92%, 440px);
+  aspect-ratio: 1;
+  background: url("fold/art/heartspring.svg") center / contain no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+:root[data-theme="dark"][data-fold-regulator="on"] .fsw-heartspring { opacity: 0.26; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-fold-regulator="on"][data-fold-style="springworks"] .fsw-heartspring {
+    animation: sw-heart 240s linear infinite;
+  }
+}
+
+@keyframes sw-heart {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* ---------- The board's looks, from the Curios (1.25.0) ---------- */
+
+/* The plate. */
+:root[data-fold-style="springworks"][data-fold-plate="rose"] .fold { --sw-plate: #ebc0a8; --sw-plate-2: #b97c64; }
+:root[data-fold-style="springworks"][data-fold-plate="blued"] .fold { --sw-plate: #a7b7dc; --sw-plate-2: #5f73a8; }
+
+:root[data-theme="dark"][data-fold-style="springworks"][data-fold-plate="rose"] .fold__stage {
+  background:
+    url("fold/art/grain.svg"),
+    repeating-linear-gradient(112deg, rgb(255 200 180 / 0%) 0 9px, rgb(255 200 180 / 6%) 13px, rgb(255 200 180 / 0%) 17px 26px),
+    radial-gradient(ellipse 90% 80% at 40% 26%, #5c372c 0%, #2f1b15 50%, #140a07 100%);
+  background-size: 160px 160px, auto, auto;
+}
+
+:root[data-theme="dark"][data-fold-style="springworks"][data-fold-plate="blued"] .fold__stage {
+  background:
+    url("fold/art/grain.svg"),
+    repeating-linear-gradient(112deg, rgb(200 210 255 / 0%) 0 9px, rgb(200 210 255 / 6%) 13px, rgb(200 210 255 / 0%) 17px 26px),
+    radial-gradient(ellipse 90% 80% at 40% 26%, #2c3f78 0%, #152046 50%, #070b1c 100%);
+  background-size: 160px 160px, auto, auto;
+}
+
+/* The jewels: flat enamel, or pale moonstone. */
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token { filter: none; stroke-width: 1.4; }
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token.fg--charge { fill: var(--r-charge); }
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token.fg--matter { fill: var(--r-matter); }
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token.fg--cell { fill: var(--r-cell); }
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token.fg--signal { fill: var(--r-signal); }
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token.fg--core { fill: var(--r-core); }
+:root[data-fold-style="springworks"][data-fold-jewels="enamel"] .fb-token.fg--steam { fill: var(--r-steam); }
+:root[data-fold-style="springworks"][data-fold-jewels="moonstone"] .fb-token.fg--charge { fill: color-mix(in srgb, var(--r-charge) 45%, #f4f1ea); }
+:root[data-fold-style="springworks"][data-fold-jewels="moonstone"] .fb-token.fg--matter { fill: color-mix(in srgb, var(--r-matter) 45%, #f4f1ea); }
+:root[data-fold-style="springworks"][data-fold-jewels="moonstone"] .fb-token.fg--cell { fill: color-mix(in srgb, var(--r-cell) 45%, #f4f1ea); }
+:root[data-fold-style="springworks"][data-fold-jewels="moonstone"] .fb-token.fg--signal { fill: color-mix(in srgb, var(--r-signal) 45%, #f4f1ea); }
+:root[data-fold-style="springworks"][data-fold-jewels="moonstone"] .fb-token.fg--core { fill: color-mix(in srgb, var(--r-core) 45%, #f4f1ea); }
+:root[data-fold-style="springworks"][data-fold-jewels="moonstone"] .fb-token.fg--steam { fill: color-mix(in srgb, var(--r-steam) 45%, #f4f1ea); }
+
+/* The lamp. */
+:root[data-fold-lamp="gaslight"] .fsw-lamp { background: radial-gradient(ellipse 70% 55% at 50% 8%, rgb(220 235 255 / 30%), transparent 70%); }
+:root[data-theme="dark"][data-fold-lamp="gaslight"] .fsw-lamp { background: radial-gradient(ellipse 75% 60% at 48% 6%, rgb(190 215 255 / 26%), transparent 72%); }
+:root[data-fold-lamp="green"] .fsw-lamp { background: radial-gradient(ellipse 70% 55% at 50% 8%, rgb(150 230 170 / 26%), transparent 70%); }
+:root[data-theme="dark"][data-fold-lamp="green"] .fsw-lamp { background: radial-gradient(ellipse 75% 60% at 48% 6%, rgb(110 220 140 / 24%), transparent 72%); }

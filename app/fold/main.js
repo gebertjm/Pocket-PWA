@@ -14,8 +14,8 @@ import {
   resInPlay, pressureOf, pressureAfter, boardOf, boardSites, isNight, wearOf, wearLimit, wears, isSeized, worth,
   deckOf, foggy, isSeen, seenSites, miteWalks, chimes, rewinds, rewindCheck, rewind,
 } from "./sim.js";
-import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, recordJob } from "./save.js";
-import { JOB, jobPlan, starsOf, movementStart } from "./campaign.js";
+import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, STYLE_LOCKED, recordJob } from "./save.js";
+import { JOB, jobPlan, starsOf, movementStart, masterStar, masterworkOpen, storyDone, lookOf, progressOf } from "./campaign.js";
 import { mountCampaign, campaignSummary, STARS_MAX } from "./campaign-ui.js";
 import { generateRun, seedCode, parseSeed, SEED_LIMIT, dailySeed, dailyPlan, grandPart, KEEP_REWARD as KEEP_PAY } from "./gen.js";
 import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
@@ -95,9 +95,20 @@ let swNotch = new Map(); // site → how many times it has worked, up to the bea
 const swPrev = new Map(); // last angle drawn of each cog and needle, to swing from
 const moving = () => springworks() && !reduceMotion.matches;
 
+// The Regulator (1.25.0) is Springworks with its own colours and the
+// Heartspring behind the board, once the story is told.
+const regulator = () => data.style === "regulator" && storyDone(progressOf(data.campaign));
+
 function applyStyle() {
   const on = springworks();
-  document.documentElement.dataset.foldStyle = on ? "springworks" : "plain";
+  const root = document.documentElement.dataset;
+  root.foldStyle = on ? "springworks" : "plain";
+  root.foldRegulator = regulator() ? "on" : "off";
+  // The board's looks, from the Curios earned (1.25.0).
+  const look = lookOf(data.campaign?.look, progressOf(data.campaign));
+  root.foldJewels = look.jewels;
+  root.foldPlate = look.plate;
+  root.foldLamp = look.lamp;
   setSoundSet(on ? "springworks" : "plain");
   if (on && !works && el.stage) {
     works = mountWorks(el.stage, {
@@ -118,8 +129,10 @@ function applyStyle() {
 
 function renderStyle() {
   if (!el.style) return;
-  el.style.replaceChildren(...Object.entries(STYLES).map(([id, name]) => html("button", {
-    type: "button", class: `button${(data.style || "springworks") === id ? "" : " button--ghost"} fold-look__opt`, "aria-pressed": String((data.style || "springworks") === id), text: name,
+  const open = storyDone(progressOf(data.campaign));
+  const shown = (data.style === "regulator" && !open) ? "springworks" : data.style || "springworks";
+  el.style.replaceChildren(...Object.entries(STYLES).filter(([id]) => open || !STYLE_LOCKED[id]).map(([id, name]) => html("button", {
+    type: "button", class: `button${shown === id ? "" : " button--ghost"} fold-look__opt`, "aria-pressed": String(shown === id), text: name,
     onclick: () => {
       data = saveFold({ ...loadFold(), style: id });
       applyStyle();
@@ -1027,7 +1040,7 @@ function renderSheet() {
 }
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-const runLabel = (run) => (run.plan.kind === "campaign" ? JOB[run.plan.job].name : run.plan.kind === "tutorial" ? "Tutorial" : run.plan.daily ? `Daily ${dayLabel(run.plan.daily)}` : `Run ${seedCode(run.plan.seed)}`);
+const runLabel = (run) => (run.plan.kind === "campaign" ? `${JOB[run.plan.job].name}${run.plan.masterwork ? " · Masterwork" : ""}` : run.plan.kind === "tutorial" ? "Tutorial" : run.plan.daily ? `Daily ${dayLabel(run.plan.daily)}` : `Run ${seedCode(run.plan.seed)}`);
 
 // The phone's own calendar day, as "YYYY-MM-DD": the daily run follows the
 // local date, so it changes at the player's midnight.
@@ -1626,7 +1639,7 @@ function sheetOver() {
     const stars = starsOf(st);
     return [
       sheetHead(won ? `Job done: ${JOB[st.plan.job].name}` : "The job failed", { close: false }),
-      won ? starLines(stars) : text("Stability ran out. Try again from the start, or from the movement under way."),
+      won ? starLines(stars) : text(st.plan.masterwork ? "Stability ran out. At Masterwork a job begins again from turn 1." : "Stability ran out. Try again from the start, or from the movement under way."),
       !won && rewinds(st) && !rewindCheck(st) ? rewindOffer() : null,
       actions(button("To the map", () => location.replace("#/fold/campaign"), { primary: true }), button("Play again", () => startJob(st.plan.job, { restart: true }))),
     ];
@@ -1659,8 +1672,8 @@ function runTheTurn() {
     if (inCampaign()) {
       // A job's stars are kept with its best; a movement that begins is
       // where it can be begun again.
-      if (st.phase === "won") data = { ...data, campaign: recordJob(data.campaign, st.plan.job, starsOf(st)) };
-      if (st.phase === "play" && movementStart(st.plan, st.turn) === st.turn) data = { ...data, campaign: { ...data.campaign, checkpoint: st } };
+      if (st.phase === "won") data = { ...data, campaign: recordJob(data.campaign, st.plan.job, starsOf(st), masterStar(st)) };
+      if (st.phase === "play" && !st.plan.masterwork && movementStart(st.plan, st.turn) === st.turn) data = { ...data, campaign: { ...data.campaign, checkpoint: st } };
     } else if (st.phase !== "play") data = addRecord({ ...data, wins: (data.wins || 0) + (st.phase === "won" ? 1 : 0) }, st, st.phase);
     persist();
     refresh();
@@ -1676,10 +1689,20 @@ function starLines(stars) {
   const job = JOB[st.plan.job];
   const words = ["Finish the job", ...job.stars.map((x) => x.text)];
   const had = data.campaign.jobs[job.id]?.got || [];
-  return html("ul", { class: "fcamp__stars fcamp__stars--result" }, words.map((w, k) => html("li", { class: stars[k] ? "is-got" : had[k] ? "is-had" : "" }, [
+  const lines = words.map((w, k) => html("li", { class: stars[k] ? "is-got" : had[k] ? "is-had" : "" }, [
     html("span", { class: "fcamp__star", "aria-hidden": "true", text: stars[k] ? "★" : "☆" }),
     html("span", { text: `${w}${!stars[k] && had[k] ? " (earned before)" : ""}` }),
-  ])));
+  ]));
+  // At Masterwork (1.25.0): the engraved star, for every star at once.
+  if (st.plan.masterwork) {
+    const got = masterStar(st);
+    const before = data.campaign.jobs[job.id]?.master;
+    lines.push(html("li", { class: `fcamp__master${got ? " is-got" : before ? " is-had" : ""}` }, [
+      html("span", { class: "fcamp__star", "aria-hidden": "true", text: got || before ? "✪" : "○" }),
+      html("span", { text: `Masterwork: every star at once${!got && before ? " (engraved before)" : got ? ", engraved" : ""}` }),
+    ]));
+  }
+  return html("ul", { class: "fcamp__stars fcamp__stars--result" }, lines);
 }
 
 function showResult(before, r) {
@@ -1721,7 +1744,7 @@ function showResult(before, r) {
     el.resultHome.textContent = st.phase === "won" ? "Play again" : "To the map";
     el.resultHome.hidden = false;
     const cp = data.campaign.checkpoint;
-    el.resultMore.hidden = !(st.phase === "lost" && cp && cp.turn > 1);
+    el.resultMore.hidden = !(st.phase === "lost" && !st.plan.masterwork && cp && cp.turn > 1);
     el.result.hidden = false;
     el.resultNext.focus();
     return;
@@ -1768,10 +1791,13 @@ function startJob(id, { restart = false, movement = false } = {}) {
   const c = data.campaign;
   let run = c.run;
   let checkpoint = c.checkpoint;
-  if (movement && checkpoint && run && checkpoint.plan.job === id) run = structuredClone(checkpoint);
+  if (movement && checkpoint && run && checkpoint.plan.job === id && !run.plan.masterwork) run = structuredClone(checkpoint);
   else if (restart || !run || run.plan.job !== id || run.phase !== "play") {
-    run = newRun(jobPlan(id, { assist: c.assist }));
-    checkpoint = run;
+    // Masterwork (1.25.0), once the story is told: less Stability, no
+    // assist, and no movement to begin again.
+    const master = c.masterwork && masterworkOpen(progressOf(c));
+    run = newRun(jobPlan(id, master ? { masterwork: true } : { assist: c.assist }));
+    checkpoint = master ? null : run;
   }
   data = saveFold({ ...data, campaign: { ...c, run, checkpoint } });
   if (location.hash !== "#/fold/job") {
@@ -2400,6 +2426,7 @@ if (el.root) {
       body: el.campaignBody,
       scene: el.scene,
       onPlay: (id, opts) => startJob(id, opts),
+      onLook: () => { data = loadFold(); applyStyle(); },
       onAssist: (on) => {
         data = loadFold();
         data = saveFold({ ...data, campaign: { ...data.campaign, assist: on } });

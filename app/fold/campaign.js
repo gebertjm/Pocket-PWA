@@ -1497,6 +1497,267 @@ export const JOBS = [
     },
     stars: [S.full(3), S.heart(30)],
   },
+
+  // ===== The Hours (1.25.0): after the story, one job for each hour of the
+  // dial, each a hard puzzle that brings two or three acts together. They
+  // all open once the Heartspring is folded, in any order.
+  {
+    id: "h1", act: "hours", type: "commission", client: "pawn", needs: ["eg"], hour: 1,
+    name: "The Night Market",
+    letter: "Brasswick has a market by night now the lamps keep time. My stalls pay for what they get, and the Lamp in the square wants Charge after dark, when the Skylight's no use to anyone. Keep some back. — Silas Wren",
+    before: [["pawn", "One o'clock, and the stalls still open. Never thought I'd see it."]],
+    after: [["pawn", "Lamps lit, tills full. I'll make a merchant of you yet."]],
+    plan: {
+      insight: 4, slots: 7, board: WIDE,
+      features: [skylight("sky", "charge", "s01", "Skylight"), src("quarry", "matter", "s03", "Quarry"), stall("cells", "cell", "s30", "Cell Stall"), lamp("lamp", "charge", "s32", "Market Lamp"), stall("wire", "signal", "s34", "Wireman's Stall")],
+      turns: [
+        turn("Morning", "The stalls pay ◆2 for the first token they take in a turn, ◆1 for the second. A Cell for the Cell Stall.", { sky: 3, quarry: 2 }, [goal("cells", "cell", 1)]),
+        turn("Noon", "Keep some Charge back for tonight: a Reservoir keeps two.", { sky: 4, quarry: 2 }, [goal("cells", "cell", 1), opt("wire", "signal", 1)]),
+        night("Lamps lit", "The Skylight is dark. The Market Lamp wants Charge.", { quarry: 2 }, [goal("lamp", "charge", 1)]),
+        turn("Market day", "A Signal for the Wireman, and a Cell.", { sky: 4, quarry: 3 }, [goal("wire", "signal", 1), goal("cells", "cell", 1)]),
+        night("Night market", "The Lamp again, and a Cell if you kept the Charge for it.", { quarry: 2 }, [goal("lamp", "charge", 1), opt("cells", "cell", 1)]),
+        turn("Last light", "The last day of the market.", { sky: 4, quarry: 3 }, [goal("wire", "signal", 1), goal("cells", "cell", 1, { reward: 2 })]),
+        night("Closing", "The Lamp, twice, as the stalls pack up.", { quarry: 1 }, [goal("lamp", "charge", 2, { reward: 2 })]),
+      ],
+    },
+    stars: [S.nightsLit, S.sold(15)],
+  },
+  {
+    id: "h2", act: "hours", type: "commission", client: "hob", needs: ["eg"], hour: 2,
+    name: "The Long Shift",
+    letter: "Two o'clock, and the Steamworks never stops now. The Press wears like anything else on this shift, and a seized Press costs us a pour. The Oil Can's by the door. Keep the Boiler drawn down, and keep it all moving. — Hob Danner, foreman",
+    before: [["hob", "The night shift's yours. Mind the gauge, mind the Press."]],
+    after: [["hob", "A full shift and nothing seized. Magda will want your name."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, wear: true, unlocks: { press: 1, reinforced: 1 },
+      features: [boiler("boiler", "s00"), src("quarry", "matter", "s02", "Quarry"), src("oil", "oil", "s04", "Oil Can", 2), term("engine", "steam", "s30", "Engine House"), term("foundry", "alloy", "s34", "Foundry")],
+      turns: [
+        turn("Clocking on", "Steam for the Engine House, and Alloy for the Foundry. Each time a part works, it wears; six works and it seizes.", { boiler: 2, quarry: 2 }, [goal("engine", "steam", 1), opt("foundry", "alloy", 1)]),
+        turn("The Press", "Alloy: two Matter and a Steam at once, and only a Reinforced link carries it. The Oil Can gives one a turn.", { boiler: 3, quarry: 2, oil: 1 }, [goal("foundry", "alloy", 1), goal("engine", "steam", 1)]),
+        turn("Grinding", "The same again.", { boiler: 3, quarry: 2, oil: 1 }, [goal("foundry", "alloy", 1), goal("engine", "steam", 1)]),
+        turn("Hot", "More Steam: draw the Boiler dry, or its Pressure climbs.", { boiler: 4, quarry: 2, oil: 1 }, [goal("foundry", "alloy", 1), goal("engine", "steam", 2)]),
+        turn("Overtime", "Two pours.", { boiler: 4, quarry: 4, oil: 1 }, [goal("foundry", "alloy", 2), goal("engine", "steam", 1)]),
+        turn("Still going", "Two pours again.", { boiler: 4, quarry: 4, oil: 1 }, [goal("foundry", "alloy", 2), goal("engine", "steam", 1)]),
+        turn("The whistle", "The last of the shift.", { boiler: 4, quarry: 4, oil: 1 }, [goal("foundry", "alloy", 2, { reward: 3 }), goal("engine", "steam", 1)]),
+      ],
+    },
+    stars: [S.noSeize, S.noSteamLost],
+  },
+  {
+    id: "h3", act: "hours", type: "commission", client: "rhee", needs: ["eg"], hour: 3,
+    name: "Alloy by Night",
+    letter: "Three in the morning. The Nightwatch's forge works only after dark, and it wants Alloy, through a fog off the sea so thick you can't see your own Quarry. By day, the Clinic wants Cells. Find the Matter first. — Captain Rhee",
+    before: [["rhee", "Fog on the Row again. My watch can't see the end of the street."]],
+    after: [["rhee", "Alloy by night, Cells by day, and not a soul saw how. The watch is grateful."]],
+    plan: {
+      insight: 7, slots: 8, board: WIDE, fog: true, unlocks: { press: 1, reinforced: 1, lantern: 1 },
+      features: [boiler("boiler", "s00"), skylight("sky", "charge", "s04", "Skylight"), hide(src("quarry", "matter", "s22", "Quarry")), term("clinic", "cell", "s30", "Clinic"), lamp("forge", "alloy", "s34", "Night Forge")],
+      turns: [
+        turn("Fog", "The Quarry is somewhere in the fog. Build or link next to the dark to find it; a Lantern finds everything two sites round.", { sky: 2, quarry: 1 }, [opt("clinic", "cell", 1)]),
+        turn("Dusk", "A Cell for the Clinic, from the Skylight's Charge and the Quarry's Matter.", { sky: 3, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        night("First watch", "The Night Forge is open: Alloy, pressed from two Matter and a Steam, carried on a Reinforced link.", { boiler: 1, quarry: 3 }, [goal("forge", "alloy", 1)]),
+        turn("Grey morning", "Two Cells, and the Boiler is still lit: what's left in it builds Pressure.", { sky: 3, quarry: 3, boiler: 1 }, [goal("clinic", "cell", 2)]),
+        night("Second watch", "Two Alloy before morning.", { boiler: 2, quarry: 5 }, [goal("forge", "alloy", 2)]),
+        turn("Sea fret", "Two Cells again.", { sky: 3, quarry: 3, boiler: 1 }, [goal("clinic", "cell", 2)]),
+        night("Last watch", "Two Alloy, and the watch goes home.", { boiler: 2, quarry: 5 }, [goal("forge", "alloy", 2, { reward: 3 })]),
+      ],
+    },
+    stars: [S.found("quarry", "Quarry", 1), S.noSteamLost],
+  },
+  {
+    id: "h4", act: "hours", type: "commission", client: "ida", needs: ["eg"], hour: 4,
+    name: "Fine from Below",
+    letter: "Four o'clock, and my best Matter seeps up from the old pumps, a deck below the shop. The Optician wants Fine Cells, and the Cistern down there wants Charge in return. Two Shafts, two decks, and a Lens Grinder in the right place. — Ida Quell",
+    before: [["ida", "Father ground lenses over the pumps for the damp. Said it kept the glass honest."]],
+    after: [["ida", "Fine, every one of them, and up from the dark. Father would have liked you."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, decks: true, unlocks: { lens: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), shaft("down", "s10", "u10", "Down Shaft"), shaft("up", "u24", "s24", "Up Shaft"), src("seep", "matter", "u04", "Seep"), term("optician", "cell", "s30", "Optician"), term("cistern", "charge", "u30", "Cistern")],
+      turns: [
+        turn("Below", "The Cistern is on the lower deck, and wants Charge: send the Spark's down the Down Shaft.", { spark: 2, seep: 2 }, [goal("cistern", "charge", 1)]),
+        turn("Up the Shaft", "The Optician wants a Cell, and the Matter is below: send the Seep's up the Up Shaft.", { spark: 3, seep: 2 }, [goal("optician", "cell", 1), goal("cistern", "charge", 1)]),
+        turn("Damp", "It's a long way up. A Reservoir keeps two of whatever's in it overnight, ready for the first beat.", { spark: 3, seep: 3 }, [goal("optician", "cell", 1), opt("cistern", "charge", 1)]),
+        turn("The Lens", "A Fine Cell: grind it after the Binder.", { spark: 3, seep: 3 }, [fine("optician", "cell", 1), goal("cistern", "charge", 1)]),
+        turn("Busy", "Two Cells, or one Fine: a Fine delivery counts twice.", { spark: 4, seep: 3 }, [goal("optician", "cell", 2), fine("optician", "cell", 1), goal("cistern", "charge", 1)]),
+        turn("Ida's order", "The last, and the finest.", { spark: 4, seep: 4 }, [goal("optician", "cell", 2), fine("optician", "cell", 1, { reward: 3 }), goal("cistern", "charge", 1)]),
+      ],
+    },
+    stars: [S.fine(4), S.allGoals],
+  },
+  {
+    id: "h5", act: "hours", type: "commission", client: "tallis", needs: ["eg"], hour: 5,
+    name: "Fine Chimes",
+    letter: "Five o'clock is the hour the bells were cast for. The Chapel Glass wants Fine Charge, ground true, and the Great Bell wants Signals, on the chime itself when the hour runs long. A Lens Grinder is slow: plan for it. — Mother Tallis",
+    before: [["tallis", "Fine glass and a true bell. The Chapel asked for both, once, and got neither."]],
+    after: [["tallis", "Listen to that. Every chime on the beat, and the glass singing with it."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE, unlocks: { lens: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), term("glass", "charge", "s40", "Chapel Glass"), term("bell", "signal", "s44", "Great Bell")],
+      turns: [
+        turn("Matins", "Charge for the Chapel Glass.", { spark: 2, quarry: 1 }, [goal("glass", "charge", 1)]),
+        chime("First chime", "A chime: four beats. Fine Charge for the Glass: a Lens Grinder grinds what passes it.", { spark: 3, quarry: 2 }, [fine("glass", "charge", 1)]),
+        turn("Lauds", "A Signal for the Great Bell, and Fine Charge still.", { spark: 3, quarry: 2 }, [goal("bell", "signal", 1), fine("glass", "charge", 1)]),
+        chime("The long hour", "A Signal, and Fine Charge on beat 4 itself.", { spark: 4, quarry: 3 }, [goal("bell", "signal", 1), fine("glass", "charge", 1), on4("glass", "charge", { fine: true })]),
+        turn("Vespers", "Three beats again.", { spark: 4, quarry: 3 }, [goal("bell", "signal", 1), fine("glass", "charge", 1)]),
+        chime("Five o'clock", "Two Signals, one on the chime, and the Glass.", { spark: 4, quarry: 3 }, [goal("bell", "signal", 2), on4("bell", "signal"), fine("glass", "charge", 1, { reward: 3 })]),
+      ],
+    },
+    stars: [S.beat4Turns(3), S.allGoals],
+  },
+  {
+    id: "h6", act: "hours", type: "commission", client: "grue", needs: ["eg"], hour: 6,
+    name: "Echoes in the Walls",
+    letter: "Six o'clock, and the Mites are back in the Undercroft walls, chewing whatever they cross. The Clinic wants more Cells than one Binder makes. An Echo sends each one again next turn, if the Mites leave it the links to do it. — Ottilie Grue, mitecatcher",
+    before: [["grue", "Hear that? Scratching. And something answering it, a beat behind."]],
+    after: [["grue", "Not a link lost. The walls can echo all they like now."]],
+    plan: {
+      insight: 7, slots: 8, board: WIDE, unlocks: { echo: 1, sentry: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), term("clinic", "cell", "s30", "Clinic"), src("kiln", "cell", "s14", "Kiln", 4), term("beacon", "signal", "s34", "Beacon", 4)],
+      turns: [
+        turn("Quiet", "A Cell for the Clinic.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        turn("An echo", "An Echo passes one token a beat, and next turn sends a copy of it too, in the same beat.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 2)]),
+        turn("Scratching", "Three Cells, and a Mite walks: a link it crosses carries nothing all turn. A Sentry turns Mites away from the sites next to it.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 3)], { mites: [["s10", "s11", "s12", "s13"]] }),
+        turn("The Beacon", "The Beacon wants a Signal too, and the Kiln gives Cells for it.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s04", "s13", "s23", "s33"]] }),
+        turn("Down the middle", "Two Cells and a Signal.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s02", "s12", "s22"]] }),
+        turn("Two at once", "Two Mites.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s20", "s21", "s22"], ["s24", "s23", "s22"]] }),
+        turn("Six o'clock", "The last of it.", { spark: 3, quarry: 3, kiln: 1 }, [goal("clinic", "cell", 3, { reward: 2 }), goal("beacon", "signal", 1, { reward: 2 })], { mites: [["s01", "s11", "s21", "s31"]] }),
+      ],
+    },
+    stars: [S.noChew, S.echoed(5)],
+  },
+  {
+    id: "h7", act: "hours", type: "commission", client: "ash", needs: ["eg"], hour: 7,
+    name: "The Ledger Closes",
+    letter: "Seven o'clock, and the Ledger closes at the end of turn five. Four Signals in it, at the Beacon, or the Guild's accounts don't balance. Keep the Clinic in Cells, and bank what Moments you can: a closing day goes wrong. — Professor Ash",
+    before: [["ash", "Every hour of the city, written down. Tonight we balance it."]],
+    after: [["ash", "Balanced, and with time to spare. I've never written that before."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), escapement("esc", "s04", "Escapement"), term("clinic", "cell", "s40", "Clinic"), chronometer("chrono", "s24", "Chronometer"), term("beacon", "signal", "s44", "Beacon")],
+      books: [{ id: "ledger", name: "The Ledger", res: "signal", n: 4, from: 1, until: 5, must: true, reward: 4 }],
+      turns: [
+        turn("Opening the books", "The Ledger: four Signals, at the Beacon, by the end of turn 5. A Cell for the Clinic first.", { spark: 2, quarry: 2, esc: 1 }, [goal("clinic", "cell", 1), opt("chrono", "moment", 1)]),
+        turn("Entries", "The Escapement gives Moments: bank them in the Chronometer, for a Rewind.", { spark: 2, quarry: 2, esc: 1 }, [goal("clinic", "cell", 1), opt("chrono", "moment", 1)]),
+        turn("Columns", "Signals count toward the Ledger.", { spark: 3, quarry: 3, esc: 1 }, [goal("clinic", "cell", 1)]),
+        chime("Long hour", "A chime: four beats to fill the book.", { spark: 3, quarry: 3, esc: 1 }, [goal("clinic", "cell", 1)]),
+        turn("Closing", "The Ledger closes at the end of this turn.", { spark: 3, quarry: 3, esc: 1 }, [goal("clinic", "cell", 1)]),
+        chime("Seven o'clock", "A last chime: two Signals for the Beacon, to see it out.", { spark: 3, quarry: 3, esc: 1 }, [goal("beacon", "signal", 2, { reward: 3 }), goal("clinic", "cell", 1)]),
+      ],
+    },
+    stars: [S.bookBy("ledger", 4), S.peak(3)],
+  },
+  {
+    id: "h8", act: "hours", type: "restoration", client: "magda", needs: ["eg"], hour: 8,
+    name: "The Old Boiler",
+    letter: "Eight o'clock, the shift whistle, and the old boiler house is a wreck. Riveted Press, riveted main, a plain link where the Alloy should go and a Whistle nobody piped. It chimes now, like everything. Five changes, and make the Whistle keep time. — Magda Furnace",
+    before: [["magda", "Vance's apprentice, in my boiler house. Show me the Belltower taught you something."]],
+    after: [["magda", "Whistle on the beat, gauge steady, Alloy out. Fine. Better than fine."]],
+    plan: {
+      insight: 4, slots: 8, board: SQUARE, budget: 5, unlocks: { press: 1, reinforced: 1 }, pressure: { boiler: 3 },
+      features: [boiler("boiler", "s00"), src("quarry", "matter", "s02", "Quarry"), term("whistle", "steam", "s20", "Whistle"), term("engine", "steam", "s40", "Engine House"), term("foundry", "alloy", "s44", "Foundry")],
+      prebuilt: {
+        nodes: { s12: { kind: "press", riveted: true }, s31: { kind: "relay", riveted: true } },
+        links: [
+          { from: "s00", to: "s12", riveted: true }, { from: "s02", to: "s12", riveted: true }, { from: "s12", to: "s44" },
+          { from: "s00", to: "s31", riveted: true }, { from: "s31", to: "s40", riveted: true },
+        ],
+      },
+      turns: [
+        turn("Three on the gauge", "The Whistle wants Steam on beat 3 only. The Alloy needs a Reinforced link. Every edit counts against the five.", { boiler: 8, quarry: 2 }, [rhythm("whistle", "steam", [0, 0, 1]), goal("engine", "steam", 1), goal("foundry", "alloy", 1)]),
+        chime("A chime", "Four beats, and the Whistle wants Steam any time in them.", { boiler: 10, quarry: 2 }, [goal("whistle", "steam", 1), goal("engine", "steam", 1), goal("foundry", "alloy", 1)]),
+        turn("Shift change", "Beat 3 again.", { boiler: 8, quarry: 2 }, [rhythm("whistle", "steam", [0, 0, 1]), goal("engine", "steam", 1), goal("foundry", "alloy", 1)]),
+        chime("Eight o'clock", "The shift whistle, the last of it.", { boiler: 10, quarry: 2 }, [goal("whistle", "steam", 1), goal("engine", "steam", 1), goal("foundry", "alloy", 1, { reward: 3 })]),
+      ],
+    },
+    stars: [S.full(3), S.left(16)],
+  },
+  {
+    id: "h9", act: "hours", type: "commission", client: "ringer", needs: ["eg"], hour: 9,
+    name: "Rhythm in the Dark",
+    letter: "Nine o'clock, and the fog's in Brasswick square so thick I ring by feel. The Bell takes Charge in the rhythm I give, and the Chime a Cell. The Matter for the Cells is out there somewhere. Find it, and keep time. — Brother Coil",
+    before: [["ringer", "I can't see the rope. I can hear it, though. Listen with me."]],
+    after: [["ringer", "Every stroke where it should be, and not a soul could see. That's ringing."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, fog: true, unlocks: { lantern: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), hide(src("quarry", "matter", "s24", "Quarry")), term("bell", "charge", "s30", "Bell"), term("chime", "cell", "s34", "Chime")],
+      turns: [
+        turn("Strike", "The Bell takes Charge on beats 1 and 2, and none on beat 3.", { spark: 2 }, [rhythm("bell", "charge", [1, 1, 0])]),
+        turn("Late", "Beats 2 and 3 now: a link can wait for a beat before it carries.", { spark: 2 }, [rhythm("bell", "charge", [0, 1, 1])]),
+        turn("The Chime", "The Chime wants a Cell on beat 3 only, and the Matter is in the fog.", { spark: 3, quarry: 1 }, [rhythm("bell", "charge", [1, 1, 0]), rhythm("chime", "cell", [0, 0, 1])]),
+        turn("Peal", "Beats 2 and 3, and the Chime on beat 3.", { spark: 3, quarry: 1 }, [rhythm("bell", "charge", [0, 1, 1]), rhythm("chime", "cell", [0, 0, 1])]),
+        turn("Changes", "Beats 1 and 2, and the Chime on beat 2.", { spark: 3, quarry: 1 }, [rhythm("bell", "charge", [1, 1, 0]), rhythm("chime", "cell", [0, 1, 0])]),
+        turn("Nine o'clock", "Every beat, and the Chime on beat 3.", { spark: 5, quarry: 1 }, [rhythm("bell", "charge", [1, 1, 1]), rhythm("chime", "cell", [0, 0, 1], { reward: 3 })]),
+      ],
+    },
+    stars: [S.rhythms, S.allFound],
+  },
+  {
+    id: "h10", act: "hours", type: "trial", client: "pike", needs: ["eg"], hour: 10,
+    name: "The Four Chairs",
+    letter: "Ten o'clock, and the four Chairs of the Guild want one table between them: a Core on it, made with no Relays and four parts at most. I count parts. Magda counts output, Cassius counts folds, Ines counts shapes. Satisfy all of us. — Wendell Pike",
+    before: [["pike", "Four Chairs, one apprentice. We don't agree on anything else."]],
+    after: [["pike", "Not a part too many. Cassius says the fold is pretty. I'll allow it."]],
+    plan: {
+      insight: 8, slots: 4, board: SQUARE, noRelays: true, unlocks: { synchronizer: 1, insulated: 1, instant: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln", 3), term("clinic", "cell", "s40", "Clinic"), term("table", "core", "s42", "Chairs' Table", 4), term("beacon", "signal", "s44", "Beacon")],
+      turns: [
+        turn("Pike's test", "A Cell for the Clinic. No Relays in this job, and four parts at most.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        turn("Magda's test", "A Signal for the Beacon, and a Cell if you can.", { spark: 2, quarry: 2 }, [goal("beacon", "signal", 1), opt("clinic", "cell", 1)]),
+        turn("Cassius's test", "Fold what works: a fold is one part. The Kiln gives Cells.", { spark: 3, quarry: 3, kiln: 2 }, [goal("beacon", "signal", 1)]),
+        turn("Ines's test", "The Table wants a Core: a Synchronizer joins a Cell and a Signal that arrive in the same beat, and only an Insulated link carries it.", { spark: 3, quarry: 3, kiln: 2 }, [goal("table", "core", 1)]),
+        turn("All four", "A Core and a Signal.", { spark: 3, quarry: 3, kiln: 2 }, [goal("table", "core", 1), goal("beacon", "signal", 1)]),
+        chime("Ten o'clock", "The hour chimes: four beats, a Core for the Table, and a Signal.", { spark: 3, quarry: 3, kiln: 2 }, [goal("table", "core", 1, { reward: 3 }), goal("beacon", "signal", 1)]),
+      ],
+    },
+    stars: [S.timeWonder, S.peak(3)],
+  },
+  {
+    id: "h11", act: "hours", type: "commission", client: "moss", needs: ["eg"], hour: 11,
+    name: "The Nest Below",
+    letter: "Eleven o'clock, and there's a Nest on the lower deck, under the Clinic's works. The Oil Well's down there too, one can a turn: it oils the Binder upstairs, or it goes in the Nest, and three cans clear it. Not both, not every turn. — Moss Underhill, pumpman",
+    before: [["moss", "One Oil Well, two jobs for it. The pumps never had enough of anything."]],
+    after: [["moss", "Nest's quiet, Binder's sweet. I'll sleep tonight, for once."]],
+    plan: {
+      insight: 6, slots: 8, board: WIDE, decks: true, wear: true, unlocks: { sentry: 2 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), shaft("up", "u10", "s10", "Up Shaft"), src("well", "oil", "u00", "Oil Well", 2), nest("nest", "u23", "Nest"), term("clinic", "cell", "s30", "Clinic")],
+      turns: [
+        turn("Upstairs", "Cells for the Clinic. Each time a part works, it wears; six works and it seizes.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        turn("The Well", "The Oil Well is on the lower deck: send its Oil up the Shaft to oil the Binder, or to the Nest to clear it.", { spark: 2, quarry: 2, well: 1 }, [goal("clinic", "cell", 1)], { mites: [["u23", "u22", "u21"]] }),
+        turn("Wearing", "Two Cells. Inventions wear half as fast.", { spark: 3, quarry: 3, well: 1 }, [goal("clinic", "cell", 2)], { mites: [["u23", "u13", "u03"]] }),
+        turn("Breeding", "Two walks below now.", { spark: 3, quarry: 3, well: 1 }, [goal("clinic", "cell", 2)], { mites: [["u23", "u22", "u12", "u02"], ["u23", "u33", "u32"]] }),
+        turn("Grinding", "Two Cells.", { spark: 3, quarry: 3, well: 1 }, [goal("clinic", "cell", 2)], { mites: [["u23", "u24", "u14"], ["u23", "u22", "u21", "u20"]] }),
+        turn("Late", "Two Cells.", { spark: 3, quarry: 3, well: 1 }, [goal("clinic", "cell", 2)], { mites: [["u23", "u13", "u12", "u11"], ["u23", "u32", "u31"]] }),
+        turn("Eleven o'clock", "The last of it.", { spark: 3, quarry: 3, well: 1 }, [goal("clinic", "cell", 2, { reward: 3 })], { mites: [["u23", "u22", "u21", "u11"], ["u23", "u24"]] }),
+      ],
+    },
+    stars: [S.noSeize, S.cleared("nest", 5)],
+  },
+  {
+    id: "h12", act: "hours", type: "grand", client: "vance", needs: ["eg"], hour: 12,
+    name: "Midnight",
+    letter: "The last hour of the dial, and the one we fought for. A year to the night since the Festival. Ten turns in two movements: keep the city through an evening of day and night with the old Boiler under you, then, while every turn chimes, send the Regulator its Cores by midnight. No one winds it. We just keep it company. — Odile Vance",
+    before: [["vance", "Midnight again. A year, near enough."], ["tamsin", "It's never once stopped. I check."]],
+    after: [["vance", "Twelve strokes, and the Regulator keeps them itself. That's every hour on the dial, apprentice."], ["tamsin", "So what do we do now?"], ["vance", "Now? We mend clocks. Somebody has to."]],
+    plan: {
+      insight: 5, slots: 9, board: SQUARE, movements: [1, 6],
+      pressure: { boiler: 3 },
+      unlocks: { synchronizer: 6, insulated: 6 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), boiler("boiler", "s04", "Boiler"), term("engine", "steam", "s40", "Engine House"), term("clinic", "cell", "s42", "Clinic"), lamp("lamp", "signal", "s44", "Square Lamp"), term("regulator", "core", "s20", "Regulator", 6)],
+      turns: [
+        turn("I. Evening", "The first movement: day and night, with the Boiler at Pressure 3; at 6 it bursts. Steam for the Engine House, and a Cell for the Clinic.", { spark: 2, quarry: 2, boiler: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)]),
+        night("I. Dusk", "Night: the Square Lamp takes Signals.", { spark: 2, quarry: 2, boiler: 2 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1)]),
+        turn("I. A late day", "Two Cells.", { spark: 3, quarry: 3, boiler: 2 }, [goal("engine", "steam", 2), goal("clinic", "cell", 2)]),
+        night("I. Night", "Everything.", { spark: 3, quarry: 3, boiler: 2 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("I. The last light", "The first movement ends.", { spark: 3, quarry: 3, boiler: 3 }, [goal("engine", "steam", 2), goal("clinic", "cell", 2)]),
+        chime("II. The chimes", "The second movement: every turn chimes. The Regulator wants a Core: a Synchronizer joins a Cell and a Signal in the same beat, and only an Insulated link carries it.", { spark: 3, quarry: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), opt("regulator", "core", 1, { reward: 2 })]),
+        chime("II. Night", "Night, and the Lamp.", { spark: 3, quarry: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("lamp", "signal", 1), goal("regulator", "core", 1)], { night: true }),
+        chime("II. Quarter to", "A Core and a Cell.", { spark: 3, quarry: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("clinic", "cell", 1), goal("regulator", "core", 1)]),
+        chime("II. Five to", "Night, and the Lamp.", { spark: 3, quarry: 3, boiler: 2 }, [goal("engine", "steam", 1), goal("lamp", "signal", 1), goal("regulator", "core", 1)], { night: true }),
+        chime("II. Midnight", "The Grand Work: a Core for the Regulator on the stroke of midnight, and the Engine House kept.", { spark: 3, quarry: 3, boiler: 2 }, [goal("regulator", "core", 1, { reward: 4 }), goal("engine", "steam", 1), goal("clinic", "cell", 1)], { grand: true }),
+      ],
+    },
+    stars: [S.full(3), S.left(28)],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
@@ -1509,31 +1770,36 @@ export const ACTS = [
   { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI", text: "The glassworks, the lens grinders and the Observatory, where the Row works by day and by night. The nights are getting longer, and only the Guild's clock agrees.", jobs: JOBS.filter((j) => j.act === "lantern").map((j) => j.id) },
   { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX", text: "Below the city: flooded pumps, works on two decks in the dark, and mites in the walls. Somewhere down here are the Regulator's roots, and Master Vance.", jobs: JOBS.filter((j) => j.act === "undercroft").map((j) => j.id) },
   { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI", text: "Inside the Regulator itself, under the bells, where beats run long and the walls remember. Pell means to overwind it at the Festival of Hours.", jobs: JOBS.filter((j) => j.act === "belltower").map((j) => j.id) },
+  { id: "hours", name: "After the story", place: "The Hours", hours: "◎", text: "The story is told and the Regulator keeps time. Twelve jobs, one for each hour of the dial, each bringing the acts together. They open in any order.", jobs: JOBS.filter((j) => j.act === "hours").map((j) => j.id) },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
-// The districts still to come, shown dark on the dial.
-export const LATER = [
-  { id: "hours", name: "After the story", place: "The Hours", hours: "◎" },
-];
+// The districts still to come, shown dark on the dial: none, now.
+export const LATER = [];
 
 // ---------- Plans and progress ----------
 
 // The plan a job is played with: the job's, marked as a campaign job, with
 // one more Stability when the assist is on (it costs no star).
 export const ASSIST = 1;
-export function jobPlan(id, { assist = false } = {}) {
+// Masterwork (1.25.0), once the story is told: every job again with
+// MASTERWORK less Stability (never below 1), no assist, and a Grand Work in
+// one go, with no movement to begin again from.
+export const MASTERWORK = 1;
+export function jobPlan(id, { assist = false, masterwork = false } = {}) {
   const job = JOB[id];
   if (!job?.plan) return null; // a Scene has no board
   const plan = JSON.parse(JSON.stringify(job.plan));
+  const base = plan.stability ?? 3;
+  if (masterwork) return { ...plan, kind: "campaign", job: id, stability: Math.max(1, base - MASTERWORK), masterwork: true };
   return {
     ...plan, kind: "campaign", job: id,
-    stability: (plan.stability ?? 3) + (assist ? ASSIST : 0),
+    stability: base + (assist ? ASSIST : 0),
     ...(assist ? { assist: true } : {}),
   };
 }
 // For cleanRun: a saved campaign plan, rebuilt from the code.
-export const planOf = (raw) => (raw && typeof raw.job === "string" && JOB[raw.job] ? jobPlan(raw.job, { assist: raw.assist === true }) : null);
+export const planOf = (raw) => (raw && typeof raw.job === "string" && JOB[raw.job] ? jobPlan(raw.job, { assist: raw.assist === true, masterwork: raw.masterwork === true }) : null);
 
 // The stars a finished job earned: [finished, second, third].
 export function starsOf(st) {
@@ -1542,6 +1808,79 @@ export function starsOf(st) {
   return [true, ...job.stars.map((s) => Boolean(s.test(st)))];
 }
 export const starCount = (stars) => stars.filter(Boolean).length;
+// The Masterwork star (1.25.0): the job finished at Masterwork with both
+// its stars, a Stability star counting the Stability Masterwork took.
+export function masterStar(st) {
+  const job = JOB[st.plan.job];
+  if (!job?.plan || !st.plan.masterwork || st.phase !== "won") return false;
+  const taken = (job.plan.stability ?? 3) - st.plan.stability;
+  const as = { ...st, stability: st.stability + taken };
+  return job.stars.every((s) => Boolean(s.test(as)));
+}
+// Masterwork opens once the story is told: the job that ends it has a star.
+export const masterworkOpen = (progress) => JOBS.filter((j) => j.endings).every((j) => (progress[j.id]?.stars || 0) >= 1);
+// The story is told once the Heartspring's Grand Work has a star: Masterwork,
+// the Hours and the Regulator style open with it.
+export const storyDone = masterworkOpen;
+
+// ---------- Curios (1.25.0) ----------
+// Rewards for stars, and nothing else: they add no power. Some decorate the
+// Great Machine at the heart of the dial; the rest change how the board
+// looks (its jewels, its plate, its lamp), and can be swapped at will.
+// `needs` counts stars, Masterwork stars (`masters`) or Hours finished.
+export const BOARDED_JOBS = JOBS.filter((j) => j.plan);
+export const HOURS = JOBS.filter((j) => j.act === "hours");
+export const CURIOS = Object.freeze([
+  { id: "cuckoo", kind: "machine", name: "The Cuckoo", text: "A brass bird that calls the hour from the Great Machine.", needs: { stars: 25 } },
+  { id: "orrery", kind: "machine", name: "The Orrery", text: "Three planets on wires, turning round the Heartspring.", needs: { stars: 75 } },
+  { id: "rose", kind: "plate", name: "Rose-gold plate", text: "The board's plate in warm rose gold.", needs: { stars: 120 } },
+  { id: "pendulum", kind: "machine", name: "The Gilded Pendulum", text: "A long pendulum that swings beneath the Great Machine.", needs: { stars: 150 } },
+  { id: "moon", kind: "machine", name: "The Moon Dial", text: "The moon's phase, for every star in Coilhaven.", needs: { stars: BOARDED_JOBS.length * 3 } },
+  { id: "blued", kind: "plate", name: "Blued-steel plate", text: "The board's plate in heat-blued steel.", needs: { hours: 3 } },
+  { id: "enamel", kind: "jewels", name: "Enamel jewels", text: "Tokens in flat, bright enamel instead of cut stones.", needs: { hours: 6 } },
+  { id: "gaslight", kind: "lamp", name: "Gaslight", text: "A cold white lamp over the board.", needs: { hours: 9 } },
+  { id: "bells", kind: "machine", name: "The Twelve Bells", text: "A bell for every Hour, round the rim of the Great Machine.", needs: { hours: HOURS.length } },
+  { id: "burin", kind: "machine", name: "The Engraver's Burin", text: "The Masterwork stars engraved round the Heartspring's case.", needs: { masters: 12 } },
+  { id: "moonstone", kind: "jewels", name: "Moonstone jewels", text: "Tokens in pale, milky moonstone.", needs: { masters: 30 } },
+  { id: "green", kind: "lamp", name: "The Green Shade", text: "A banker's lamp, green-shaded, over the board.", needs: { masters: 50 } },
+]);
+export const CURIO = Object.freeze(Object.fromEntries(CURIOS.map((c) => [c.id, c])));
+// The board's looks, each with the default first and the Curios that change it.
+export const LOOKS = Object.freeze({
+  jewels: { name: "Jewels", options: [["gems", "Cut stones"], ["enamel", "Enamel"], ["moonstone", "Moonstone"]] },
+  plate: { name: "Plate", options: [["gilt", "Gilt brass"], ["rose", "Rose gold"], ["blued", "Blued steel"]] },
+  lamp: { name: "Lamp", options: [["warm", "Oil lamp"], ["gaslight", "Gaslight"], ["green", "Green shade"]] },
+});
+export const LOOK_DEFAULT = Object.freeze(Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.options[0][0]])));
+
+// What the stars come to: stars, Masterwork stars and Hours finished.
+export function tally(progress) {
+  const jobs = BOARDED_JOBS.map((j) => progress?.[j.id]).filter(Boolean);
+  return {
+    stars: jobs.reduce((n, p) => n + (p.stars || 0), 0),
+    masters: jobs.filter((p) => p.master).length,
+    hours: HOURS.filter((j) => (progress?.[j.id]?.stars || 0) >= 1).length,
+  };
+}
+export const curioEarned = (curio, t) => Object.entries(curio.needs).every(([k, n]) => (t[k] || 0) >= n);
+export const curiosEarned = (progress) => {
+  const t = tally(progress);
+  return CURIOS.filter((c) => curioEarned(c, t)).map((c) => c.id);
+};
+export function curioNeeds(curio) {
+  const [k, n] = Object.entries(curio.needs)[0];
+  if (k === "stars") return `${n} stars`;
+  if (k === "masters") return `${n} Masterwork stars`;
+  return n === HOURS.length ? "every Hour finished" : `${n} Hours finished`;
+}
+// A board look in force: the one chosen if its Curio has been earned, else the default.
+export function lookOf(look, progress) {
+  const earned = new Set(curiosEarned(progress));
+  return Object.fromEntries(Object.keys(LOOKS).map((k) => {
+    const v = look?.[k];
+    return [k, v && v !== LOOK_DEFAULT[k] && earned.has(v) ? v : LOOK_DEFAULT[k]];
+  }));
+}
 
 // Whether a job can be played: the Prologue's first always; any other once
 // one of the jobs it follows has a star (a branch needs only one of its

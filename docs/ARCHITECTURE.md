@@ -964,6 +964,57 @@ for them. Every job has a winning and a three-star replay, as before.
   them; the save's shape is otherwise unchanged, so the backup version
   stays 26.
 
+## Fold: the post-game (1.25.0)
+
+After the story: Masterwork, the Hours, the Curios and the Regulator
+style, all opened by the Heartspring's Grand Work (`storyDone`).
+
+- **Masterwork.** `jobPlan(id, { masterwork: true })` takes `MASTERWORK`
+  (1) Stability, never below 1, and drops the assist; `planOf` rebuilds it
+  from a saved run's `plan.masterwork`. `startJob` starts at Masterwork when
+  `campaign.masterwork` is on and the story is told, and keeps no
+  checkpoint, so a Grand Work can't be begun again from a movement (the
+  card's and the result's movement buttons check `plan.masterwork` too).
+  The engraved star is `masterStar(st)`: won at Masterwork with every one
+  of the job's stars at once, where a Stability star is read with the
+  Stability Masterwork took given back (so it asks the same of the job,
+  not one more). It is the one rule the post-game adds, and a unit test
+  proves every job's best replay earns it. `recordJob(c, id, stars,
+  master)` keeps `master: true` once earned. Tighter budgets were planned;
+  as built, one less Stability is the whole of it, since many jobs' best
+  replays already sit on their budgets.
+- **The Hours.** Twelve jobs (h1 to h12, `act: "hours"`, `hour: 1..12`,
+  `needs: ["eg"]`, none `main`, so `nextJob` never points at them), each
+  combining two or three acts' rules; XII, Midnight, is a ten-turn Grand
+  Work in two movements. All have win and best replays. On the dial they
+  have no arc (the districts fill all twelve hours): the Heartspring at the
+  centre becomes a button that opens them, and their map is a clock face
+  (`MAPS.hours.clock`). The minute hand ignores taps so it can't cover the
+  Heartspring. Until an Hour is played the screen stays on the Belltower,
+  so the ending's card isn't hidden. `LATER` is empty and its card is gone.
+- **Curios.** `CURIOS` in `campaign.js`: twelve, each with `needs` in
+  stars, Masterwork stars or Hours finished (`tally`, `curiosEarned`). Six
+  decorate the Great Machine (drawn in `campaign-ui.js` from what is
+  earned, nothing saved); six are board looks in `LOOKS` (jewels, plate,
+  lamp), chosen in the Curios card and saved as `campaign.look`. `lookOf`
+  shows a chosen look only if its Curio is earned, so a stale or imported
+  save can't show one early. `applyStyle` writes them as
+  `data-fold-jewels`, `data-fold-plate` and `data-fold-lamp`; CSS does the
+  rest. No rule reads a Curio.
+- **The Regulator style.** `STYLES.regulator`, offered once the story is
+  told (`STYLE_LOCKED`). It is Springworks (`data-fold-style` stays
+  "springworks", so every Springworks rule applies) plus
+  `data-fold-regulator="on"`, which overrides the palette to night-blue
+  steel and gold in both themes and shows `.fsw-heartspring`, a new
+  element `mountWorks` adds behind the train, drawn from
+  `fold/art/heartspring.svg` (precached) and turning slowly unless motion
+  is reduced. Chosen but not yet open, it reads as Springworks.
+- **Saves.** `campaign.masterwork`, `campaign.look` and a job's `master`
+  are new, all optional with defaults that `cleanCampaign` fills, so a
+  1.24.0 save reads as before. As with 1.24.0's `choice`, the backup's
+  shape only gains optional keys inside the Fold blob, which the
+  sanitizer defaults, so the backup version stays 26.
+
 ## Fold: The Belltower, Act V (1.24.0)
 
 Act V of the campaign: 10 jobs (e1 to eg) in `campaign.js`, on a square

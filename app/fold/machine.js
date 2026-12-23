@@ -139,7 +139,13 @@ export function mountWorks(stage, { reduceMotion, onEvents = () => {} }) {
     d.className = `fsw-mote fsw-mote--${i}`;
     motes.append(d);
   }
+  // The Regulator style (1.25.0): the Heartspring, turning slowly behind the
+  // train. CSS shows it only in that style.
+  const heart = document.createElement("div");
+  heart.className = "fsw-heartspring";
+  heart.setAttribute("aria-hidden", "true");
   stage.prepend(works);
+  works.before(heart);
   works.after(glass);
   glass.after(lamp);
   stage.append(motes);
@@ -275,6 +281,7 @@ export function mountWorks(stage, { reduceMotion, onEvents = () => {} }) {
       api.stop();
       ro.disconnect();
       works.remove();
+      heart.remove();
       glass.remove();
       lamp.remove();
       motes.remove();

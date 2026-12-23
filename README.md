@@ -65,15 +65,17 @@ folder is the whole site.
   campaign, The Regulator, tells a story in hand-made jobs on a clock-face
   map of Coilhaven, from the Prologue through Act I, Brasswick, Act II, the
   Steamworks, Act III, Lantern Row, Act IV, the Undercroft, and Act V, the
-  Belltower, to a choice and one of three endings (58 jobs, 57 of them
-  with three stars), with
+  Belltower, to a choice and one of three endings, then the Hours, twelve
+  more jobs for after the story (70 jobs, 69 of them with three stars and
+  a Masterwork star), with
   Order Books, riveted Restorations, Market Stalls, Rhythm goals, Boilers
   whose Steam won't wait and whose Pressure bursts, the Press's heavy
   Alloy, boards five wide, the Lens Grinder's Fine work, Day and Night,
   Wear and Oil, fog and Lanterns, Mites and Sentries, two decks joined by
   Shafts, turns that chime a fourth beat, Moments that buy a Rewind,
-  Echoes, the Heartspring (a fifth Wonder), and an assist for more
-  Stability. An
+  Echoes, the Heartspring (a fifth Wonder), an assist for more
+  Stability, Masterwork for less, Curios earned with stars, and the
+  Regulator style. An
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
