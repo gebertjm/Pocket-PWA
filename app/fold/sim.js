@@ -72,7 +72,7 @@ export const freshStats = () => ({
   peak: 0, relays: 0, lost: 0, rejected: 0, missed: 0, rhythmMissed: 0, sold: 0, stalls: [], moves: 0, linksAdded: 0, firstFold: 0, books: {},
   delivered: 0, steamLost: 0, steamLeft: 0, pressurePeak: 0, bursts: 0,
   fine: 0, plain: 0, seized: 0, oiled: 0, carried: 0, nightLit: 0, nights: 0, fineAt: [],
-  chewed: 0, chewedTwice: 0, chews: [], shapesPeak: 0, foundAt: {}, cleared: {},
+  chewed: 0, chewedTwice: 0, chews: [], shapesPeak: 0, nexusTurns: 0, foundAt: {}, cleared: {},
 });
 // The board a run is played on (1.22.0): a campaign job may be wider or
 // deeper than four by four. Every other run keeps the standard board.
@@ -1373,6 +1373,7 @@ export function runTurn(st) {
       if (nestCleared(next, f)) s.cleared[f.id] = st.turn;
     }
     const t = trace.topo;
+    if (t.nexus.length) s.nexusTurns += 1;
     s.shapesPeak = Math.max(s.shapesPeak, t.circuits.length + t.triads.length + t.nexus.length + t.redundant.length + t.bridges.length);
     if (!isNight(st) && st.turn < runLength(st) && isNight(st, st.turn + 1)) s.carried += Object.values(trace.held).reduce((n, h) => n + h.length, 0);
     if (isNight(st)) {
@@ -1842,7 +1843,7 @@ export function cleanRun(raw, planOf = null) {
     }
     const r = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
     const stats = freshStats();
-    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts", "fine", "plain", "seized", "oiled", "carried", "nightLit", "nights", "chewed", "chewedTwice", "shapesPeak"]) stats[key] = int(r[key], 0, 9999, 0);
+    for (const key of ["peak", "relays", "lost", "rejected", "missed", "rhythmMissed", "sold", "moves", "linksAdded", "firstFold", "delivered", "steamLost", "steamLeft", "pressurePeak", "bursts", "fine", "plain", "seized", "oiled", "carried", "nightLit", "nights", "chewed", "chewedTwice", "shapesPeak", "nexusTurns"]) stats[key] = int(r[key], 0, 9999, 0);
     stats.chews = (Array.isArray(r.chews) ? r.chews : []).filter((k, i, a) => typeof k === "string" && /^[su]\d\d>[su]\d\d$/.test(k) && a.indexOf(k) === i).slice(0, 200);
     const ids = (o, test) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([id, n]) => plan.features.some((f) => f.id === id && test(f)) && Number.isInteger(n) && n >= 1 && n <= len));
     stats.foundAt = ids(r.foundAt, (f) => f.hidden);

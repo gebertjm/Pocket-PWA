@@ -6,7 +6,7 @@
 // tests/unit/fold-campaign-solutions.js, so none of them can be made
 // impossible by a change to the rules.
 
-import { topology, depthOf } from "./sim.js";
+import { topology, depthOf, boardSites, seenSites } from "./sim.js";
 
 // Who writes the letters and speaks in the scenes. Pronouns are given in the
 // plan; the game names people, it doesn't need pronouns for them.
@@ -38,6 +38,12 @@ export const CAST = {
   cassius: { name: "Cassius Vane", short: "Cassius", role: "Chair of Glass: folds inside folds" },
   penhallow: { name: "Tobias Penhallow", short: "Penhallow", role: "Archivist of the Observatory" },
   nell: { name: "Nell Marrow", short: "Nell", role: "Keeper of the lighthouse at World's End" },
+  // The Undercroft (1.23.0).
+  kit: { name: "Kit Wick", short: "Kit", role: "Guides people down the Undercroft stair" },
+  grue: { name: "Ottilie Grue", short: "Grue", role: "Ratcatcher, lately a mitecatcher" },
+  moss: { name: "Moss Underhill", short: "Moss", role: "The last pumpman of the Drowned Pumps" },
+  ines: { name: "Ines Lark", short: "Ines", role: "Chair of the Undercroft surveys: sees shapes in everything" },
+  unwinder: { name: "The Unwinder", short: "The Unwinder", role: "Signs with a key, winding the wrong way" },
 };
 
 // The kinds of job, and the mark each has on the map.
@@ -67,6 +73,12 @@ const skylight = (id, res, site, name, from = 1) => ({ ...src(id, res, site, nam
 const fine = (at, res, n, extra = {}) => ({ ...goal(at, res, n, extra), fine: true });
 const night = (name, text, supply, goals, extra = {}) => turn(name, text, supply, goals, { night: true, ...extra });
 const WIDE = { cols: 5, rows: 4 };
+// The Undercroft (1.23.0): Shafts join the upper deck to the lower; a
+// hidden fixture is found in the fog; a Nest is a terminal for Oil, which
+// clears it. Mites walk the routes a turn gives (`mites`).
+const shaft = (id, site, to, name = "Shaft", from = 1) => ({ id, kind: "shaft", site, to, from, name });
+const hide = (f) => ({ ...f, hidden: true });
+const nest = (id, site, name = "Nest", from = 1) => ({ ...term(id, "oil", site, name, from), nest: true });
 
 // The Duel's rival: the most parts Wendell Pike had built at once when he
 // finished the job. His own replay (tests/unit/fold-campaign-solutions.js)
@@ -79,6 +91,9 @@ export const MAGDA = { job: "b6", delivered: 41 };
 // Cassius Vane, the Architect: the deepest invention he folded in the Duel
 // of Act III, by his own replay, which a test plays to check it.
 export const CASSIUS = { job: "c6", depth: 2 };
+// Ines Lark, the Topologist: the most shapes her network made at once in the
+// Duel of Act IV, by her own replay, which a test plays to check it.
+export const INES = { job: "d7", shapes: 3 };
 
 // Stars: the first is for finishing the job; the other two each have a
 // test on the job's last state, and the words the job card shows.
@@ -132,6 +147,23 @@ const S = {
   bridge: star("Finish with a Bridge", (st) => topology(st).bridges.length > 0),
   ecoWonder: star("Fold a Thinking Ecosystem", (st) => hasWonder(st, "ecosystem")),
   lifeWonder: star("Fold a Living Core", (st) => hasWonder(st, "life")),
+  // The Undercroft (1.23.0).
+  found: (id, name, t) => star(`Find the ${name} by turn ${t}`, (st) => (st.stats.foundAt[id] || 99) <= t),
+  allFound: star("Every site found", (st) => {
+    const seen = seenSites(st);
+    return boardSites(st).every((x) => seen.has(x.id));
+  }),
+  noChewTwice: star("No link chewed twice", (st) => st.stats.chewedTwice === 0),
+  noChew: star("No link ever chewed", (st) => st.stats.chewed === 0),
+  sentries: (n) => star(`${n} Sentr${n > 1 ? "ies" : "y"} at most`, (st) => Object.values(st.nodes).filter((x) => x.kind === "sentry").length <= n),
+  shafts: (n) => star(`${n} Shafts in use at the end`, (st) => st.plan.features.filter((f) => f.kind === "shaft" && st.links.some((l) => l.to === f.site) && st.links.some((l) => l.from === f.to)).length >= n),
+  deepCircuit: star("Finish with a Circuit through both decks", (st) => topology(st).circuits.some((c) => c.some((x) => x[0] === "s") && c.some((x) => x[0] === "u"))),
+  cleared: (id, t) => star(`The Nest cleared by turn ${t}`, (st) => (st.stats.cleared[id] || 99) <= t),
+  nexusTurns: (n) => star(`A Nexus on ${n} turns`, (st) => st.stats.nexusTurns >= n),
+  matchInes: star(`As many shapes at once as Ines's ${INES.shapes}`, (st) => st.stats.shapesPeak >= INES.shapes),
+  beatInes: star(`Two more shapes at once than Ines`, (st) => st.stats.shapesPeak >= INES.shapes + 2),
+  unharmed: star("No Nest cleared, and no link chewed", (st) => Object.keys(st.stats.cleared).length === 0 && st.stats.chewed === 0),
+  wonders: (n) => star(`${n} different Wonders in one run`, (st) => new Set(st.inventions.flatMap((i) => i.wonders || [])).size >= n),
 };
 
 // ---------- The jobs ----------
@@ -922,6 +954,93 @@ export const JOBS = [
     },
     stars: [S.nightsLit, S.lifeWonder],
   },
+  // ===== Act IV: The Undercroft =====
+  {
+    id: "d1", act: "undercroft", type: "commission", main: true, client: "kit", needs: ["cg"],
+    name: "Down the Stair",
+    letter: "Nobody goes down the Undercroft stair without a light, and nobody sees far with one. You'll only build where you can see, and you'll see a site once you build or link next to it. Lanterns light two sites round. There's said to be a coal seam down there somewhere. — Kit Wick, guide",
+    before: [["kit", "Mind the third step. And the fourth. Mind all of them, really."], ["tamsin", "Vance came down here. Nell's log says so."]],
+    after: [["kit", "You found the seam! Nobody's worked it since the Guild sealed the stair."], ["kit", "There are scratches in the walls further down. Little ones. Like something small is looking for a way out."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, fog: true, unlocks: { lantern: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), hide(src("seam", "matter", "s13", "Coal Seam")), term("landing", "charge", "s30", "Landing"), term("pump", "cell", "s34", "Pump Room", 3)],
+      turns: [
+        turn("The stair", "Charge to the Landing. Only what you can see can be built on or linked to: build or link next to the dark, and it's found.", { spark: 2 }, [goal("landing", "charge", 1)]),
+        turn("A Lantern", "A Lantern lights everything two sites round, for good. It takes no links.", { spark: 2 }, [goal("landing", "charge", 2)]),
+        turn("The Pump Room", "The Pump Room wants a Cell: Matter is somewhere in the dark.", { spark: 3, seam: 2 }, [goal("pump", "cell", 1), opt("landing", "charge", 1)]),
+        turn("Deeper", "The same again.", { spark: 3, seam: 2 }, [goal("pump", "cell", 1), goal("landing", "charge", 1)]),
+        turn("Damp", "Two Cells.", { spark: 3, seam: 3 }, [goal("pump", "cell", 2), opt("landing", "charge", 1)]),
+        turn("Dripping", "Two Cells, and Charge for the Landing.", { spark: 4, seam: 3 }, [goal("pump", "cell", 2), goal("landing", "charge", 1)]),
+        turn("The dark below", "The same.", { spark: 4, seam: 3 }, [goal("pump", "cell", 2), goal("landing", "charge", 1)]),
+        turn("Up the stair", "The last of it.", { spark: 4, seam: 3 }, [goal("pump", "cell", 2, { reward: 2 }), goal("landing", "charge", 1)]),
+      ],
+    },
+    stars: [S.found("seam", "Coal Seam", 3), S.allFound],
+  },
+  {
+    id: "d2", act: "undercroft", type: "commission", main: true, client: "grue", needs: ["d1"],
+    name: "Something in the Walls",
+    letter: "Mites. Clockwork, size of a thumbnail, and they chew. Each turn some walk a route, and the routes are known a turn ahead if you know how to listen. A link they cross carries nothing all turn. Move your links out of the way, or they'll go hungry on your Cells. — Ottilie Grue, ratcatcher",
+    before: [["grue", "Rats I understand. These have keyholes in their backs."], ["tamsin", "Someone winds them."]],
+    after: [["grue", "Not one link chewed twice. They'll go and bother someone else."], ["grue", "The keys in their backs turn the wrong way. Whoever winds them winds backwards."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), term("lamp", "charge", "s30", "Gallery Lamp"), term("house", "cell", "s34", "Pump House")],
+      turns: [
+        turn("Quiet", "A Cell for the Pump House.", { spark: 2, quarry: 2 }, [goal("house", "cell", 1)]),
+        turn("Scratching", "A Mite crosses the board this turn: its walk is drawn. A link it crosses carries nothing all turn.", { spark: 2, quarry: 2 }, [goal("house", "cell", 1), opt("lamp", "charge", 1)], { mites: [["s10", "s11", "s12", "s13"]] }),
+        turn("The Gallery", "Charge for the Gallery Lamp too. Next turn's walks are in the forecast.", { spark: 3, quarry: 2 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s24", "s23", "s22", "s21"]] }),
+        turn("Along the wall", "A link that ends where a Mite walks is safe: it only chews what it crosses.", { spark: 3, quarry: 2 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s20", "s21", "s22", "s23"]] }),
+        turn("Down the middle", "Straight down the middle.", { spark: 3, quarry: 3 }, [goal("house", "cell", 1), opt("lamp", "charge", 1)], { mites: [["s02", "s12", "s22"]] }),
+        turn("Further over", "And again, further over.", { spark: 3, quarry: 3 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s03", "s13", "s23"]] }),
+        turn("Two at once", "Two Mites, two walks.", { spark: 3, quarry: 3 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s10", "s11", "s12"], ["s24", "s23", "s22"]] }),
+        turn("Gone quiet", "The last turn, and no Mites at all.", { spark: 4, quarry: 4 }, [goal("house", "cell", 2, { reward: 2 }), goal("lamp", "charge", 1)]),
+      ],
+    },
+    stars: [S.noChewTwice, S.full(3)],
+  },
+  {
+    id: "d3", act: "undercroft", type: "commission", main: true, client: "grue", needs: ["d2"],
+    name: "Sentries",
+    letter: "A Sentry is a little brass watchman. Mites won't come next to one: a Mite that's headed that way stops where it stands. Put one where their walks cross and you'll save yourself a lot of rewiring. — Grue",
+    before: [["grue", "My old dog did the same job. Ate less, too."]],
+    after: [["grue", "Not a link chewed. I'll take a Sentry home for the larder."], ["ines", "Neat work. I survey the Undercroft for the Guild: Ines Lark. Come and see me when you're done with the vermin."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, unlocks: { sentry: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("lamp", "signal", "s31", "Signal Lamp"), term("house", "cell", "s34", "Pump House")],
+      turns: [
+        turn("Watchmen", "A Sentry: Mites won't come next to it. It takes no links.", { spark: 2, quarry: 2, kiln: 1 }, [goal("house", "cell", 1)], { mites: [["s20", "s21", "s22"]] }),
+        turn("From the crack", "Cells and a Signal.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s22", "s23"]] }),
+        turn("Doubling back", "The same.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s12", "s13"]] }),
+        turn("Upward", "Two Cells.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 2), goal("lamp", "signal", 1)], { mites: [["s20", "s10", "s11", "s12", "s13"]] }),
+        turn("A second crack", "A Mite from the other wall too.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 2), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s22"], ["s24", "s23", "s22"]] }),
+        turn("Swarming", "Two Signals.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 2)], { mites: [["s20", "s21", "s22", "s23", "s24"], ["s24", "s14", "s13"]] }),
+        turn("Last of them", "The end of the job.", { spark: 3, quarry: 3, kiln: 3 }, [goal("house", "cell", 2, { reward: 2 }), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s11", "s12"], ["s24", "s23", "s13"]] }),
+      ],
+    },
+    stars: [S.sentries(1), S.noChew],
+  },
+  {
+    id: "d4", act: "undercroft", type: "commission", main: true, client: "ines", needs: ["d3"],
+    name: "The Two Decks",
+    letter: "The Undercroft has two decks, one over the other, and the Guild's old Shafts join them. What goes down a Shaft arrives on the other deck a beat later. Links can't cross between decks. The slots are the same slots, whichever deck you build on. Show me you can work both. — Ines Lark, Chair of the Undercroft surveys",
+    before: [["ines", "Everything down here is a shape, if you look. A loop, a triangle, a bridge."], ["tamsin", "She's a Chair. Like Pike, Magda, Cassius."], ["ines", "Unlike them, I'm curious."]],
+    after: [["ines", "Up and down and round again. You see it too."], ["ines", "The Drowned Pumps are on my survey. The pumpman won't let the Guild near them. He might let you."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, decks: true, unlocks: { circuit: 4, twoway: 4 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), shaft("down", "s21", "u21", "Down Shaft"), shaft("up", "u23", "s23", "Up Shaft"), src("seep", "matter", "u03", "Seep"), term("cistern", "cell", "u30", "Cistern"), term("works", "signal", "s33", "Upper Works", 3)],
+      turns: [
+        turn("Going down", "The Cistern is on the lower deck: switch decks to see it. There's Matter down there, but no Charge: send the Spark's down the Down Shaft.", { spark: 2, quarry: 1, seep: 2 }, [goal("cistern", "cell", 1)]),
+        turn("A beat later", "A Shaft takes a beat: what reaches its mouth leaves its foot the next beat.", { spark: 2, quarry: 1, seep: 2 }, [goal("cistern", "cell", 1)]),
+        turn("Upstairs", "The Upper Works want a Signal. The slots are the same slots, on either deck.", { spark: 3, quarry: 2, seep: 2 }, [goal("works", "signal", 1), goal("cistern", "cell", 1)]),
+        turn("Round", "Circuits arrive: a loop of links through two parts that make things. A loop can run down one Shaft and up the other.", { spark: 3, quarry: 2, seep: 2 }, [goal("works", "signal", 1), goal("cistern", "cell", 1)]),
+        turn("Both decks", "The same, on both decks.", { spark: 3, quarry: 2, seep: 3 }, [goal("works", "signal", 1), goal("cistern", "cell", 1)]),
+        turn("Busy", "Two Signals above, if you can.", { spark: 4, quarry: 3, seep: 3 }, [goal("works", "signal", 1), goal("cistern", "cell", 1), opt("works", "signal", 2)]),
+        turn("The survey", "Ines writes it up.", { spark: 4, quarry: 3, seep: 3 }, [goal("works", "signal", 1, { reward: 2 }), goal("cistern", "cell", 1)]),
+      ],
+    },
+    stars: [S.shafts(2), S.deepCircuit],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
@@ -932,12 +1051,12 @@ export const ACTS = [
   { id: "brasswick", name: "Act I", place: "Brasswick", hours: "I–II", text: "The market district, where the springs run slowest. The Market Clock has stopped, and Brasswick with it.", jobs: JOBS.filter((j) => j.act === "brasswick").map((j) => j.id) },
   { id: "steamworks", name: "Act II", place: "The Steamworks", hours: "III–IV", text: "The furnaces that heat the city. The shifts run long, the stokers say the hours are shorter than they were, and a strike is coming.", jobs: JOBS.filter((j) => j.act === "steamworks").map((j) => j.id) },
   { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI", text: "The glassworks, the lens grinders and the Observatory, where the Row works by day and by night. The nights are getting longer, and only the Guild's clock agrees.", jobs: JOBS.filter((j) => j.act === "lantern").map((j) => j.id) },
+  { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX", text: "Below the city: flooded pumps, works on two decks in the dark, and mites in the walls. Somewhere down here are the Regulator's roots, and Master Vance.", jobs: JOBS.filter((j) => j.act === "undercroft").map((j) => j.id) },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 // The districts still to come, shown dark on the dial.
 export const LATER = [
-  { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX" },
   { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI" },
   { id: "heart", name: "Finale", place: "The Heartspring", hours: "◎" },
 ];
