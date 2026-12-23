@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
-import { SITES, RES, BUILDABLE, UPGRADE_IDS, UNLOCKABLE, TUTORIAL } from "../../app/fold/content.js";
+import { SITES, RES, BUILDABLE, UPGRADE_IDS, UNLOCKABLE, TUTORIAL, CAMPAIGN_UNLOCKS } from "../../app/fold/content.js";
 
 // Fixtures on the top and bottom rows, as in a seeded run.
 const FEATURES = [
@@ -313,7 +313,8 @@ test("property: with every new part and upgrade, folds conserve and no network d
   };
   const p = plan();
   const free = SITES.map((s) => s.id).filter((s) => !FEATURES.some((f) => f.site === s));
-  const kinds = [...BUILDABLE, "binder", "binder", "tuner", "synchronizer", "tuner"];
+  // The campaign's own parts can't be built in a seeded plan: leave them out.
+  const kinds = [...BUILDABLE.filter((k) => !CAMPAIGN_UNLOCKS.includes(k)), "binder", "binder", "tuner", "synchronizer", "tuner"];
   const supplied = (st) => F.atomsOf(Object.entries(F.turnDef(st).supply).reduce((m, [id, n]) => {
     const res = FEATURES.find((f) => f.id === id).res;
     return { ...m, [res]: (m[res] || 0) + n };

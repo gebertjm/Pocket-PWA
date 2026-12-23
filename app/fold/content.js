@@ -73,16 +73,31 @@ export const KINDS = {
     name: "Lens Grinder", cost: 2, slot: true, pass: true, grind: true, unlock: true,
     text: "Passes one token a beat, ground Fine. A Fine delivery counts twice toward a goal or an Order Book, and a Market Stall pays twice for it. It stays Fine through Relays, Reservoirs and other Lens Grinders, but a part that works it makes something plain, and nothing stays Fine overnight. It can't be folded: fine work is done by hand.",
   },
+  // The Undercroft (1.23.0, campaign only). Neither takes links: a Lantern
+  // lights the fog for two sites round, and a Sentry turns Mites away from
+  // the sites next to it.
+  lantern: {
+    name: "Lantern", cost: 1, slot: true, still: true, light: 2, unlock: true,
+    text: "Lights the fog two sites round, for good. It takes no links.",
+  },
+  sentry: {
+    name: "Sentry", plural: "Sentries", cost: 1, slot: true, still: true, guard: true, unlock: true,
+    text: "Mites won't come next to it: one heading that way stops where it is. It takes no links.",
+  },
 };
-export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "lens", "reservoir", "relay"];
+export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "lens", "lantern", "sentry", "reservoir", "relay"];
 // Parts and resources only a campaign job offers: never in seeded runs.
-export const CAMPAIGN_UNLOCKS = ["press", "lens"];
+export const CAMPAIGN_UNLOCKS = ["press", "lens", "lantern", "sentry"];
 // A Boiler's Pressure: Steam left in it at the end of a turn adds to it, a
 // turn that draws it dry lets one off, and at BURST it bursts.
 export const BURST = 6;
 // Wear (1.22.0): in a job with Wear, a part that works wears one a work,
 // and at WEAR it seizes until Oil reaches it. Relays and Reservoirs don't.
 export const WEAR = 6;
+// Mites (1.23.0): a Nest that has taken NEST_CLEAR Oil is cleared, and no
+// more Mites come from it. A part a Mite walks over gains MITE_WEAR Wear.
+export const NEST_CLEAR = 3;
+export const MITE_WEAR = 2;
 
 
 // Link upgrades. Besides its one change, a turn may upgrade one link; a
@@ -148,7 +163,12 @@ export const ALL_SITES = [];
 for (let r = 0; r < MAX_ROWS; r++) {
   for (let c = 0; c < MAX_COLS; c++) ALL_SITES.push({ id: `s${r}${c}`, r, c, x: c + (r % 2 ? 0.5 : 0), y: r * 0.9 });
 }
-export const SITES = ALL_SITES.filter((s) => s.r < ROWS && s.c < COLS);
+// The lower deck (1.23.0): a job with `plan.decks` has a second board under
+// the first, the same shape, its sites `u` for under. Only Shafts join them.
+for (let r = 0; r < MAX_ROWS; r++) {
+  for (let c = 0; c < MAX_COLS; c++) ALL_SITES.push({ id: `u${r}${c}`, r, c, x: c + (r % 2 ? 0.5 : 0), y: r * 0.9, deck: 1 });
+}
+export const SITES = ALL_SITES.filter((s) => !s.deck && s.r < ROWS && s.c < COLS);
 export const SITE = Object.fromEntries(ALL_SITES.map((s) => [s.id, s]));
 
 // Fixtures: sources and terminals, placed in advance. Each arrives on turn

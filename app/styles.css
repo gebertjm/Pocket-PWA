@@ -4057,6 +4057,128 @@ body.in-game {
   background: rgb(0 0 0 / 28%);
 }
 
+/* The Undercroft (1.23.0): the deck switch, fog, Mites, Shafts and Nests. */
+.fold__decks {
+  display: flex;
+  list-style: none;
+}
+
+.fold__deck {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-2);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  touch-action: manipulation;
+}
+
+.fold__deck:first-child { border-radius: 999px 0 0 999px; }
+.fold__deck:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
+
+.fold__deck[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  font-weight: 700;
+}
+
+.fold.is-lower .fold__board {
+  background: color-mix(in srgb, #3b2a1a 14%, var(--f-bg));
+  border-radius: 14px;
+}
+
+:root[data-theme="dark"] .fold.is-lower .fold__board {
+  background: rgb(0 0 0 / 32%);
+}
+
+.fb-fog {
+  fill: color-mix(in srgb, var(--f-muted) 22%, transparent);
+  stroke: none;
+}
+
+.fb-fog__wisp {
+  fill: none;
+  stroke: var(--f-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.fb-mite__walk {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 2 7;
+}
+
+.fb-mite__bug path {
+  fill: var(--danger);
+  stroke: var(--danger);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.fb-mite--next .fb-mite__walk { opacity: 0.35; stroke-dasharray: 1 9; }
+.fb-mite--next .fb-mite__bug { opacity: 0.35; }
+
+.fb-link.is-chewed .fb-link__line,
+.fb-link.is-chewed .fb-link__arrow {
+  opacity: 0.35;
+  stroke-dasharray: 3 5;
+}
+
+.fb-link__chew circle {
+  fill: var(--f-node);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+
+.fb-link__chew path {
+  stroke: var(--danger);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.fb-shaft {
+  fill: var(--f-node);
+  stroke: var(--f-ink);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.fb-shaft__stair {
+  fill: none;
+  stroke: var(--f-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fb-nest circle {
+  fill: var(--f-node);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+
+.fb-nest path {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.fb-site.is-cleared .fb-nest circle,
+.fb-site.is-cleared .fb-nest path {
+  stroke: var(--r-oil);
+  opacity: 0.6;
+}
+
+.fsheet__mite { color: var(--danger); }
+
 /* A Boiler's Pressure gauge (1.21.0): a pip for each point, to the burst. */
 .fb-press__case {
   fill: var(--f-node);
@@ -4142,6 +4264,11 @@ body.in-game {
 .fold__run:disabled {
   opacity: 0.5;
 }
+
+/* A flex item loses its leading space: "Run" and "turn" keep theirs with a
+   margin (1.23.0 fix). Springworks' button sets them apart with its gap. */
+.fold__run-more { margin-left: 0.28em; }
+:root[data-fold-style="springworks"] .fold__run-more { margin-left: 0; }
 
 /* The narrowest phones (320 across): the beats bar keeps 44px targets but
    tightens, and "Run turn" says only "Run" (1.22.0). */
@@ -5467,6 +5594,21 @@ body.in-guide {
 
 :root[data-fold-style="springworks"] .fold__play {
   color: #ffcf7a;
+}
+
+/* The deck switch (1.23.0): an iron slot with a brass key, like the beats. */
+:root[data-fold-style="springworks"] .fold__deck {
+  border-color: transparent;
+  background: var(--sw-iron);
+  color: #cdb88a;
+  font-family: var(--sw-type);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%);
+}
+
+:root[data-fold-style="springworks"] .fold__deck[aria-pressed="true"] {
+  background: radial-gradient(circle at 40% 30%, #fff1c2, #d9ad52 45%, #8a6020 100%);
+  color: #2a1a06;
+  box-shadow: inset 0 -2px 0 rgb(60 30 0 / 40%), 0 2px 4px rgb(0 0 0 / 60%);
 }
 
 /* Run: a heavy brass push-button, with a winding key. */

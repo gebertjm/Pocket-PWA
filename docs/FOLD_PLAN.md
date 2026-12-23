@@ -546,3 +546,8 @@ The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
    five wide, bringing the Lens Grinder and Fine work, Day and Night (Lamps
    and Skylights), Wear and Oil, a Duel of depth with Cassius Vane, the
    midpoint reveal and the Lighthouse at World's End. Done.
+11. **1.23.0, The Undercroft.** Act IV: 11 jobs and 33 more stars, on two
+   decks joined by Shafts, in fog that Lanterns light, with Mites that chew
+   links and Sentries that turn them away, a Duel of shapes with Ines Lark,
+   the twist (the Unwinder is Master Vance) and the Roots of the Regulator.
+   Done.

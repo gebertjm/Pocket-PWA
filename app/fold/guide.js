@@ -3,7 +3,7 @@
 // are real networks, run and folded with the real rules when the guide is
 // drawn, so what the guide shows is what the game does. A unit test checks
 // each example's recipe against what its text says.
-import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST, WEAR } from "./content.js";
+import { UNLOCKABLE, TOPOLOGY, TOPOLOGY_IDS, WONDERS, WONDER_IDS, BURST, WEAR, NEST_CLEAR } from "./content.js";
 import { newRun, applyAction, execute, runTurn, foldPlan, fold, depthOf, topology } from "./sim.js";
 
 // The board the examples are drawn on: every kind of source and terminal.
@@ -171,6 +171,8 @@ export const GUIDE = [
         ["Catalyst", "◆2", "Signal → (kept)", "Keeps the first Signal it gets for good; anything else sent to it is lost. Then the parts next to it work twice a beat, and their links carry two."],
         ["Press", "◆2", "2 Matter + Steam → Alloy", "Steamworks jobs only. The Steam must arrive in the beat it works; only Reinforced links carry Alloy, one a beat."],
         ["Lens Grinder", "◆2", "any → the same, Fine", "Lantern Row jobs only. Passes one a beat, ground Fine: a Fine delivery counts twice. Can't be folded."],
+        ["Lantern", "◆1", "—", "Undercroft jobs only. Lights the fog two sites round, for good. Takes no links."],
+        ["Sentry", "◆1", "—", "Undercroft jobs only. Mites won't come next to it. Takes no links."],
         ["Reservoir", "◆1", "passes one a beat", "Up to 2 tokens left inside at the end of a turn are kept for the next."],
         ["Relay", "free", "passes one a beat", "Not a change, and takes no slot."],
         ["Invention", "◆1 to install", "its recipe", "Works in one beat. See Folding."],
@@ -313,6 +315,18 @@ export const GUIDE = [
         "**Fine work.** A **Lens Grinder** (Lantern Row jobs only) passes one token a beat and grinds it **Fine**: it glints. A Fine delivery counts twice toward goals and order books, and a stall pays twice for it. A Fine token stays Fine through Relays, Reservoirs and other Lens Grinders, but anything a recipe part makes from it is plain, and nothing stays Fine overnight. Some goals ask for Fine deliveries only. A Lens Grinder can't be folded.",
         "**Day and night.** Some turns are **nights**: the board darkens and the turn says so. A **Lamp** (a terminal with a moon) takes only at night; by day its links carry nothing, and what's sent waits where it is. A **Skylight** (a source with a sun) gives only by day. Make by day, keep it in a Reservoir or a Circuit, and light the Lamps at night.",
         `**Wear and Oil.** In some jobs parts wear: each time a recipe part, a Lens Grinder or an invention works, it gains a point of **Wear**, shown by the bar above it. At ${WEAR} it **seizes** and does nothing (an invention is well made, and lasts to ${WEAR * 2}). **Oil** from an Oil source, reaching a part that wears, takes its Wear back to nothing; it crosses Relays. A part keeps its Wear when it moves; a new invention starts fresh.`,
+      ] },
+    ],
+  },
+  {
+    id: "undercroft",
+    title: "Fog, Mites and Decks",
+    blocks: [
+      { p: "The campaign's fourth district, **the Undercroft**, is below the city, five sites across and in the dark. It adds three things." },
+      { list: [
+        "**Fog.** In a foggy job you see only some of the board: sites in the fog show a wisp, and you can't build on them or link to them. A site is **found** once you build or link next to it, and what's found stays found. A **Lantern** (Undercroft jobs only, ◆1) lights every site within two of it. It takes a slot and no links. Some fixtures are hidden in the fog until you find them.",
+        `**Mites.** Some turns send **Mites**: each walks from site to next-door site, drawn as a dotted red trail with its Mite where it stops, and next turn's walks drawn faintly. A link a Mite's walk crosses is **chewed** and carries nothing all turn, unless it's **Insulated**; a link that only ends where a Mite walks is safe. Where parts wear, a Mite adds Wear to every part on its walk. Mites won't come next to a **Sentry** (Undercroft jobs only, ◆1, a slot, no links): a walk stops before it. Many come out of a **Nest**: ${NEST_CLEAR} Oil delivered to a Nest, over the job, clears it.`,
+        "**Two decks.** Some jobs have a lower deck under the upper one; the buttons over the board switch between them. The slots are the same slots on either deck, and a link can't join the two: send it down a **Shaft**. What reaches a Shaft's mouth comes out of its foot, on the other deck, a beat later, ready to send on. Steam is lost in a Shaft, and a Circuit can run through one.",
       ] },
     ],
   },

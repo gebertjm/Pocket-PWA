@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
 import { RES, SITE, KINDS, UNLOCKABLE, CAMPAIGN_UNLOCKS, BURST, EVENTS } from "../../app/fold/content.js";
-import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, CASSIUS, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
+import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, CASSIUS, INES, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
 import { CAMPAIGN_SOLUTIONS as SOL } from "./fold-campaign-solutions.js";
 
 function play(id, turns, opts) {
@@ -77,8 +77,8 @@ test("Lantern Row's stars mean what they say", () => {
   const g = play("cg", SOL.cg.best);
   assert.ok(g.inventions.some((i) => i.wonders?.includes("life")));
   assert.ok(g.links.some((l) => l.up === "insulated" && l.to === "s34"));
-  // Lantern Row's boards are five wide; the rest of the campaign is four by four.
-  for (const job of JOBS) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, job.act === "lantern" ? 5 : 4, job.id);
+  // Lantern Row's and the Undercroft's boards are five wide; the rest of the campaign is four by four.
+  for (const job of JOBS) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, ["lantern", "undercroft"].includes(job.act) ? 5 : 4, job.id);
 });
 
 test("the Steamworks' stars mean what they say", () => {
@@ -96,6 +96,53 @@ test("the Steamworks' stars mean what they say", () => {
   // No Relays means none can be built.
   const t = F.newRun(jobPlan("b7"));
   assert.match(F.buildCheck(t, "s11", "relay"), /no Relays/);
+});
+
+test("Ines Lark's Duel: her replay makes her shapes, and the best makes two more", () => {
+  const her = play("d7", SOL.d7.win);
+  assert.equal(her.stats.shapesPeak, INES.shapes);
+  assert.deepEqual(starsOf(her), [true, true, false], "matching her earns the second star, not the third");
+  assert.ok(play("d7", SOL.d7.best).stats.shapesPeak >= INES.shapes + 2);
+});
+
+test("the Undercroft's stars mean what they say", () => {
+  // Down the Stair: fog hides the Coal Seam, and the best finds it on turn 1 and sees every site.
+  const fog = F.newRun(jobPlan("d1"));
+  assert.equal(F.isSeen(fog, "s13"), false, "the seam starts in the fog");
+  const dark = F.boardSites(fog).find((x) => !F.isSeen(fog, x.id) && !JOB.d1.plan.features.some((f) => f.site === x.id));
+  assert.match(F.buildCheck(fog, dark.id, "relay"), /fog/);
+  const d1 = play("d1", SOL.d1.best);
+  assert.ok(d1.stats.foundAt.seam <= 3);
+  assert.equal(F.seenSites(d1).size, F.boardSites(d1).length);
+  // Mites: the best of Something in the Walls is never chewed twice; Sentries' is never chewed at all.
+  assert.equal(play("d2", SOL.d2.best).stats.chewedTwice, 0);
+  assert.ok(play("d2", SOL.d2.win).stats.chewed > 0, "the Mites do chew");
+  const d3 = play("d3", SOL.d3.best);
+  assert.equal(d3.stats.chewed, 0);
+  assert.ok(Object.values(d3.nodes).some((n) => n.kind === "sentry"));
+  // The Two Decks: links down both Shafts, and a Circuit that goes through both decks.
+  const d4 = play("d4", SOL.d4.best);
+  assert.ok(Object.keys(d4.nodes).some((x) => F.deckOf(x) === 1), "something built on the lower deck");
+  assert.ok(F.topology(d4).circuits.some((c) => c.some((x) => F.deckOf(x) === 0) && c.some((x) => F.deckOf(x) === 1)));
+  // The Mite Queen: Oil clears her Nest, and no part seizes.
+  const q = play("d6a", SOL.d6a.best);
+  assert.ok(q.stats.cleared.nest <= 6);
+  assert.equal(q.stats.seized, 0);
+  // The Echoing Vault: a Nexus on three turns.
+  assert.ok(play("d6b", SOL.d6b.best).stats.nexusTurns >= 3);
+  // The Unwinder: nothing chewed, and the Clockwork of Time.
+  const u = play("d9", SOL.d9.best);
+  assert.equal(u.stats.chewed, 0);
+  assert.ok(u.inventions.some((i) => i.wonders?.includes("time")));
+  // The Roots of the Regulator: two Wonders, one of them three folds deep.
+  const g = play("dg", SOL.dg.best);
+  assert.ok(new Set(g.inventions.flatMap((i) => i.wonders || [])).size >= 2);
+  assert.ok(g.inventions.some((i) => i.wonders?.includes("dream")));
+  // The Undercroft's boards have two decks only where the job says so.
+  for (const job of JOBS.filter((j) => j.act === "undercroft")) {
+    const st = F.newRun(jobPlan(job.id));
+    assert.equal(F.onBoard(st, "u11"), !!job.plan.decks, job.id);
+  }
 });
 
 test("the assist gives one more Stability, and costs no star", () => {
@@ -125,7 +172,13 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
     const board = F.newRun(jobPlan(job.id));
     for (const f of plan.features) {
       assert.ok(F.onBoard(board, f.site), `${job.id} ${f.id} site is on its board`);
-      assert.ok(f.kind === "source" ? RES[f.res] : f.accepts.every((r) => RES[r]));
+      if (f.kind === "shaft") {
+        // The Undercroft (1.23.0): a Shaft joins a site on one deck to the same site on the other.
+        assert.ok(plan.decks && F.onBoard(board, f.to) && F.deckOf(f.site) !== F.deckOf(f.to) && f.site.slice(1) === f.to.slice(1), `${job.id} ${f.id} is a Shaft between the decks`);
+        assert.ok(!sites.includes(f.to), `${job.id} ${f.id}: nothing else at the Shaft's foot`);
+      } else assert.ok(f.kind === "source" ? RES[f.res] : f.accepts.every((r) => RES[r]));
+      if (f.nest) assert.ok(f.kind === "terminal" && f.accepts.includes("oil"), `${job.id} ${f.id}: a Nest takes Oil`);
+      if (f.hidden) assert.ok(plan.fog, `${job.id} ${f.id}: only fog hides a fixture`);
     }
     for (const key of Object.keys(plan.unlocks || {})) assert.ok(UNLOCKABLE.includes(key) || CAMPAIGN_UNLOCKS.includes(key), `${job.id} unlocks ${key}`);
     for (const f of plan.features.filter((x) => x.boiler)) assert.ok(f.kind === "source" && f.res === "steam", `${job.id} ${f.id} is a Boiler of Steam`);
@@ -160,6 +213,13 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
         if (g.fine) assert.ok((plan.unlocks?.lens ?? 99) <= t + 1, `${job.id} turn ${t + 1}: a Fine goal with a Lens Grinder`);
       }
       if (turn.night) assert.ok(plan.features.some((x) => x.night), `${job.id} turn ${t + 1}: a night has a Lamp to light`);
+      // The Undercroft (1.23.0): a Mite walks from site to next-door site on one deck.
+      for (const path of turn.mites || []) {
+        assert.ok(path.length > 0 && path.every((x) => F.onBoard(board, x)), `${job.id} turn ${t + 1}: a Mite walks the board`);
+        for (let i = 1; i < path.length; i++) assert.ok(F.NEIGHBOURS[path[i - 1]].includes(path[i]), `${job.id} turn ${t + 1}: ${path[i - 1]} to ${path[i]} is one step`);
+        const nest = plan.features.find((x) => x.nest && x.site === path[0]);
+        if (nest) assert.ok(nest.from <= t + 1, `${job.id} turn ${t + 1}: the Nest is there`);
+      }
     }
     for (const b of plan.books || []) assert.ok(RES[b.res] && b.until <= plan.turns.length && b.n > 0, `${job.id} book`);
     if (job.type === "restoration") assert.ok(plan.budget > 0, `${job.id} has a budget`);
@@ -184,14 +244,17 @@ test("the map opens in order: the Prologue, then Brasswick; a branch needs one a
     "p1", "p2", "p3", "p4", "a1", "a2", "a3", "a4a", "a5", "a6", "a8", "a9", "ag",
     "b1", "b2", "b3", "b4", "b5a", "b6", "b8", "b9", "bg",
     "c1", "c2", "c3", "c4", "c5a", "c6", "c8", "c9", "cg",
+    "d1", "d2", "d3", "d4", "d5", "d6a", "d7", "d9", "dg",
   ], "the main line, one arm of each branch, and not the Trials");
-  for (const id of ["a4b", "b5b", "c5b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
-  for (const id of ["a7", "b7", "c7"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
+  for (const id of ["a4b", "b5b", "c5b", "d6b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
+  for (const id of ["a7", "b7", "c7", "d8"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
   assert.equal(isOpen("a5", { a4b: { stars: 1 } }), true, "either arm opens the Duel");
   assert.equal(isOpen("b6", { b5b: { stars: 1 } }), true, "and Magda's");
   assert.equal(isOpen("b1", { a9: { stars: 3 } }), false, "the Steamworks wait for the Market Clock");
   assert.equal(isOpen("c6", { c5b: { stars: 1 } }), true, "either arm opens Cassius's Duel");
   assert.equal(isOpen("c1", { b9: { stars: 3 } }), false, "Lantern Row waits for the Great Furnace");
+  assert.equal(isOpen("d7", { d6b: { stars: 1 } }), true, "either arm opens Ines's Duel");
+  assert.equal(isOpen("d1", { c9: { stars: 3 } }), false, "the Undercroft waits for the Lighthouse");
   assert.equal(isOpen("a5", { a3: { stars: 3 } }), false);
 });
 
@@ -214,4 +277,17 @@ test("the Grand Work's second movement starts on turn 5", () => {
   assert.equal(movementStart(plan, 5), 5);
   assert.equal(movementStart(plan, 8), 5);
   assert.equal(movementStart(jobPlan("p1"), 2), 1);
+});
+
+test("goals count in words: 2 Steam and 2 Alloy, but 2 Cells; and no fixture is called \"the The\"", () => {
+  // 1.21.0 regression: a goal asked for "2 Steams to the Root Engine".
+  const st = F.newRun(jobPlan("dg"));
+  assert.equal(F.goalText(st, { at: "engine", res: "steam", n: 2, by: 3 }), "2 Steam to the Root Engine");
+  assert.equal(F.goalText(st, { at: "clinic", res: "cell", n: 2, by: 3 }), "2 Cells to the Clinic");
+  for (const res of ["matter", "alloy", "oil"]) assert.doesNotMatch(F.goalText(st, { at: "clinic", res, n: 3, by: 3 }), /s to/, res);
+  // 1.23.0: a goal read "A Cell to the The Heart".
+  for (const job of JOBS) {
+    const run = F.newRun(jobPlan(job.id));
+    for (const turn of job.plan.turns) for (const g of turn.goals) assert.doesNotMatch(F.goalText(run, g), /the The /, `${job.id} ${g.at}`);
+  }
 });

@@ -253,7 +253,7 @@ test("the Steamworks: Steam through a Relay is lost, the Boiler's gauge shows it
 });
 
 test("the Press is the Steamworks' own: offered there, with Alloy's links explained, and never in Brasswick", async ({ page }) => {
-  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens"]);
+  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens", "lantern", "sentry"]);
   await seed(page, { campaign: upTo("b3") });
   await page.goto("./#/fold/campaign");
   await page.locator(".fcamp__job").filter({ has: page.locator(".fcamp__job-name", { hasText: /^The Press$/ }) }).click();
@@ -279,6 +279,7 @@ test("the Press is the Steamworks' own: offered there, with Alloy's links explai
   await expect(page.locator("#fold-sub")).toHaveText(/^Market Day · turn 1 of/); // the new board is up
   await tap(page, "s11");
   await expect(sheet(page).getByRole("button", { name: /^Press/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: /^(Lantern|Sentry)/ })).toHaveCount(0); // nor the Undercroft's parts
   await expect(sheet(page).getByRole("button", { name: "Relay" })).toBeVisible();
 });
 
@@ -361,4 +362,98 @@ test("the campaign screen fits a phone in light and dark, with no sideways scrol
     });
     expect(wide).toBe(false);
   }
+});
+
+// A job's run under way, seeded straight onto the board.
+async function onJob(page, id, st, more = {}) {
+  const ids = JOBS.map((j) => j.id);
+  const jobs = Object.fromEntries(ids.slice(0, ids.indexOf(id)).map((j) => [j, { got: [true, false, false] }]));
+  const seen = ids.flatMap((j) => [`${j}:before`, `${j}:after`]);
+  await seed(page, { ...more, campaign: { jobs, seen, job: id, run: st } });
+  await page.goto("./#/fold/job");
+  await expect(page.locator("#fold-sub")).toHaveText(new RegExp(`^${JOBS.find((j) => j.id === id).name} · turn ${st.turn} of`));
+}
+
+test("the Run turn button reads \"Run turn\", with its space", async ({ page }) => {
+  // 1.22.0 regression: the space before "turn" was lost in the button's flex
+  // box of the Plain style, and it read "Runturn".
+  await onJob(page, "d3", F.newRun(jobPlan("d3")), { style: "plain" });
+  const gap = await page.locator(".fold__run").evaluate((b) => {
+    const [a, c] = [...b.querySelectorAll("span")].map((s) => s.getBoundingClientRect());
+    return c.left - a.right;
+  });
+  expect(gap).toBeGreaterThanOrEqual(3);
+});
+
+test("what a site holds is counted in words: 2 Cells, not 2 Cell", async ({ page }) => {
+  // 1.22.0 regression: the sheet said "it holds 2 Cell".
+  const st = F.runTurn(F.newRun(jobPlan("d3"))).state; // the Kiln gives 2 Cells on turn 2
+  await onJob(page, "d3", st);
+  await page.locator("#fold-beats").getByRole("button", { name: /Start/ }).click();
+  await tap(page, "s04");
+  await expect(sheet(page)).toContainText("At the start it holds 2 Cells.");
+});
+
+test("the Undercroft: the fog hides the Coal Seam until a Lantern finds it, and a site in the fog can't be built on", async ({ page }) => {
+  await onJob(page, "d1", F.newRun(jobPlan("d1")));
+  await expect(page.locator("#fold-board [data-site]")).toHaveCount(20);
+  await expect(page.locator("#fold-decks")).toHaveCount(0); // one deck only
+  await expect(page.locator("#fold-stats")).not.toContainText("null");
+  await expect(site(page, "s13")).toHaveClass(/is-fog/);
+  await expect(site(page, "s13")).not.toContainText("Coal Seam");
+  await tap(page, "s13");
+  await expect(sheet(page)).toContainText("In the fog");
+  await expect(sheet(page).getByRole("button", { name: /◆/ })).toHaveCount(0); // nothing to build
+  // A Relay by the Spark finds the sites round it; a Lantern there lights two sites round.
+  await expect(site(page, "s11")).toHaveClass(/is-fog/);
+  await tap(page, "s10");
+  await sheet(page).getByRole("button", { name: /^Relay/ }).click();
+  await expect(site(page, "s11")).not.toHaveClass(/is-fog/);
+  await expect(site(page, "s13")).toHaveClass(/is-fog/);
+  await tap(page, "s11");
+  await sheet(page).getByRole("button", { name: "Lantern ◆1" }).click();
+  await expect(site(page, "s13")).not.toHaveClass(/is-fog/);
+  await expect(site(page, "s13")).toContainText("Coal Seam");
+  // A Lantern takes no links.
+  await tap(page, "s11");
+  await expect(sheet(page).getByRole("button", { name: "Link from here" })).toHaveCount(0);
+});
+
+test("the Undercroft: a Mite's walk is drawn, the link it crosses is chewed and says so, and next turn's walk shows faintly", async ({ page }) => {
+  let st = F.newRun(jobPlan("d2"));
+  st = F.applyAction(st, ["link", "s00", "s30"]);
+  st = F.applyAction(st, ["link", "s04", "s30"]);
+  st = F.runTurn(st).state; // turn 2: a Mite walks the second row
+  await onJob(page, "d2", st);
+  await expect(page.locator(".fb-mite--now")).toHaveCount(1);
+  await expect(page.locator(".fb-mite--next")).toHaveCount(1);
+  await expect(page.locator(".fb-link.is-chewed")).toHaveCount(1);
+  await page.locator(".fb-link.is-chewed .fb-link__hit").click({ force: true });
+  await expect(sheet(page)).toContainText("Chewed by a Mite this turn: it carries nothing.");
+  await tap(page, "s11");
+  await expect(sheet(page)).toContainText("A Mite walks through here this turn");
+});
+
+test("the Undercroft: two decks, one shown at a time, joined by Shafts that say which way they go", async ({ page }) => {
+  await onJob(page, "d4", F.newRun(jobPlan("d4")));
+  const decks = page.locator("#fold-decks");
+  await expect(decks).toBeVisible();
+  await expect(decks.getByRole("button", { name: "Upper deck" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#fold-board [data-site]")).toHaveCount(20);
+  await expect(page.locator('#fold-board [data-site^="u"]')).toHaveCount(0);
+  await expect(site(page, "s21")).toContainText("in ↓");
+  await tap(page, "s21");
+  await expect(sheet(page)).toContainText("The Shaft's mouth");
+  await sheet(page).getByRole("button", { name: "Show the lower deck" }).click();
+  await expect(decks.getByRole("button", { name: "Lower deck" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#fold-board [data-site^="s"]')).toHaveCount(0);
+  await expect(site(page, "u21")).toContainText("out ↓");
+  // Build on the lower deck, from the Shaft's foot.
+  await tap(page, "u22");
+  await sheet(page).getByRole("button", { name: /^Binder/ }).click();
+  await link(page, "u21", "u22");
+  await expect(page.locator("#fold-board .fb-link")).toHaveCount(1);
+  await decks.getByRole("button", { name: "Upper deck" }).click();
+  await expect(page.locator("#fold-board .fb-link")).toHaveCount(0);
+  await expect(page.locator("#fold-stats")).toContainText("1/8");
 });

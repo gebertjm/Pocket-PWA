@@ -2,7 +2,7 @@
 // the board (#/fold/play) is where the network is built, previewed and run.
 import {
   BEATS, PORTS, RES, RES_IDS, KINDS, BUILDABLE, SITE, EVENTS, TUTORIAL, START, UPGRADES, UPGRADE_IDS, TOPOLOGY,
-  WONDERS, WONDER_IDS, BURST,
+  WONDERS, WONDER_IDS, BURST, NEST_CLEAR,
 } from "./content.js";
 import {
   newRun, turnDef, siteInfo, inventionOf, recipeOf, nodeName, portsUsed, slotsUsed, outsOf,
@@ -12,6 +12,7 @@ import {
   isUnlocked, shieldedGoals, goalsMet, keptSoFar, setWait, renameInvention, cleanName, NAME_MAX, supplyOf, deepen, deepenCheck, deepenCost, DEEPEN_MAX, study, studyCheck, studyCost,
   budgeted, changesLeft, stallPay, bookProgress, bookOpen, maxStability, linkEditWhy, demolishCheck,
   resInPlay, pressureOf, pressureAfter, boardOf, boardSites, isNight, wearOf, wearLimit, wears, isSeized, worth,
+  deckOf, foggy, isSeen, seenSites, miteWalks,
 } from "./sim.js";
 import { loadFold, saveFold, recordDiscovery, renameDiscovery, inventionKey, addRecord, dailyStreak, wondersFound, STYLES, recordJob } from "./save.js";
 import { JOB, jobPlan, starsOf, movementStart } from "./campaign.js";
@@ -79,7 +80,7 @@ let ui = fresh();
 let anim = 0;
 
 function fresh() {
-  return { sel: null, mode: null, foldSites: [], beat: BEATS, playing: false };
+  return { sel: null, mode: null, foldSites: [], beat: BEATS, playing: false, deck: 0 };
 }
 
 // ---------- Springworks (1.19.0) ----------
@@ -245,7 +246,16 @@ const MARKS = {
   catalyst: "M0 -9V9M-8 -4.5L8 4.5M-8 4.5L8 -4.5",
   press: "M-9 -8H9M0 -8V1M-6 1H6M-9 8H9",
   lens: "M0 -10Q9 0 0 10Q-9 0 0 -10ZM-11 0H-6M6 0H11",
+  lantern: "M-5 -10H5M0 -10V-7M-6 -7H6L4 7H-4ZM-6 10H6M0 -3V3",
+  sentry: "M-11 0Q0 -10 11 0Q0 10 -11 0ZM0 -3.5A3.5 3.5 0 1 1 0 3.5A3.5 3.5 0 1 1 0 -3.5Z",
 };
+
+// The Undercroft (1.23.0): a wisp over a site still in the fog; a Mite;
+// a Nest; a Shaft's stair.
+const FOG_WISP = "M-14 -3Q-7 -9 0 -3T14 -3M-10 5Q-3 -1 4 5T16 5";
+const MITE = "M0 -5A3.5 5 0 1 1 0 5A3.5 5 0 1 1 0 -5ZM-3 -2L-8 -5M-3 1L-8 1M-3 4L-8 7M3 -2L8 -5M3 1L8 1M3 4L8 7M-1.5 -5L-3 -9M1.5 -5L3 -9";
+const NEST = "M-9 3Q0 11 9 3M-7 -1Q0 6 7 -1M-4 -5Q0 0 4 -5";
+const STAIR = "M-9 9H-4V4H1V-1H6V-6H10";
 
 // A Fine token (1.22.0): a small four-point glint beside it.
 const GLINT = "M0 -4.5L1.1 -1.1L4.5 0L1.1 1.1L0 4.5L-1.1 1.1L-4.5 0L-1.1 -1.1Z";
@@ -319,10 +329,35 @@ function render() {
   el.sub.textContent = st.phase === "play" ? `${runLabel(st)} · turn ${st.turn} of ${runLength(st)}` : st.phase === "won" ? (inCampaign() ? "Job done" : "Run complete") : inCampaign() ? "The job failed" : "Network failed";
   el.undo.disabled = !history.length || ui.playing;
   el.root.classList.toggle("is-night", isNight(st));
+  el.root.classList.toggle("is-foggy", foggy(st));
+  renderDecks();
   renderStats();
   renderBoard();
   renderBeats();
   renderSheet();
+}
+
+// The Undercroft (1.23.0): a job on two decks shows one at a time; these
+// buttons switch between them.
+function renderDecks() {
+  if (!st.plan.decks) ui.deck = 0;
+  el.root.classList.toggle("is-lower", ui.deck === 1);
+}
+
+// The switch itself sits in the stats row, which wraps on a small phone.
+function deckSwitch() {
+  if (!st.plan.decks) return null;
+  return html("li", { class: "fold__decks", id: "fold-decks", role: "group", "aria-label": "Deck shown" }, ["Upper", "Lower"].map((name, deck) => html("button", {
+    type: "button", class: "fold__deck", "data-deck": deck, text: name, "aria-label": `${name} deck`, "aria-pressed": String(ui.deck === deck),
+  })));
+}
+
+function showDeck(deck) {
+  if (ui.deck === deck) return;
+  ui.deck = deck;
+  if (ui.sel?.site && deckOf(ui.sel.site) !== deck && ui.mode !== "link" && ui.mode !== "move") ui.sel = null;
+  if (ui.sel?.link !== undefined) ui.sel = null;
+  render();
 }
 
 function renderStats() {
@@ -348,6 +383,7 @@ function renderStats() {
     stat("Parts", `${slotsUsed(st)}/${st.slots}`, "fstat--parts", "parts"),
     change,
     ...books,
+    ...[deckSwitch()].filter(Boolean),
   );
 }
 
@@ -378,8 +414,11 @@ function renderBoard({ moving = null } = {}) {
   const gTokens = make("g", { class: "fb-tokens" }, svg);
 
   // Links.
+  const chewed = new Set(trace.chewed || []);
   drawLinks(gLinks, st, {
     sel: ui.sel?.link,
+    show: (l) => deckOf(l.from) === ui.deck,
+    chewed: (i) => chewed.has(i),
     // A Capacitive link shows, at the start, what it kept from last turn
     // (to cross first), and at the end what it will keep for next turn.
     kept: (key) => (moving ? [] : ui.beat === 0 ? st.charged?.[key] : ui.beat === BEATS ? trace.charged[key] : null) || [],
@@ -390,8 +429,9 @@ function renderBoard({ moving = null } = {}) {
   });
   const wx = weatherSites(st);
 
-  // Sites, fixtures and parts.
-  for (const site of boardSites(st)) {
+  // Sites, fixtures and parts: those of the deck shown.
+  const seen = foggy(st) ? seenSites(st) : null;
+  for (const site of boardSites(st).filter((x) => deckOf(x.id) === ui.deck)) {
     const { x, y } = px(site.id);
     const info = siteInfo(st, site.id);
     const selected = ui.sel?.site === site.id;
@@ -405,6 +445,13 @@ function renderBoard({ moving = null } = {}) {
     if (workedAt.has(site.id)) cls.push("is-working");
     const g = make("g", { class: cls.join(" "), "data-site": site.id, transform: `translate(${x} ${y})` }, gNodes);
     make("circle", { class: "fb-site__hit", r: 40 }, g);
+    if (seen && !seen.has(site.id)) {
+      // In the fog (1.23.0): nothing shows, a fixture hidden there included.
+      g.classList.add("is-fog");
+      make("circle", { class: "fb-fog", r: R + 6 }, g);
+      make("path", { class: "fb-fog__wisp", d: FOG_WISP }, g);
+      continue;
+    }
     if (info.feature) drawFeature(g, info.feature, info.live, frame);
     else if (info.node) drawPart(g, info.node, frame, boosted, st, trace.topo);
     else {
@@ -435,8 +482,10 @@ function renderBoard({ moving = null } = {}) {
     });
   }
 
+  drawMites(svg, st);
+
   if (moving) {
-    moving.tokens = frameAt(moving.beat).moves.map((m) => {
+    moving.tokens = frameAt(moving.beat).moves.filter((m) => deckOf(m.from) === ui.deck).map((m) => {
       const node = token(m, 6, gTokens, { class: "fb-token is-moving" });
       return { node, a: px(m.from), b: px(m.to) };
     });
@@ -446,7 +495,7 @@ function renderBoard({ moving = null } = {}) {
 // The links of a network, drawn into `parent`: each with its arrow, its
 // upgrade's look, its filter and, where a part has several links out, its
 // place in the order they're sent down.
-function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, blocked = () => false, running = new Set() } = {}) {
+function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, blocked = () => false, running = new Set(), show = () => true, chewed = () => false } = {}) {
   const sw = springworks();
   const gLinks = parent;
   // Links inside a Circuit or a Triad show it, under the link itself.
@@ -456,6 +505,7 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
   run.links.forEach((l) => (outCount[l.from] = (outCount[l.from] || 0) + 1));
   const outRank = {};
   run.links.forEach((l, i) => {
+    if (!show(l)) return;
     const a = px(l.from);
     const b = px(l.to);
     const len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -466,7 +516,7 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
     const ex = b.x - ux * (R + 5);
     const ey = b.y - uy * (R + 5);
     const isSel = sel === i;
-    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}${running.has(i) ? " is-running" : ""}${l.riveted ? " is-riveted" : ""}`, "data-link": i }, gLinks);
+    const g = make("g", { class: `fb-link${isSel ? " is-selected" : ""}${l.up ? ` is-${l.up}` : ""}${blocked(l) ? " is-blocked" : ""}${running.has(i) ? " is-running" : ""}${l.riveted ? " is-riveted" : ""}${chewed(i) ? " is-chewed" : ""}`, "data-link": i }, gLinks);
     make("line", { class: "fb-link__hit", x1: sx, y1: sy, x2: ex, y2: ey }, g);
     // Springworks: a machined groove the chain runs in.
     if (sw) make("line", { class: "fsw-groove", x1: sx, y1: sy, x2: ex, y2: ey }, g);
@@ -526,6 +576,13 @@ function drawLinks(parent, run, { sel = null, kept = () => [], topo = null, bloc
       // Riveted (1.20.0): a plate at each end, with its rivet.
       for (const at of [0.14, 0.86]) make("circle", { class: "fb-link__rivet", cx: sx + (ex - sx) * at, cy: sy + (ey - sy) * at, r: 3.4 }, g);
     }
+    if (chewed(i)) {
+      // Chewed by a Mite this turn (1.23.0): it carries nothing.
+      const cg = make("g", { class: "fb-link__chew", transform: `translate(${mx} ${my})` }, g);
+      make("circle", { r: 9 }, cg);
+      make("path", { d: "M-4 -4L4 4M4 -4L-4 4" }, cg);
+      make("title", {}, cg).textContent = "Chewed by a Mite: it carries nothing this turn.";
+    }
     if (outCount[l.from] > 1) {
       outRank[l.from] = (outRank[l.from] || 0) + 1;
       const ox = sx + (ex - sx) * 0.2;
@@ -560,6 +617,7 @@ function boilerGauge(g, f) {
 function drawFeature(g, f, live, frame) {
   g.classList.add(`is-${f.kind}`);
   if (!live) g.classList.add("is-coming");
+  if (f.kind === "shaft") return drawShaft(g, f, live);
   const sw = springworks();
   if (f.kind === "source" && sw) {
     // A mainspring barrel: a ratchet that clicks round as it lets go, and
@@ -631,6 +689,55 @@ function drawFeature(g, f, live, frame) {
     // Redundant: drawn once the turn's deliveries prove it.
     if (ui.beat === BEATS && trace.topo.redundant.includes(f.id)) {
       shieldMark(g);
+    }
+  }
+  if (f.nest && live) nestMark(g, f);
+}
+
+// A Shaft (1.23.0): a stair, drawn at both its ends, with the way things
+// go down it: in at its mouth, out at its foot a beat later.
+function drawShaft(g, f, live) {
+  const here = Number(g.dataset.site === f.site ? 0 : 1);
+  const down = deckOf(f.to) > deckOf(f.site);
+  g.classList.add(here ? "is-shaft-foot" : "is-shaft-mouth");
+  make("rect", { class: "fb-shaft", x: -R + 2, y: -R + 2, width: (R - 2) * 2, height: (R - 2) * 2, rx: 4 }, g);
+  make("path", { class: "fb-shaft__stair", d: STAIR, transform: down ? "" : "scale(-1 1)" }, g);
+  const arrow = down ? "↓" : "↑";
+  const label = make("text", { class: "fb-label", y: -R - 9 }, g);
+  label.textContent = live ? `${f.name} ${here ? `out ${arrow}` : `in ${arrow}`}` : `${f.name} · turn ${f.from}`;
+}
+
+// A Nest (1.23.0): Mites come out of it; Oil clears it.
+function nestMark(g, f) {
+  const n = st.nests?.[f.id] || 0;
+  const cleared = n >= NEST_CLEAR;
+  g.classList.add("is-nest");
+  if (cleared) g.classList.add("is-cleared");
+  const b = make("g", { class: "fb-nest", transform: `translate(${-R + 1} ${R - 1})` }, g);
+  make("circle", { r: 10 }, b);
+  make("path", { d: NEST, transform: "scale(0.8)" }, b);
+  make("title", {}, b).textContent = cleared ? `${f.name}: cleared` : `${f.name}: Oil ${n} of ${NEST_CLEAR} to clear it`;
+  const label = g.querySelector(".fb-label");
+  if (label) label.textContent += cleared ? " · cleared" : ` · oil ${n}/${NEST_CLEAR}`;
+}
+
+// Mites (1.23.0): this turn's walks, bold, each with its Mite where it
+// stops; next turn's, faint, as they'd go with the Sentries as they stand.
+function drawMites(svg, run) {
+  const g = make("g", { class: "fb-mites" }, svg);
+  const next = run.turn < runLength(run) ? miteWalks(run, run.turn + 1) : [];
+  for (const [when, walks] of [["next", next], ["now", trace.mites || []]]) {
+    for (const w of walks) {
+      if (deckOf(w[0]) !== ui.deck) continue;
+      const pts = w.map((x) => px(x));
+      const wg = make("g", { class: `fb-mite fb-mite--${when}` }, g);
+      if (pts.length > 1) make("polyline", { class: "fb-mite__walk", points: pts.map((p) => `${p.x},${p.y}`).join(" ") }, wg);
+      const end = pts[pts.length - 1];
+      const prev = pts[pts.length - 2] || { x: end.x, y: end.y + 1 };
+      const ang = (Math.atan2(end.y - prev.y, end.x - prev.x) * 180) / Math.PI + 90;
+      const bug = make("g", { class: "fb-mite__bug", transform: `translate(${end.x + 16} ${end.y - 16}) rotate(${ang})` }, wg);
+      make("path", { d: MITE }, bug);
+      make("title", {}, wg).textContent = when === "now" ? "A Mite walks here this turn: a link it crosses carries nothing." : "Next turn, a Mite walks here.";
     }
   }
 }
@@ -958,7 +1065,7 @@ function forecast() {
   const L = runLength(st);
   if (st.turn >= L) return [text("This is the last turn.", "lsheet__text fsheet__forecast")];
   const arrivals = (t) => st.plan.features.filter((f) => f.from === t)
-    .map((f) => `the ${f.name} (${f.kind === "source" ? `gives ${RES[f.res].name}` : `takes ${PLURAL[f.accepts[0]]}`})`);
+    .map((f) => `the ${f.name} (${f.kind === "source" ? `gives ${RES[f.res].name}` : f.kind === "shaft" ? "a Shaft" : `takes ${PLURAL[f.accepts[0]]}`}${f.hidden && !isSeen(st, f.site) ? ", somewhere in the fog" : ""})`);
   const event = (t) => {
     const e = turnDef(st, t).event;
     if (!e) return "";
@@ -971,7 +1078,8 @@ function forecast() {
     const goals = turn.goals.map((g) => goalText(st, g)).join("; ");
     const part = grandPart(st.plan, t);
     const label = turn.grand ? `the Grand Work${part.of > 1 ? ` (part ${part.k} of ${part.of})` : ""}, ${turn.name}` : turn.name;
-    return `${full ? "Next" : "Then"}: ${label}${turn.night ? ", a night" : ""}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${full && goals ? ` ${cap(goals)}.` : ""}`;
+    const mites = miteWalks(st, t).length;
+    return `${full ? "Next" : "Then"}: ${label}${turn.night ? ", a night" : ""}.${come.length ? ` Arriving: ${come.join(" and ")}.` : ""}${event(t)}${mites ? ` ${mites === 1 ? "A Mite comes" : `${mites} Mites come`} (their walks are drawn faintly).` : ""}${full && goals ? ` ${cap(goals)}.` : ""}`;
   };
   const out = [text(line(st.turn + 1, true), "lsheet__text fsheet__forecast")];
   if (st.turn + 2 <= L) out.push(text(line(st.turn + 2, false), "lsheet__text fsheet__forecast"));
@@ -1092,11 +1200,26 @@ function weatherText(site) {
 }
 
 function sheetSite(site) {
+  if (!isSeen(st, site)) {
+    return [
+      sheetHead("In the fog"),
+      text("Nothing can be built here, or linked to it, until it's found. Build or link next to it to find it, or light it with a Lantern: what's found stays found."),
+    ];
+  }
   const info = siteInfo(st, site);
   const base = sheetSiteBase(site, info);
-  const note = weatherText(site);
+  const note = weatherText(site) || miteText(site);
   if (note) base.splice(1, 0, note);
   return base;
+}
+
+// Whether this turn's Mites, or next turn's, walk through a site.
+function miteText(site) {
+  const now = (trace.mites || []).some((w) => w.includes(site));
+  const next = st.turn < runLength(st) && miteWalks(st, st.turn + 1).some((w) => w.includes(site));
+  if (!now && !next) return null;
+  const wear = st.plan.wear ? " Parts here wear faster as it passes." : "";
+  return text(now ? `A Mite walks through here this turn: a link it crosses carries nothing, unless it's Insulated.${wear}` : "Next turn, a Mite walks through here.", "lsheet__fight fsheet__mite");
 }
 
 function sheetSiteBase(site, info) {
@@ -1130,7 +1253,7 @@ function heldText(site) {
   if (!held.length) return null;
   const count = {};
   held.forEach((t) => (count[t.res] = (count[t.res] || 0) + 1));
-  const list = RES_IDS.filter((r) => count[r]).map((r) => `${count[r]} ${RES[r].name}`).join(", ");
+  const list = RES_IDS.filter((r) => count[r]).map((r) => `${count[r]} ${count[r] > 1 ? PLURAL[r] : RES[r].name}`).join(", ");
   return text(`${ui.beat === 0 ? "At the start" : `After beat ${ui.beat}`} it holds ${list}.`, "lsheet__fight");
 }
 
@@ -1158,6 +1281,20 @@ function linkFromButton(site) {
 
 function sheetFeature(site, f, live) {
   if (!live) return [sheetHead(f.name), text(`Arrives on turn ${f.from}.`)];
+  if (f.kind === "shaft") {
+    const foot = site === f.to;
+    const other = foot ? f.site : f.to;
+    const where = deckOf(other) ? "lower deck" : "upper deck";
+    return [
+      sheetHead(f.name, { sub: "Shaft" }),
+      text(foot
+        ? `The Shaft's foot: what goes in at its mouth on the ${where} comes out here a beat later, ready to send on. Link from here.`
+        : `The Shaft's mouth: what's sent here goes down to its foot on the ${where}, and is ready to send on there a beat later. Steam is lost on the way.`),
+      heldText(site),
+      linkButtons(site),
+      actions(foot ? linkFromButton(site) : null, button(`Show the ${where}`, () => showDeck(deckOf(other)), { cls: "button--chip" })),
+    ].filter(Boolean);
+  }
   if (f.boiler) {
     const p = pressureOf(st, f.id);
     const left = trace.left?.[f.id] || 0;
@@ -1194,6 +1331,7 @@ function sheetFeature(site, f, live) {
     sheetHead(f.name, { sub: f.night ? "Lamp" : "Terminal" }),
     f.night ? text(isNight(st) ? "A Lamp, lit tonight: it takes what reaches it." : "A Lamp: it takes only at night. By day its links carry nothing, and what's sent waits where it is.", "lsheet__fight") : null,
     text(`Takes only ${f.accepts.map((r) => PLURAL[r]).join(" and ")}; anything else sent here is lost.${f.accepts.includes("core") ? " Cores cross only Insulated links." : ""}`),
+    f.nest ? text((st.nests?.[f.id] || 0) >= NEST_CLEAR ? "A Nest, cleared: its Mites don't come any more." : `A Nest: Mites come out of it. ${NEST_CLEAR} Oil delivered here, over the job, clears it: ${st.nests?.[f.id] || 0} so far.`, "lsheet__fight fsheet__mite") : null,
     text(wants.length ? `This turn: ${wants.join("; ")}.` : "Nothing wanted this turn."),
     redundant ? text("Redundant: two deliveries reach it by routes that share no source and no part. A must-goal here that falls short costs no Stability.", "lsheet__fight fsheet__shape") : null,
     !redundant && isUnlocked(st, "redundancy") && wants.length ? text("Feed it by two routes that share no source and no part, and it becomes Redundant: a must-goal here that falls short then costs no Stability.", "lsheet__text fsheet__forecast") : null,
@@ -1227,7 +1365,7 @@ function sheetPart(site, node) {
     heldText(site),
     linkButtons(site),
     actions(
-      linkFromButton(site),
+      KINDS[node.kind]?.still ? null : linkFromButton(site),
       button(`Move ◆${MOVE_COST}`, () => { ui.mode = "move"; ui.sel = { site }; render(); showHint(`Tap an empty site to move the ${name} there.`); },
         { disabled: st.insight < MOVE_COST || Boolean(held), title: held || (st.insight < MOVE_COST ? `Needs ${MOVE_COST} Insight.` : "Move it, with its links, to an empty site.") }),
       button("Take down", () => tryDo(() => commit(demolish(st, site))), { disabled: Boolean(held), title: held || undefined }),
@@ -1352,6 +1490,7 @@ function sheetLink(i) {
     sheetHead(`${placeName(l.from)} ${l.up === "twoway" ? "⇄" : "→"} ${placeName(l.to)}`),
     text(order + about),
     l.riveted ? text("Riveted: it can be upgraded, but not removed, reversed, filtered, made to wait, or put first.", "lsheet__fight fsheet__rivet") : null,
+    (trace.chewed || []).includes(i) ? text("Chewed by a Mite this turn: it carries nothing. Move it off the Mite's walk, or make it Insulated.", "lsheet__fight fsheet__mite") : null,
     weatherBlocks(st, l) ? text(weatherSites(st).now.kind === "fault" ? "A Fault at one end: it carries nothing this turn." : "In the Storm: it carries nothing this turn unless it's Insulated.", "lsheet__fight fsheet__weather") : null,
     html("div", { class: "fchips", role: "group", "aria-label": "Carries" }, chips),
     text(l.wait ? `It waits: it carries nothing until beat ${l.wait}, so what would go down it goes down the others first.` : "Starts on beat 1. Make it wait to spend what's sent across the turn:", "lsheet__text fsheet__pace"),
@@ -2201,6 +2340,10 @@ if (el.root) {
     });
   }
   el.board.addEventListener("click", onBoardClick);
+  el.stats.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-deck]");
+    if (b && !ui.playing) showDeck(Number(b.dataset.deck));
+  });
   // Audio may start only from a tap: wake it on the first one.
   el.root.addEventListener("pointerdown", wake, { passive: true });
   el.root.addEventListener("selectstart", (e) => e.preventDefault());

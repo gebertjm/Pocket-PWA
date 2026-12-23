@@ -353,4 +353,71 @@ export const CAMPAIGN_SOLUTIONS = {
     // A folded Signal Loom ground Fine for the Lamp, an Insulated link through the storms, and a Tuner and Synchronizer folded in a Circuit beside the primed Catalyst: a Living Core.
     best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["first", "s11", "s12"], ["link", "s12", "s34"]], [["build", "s21", "binder"], ["link", "s00", "s21"], ["link", "s02", "s21"], ["link", "s21", "s30"]], [["fold", ["s11", "s12"]], ["unlink", "s11", "s30"]], [["build", "s24", "lens"], ["unlink", "s11", "s34"], ["link", "s11", "s24"], ["link", "s24", "s34"]], [["build", "s13", "catalyst"], ["link", "s11", "s13"], ["link", "s04", "s21"]], [["build", "s22", "binder"], ["link", "s00", "s22"], ["link", "s02", "s22"]], [["build", "s32", "tuner"], ["link", "s22", "s32"], ["first", "s22", "s32"], ["unlink", "s00", "s11"], ["unlink", "s02", "s11"], ["first", "s02", "s21"]], [["build", "s23", "synchronizer"], ["link", "s22", "s23"], ["link", "s32", "s23"], ["build", "s33", "relay"], ["link", "s23", "s33"], ["link", "s33", "s32"], ["upgrade", "s24", "s34", "insulated"], ["link", "s00", "s11"], ["link", "s02", "s11"]], [["unlink", "s00", "s11"], ["unlink", "s02", "s11"]], [["fold", ["s32", "s23"]], ["link", "s00", "s11"], ["link", "s02", "s11"]], []],
   },
+  // Act IV, the Undercroft (1.23.0).
+  d1: {
+    // Two Relays feel through the dark to the Coal Seam, and the Binder beside it: one corner never found.
+    win: [[["link", "s00", "s30"], ["build", "s10", "relay"], ["build", "s11", "relay"]], [], [["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s13", "s12"], ["link", "s12", "s34"]], [], [], [], [], []],
+    // A Lantern on turn 1 lights the Coal Seam; the Binder's links find the rest of the board.
+    best: [[["link", "s00", "s30"], ["build", "s10", "relay"], ["build", "s11", "lantern"]], [], [["build", "s23", "binder"], ["link", "s00", "s23"], ["link", "s13", "s23"], ["link", "s23", "s34"]], [], [], [], [], []],
+  },
+  d2: {
+    // The Gallery Lamp's link is chewed once, and the Pump House's last pair falls short.
+    win: [[["build", "s14", "binder"], ["link", "s00", "s14"], ["link", "s04", "s14"], ["link", "s14", "s34"], ["link", "s00", "s30"]], [], [], [], [["unlink", "s00", "s14"], ["build", "s02", "relay"], ["link", "s00", "s02"], ["link", "s02", "s14"]], [["unlink", "s00", "s02"], ["unlink", "s02", "s14"], ["build", "s13", "relay"], ["link", "s00", "s13"], ["link", "s13", "s14"]], [], []],
+    // Relays where the Mites walk: a link that only ends on a walk is never chewed.
+    best: [[["build", "s14", "binder"], ["link", "s00", "s14"], ["link", "s04", "s14"], ["link", "s14", "s34"], ["link", "s00", "s30"]], [], [], [["unlink", "s00", "s30"], ["build", "s20", "relay"], ["link", "s00", "s20"], ["link", "s20", "s30"]], [["unlink", "s00", "s14"], ["build", "s02", "relay"], ["link", "s00", "s02"], ["link", "s02", "s14"]], [["unlink", "s00", "s02"], ["unlink", "s02", "s14"], ["build", "s13", "relay"], ["link", "s00", "s13"], ["link", "s13", "s14"]], [], [["unlink", "s00", "s13"], ["unlink", "s13", "s14"], ["link", "s00", "s14"]]],
+  },
+  d3: {
+    // A second Sentry by the far wall: safe, but one Sentry too many.
+    win: [[["build", "s21", "sentry"], ["link", "s04", "s34"]], [["build", "s12", "tuner"], ["link", "s04", "s12"], ["link", "s12", "s31"]], [["build", "s01", "binder"], ["link", "s00", "s01"], ["link", "s02", "s01"], ["link", "s01", "s12"], ["unlink", "s04", "s12"]], [], [["build", "s14", "sentry"]], [], []],
+    // One Sentry where the walks begin, and a Relay where the last one crosses.
+    best: [[["build", "s21", "sentry"], ["link", "s04", "s34"]], [["build", "s12", "tuner"], ["link", "s04", "s12"], ["link", "s12", "s31"]], [["build", "s01", "binder"], ["link", "s00", "s01"], ["link", "s02", "s01"], ["link", "s01", "s12"], ["unlink", "s04", "s12"]], [], [], [["unlink", "s04", "s34"], ["build", "s14", "relay"], ["link", "s04", "s14"], ["link", "s14", "s34"]], []],
+  },
+  d4: {
+    // The Upper Works wait a turn for their Tuner, and nothing goes back up the Up Shaft.
+    win: [[["build", "u22", "binder"], ["link", "s00", "s21"], ["link", "u21", "u22"], ["link", "u03", "u22"], ["link", "u22", "u30"]], [], [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"], ["link", "s11", "s33"]], [["build", "s12", "tuner"], ["unlink", "s11", "s33"], ["link", "s11", "s12"], ["link", "s12", "s33"]], [], [], []],
+    // Down one Shaft and up the other: a Circuit through both decks.
+    best: [[["build", "u22", "binder"], ["link", "s00", "s21"], ["link", "u21", "u22"], ["link", "u03", "u22"], ["link", "u22", "u30"]], [["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s04", "s11"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["link", "s12", "s33"]], [["link", "u22", "u23"], ["link", "s23", "s12"], ["link", "s12", "s21"]], [], [], []],
+  },
+  d5: {
+    // A Lantern finds the Sump: three changes, but the Drain goes without.
+    win: [[["link", "s11", "s34"]], [], [["build", "s21", "lantern"], ["link", "s22", "s30"]], [], [], [], []],
+    // The link to the Drain finds the Sump beside it: three changes, every goal met.
+    best: [[["link", "s11", "s34"]], [["link", "s00", "s20"]], [["link", "s22", "s30"]], [], [], [], []],
+  },
+  d6a: {
+    // The Nest cleared by turn 4, but all the Oil goes to the Binder after: the Tuner seizes on the last turn.
+    win: [[["build", "s10", "binder"], ["build", "s20", "relay"], ["link", "s00", "s10"], ["link", "s01", "s10"], ["link", "s10", "s20"], ["link", "s20", "s30"]], [["build", "s14", "tuner"], ["link", "s02", "s22"]], [["link", "s04", "s14"], ["link", "s14", "s34"]], [], [["unlink", "s02", "s22"], ["link", "s02", "s10"]], [["unlink", "s10", "s20"], ["link", "s10", "s30"]], [], []],
+    // Three Oil down the Nest, then Oil turn about to the Binder and the Tuner: nothing seizes.
+    best: [[["build", "s10", "binder"], ["build", "s20", "relay"], ["link", "s00", "s10"], ["link", "s01", "s10"], ["link", "s10", "s20"], ["link", "s20", "s30"]], [["build", "s14", "tuner"], ["link", "s02", "s22"]], [["link", "s04", "s14"], ["link", "s14", "s34"]], [], [["unlink", "s02", "s22"], ["link", "s02", "s10"]], [["unlink", "s02", "s10"], ["link", "s02", "s14"], ["unlink", "s10", "s20"], ["link", "s10", "s30"]], [["unlink", "s02", "s14"], ["link", "s02", "s10"]], []],
+  },
+  d6b: {
+    // The Relay that finds the Vault Kiln goes down a turn late; the Nexus works all the same.
+    win: [[["build", "s10", "relay"], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s21", "tuner"], ["unlink", "s11", "s30"], ["link", "s11", "s21"], ["link", "s21", "s30"]], [], [["build", "s22", "relay"], ["build", "s23", "synchronizer"], ["unlink", "s21", "s30"], ["link", "s21", "s23"], ["link", "s33", "s23"]], [["fold", ["s21", "s23"]], ["link", "s21", "s34"], ["upgrade", "s21", "s34", "insulated"]], [], [], []],
+    // The Vault Kiln found on turn 3, and a Synchronizer on the Binder's Signal and the Kiln's Cell: a Nexus from then on, folded and kept.
+    best: [[["build", "s10", "relay"], ["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s21", "tuner"], ["unlink", "s11", "s30"], ["link", "s11", "s21"], ["link", "s21", "s30"]], [["build", "s22", "relay"], ["build", "s23", "synchronizer"], ["unlink", "s21", "s30"], ["link", "s21", "s23"], ["link", "s33", "s23"]], [["fold", ["s21", "s23"]], ["link", "s21", "s34"], ["upgrade", "s21", "s34", "insulated"]], [], [], [], []],
+  },
+  d7: {
+    // Ines's own survey, the one INES counts: two Tuners in a Circuit, and the Clinic and the Survey Lamp each fed two ways.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"], ["link", "s04", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["link", "s12", "s32"]], [["build", "s23", "tuner"], ["link", "s04", "s23"], ["link", "s23", "s32"]], [["link", "s12", "s23"], ["filter", "s12", "s23", "cell"], ["upgrade", "s12", "s23", "twoway"]], [], [], [], []],
+    // Five at once: two Circuits, a Nexus on the Synchronizer, and the Clinic and the Depot each Redundant.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"], ["link", "s04", "s30"]], [["build", "s12", "tuner"], ["link", "s11", "s12"], ["link", "s12", "s32"], ["link", "s00", "s34"]], [["build", "s23", "tuner"], ["link", "s04", "s23"], ["link", "s23", "s32"]], [["build", "s13", "synchronizer"], ["unlink", "s12", "s32"], ["link", "s12", "s13"], ["link", "s12", "s32"], ["build", "s14", "relay"], ["build", "s03", "relay"], ["link", "s04", "s14"], ["link", "s14", "s03"], ["link", "s03", "s13"], ["unlink", "s11", "s30"], ["link", "s11", "s30"]], [["build", "s24", "splitter"], ["link", "s04", "s24"], ["link", "s24", "s34"], ["filter", "s24", "s34", "charge"], ["link", "s23", "s24"], ["filter", "s23", "s24", "cell"], ["upgrade", "s23", "s24", "twoway"]], [["filter", "s12", "s13", "signal"], ["upgrade", "s12", "s13", "twoway"]], [], []],
+  },
+  d8: {
+    // One Binder and one link, chewed now and then: the purse is full, but two sites never found.
+    win: [[["build", "s01", "relay"], ["build", "s03", "relay"], ["build", "s02", "binder"], ["link", "s00", "s02"], ["link", "s04", "s02"], ["link", "s02", "s32"]], [], [], [], [], [], []],
+    // Relays where the walks end, the Lost Cache found on turn 3, and Relays feel out the last corners.
+    best: [[["build", "s01", "relay"], ["build", "s03", "relay"], ["build", "s02", "binder"], ["link", "s00", "s02"], ["link", "s04", "s02"], ["link", "s02", "s32"]], [["unlink", "s02", "s32"], ["build", "s12", "relay"], ["link", "s02", "s12"], ["link", "s12", "s32"]], [["unlink", "s02", "s12"], ["unlink", "s12", "s32"], ["build", "s22", "relay"], ["link", "s02", "s22"], ["link", "s22", "s32"], ["link", "s02", "s21"]], [], [], [["build", "s33", "relay"], ["build", "s20", "relay"], ["build", "s14", "relay"], ["unlink", "s02", "s21"], ["link", "s02", "s32"]], []],
+  },
+  d9: {
+    // A Sentry over Vance's Tuner, but the Clinic's link is chewed on the last turn and nothing is folded.
+    win: [[["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s02", "s12"], ["build", "s22", "relay"], ["link", "s04", "s22"], ["link", "s22", "s30"]], [["build", "u22", "sentry"], ["link", "s12", "s13"], ["link", "u13", "u33"]], [["build", "s14", "binder"], ["link", "s00", "s14"], ["link", "s02", "s14"]], [["build", "s24", "tuner"], ["link", "s14", "s24"], ["upgrade", "s14", "s24", "instant"], ["link", "s24", "s34"]], [], [], []],
+    // A Relay where the last walk ends, and the Instant-linked Binder and Tuner folded on the last turn: the Clockwork of Time.
+    best: [[["build", "s12", "binder"], ["link", "s00", "s12"], ["link", "s02", "s12"], ["build", "s22", "relay"], ["link", "s04", "s22"], ["link", "s22", "s30"]], [["build", "u22", "sentry"], ["link", "s12", "s13"], ["link", "u13", "u33"]], [["build", "s14", "binder"], ["link", "s00", "s14"], ["link", "s02", "s14"]], [["build", "s24", "tuner"], ["link", "s14", "s24"], ["upgrade", "s14", "s24", "instant"], ["link", "s24", "s34"]], [], [], [["unlink", "s22", "s30"], ["build", "s21", "relay"], ["link", "s22", "s21"], ["link", "s21", "s30"], ["fold", ["s14", "s24"]]]],
+  },
+  dg: {
+    // The Clockwork of Time, folded once more, but never three deep: one Wonder.
+    win: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["unlink", "s11", "s30"], ["link", "s04", "s30"], ["link", "s11", "s12"], ["upgrade", "s11", "s12", "instant"]], [["link", "s12", "s34"]], [["fold", ["s11", "s12"]]], [["build", "s13", "splitter"], ["link", "s04", "s13"], ["link", "s13", "s11"]], [["link", "u02", "u32"], ["build", "u23", "sentry"]], [["fold", ["s13", "s11"]]], [], [], [["build", "s20", "sentry"]], [["build", "u33", "relay"], ["link", "s04", "s21"], ["link", "u21", "u34"]], [], [], []],
+    // Time, then folded twice more: a Separator, then a Binder, three folds deep for Dream Architecture; a Sentry on each deck.
+    best: [[["build", "s11", "binder"], ["link", "s00", "s11"], ["link", "s02", "s11"], ["link", "s11", "s30"]], [["build", "s12", "tuner"], ["unlink", "s11", "s30"], ["link", "s04", "s30"], ["link", "s11", "s12"], ["upgrade", "s11", "s12", "instant"]], [["link", "s12", "s34"]], [["fold", ["s11", "s12"]]], [["build", "s13", "splitter"], ["link", "s04", "s13"], ["link", "s13", "s11"]], [["link", "u02", "u32"], ["build", "u23", "sentry"]], [["fold", ["s13", "s11"]]], [["build", "s14", "binder"], ["unlink", "s00", "s13"], ["link", "s00", "s14"], ["link", "s02", "s14"], ["link", "s14", "s13"]], [["fold", ["s14", "s13"]]], [["build", "s20", "sentry"]], [["build", "u33", "relay"], ["link", "s04", "s21"], ["link", "u21", "u34"]], [], [], []],
+  },
 };

@@ -964,6 +964,63 @@ for them. Every job has a winning and a three-star replay, as before.
   them; the save's shape is otherwise unchanged, so the backup version
   stays 26.
 
+## Fold: The Undercroft, Act IV (1.23.0)
+
+Act IV of the campaign: 11 jobs (d1 to dg) in `campaign.js`, five wide,
+with three new rules in `sim.js` and their screens. Every job has a
+winning and a three-star replay, as before.
+
+- **Decks and Shafts.** `content.js` adds a lower deck: `u{r}{c}` sites
+  with `deck: 1` at the same places as the upper ones, in `ALL_SITES` but
+  never in `SITES`, so seeded runs and old saves are untouched. `onBoard`
+  admits them only when `plan.decks`, and `NEIGHBOURS` never crosses a
+  deck. A Shaft is a fixture `{kind: "shaft", site (mouth), to (foot)}`:
+  `featureAt` finds it at either end; what reaches the mouth goes to the
+  foot's inbox and leaves the foot the next beat; Steam is lost in it.
+  `linkCheck` refuses a link between decks, and `moveCheck` a linked part
+  moved to the other deck. Topology treats a Shaft as a mouth-to-foot
+  edge, so Circuits, Bridges and Redundancy run through it. With up to 40
+  sites, a route's site set (`SITE_BIT`) is a BigInt.
+- **Fog.** With `plan.fog`, a site is seen if it is found (`st.found`, kept
+  in the run) or next to a part (two round for a Lantern, `KINDS.lantern
+  .light`) or to a link's end. Unhidden fixtures and the sites next to
+  sources and Shafts start seen, plus `plan.fog.open`. Building,
+  installing, moving and linking refuse unseen sites; `discover` adds
+  what's seen to `found` after each of them and each turn, and records when
+  a hidden fixture was found. The screen draws an unseen site as a wisp,
+  with nothing of what's there.
+- **Mites.** `turn.mites` lists walks, site by next-door site.
+  `miteWalks` skips a cleared or inactive Nest's walks and stops a walk
+  before a site that is a Sentry's or next to one. `chewedLinks` lists the
+  same-deck, non-Insulated links that a step crosses, runs along or
+  touches between its ends; they make no channel that turn. With
+  `plan.wear`, every part on a walk gains `MITE_WEAR` (2). Oil delivered to
+  a Nest (`f.nest`) adds to `st.nests`; at `NEST_CLEAR` (3) it is cleared.
+  Lanterns and Sentries (`still` parts) take no links and are the third
+  and fourth `CAMPAIGN_UNLOCKS`.
+- **Stars and stats.** New stats: chewed, chewed twice (by link), the peak
+  number of shapes at once, Nexus turns, when each hidden fixture was
+  found and each Nest cleared. New stars count them, plus Sentries, Shafts
+  in use, a Circuit through both decks and n different Wonders. Ines is a
+  recorded replay; `INES.shapes` is checked against it.
+- **Screens.** The stats row gains an Upper/Lower switch on a two-deck job
+  (it was a row of its own at first, which took the board's flexible grid
+  row and hid the switch under the board on an iPhone SE). The board draws
+  only the deck shown. Mites' walks are dotted red, with the Mite where it
+  stops, and next turn's are faint; a chewed link fades with a red cross.
+  A Shaft is a dashed square with a stair, "in" at its mouth and "out" at
+  its foot, and its sheet can show the other deck. A Nest carries a mark
+  and its Oil count. The guide has "Fog, Mites and Decks", and the map
+  sits at VII–IX.
+- **Fixes on the way.** "Run turn" read "Runturn" in the Plain style (a
+  flex item drops its leading space); a site's sheet said "holds 2 Cell";
+  goals asked for "2 Steams" (Matter, Steam, Alloy and Oil now take no s).
+  Each has a regression test.
+- **Saves.** `found`, `nests` and the new stats live in the run, and
+  `cleanRun` bounds them (found sites must be on the board, Nest counts
+  1 to 3, chews and times checked against the plan). The backup version
+  stays 26.
+
 ## Fold: The Steamworks, Act II (1.21.0)
 
 Act II of the campaign: 11 jobs (b1 to bg) in `campaign.js`, three new

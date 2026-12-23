@@ -31,6 +31,12 @@ const MAPS = {
     h: 400,
     at: { c1: [42, 52], c2: [118, 72], c3: [196, 52], c4: [276, 82], c5a: [282, 168], c5b: [196, 146], c6: [236, 240], c7: [292, 320], c8: [146, 236], c9: [60, 292], cg: [160, 345] },
   },
+  // The Undercroft (1.23.0): a stair down into the dark, on two decks, to
+  // the roots of the Regulator.
+  undercroft: {
+    h: 440,
+    at: { d1: [45, 50], d2: [125, 72], d3: [205, 50], d4: [278, 100], d5: [205, 165], d6a: [280, 232], d6b: [136, 222], d7: [212, 292], d8: [292, 362], d9: [110, 330], dg: [190, 392] },
+  },
 };
 export const STARS_MAX = JOBS.length * 3;
 

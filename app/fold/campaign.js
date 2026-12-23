@@ -6,7 +6,7 @@
 // tests/unit/fold-campaign-solutions.js, so none of them can be made
 // impossible by a change to the rules.
 
-import { topology, depthOf } from "./sim.js";
+import { topology, depthOf, boardSites, seenSites } from "./sim.js";
 
 // Who writes the letters and speaks in the scenes. Pronouns are given in the
 // plan; the game names people, it doesn't need pronouns for them.
@@ -38,6 +38,12 @@ export const CAST = {
   cassius: { name: "Cassius Vane", short: "Cassius", role: "Chair of Glass: folds inside folds" },
   penhallow: { name: "Tobias Penhallow", short: "Penhallow", role: "Archivist of the Observatory" },
   nell: { name: "Nell Marrow", short: "Nell", role: "Keeper of the lighthouse at World's End" },
+  // The Undercroft (1.23.0).
+  kit: { name: "Kit Wick", short: "Kit", role: "Guides people down the Undercroft stair" },
+  grue: { name: "Ottilie Grue", short: "Grue", role: "Ratcatcher, lately a mitecatcher" },
+  moss: { name: "Moss Underhill", short: "Moss", role: "The last pumpman of the Drowned Pumps" },
+  ines: { name: "Ines Lark", short: "Ines", role: "Chair of the Undercroft surveys: sees shapes in everything" },
+  unwinder: { name: "The Unwinder", short: "The Unwinder", role: "Signs with a key, winding the wrong way" },
 };
 
 // The kinds of job, and the mark each has on the map.
@@ -67,6 +73,12 @@ const skylight = (id, res, site, name, from = 1) => ({ ...src(id, res, site, nam
 const fine = (at, res, n, extra = {}) => ({ ...goal(at, res, n, extra), fine: true });
 const night = (name, text, supply, goals, extra = {}) => turn(name, text, supply, goals, { night: true, ...extra });
 const WIDE = { cols: 5, rows: 4 };
+// The Undercroft (1.23.0): Shafts join the upper deck to the lower; a
+// hidden fixture is found in the fog; a Nest is a terminal for Oil, which
+// clears it. Mites walk the routes a turn gives (`mites`).
+const shaft = (id, site, to, name = "Shaft", from = 1) => ({ id, kind: "shaft", site, to, from, name });
+const hide = (f) => ({ ...f, hidden: true });
+const nest = (id, site, name = "Nest", from = 1) => ({ ...term(id, "oil", site, name, from), nest: true });
 
 // The Duel's rival: the most parts Wendell Pike had built at once when he
 // finished the job. His own replay (tests/unit/fold-campaign-solutions.js)
@@ -79,6 +91,9 @@ export const MAGDA = { job: "b6", delivered: 41 };
 // Cassius Vane, the Architect: the deepest invention he folded in the Duel
 // of Act III, by his own replay, which a test plays to check it.
 export const CASSIUS = { job: "c6", depth: 2 };
+// Ines Lark, the Topologist: the most shapes her network made at once in the
+// Duel of Act IV, by her own replay, which a test plays to check it.
+export const INES = { job: "d7", shapes: 3 };
 
 // Stars: the first is for finishing the job; the other two each have a
 // test on the job's last state, and the words the job card shows.
@@ -132,6 +147,22 @@ const S = {
   bridge: star("Finish with a Bridge", (st) => topology(st).bridges.length > 0),
   ecoWonder: star("Fold a Thinking Ecosystem", (st) => hasWonder(st, "ecosystem")),
   lifeWonder: star("Fold a Living Core", (st) => hasWonder(st, "life")),
+  // The Undercroft (1.23.0).
+  found: (id, name, t) => star(`Find the ${name} by turn ${t}`, (st) => (st.stats.foundAt[id] || 99) <= t),
+  allFound: star("Every site found", (st) => {
+    const seen = seenSites(st);
+    return boardSites(st).every((x) => seen.has(x.id));
+  }),
+  noChewTwice: star("No link chewed twice", (st) => st.stats.chewedTwice === 0),
+  noChew: star("No link ever chewed", (st) => st.stats.chewed === 0),
+  sentries: (n) => star(`${n} Sentr${n > 1 ? "ies" : "y"} at most`, (st) => Object.values(st.nodes).filter((x) => x.kind === "sentry").length <= n),
+  shafts: (n) => star(`${n} Shafts in use at the end`, (st) => st.plan.features.filter((f) => f.kind === "shaft" && st.links.some((l) => l.to === f.site) && st.links.some((l) => l.from === f.to)).length >= n),
+  deepCircuit: star("Finish with a Circuit through both decks", (st) => topology(st).circuits.some((c) => c.some((x) => x[0] === "s") && c.some((x) => x[0] === "u"))),
+  cleared: (id, t) => star(`The Nest cleared by turn ${t}`, (st) => (st.stats.cleared[id] || 99) <= t),
+  nexusTurns: (n) => star(`A Nexus on ${n} turns`, (st) => st.stats.nexusTurns >= n),
+  matchInes: star(`As many shapes at once as Ines's ${INES.shapes}`, (st) => st.stats.shapesPeak >= INES.shapes),
+  beatInes: star(`Two more shapes at once than Ines`, (st) => st.stats.shapesPeak >= INES.shapes + 2),
+  wonders: (n) => star(`${n} different Wonders in one run`, (st) => new Set(st.inventions.flatMap((i) => i.wonders || [])).size >= n),
 };
 
 // ---------- The jobs ----------
@@ -922,6 +953,261 @@ export const JOBS = [
     },
     stars: [S.nightsLit, S.lifeWonder],
   },
+  // ===== Act IV: The Undercroft =====
+  {
+    id: "d1", act: "undercroft", type: "commission", main: true, client: "kit", needs: ["cg"],
+    name: "Down the Stair",
+    letter: "Nobody goes down the Undercroft stair without a light, and nobody sees far with one. You'll only build where you can see, and you'll see a site once you build or link next to it. Lanterns light two sites round. There's said to be a coal seam down there somewhere. — Kit Wick, guide",
+    before: [["kit", "Mind the third step. And the fourth. Mind all of them, really."], ["tamsin", "Vance came down here. Nell's log says so."]],
+    after: [["kit", "You found the seam! Nobody's worked it since the Guild sealed the stair."], ["kit", "There are scratches in the walls further down. Little ones. Like something small is looking for a way out."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, fog: true, unlocks: { lantern: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), hide(src("seam", "matter", "s13", "Coal Seam")), term("landing", "charge", "s30", "Landing"), term("pump", "cell", "s34", "Pump Room", 3)],
+      turns: [
+        turn("The stair", "Charge to the Landing. Only what you can see can be built on or linked to: build or link next to the dark, and it's found.", { spark: 2 }, [goal("landing", "charge", 1)]),
+        turn("A Lantern", "A Lantern lights everything two sites round, for good. It takes no links.", { spark: 2 }, [goal("landing", "charge", 2)]),
+        turn("The Pump Room", "The Pump Room wants a Cell: Matter is somewhere in the dark.", { spark: 3, seam: 2 }, [goal("pump", "cell", 1), opt("landing", "charge", 1)]),
+        turn("Deeper", "The same again.", { spark: 3, seam: 2 }, [goal("pump", "cell", 1), goal("landing", "charge", 1)]),
+        turn("Damp", "Two Cells.", { spark: 3, seam: 3 }, [goal("pump", "cell", 2), opt("landing", "charge", 1)]),
+        turn("Dripping", "Two Cells, and Charge for the Landing.", { spark: 4, seam: 3 }, [goal("pump", "cell", 2), goal("landing", "charge", 1)]),
+        turn("The dark below", "The same.", { spark: 4, seam: 3 }, [goal("pump", "cell", 2), goal("landing", "charge", 1)]),
+        turn("Up the stair", "The last of it.", { spark: 4, seam: 3 }, [goal("pump", "cell", 2, { reward: 2 }), goal("landing", "charge", 1)]),
+      ],
+    },
+    stars: [S.found("seam", "Coal Seam", 3), S.allFound],
+  },
+  {
+    id: "d2", act: "undercroft", type: "commission", main: true, client: "grue", needs: ["d1"],
+    name: "Something in the Walls",
+    letter: "Mites. Clockwork, size of a thumbnail, and they chew. Each turn some walk a route, and the routes are known a turn ahead if you know how to listen. A link they cross carries nothing all turn. Move your links out of the way, or they'll go hungry on your Cells. — Ottilie Grue, ratcatcher",
+    before: [["grue", "Rats I understand. These have keyholes in their backs."], ["tamsin", "Someone winds them."]],
+    after: [["grue", "Not one link chewed twice. They'll go and bother someone else."], ["grue", "The keys in their backs turn the wrong way. Whoever winds them winds backwards."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), term("lamp", "charge", "s30", "Gallery Lamp"), term("house", "cell", "s34", "Pump House")],
+      turns: [
+        turn("Quiet", "A Cell for the Pump House.", { spark: 2, quarry: 2 }, [goal("house", "cell", 1)]),
+        turn("Scratching", "A Mite crosses the board this turn: its walk is drawn. A link it crosses carries nothing all turn.", { spark: 2, quarry: 2 }, [goal("house", "cell", 1), opt("lamp", "charge", 1)], { mites: [["s10", "s11", "s12", "s13"]] }),
+        turn("The Gallery", "Charge for the Gallery Lamp too. Next turn's walks are in the forecast.", { spark: 3, quarry: 2 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s24", "s23", "s22", "s21"]] }),
+        turn("Along the wall", "A link that ends where a Mite walks is safe: it only chews what it crosses.", { spark: 3, quarry: 2 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s20", "s21", "s22", "s23"]] }),
+        turn("Down the middle", "Straight down the middle.", { spark: 3, quarry: 3 }, [goal("house", "cell", 1), opt("lamp", "charge", 1)], { mites: [["s02", "s12", "s22"]] }),
+        turn("Further over", "And again, further over.", { spark: 3, quarry: 3 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s03", "s13", "s23"]] }),
+        turn("Two at once", "Two Mites, two walks.", { spark: 3, quarry: 3 }, [goal("house", "cell", 1), goal("lamp", "charge", 1)], { mites: [["s10", "s11", "s12"], ["s24", "s23", "s22"]] }),
+        turn("Gone quiet", "The last turn, and no Mites at all.", { spark: 4, quarry: 4 }, [goal("house", "cell", 2, { reward: 2 }), goal("lamp", "charge", 1)]),
+      ],
+    },
+    stars: [S.noChewTwice, S.full(3)],
+  },
+  {
+    id: "d3", act: "undercroft", type: "commission", main: true, client: "grue", needs: ["d2"],
+    name: "Sentries",
+    letter: "A Sentry is a little brass watchman. Mites won't come next to one: a Mite that's headed that way stops where it stands. Put one where their walks cross and you'll save yourself a lot of rewiring. — Grue",
+    before: [["grue", "My old dog did the same job. Ate less, too."]],
+    after: [["grue", "Not a link chewed. I'll take a Sentry home for the larder."], ["ines", "Neat work. I survey the Undercroft for the Guild: Ines Lark. Come and see me when you're done with the vermin."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, unlocks: { sentry: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("lamp", "signal", "s31", "Signal Lamp"), term("house", "cell", "s34", "Pump House")],
+      turns: [
+        turn("Watchmen", "A Sentry: Mites won't come next to it. It takes no links.", { spark: 2, quarry: 2, kiln: 1 }, [goal("house", "cell", 1)], { mites: [["s20", "s21", "s22"]] }),
+        turn("From the crack", "Cells and a Signal.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s22", "s23"]] }),
+        turn("Doubling back", "The same.", { spark: 2, quarry: 2, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s11", "s12", "s13"]] }),
+        turn("Upward", "Two Cells.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 2), goal("lamp", "signal", 1)], { mites: [["s20", "s10", "s11", "s12", "s13"]] }),
+        turn("A second crack", "A Mite from the other wall too.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 2), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s22"], ["s24", "s23", "s22"]] }),
+        turn("Swarming", "Two Signals.", { spark: 3, quarry: 3, kiln: 2 }, [goal("house", "cell", 1), goal("lamp", "signal", 2)], { mites: [["s20", "s21", "s22", "s23", "s24"], ["s24", "s14", "s13"]] }),
+        turn("Last of them", "The end of the job.", { spark: 3, quarry: 3, kiln: 3 }, [goal("house", "cell", 2, { reward: 2 }), goal("lamp", "signal", 1)], { mites: [["s20", "s21", "s11", "s12"], ["s24", "s23", "s13"]] }),
+      ],
+    },
+    stars: [S.sentries(1), S.noChew],
+  },
+  {
+    id: "d4", act: "undercroft", type: "commission", main: true, client: "ines", needs: ["d3"],
+    name: "The Two Decks",
+    letter: "The Undercroft has two decks, one over the other, and the Guild's old Shafts join them. What goes down a Shaft arrives on the other deck a beat later. Links can't cross between decks. The slots are the same slots, whichever deck you build on. Show me you can work both. — Ines Lark, Chair of the Undercroft surveys",
+    before: [["ines", "Everything down here is a shape, if you look. A loop, a triangle, a bridge."], ["tamsin", "She's a Chair. Like Pike, Magda, Cassius."], ["ines", "Unlike them, I'm curious."]],
+    after: [["ines", "Up and down and round again. You see it too."], ["ines", "The Drowned Pumps are on my survey. The pumpman won't let the Guild near them. He might let you."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, decks: true, unlocks: { circuit: 4, twoway: 4 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), shaft("down", "s21", "u21", "Down Shaft"), shaft("up", "u23", "s23", "Up Shaft"), src("seep", "matter", "u03", "Seep"), term("cistern", "cell", "u30", "Cistern"), term("works", "signal", "s33", "Upper Works", 3)],
+      turns: [
+        turn("Going down", "The Cistern is on the lower deck: switch decks to see it. There's Matter down there, but no Charge: send the Spark's down the Down Shaft.", { spark: 2, quarry: 1, seep: 2 }, [goal("cistern", "cell", 1)]),
+        turn("A beat later", "A Shaft takes a beat: what reaches its mouth leaves its foot the next beat.", { spark: 2, quarry: 1, seep: 2 }, [goal("cistern", "cell", 1)]),
+        turn("Upstairs", "The Upper Works want a Signal. The slots are the same slots, on either deck.", { spark: 3, quarry: 2, seep: 2 }, [goal("works", "signal", 1), goal("cistern", "cell", 1)]),
+        turn("Round", "Circuits arrive: a loop of links through two parts that make things. A loop can run down one Shaft and up the other.", { spark: 3, quarry: 2, seep: 2 }, [goal("works", "signal", 1), goal("cistern", "cell", 1)]),
+        turn("Both decks", "The same, on both decks.", { spark: 3, quarry: 2, seep: 3 }, [goal("works", "signal", 1), goal("cistern", "cell", 1)]),
+        turn("Busy", "Two Signals above, if you can.", { spark: 4, quarry: 3, seep: 3 }, [goal("works", "signal", 1), goal("cistern", "cell", 1), opt("works", "signal", 2)]),
+        turn("The survey", "Ines writes it up.", { spark: 4, quarry: 3, seep: 3 }, [goal("works", "signal", 1, { reward: 2 }), goal("cistern", "cell", 1)]),
+      ],
+    },
+    stars: [S.shafts(2), S.deepCircuit],
+  },
+  {
+    id: "d5", act: "undercroft", type: "restoration", main: true, client: "moss", needs: ["d4"],
+    name: "The Drowned Pumps",
+    letter: "The Drowned Pumps kept the Undercroft dry for a hundred years. The Guild let them flood. The Binder and its Relay are riveted, the old way; the rest is yours to mend, five changes and no more, and every edit counts. Something down in the dark is gurgling. — Moss Underhill, pumpman",
+    before: [["moss", "I've kept these pumps since before the Guild had a Chair for the Undercroft. They'll not touch them while I'm breathing."], ["tamsin", "We're not the Guild."], ["moss", "No. You're worse. You're curious."]],
+    after: [["moss", "Listen to that. Dry as a sermon."], ["moss", "Grue's found a Nest by the old cistern. And there's a vault under the Echo Stair that sings when you walk in it. Ines wants it surveyed."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, fog: true, budget: 5, unlocks: { lantern: 1 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), term("drain", "charge", "s20", "Drain"), hide(term("sump", "cell", "s30", "Sump")), term("pumps", "cell", "s34", "Pump Engine")],
+      prebuilt: {
+        nodes: { s11: { kind: "binder", riveted: true }, s22: { kind: "relay", riveted: true } },
+        links: [{ from: "s00", to: "s11", riveted: true }, { from: "s02", to: "s11", riveted: true }, { from: "s11", to: "s22", riveted: true }],
+      },
+      turns: [
+        turn("Flooded", "A Cell for the Pump Engine. Every edit is a change here, a link as much as a part.", { spark: 2, quarry: 2 }, [goal("pumps", "cell", 1)]),
+        turn("Draining", "The Drain takes Charge, if you want to spare it some.", { spark: 3, quarry: 2 }, [goal("pumps", "cell", 1), opt("drain", "charge", 1)]),
+        turn("Gurgling", "Something below the Drain wants Cells. Find it.", { spark: 3, quarry: 3 }, [goal("pumps", "cell", 1), opt("sump", "cell", 1, { reward: 2 }), opt("drain", "charge", 1)]),
+        turn("The Sump", "The Sump must drain now, or the pumps flood again.", { spark: 3, quarry: 3 }, [goal("pumps", "cell", 1), goal("sump", "cell", 1, { reward: 2 })]),
+        turn("Pumping", "The same.", { spark: 3, quarry: 3 }, [goal("pumps", "cell", 1), goal("sump", "cell", 1, { reward: 2 }), opt("drain", "charge", 1)]),
+        turn("Low water", "And again.", { spark: 4, quarry: 3 }, [goal("pumps", "cell", 1), goal("sump", "cell", 1, { reward: 2 }), opt("drain", "charge", 1)]),
+        turn("Dry", "The last of the flood.", { spark: 4, quarry: 3 }, [goal("pumps", "cell", 1, { reward: 2 }), goal("sump", "cell", 1, { reward: 2 }), opt("drain", "charge", 1)]),
+      ],
+    },
+    stars: [S.changes(3), S.allGoals],
+  },
+  {
+    id: "d6a", act: "undercroft", type: "commission", main: true, client: "grue", needs: ["d5"], branch: "d6",
+    name: "The Mite Queen",
+    letter: "Found it: a Nest, under the old cistern, and it breeds. More Mites every turn, and here every part wears, so one they walk over gains two Wear. Three Oil down its throat and it's done for. You'll want Oil for your parts too. Choose. — Grue",
+    before: [["grue", "Every Mite in the Undercroft comes out of a hole like this one."], ["tamsin", "Someone built a Nest?"], ["grue", "Someone built a factory."]],
+    after: [["grue", "Quiet. Listen to it. Quiet."], ["grue", "There was a key in the Nest, an old one, filed down. It's marked with a V."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, wear: true,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s01", "Quarry"), src("oil", "oil", "s02", "Oil Can", 2), src("kiln", "cell", "s04", "Kiln", 3), nest("nest", "s22", "Nest"), term("clinic", "cell", "s30", "Clinic"), term("beacon", "signal", "s34", "Beacon", 3)],
+      turns: [
+        turn("The Nest", "Mites walk out of the Nest each turn. In this job a part they walk over gains two Wear.", { spark: 2, quarry: 1 }, [goal("clinic", "cell", 1)], { mites: [["s22", "s21", "s20"]] }),
+        turn("Oil", "The Oil Can gives one a turn. Three Oil delivered to the Nest clears it, and its Mites stop coming.", { spark: 2, quarry: 1, oil: 1 }, [goal("clinic", "cell", 1)], { mites: [["s22", "s12", "s13"]] }),
+        turn("Breeding", "Two walks now. The Beacon wants a Signal: the Kiln gives Cells.", { spark: 2, quarry: 1, kiln: 1, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)], { mites: [["s22", "s23", "s24"], ["s22", "s21", "s11"]] }),
+        turn("More", "The Nest keeps breeding.", { spark: 2, quarry: 1, kiln: 1, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)], { mites: [["s22", "s32", "s31"], ["s22", "s12", "s02"]] }),
+        turn("Three walks", "Three.", { spark: 2, quarry: 1, kiln: 1, oil: 1 }, [goal("clinic", "cell", 1), goal("beacon", "signal", 1)], { mites: [["s22", "s21", "s20"], ["s22", "s23", "s13"], ["s22", "s31", "s30"]] }),
+        turn("Swarm", "Three more.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s22", "s11", "s10"], ["s22", "s23", "s33"], ["s22", "s32", "s33"]] }),
+        turn("The Queen", "Everything she has.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2), goal("beacon", "signal", 1)], { mites: [["s22", "s21", "s30"], ["s22", "s12", "s03"], ["s22", "s23", "s24", "s34"]] }),
+        turn("Last of the brood", "The end of the job.", { spark: 3, quarry: 2, kiln: 1, oil: 1 }, [goal("clinic", "cell", 2, { reward: 2 }), goal("beacon", "signal", 1)], { mites: [["s22", "s11", "s01"], ["s22", "s32", "s31"], ["s22", "s23", "s13", "s14"]] }),
+      ],
+    },
+    stars: [S.cleared("nest", 6), S.noSeize],
+  },
+  {
+    id: "d6b", act: "undercroft", type: "commission", main: true, client: "ines", needs: ["d5"], branch: "d6",
+    name: "The Echoing Vault",
+    letter: "There's a vault under the Echo Stair that hums when you walk in. My survey says there's a kiln in it nobody has seen since the Guild sealed it. Find it. Then make something that draws on all three kinds of source at once, a Nexus: an invention that works on Charge, Matter and the kiln's Cells together works twice as hard. — Ines Lark",
+    before: [["ines", "A Nexus is my favourite shape. Everything meets in one place."], ["tamsin", "That's not a shape. That's a crossroads."], ["ines", "Every crossroads is a shape."]],
+    after: [["ines", "Hear that? The vault's singing back."], ["ines", "My Chair wants a contest, the old Guild way: shapes against shapes. Don't make me look bad. Make me look good."]],
+    plan: {
+      insight: 6, slots: 8, board: WIDE, fog: true, unlocks: { lantern: 1, synchronizer: 3, insulated: 3, nexus: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), hide(src("kiln", "cell", "s33", "Vault Kiln")), { ...term("echo", "signal", "s30", "Echo Stair"), accepts: ["cell", "signal"] }, term("heart", "core", "s34", "Vault Heart", 4)],
+      turns: [
+        turn("The Echo Stair", "A Cell for the Echo Stair, and next turn a Signal.", { spark: 2, quarry: 2, kiln: 1 }, [goal("echo", "cell", 1)]),
+        turn("Humming", "A Signal for the Echo Stair. The Vault Kiln is somewhere in the dark, east and down.", { spark: 2, quarry: 2, kiln: 2 }, [goal("echo", "signal", 1)]),
+        turn("The kiln", "Synchronizers, Insulated links and Nexus arrive. A Synchronizer joins a Cell and a Signal into a Core, in the same beat.", { spark: 2, quarry: 2, kiln: 3 }, [opt("echo", "signal", 1)]),
+        turn("The Heart", "The Vault Heart wants a Core: Cores cross only Insulated links. Fold the Tuner and Synchronizer, and it works in one beat.", { spark: 3, quarry: 3, kiln: 3 }, [goal("heart", "core", 1), opt("echo", "signal", 1)]),
+        turn("A crossroads", "A Nexus: an invention that works on what came from all three kinds of source, a Charge, a Matter and a Cell, works twice a beat.", { spark: 3, quarry: 3, kiln: 3 }, [goal("heart", "core", 1)]),
+        turn("Singing", "A Core, and two if you can.", { spark: 3, quarry: 3, kiln: 3 }, [goal("heart", "core", 1), opt("heart", "core", 2)]),
+        turn("Resonance", "The same.", { spark: 3, quarry: 3, kiln: 3 }, [goal("heart", "core", 1), opt("heart", "core", 2)]),
+        turn("The survey", "Ines writes the vault into her survey.", { spark: 4, quarry: 4, kiln: 4 }, [goal("heart", "core", 1, { reward: 3 }), opt("heart", "core", 2)]),
+      ],
+    },
+    stars: [S.found("kiln", "Vault Kiln", 3), S.nexusTurns(3)],
+  },
+  {
+    id: "d7", act: "undercroft", type: "duel", main: true, client: "ines", needs: ["d6a", "d6b"],
+    name: "Ines Lark",
+    letter: "The Guild's contest for the Undercroft Chair, the old way: the same works, the same eight turns, and we count shapes. A Triad, a Circuit, a Redundant terminal, a Bridge, a Nexus: each one your network makes at once counts one. The most at once wins. — Ines Lark",
+    before: [["ines", `I made ${INES.shapes} at once, the last time anyone asked. Nobody has asked since.`], ["tamsin", "She's not trying to beat you. She wants to see what you see."]],
+    after: [["ines", "More than mine. I'll write that in the survey, in ink."], ["ines", "Something you should know. The Mites: I've mapped every walk for a year. They all lead to the same place, the Regulator's roots. Someone's sending them there. Someone who knows the way."]],
+    plan: {
+      insight: 6, slots: 8, board: WIDE, unlocks: { triad: 1, circuit: 1, redundancy: 1, twoway: 1, bridge: 3, synchronizer: 3, nexus: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s32", "Survey Lamp"), term("depot", "charge", "s34", "Depot")],
+      turns: [
+        turn("The contest", "A Cell for the Clinic. Shapes count from the first turn.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("A Triad", "Three parts that make things, each linked to the other two: a Triad. A Separator splits a Cell back into Charge and Matter.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1), opt("depot", "charge", 1)]),
+        turn("The Survey Lamp", "A Signal for the Survey Lamp. Bridges, Synchronizers and Nexus arrive.", { spark: 3, quarry: 3, kiln: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Two routes", "A terminal fed by two routes that share no source and no part is Redundant.", { spark: 3, quarry: 3, kiln: 3 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("Crossroads", "A part that works on what came from all three kinds of source is a Nexus.", { spark: 3, quarry: 3, kiln: 4 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), opt("depot", "charge", 1)]),
+        turn("Counting", "The judges count.", { spark: 3, quarry: 3, kiln: 4 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 2)]),
+        turn("Recounting", "And count again.", { spark: 4, quarry: 4, kiln: 4 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 2), opt("depot", "charge", 1)]),
+        turn("The Chair", "The last turn of the contest.", { spark: 4, quarry: 4, kiln: 4 }, [goal("lamp", "signal", 1, { reward: 3 }), goal("clinic", "cell", 2)]),
+      ],
+    },
+    stars: [S.matchInes, S.beatInes],
+  },
+  {
+    id: "d8", act: "undercroft", type: "trial", main: false, client: "kit", needs: ["d7"],
+    name: "Lights Out",
+    letter: "A Guild trial, the Undercroft way: no Lanterns at all, Mites in the walls, and the whole floor in the dark. Find every site by feel, keep ◆8 in your purse, and don't get chewed. There's a cache down there that pays well, if you find it. — Kit Wick",
+    before: [["kit", "I learned the stair in the dark. You count steps and you listen."], ["tamsin", "Listen for what?"], ["kit", "Little feet."]],
+    after: [["kit", "Every site, and not a light lit. I'll tell the Guild you cheated."], ["tamsin", "Ines left a note at the stair. The Mite walks all lead to one door. She wants us to open it."]],
+    plan: {
+      insight: 4, slots: 8, board: WIDE, fog: true,
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s04", "Quarry"), hide(term("cache", "cell", "s21", "Lost Cache")), term("clinic", "cell", "s32", "Clinic")],
+      turns: [
+        turn("Dark", "A Cell for the Clinic. No Lanterns: build or link next to the dark to find it.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1)]),
+        turn("Feeling the way", "The same. The Mites' walks are in the forecast.", { spark: 2, quarry: 2 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s10", "s11", "s12"]] }),
+        turn("Little feet", "Again.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s24", "s23", "s22"]] }),
+        turn("Further in", "Again.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s30", "s31"], ["s14", "s13"]] }),
+        turn("Two walks", "Again.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 1), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s20", "s21", "s22"], ["s14", "s24", "s23"]] }),
+        turn("Deep dark", "Two Cells.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 2), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s30", "s31", "s32"], ["s34", "s33"]] }),
+        turn("Out", "The end of the trial.", { spark: 3, quarry: 3 }, [goal("clinic", "cell", 2, { reward: 2 }), opt("cache", "cell", 1, { reward: 2 })], { mites: [["s10", "s20", "s30"]] }),
+      ],
+    },
+    stars: [S.left(8), S.allFound],
+  },
+  {
+    id: "d9", act: "undercroft", type: "commission", main: true, client: "unwinder", needs: ["d7"],
+    name: "The Unwinder",
+    letter: "You've followed my Mites far enough. Come down to the Regulator's roots. On the lower deck you'll find works of mine, riveted, feeding the roots their Signals; keep them running, and don't let my Mites chew what I've built, or yours. Bring Cells down the Shaft for my Cistern. And if you would fold something that bends the beat, I'd like to see it. — U.",
+    before: [["tamsin", "The handwriting. Look at the handwriting."], ["unwinder", "Hello, apprentice."]],
+    after: [["vance", "Yes. It was me. Every Mite, every chewed link, every slow clock in Coilhaven."], ["vance", "Pell means to overwind the Regulator at the Festival of Hours. It would freeze Coilhaven's time entirely. So I've been starving it, Mite by Mite."], ["vance", "I can't stop it, and I won't wind it. But you could help me rebuild it. Come to the roots."]],
+    plan: {
+      insight: 5, slots: 8, board: WIDE, decks: true, unlocks: { sentry: 1, insulated: 1, instant: 3 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), shaft("down", "s13", "u13", "Shaft"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s34", "Lamp", 3),
+        src("well", "cell", "u00", "Vance's Kiln"), nest("nest", "u24", "Vance's Nest"), term("roots", "signal", "u30", "Roots"), term("cistern", "cell", "u33", "Cistern")],
+      prebuilt: {
+        nodes: { u11: { kind: "tuner", riveted: true } },
+        links: [{ from: "u00", to: "u11", riveted: true }, { from: "u11", to: "u30", riveted: true }],
+      },
+      turns: [
+        turn("The roots", "A Cell for the Clinic. Below, Vance's Tuner feeds the Roots: keep its links clear of the Mites.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s22"]] }),
+        turn("Down the Shaft", "A Cell for the Cistern on the lower deck: send it down the Shaft.", { spark: 2, quarry: 2, kiln: 1, well: 1 }, [goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["u24", "u23", "u22", "u21"]] }),
+        turn("Both decks", "Both decks at once. Instant links arrive: they carry what a part makes in the beat it makes it. Fold two parts an Instant link joins, and see what you have.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("clinic", "cell", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s11", "s12"], ["u24", "u14", "u13"]] }),
+        turn("The Lamp", "A Signal for the Lamp.", { spark: 3, quarry: 3, kiln: 1, well: 1 }, [goal("lamp", "signal", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["u24", "u23", "u12", "u11"]] }),
+        turn("Busy roots", "Everything.", { spark: 3, quarry: 3, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s10", "s11"], ["u24", "u23", "u22"]] }),
+        turn("Starving it", "The same.", { spark: 3, quarry: 3, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("cistern", "cell", 1), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s22", "s23"], ["u24", "u34", "u33"]] }),
+        turn("Down to the roots", "Vance's last request.", { spark: 4, quarry: 4, kiln: 1, well: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1), goal("cistern", "cell", 1, { reward: 2 }), goal("roots", "signal", 1)], { mites: [["s20", "s21", "s31"], ["u24", "u23", "u22", "u21", "u20"]] }),
+      ],
+    },
+    stars: [S.noChew, S.wonder],
+  },
+  {
+    id: "dg", act: "undercroft", type: "grand", main: true, client: "vance", needs: ["d9"],
+    name: "The Roots of the Regulator",
+    letter: "This is where the Regulator drinks: two decks of roots in the dark, a Boiler below that must never be left full, my Mites and Pell's, and somewhere the Heart of it all. Fourteen turns, in three movements. Don't stop it. Don't wind it. Learn how it works, so we can rebuild it. — Odile Vance",
+    before: [["vance", "I taught you to fold. Now fold something the Guild has never seen. Two Wonders, if you can."], ["tamsin", "You let us think you were dead."], ["vance", "I let the Guild think so. You were meant to keep the Ledger. You did."]],
+    after: [["vance", "Do you hear it? It's running slower. Not starving: resting."], ["vance", "Pell will overwind it at the Festival of Hours, from the Belltower. We go up, then. All the way up, inside the clock."], ["tamsin", "Into the Regulator itself."], ["vance", "Bring the Ledger."]],
+    plan: {
+      insight: 6, slots: 8, board: WIDE, decks: true, fog: true, movements: [1, 6, 11],
+      unlocks: { lantern: 1, sentry: 1, instant: 1, insulated: 6 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), shaft("down", "s21", "u21", "Root Shaft"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s34", "Lamp", 3),
+        boiler("boiler", "u02", "Root Boiler", 6), term("engine", "steam", "u32", "Root Engine", 6), nest("nest", "u24", "Pell's Nest", 6), hide(term("heart", "cell", "u34", "Heart", 11))],
+      turns: [
+        turn("I. The roots", "A Cell for the Clinic. The roots are dark on both decks.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("I. Feeling for them", "The same.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("I. The Lamp", "A Signal for the Lamp. An Instant link carries what a part makes in the beat it makes it; fold two parts it joins for the Clockwork of Time.", { spark: 3, quarry: 3, kiln: 1 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("I. Rooms", "Fold, and fold again: three folds deep is a Wonder of its own.", { spark: 3, quarry: 3, kiln: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("I. The first movement ends", "The same.", { spark: 3, quarry: 3, kiln: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("II. Pressure from below", "The second movement: the Root Boiler lights on the lower deck. Draw its Steam to the Root Engine, or its Pressure builds. Pell's Mites come out of a Nest below. Insulated links arrive.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), goal("lamp", "signal", 1)], { mites: [["u24", "u23", "u22"]] }),
+        turn("II. Steam", "Two Steam for the Engine.", { spark: 3, quarry: 3, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)], { mites: [["u24", "u14", "u13", "u12"]] }),
+        turn("II. Gnawing", "The same.", { spark: 3, quarry: 3, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1)], { mites: [["u24", "u23", "u32", "u31"]] }),
+        turn("II. Full fire", "Everything.", { spark: 4, quarry: 4, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u24", "u23", "u22", "u21"], ["u24", "u34", "u33"]] }),
+        turn("II. The second movement ends", "The same.", { spark: 4, quarry: 4, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u24", "u14", "u13"], ["u24", "u23", "u22", "u12"]] }),
+        turn("III. The Heart", "The third movement: the Heart of the Regulator is somewhere on the lower deck, and it wants Cells. Mites on both decks now.", { spark: 4, quarry: 4, kiln: 3, boiler: 3 }, [goal("heart", "cell", 1, { reward: 2 }), goal("engine", "steam", 2)], { mites: [["u24", "u23", "u22"], ["s20", "s21", "s22"]] }),
+        turn("III. Beating", "Two for the Heart.", { spark: 4, quarry: 4, kiln: 3, boiler: 3 }, [goal("heart", "cell", 1, { reward: 2 }), goal("engine", "steam", 2), goal("lamp", "signal", 1)], { mites: [["u24", "u34", "u33"], ["s20", "s10", "s11", "s12"]] }),
+        turn("III. Slowing", "The same.", { spark: 4, quarry: 4, kiln: 3, boiler: 3 }, [goal("heart", "cell", 1, { reward: 2 }), goal("engine", "steam", 2), goal("clinic", "cell", 1)], { mites: [["u24", "u14", "u13"], ["s20", "s21", "s31"]] }),
+        turn("III. The roots of the Regulator", "The Grand Work: both decks, the Heart, the Engine and the Lamp, all at once.", { spark: 5, quarry: 5, kiln: 3, boiler: 3 }, [goal("heart", "cell", 2, { reward: 3 }), goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u24", "u23", "u22", "u21"], ["s20", "s21", "s22", "s23"]], grand: true }),
+      ],
+    },
+    stars: [S.full(2), S.wonders(2)],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
@@ -932,12 +1218,12 @@ export const ACTS = [
   { id: "brasswick", name: "Act I", place: "Brasswick", hours: "I–II", text: "The market district, where the springs run slowest. The Market Clock has stopped, and Brasswick with it.", jobs: JOBS.filter((j) => j.act === "brasswick").map((j) => j.id) },
   { id: "steamworks", name: "Act II", place: "The Steamworks", hours: "III–IV", text: "The furnaces that heat the city. The shifts run long, the stokers say the hours are shorter than they were, and a strike is coming.", jobs: JOBS.filter((j) => j.act === "steamworks").map((j) => j.id) },
   { id: "lantern", name: "Act III", place: "Lantern Row", hours: "V–VI", text: "The glassworks, the lens grinders and the Observatory, where the Row works by day and by night. The nights are getting longer, and only the Guild's clock agrees.", jobs: JOBS.filter((j) => j.act === "lantern").map((j) => j.id) },
+  { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX", text: "Below the city: flooded pumps, works on two decks in the dark, and mites in the walls. Somewhere down here are the Regulator's roots, and Master Vance.", jobs: JOBS.filter((j) => j.act === "undercroft").map((j) => j.id) },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 // The districts still to come, shown dark on the dial.
 export const LATER = [
-  { id: "undercroft", name: "Act IV", place: "The Undercroft", hours: "VII–IX" },
   { id: "belltower", name: "Act V", place: "The Belltower", hours: "X–XI" },
   { id: "heart", name: "Finale", place: "The Heartspring", hours: "◎" },
 ];
