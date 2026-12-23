@@ -1,7 +1,7 @@
 // Fold's campaign screen (1.20.0): the dial of Coilhaven with the Great
 // Machine at its heart, each district's map of jobs, the job card, and the
 // scenes. The board is main.js's; this hands it a job to play.
-import { JOBS, JOB, ACTS, ACT, CAST, TYPES, isOpen, nextJob, movementStart, progressOf as campaignProgress, masterworkOpen, storyDone, CURIOS, curiosEarned, curioNeeds, tally, LOOKS, lookOf, HOURS } from "./campaign.js";
+import { JOBS, JOB, ACTS, ACT, CAST, TYPES, isOpen, nextJob, movementStart, progressOf as campaignProgress, masterworkOpen, storyDone, CURIOS, curiosEarned, curioNeeds, tally, LOOKS, lookOf, HOURS, LEDGER, PAGE_OF, pageFound, pagesFound } from "./campaign.js";
 import { loadFold, saveFold } from "./save.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -139,7 +139,7 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist, onLook = ()
     body.replaceChildren(...[
       html("p", { class: "fcamp__lead", text: storyDone(prog) ? "The Regulator keeps time, and no one winds it. The Hours wait at the heart of the dial, and every job can be played again at Masterwork." : "Coilhaven's Great Regulator has stopped, and the city is winding down. Wake it district by district, job by job." }),
       html("div", { class: "fcamp__dialwrap" }, [dial(data, act.id)]),
-      html("p", { class: "fcamp__count", text: `★ ${totalStars(data)} of ${STARS_MAX}${masterworkOpen(prog) ? ` · ✪ ${tally(prog).masters} of ${MASTERS_MAX}` : ""}` }),
+      html("p", { class: "fcamp__count", text: `★ ${totalStars(data)} of ${STARS_MAX} · ❡ ${pagesFound(prog).length} of ${LEDGER.length}${masterworkOpen(prog) ? ` · ✪ ${tally(prog).masters} of ${MASTERS_MAX}` : ""}` }),
       run ? html("div", { class: "card card--accent fcamp__resume" }, [
         html("p", { class: "card__text", text: `Under way: ${JOB[run.plan.job].name}, turn ${run.turn} of ${run.plan.turns.length}.` }),
         html("div", { class: "button-row" }, [button("Continue", () => onPlay(run.plan.job, { resume: true }), { primary: true })]),
@@ -150,6 +150,7 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist, onLook = ()
       jobList(data, act),
       epilogueCard(data),
       jobCard(data, state.job),
+      ledgerCard(data, act),
       masterworkCard(data),
       assistCard(data),
       curiosCard(data),
@@ -399,6 +400,7 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist, onLook = ()
         html("span", { text: s }),
         got[k] ? html("span", { class: "visually-hidden", text: " (earned)" }) : null,
       ])), master ? masterLine(progressOf(data)[id]?.master) : null]),
+      pageLine(data, id),
       html("div", { class: "button-row" }, [
         under ? button("Continue", () => start({ resume: true }), { primary: true }) : button(got[0] ? "Play again" : "Play", () => start({ restart: true }), { primary: true }),
         under ? button("Start again", () => start({ restart: true })) : null,
@@ -468,6 +470,28 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist, onLook = ()
       html("span", { class: "fcamp__star", "aria-hidden": "true", text: got ? "✪" : "○" }),
       html("span", { text: "Masterwork: every star at once" }),
       got ? html("span", { class: "visually-hidden", text: " (engraved)" }) : null,
+    ]);
+  }
+
+  // The Ledger (1.26.0): the page a job holds, and an act's pages.
+  function pageLine(data, id) {
+    const page = PAGE_OF[id];
+    if (!page) return null;
+    const found = pageFound(page, progressOf(data));
+    return html("p", { class: `fcamp__page${found ? " is-found" : ""}` }, [
+      html("span", { class: "fcamp__page-mark", "aria-hidden": "true", text: "❡ " }),
+      html("span", { text: found ? `Its Ledger page: ${page.title}.` : `It holds a Ledger page, for ${page.needs === 3 ? "all three stars" : "finishing it"}.` }),
+    ]);
+  }
+
+  function ledgerCard(data, act) {
+    const pages = LEDGER.filter((p) => p.act === act.id);
+    if (!pages.length) return null;
+    const prog = progressOf(data);
+    return html("div", { class: "card fcamp__ledger", id: "fold-ledger-act" }, [
+      html("h3", { class: "card__title", text: `The Ledger · ${pages.filter((p) => pageFound(p, prog)).length} of ${pages.length} here` }),
+      html("p", { class: "card__text card__text--small", text: `Master Vance's pages from ${inPlace(act.place)}: three from its side jobs, and one from its Grand Work at three stars. All ${LEDGER.length} are in the Journal.` }),
+      ledgerList(pages, prog),
     ]);
   }
 
@@ -598,10 +622,35 @@ export function mountCampaign({ root, body, scene, onPlay, onAssist, onLook = ()
 }
 
 // What the Fold home view says about the campaign.
+// The Ledger's pages, to read (1.26.0): a found page opens to its text, and
+// a missing one says where it is found, once that job is open.
+// A place as it reads mid-sentence: "in the Steamworks".
+const inPlace = (place) => place.replace(/^The /, "the ");
+export function ledgerList(pages, progress) {
+  return html("ul", { class: "fledger" }, pages.map((p) => {
+    const job = JOB[p.job];
+    const where = `${job.type === "duel" ? `the duel with ${job.name}` : job.name}${p.needs === 3 ? ", at three stars" : ""}`;
+    if (!pageFound(p, progress)) {
+      return html("li", { class: "fledger__page", "data-page": p.id }, [
+        html("span", { class: "fledger__mark", "aria-hidden": "true", text: "·" }),
+        html("span", { class: "fledger__missing", text: isOpen(p.job, progress) ? `Missing: found in ${where}.` : `Missing: somewhere in ${inPlace(ACT[p.act].place)}.` }),
+      ]);
+    }
+    return html("li", { class: "fledger__page is-found", "data-page": p.id }, [html("details", {}, [
+      html("summary", {}, [
+        html("span", { class: "fledger__mark", "aria-hidden": "true", text: "❡" }),
+        html("strong", { text: p.title }),
+      ]),
+      html("p", { class: "fledger__text", text: p.text }),
+      html("p", { class: "fledger__from", text: `Found in ${where}.` }),
+    ])]);
+  }));
+}
+
 export function campaignSummary(data) {
   const prog = campaignProgress(data.campaign);
   const stars = Object.values(prog).reduce((n, j) => n + j.stars, 0);
   const next = nextJob(prog);
   const finished = JOBS.filter((j) => done(prog[j.id])).length;
-  return { stars, masters: tally(prog).masters, next: next ? JOB[next] : null, done: finished, total: JOBS.length };
+  return { stars, masters: tally(prog).masters, pages: pagesFound(prog).length, next: next ? JOB[next] : null, done: finished, total: JOBS.length };
 }

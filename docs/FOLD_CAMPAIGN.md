@@ -5,10 +5,10 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **1.25.0 built**: the frame, the Prologue, Acts I to V, The
-Choice and the three endings, and the post-game: Masterwork, the Hours,
-the Curios and the Regulator style. The tables below show the jobs as
-built; section 6 says how the post-game was built. The owner's answers to §9: the new mechanics stay
+Status: **1.26.0 built**: the frame, the Prologue, Acts I to V, The
+Choice and the three endings, the post-game (Masterwork, the Hours, the
+Curios and the Regulator style) and the Ledger. The tables below show the
+jobs as built; section 6 says how the post-game was built. The owner's answers to §9: the new mechanics stay
 campaign-only, an assist mode (+1 Stability, no star penalty, off by
 default) is in, and the draft names stand.
 
@@ -598,7 +598,17 @@ As built (1.25.0):
   Bells (every Hour) and the Engraver's Burin (12✪). For the board:
   rose-gold plate (120★), blued-steel plate (3 Hours), enamel jewels (6
   Hours), Gaslight (9 Hours), moonstone jewels (30✪) and the Green Shade
-  (50✪). The Ledger is still to come.
+  (50✪).
+- **The Ledger** (1.26.0): Master Vance's twenty pages, four to an act.
+  Each act's restoration, duel and trial give one for finishing them, and
+  its Grand Work gives the fourth at 3★. A job's card says it holds a page,
+  the result says when one is found, each district's card holds its four,
+  and the Journal holds all twenty. Nothing new is saved: a page is found
+  when its job's stars say so. The pages tell what the story only says
+  later: the Market Clock was built to run fast, the Steamworks' plans, the
+  Guild Time accounts, Vance's own master and the fifth Wonder, the first
+  Mite, Pell's plan for the Festival, and a last page for after the
+  Heartspring.
 - **The Regulator style** is offered once the story is told.
 
 ---
@@ -639,7 +649,8 @@ As built (1.25.0):
 - **A new `campaign` field in `pocket-fold-v1`:**
   - per job: stars, best result and whether it's done;
   - a Grand Work in progress, with a checkpoint at each movement;
-  - Ledger pages, Curios and the Choice.
+  - the Choice, Masterwork and the board's looks (Ledger pages and Curios
+    are worked out from the stars, so they aren't saved).
 - **Its own slot:** the run in progress for the campaign is separate from
   `data.run`, so playing the campaign never ends a seeded run.
 - **Migration:** a save with no `campaign` reads as a new one.
@@ -669,6 +680,7 @@ Each release is playable on its own and keeps everything before it working.
 | **1.23.0** (built) | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
 | **1.24.0** (built) | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
 | **1.25.0** (built) | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |
+| **1.26.0** (built) | The Ledger: Master Vance's 20 pages, read in the Journal | (none) |
 
 Then the roguelite, a separate build, can reuse the campaign's mechanics and
 job types as its pool.

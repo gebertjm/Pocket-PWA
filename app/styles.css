@@ -6553,3 +6553,70 @@ body.in-guide {
 :root[data-theme="dark"][data-fold-lamp="gaslight"] .fsw-lamp { background: radial-gradient(ellipse 75% 60% at 48% 6%, rgb(190 215 255 / 26%), transparent 72%); }
 :root[data-fold-lamp="green"] .fsw-lamp { background: radial-gradient(ellipse 70% 55% at 50% 8%, rgb(150 230 170 / 26%), transparent 70%); }
 :root[data-theme="dark"][data-fold-lamp="green"] .fsw-lamp { background: radial-gradient(ellipse 75% 60% at 48% 6%, rgb(110 220 140 / 24%), transparent 72%); }
+
+/* The Ledger (1.26.0): Master Vance's pages, in the Journal and on each
+   district's card, and the page a job holds. */
+.fledger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.fledger__page {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.fledger__page.is-found { display: block; color: var(--text); }
+
+.fledger__page details {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.fledger__page summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.fledger__mark { flex: none; width: 1.2em; color: var(--c-lit, var(--accent)); text-align: center; }
+.fledger__page:not(.is-found) .fledger__mark { color: var(--muted); }
+
+.fledger__text {
+  margin: 6px 0 4px;
+  font-style: italic;
+  line-height: 1.55;
+}
+
+.fledger__from {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fledger__act {
+  margin: 10px 0 2px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.fjournal__ledger { margin-bottom: 12px; }
+
+.fcamp__page {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.fcamp__page.is-found { color: var(--text); }
+.fcamp__page-mark { color: var(--c-lit, var(--accent)); }

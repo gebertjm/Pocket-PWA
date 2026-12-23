@@ -562,3 +562,6 @@ The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
    opened from the Heartspring, 36 more stars), twelve Curios for stars
    (six on the Great Machine, six board looks) and the Regulator style.
    Done.
+14. **1.26.0, the Ledger.** Master Vance's twenty pages, four to an act,
+   from the side jobs and from each Grand Work at three stars, read in the
+   Journal. Done.

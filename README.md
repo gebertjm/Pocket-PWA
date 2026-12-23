@@ -74,8 +74,8 @@ folder is the whole site.
   Wear and Oil, fog and Lanterns, Mites and Sentries, two decks joined by
   Shafts, turns that chime a fourth beat, Moments that buy a Rewind,
   Echoes, the Heartspring (a fifth Wonder), an assist for more
-  Stability, Masterwork for less, Curios earned with stars, and the
-  Regulator style. An
+  Stability, Masterwork for less, Curios earned with stars, the
+  Regulator style, and Master Vance's Ledger, twenty pages to find. An
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
