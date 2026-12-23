@@ -43,6 +43,12 @@ export const LAWS = {
   Oil: "Dew",
   "Lens Grinder": "Prism",
   "Lens Grinders": "Prisms",
+  // The Undercroft (1.23.0). Lantern Row is a place, and keeps its name.
+  "Lantern Row": "Lantern Row",
+  Lantern: "Beacon",
+  Lanterns: "Beacons",
+  Sentry: "Ward",
+  Sentries: "Wards",
 };
 
 // Whole lines that read better rewritten than word for word: what each
