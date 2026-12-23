@@ -4,26 +4,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../../app/fold/sim.js";
-import { RES, SITE, KINDS, UNLOCKABLE, CAMPAIGN_UNLOCKS, BURST, EVENTS } from "../../app/fold/content.js";
-import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, CASSIUS, INES, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
+import { RES, SITE, KINDS, UNLOCKABLE, CAMPAIGN_UNLOCKS, BURST, EVENTS, WONDERS } from "../../app/fold/content.js";
+import { JOBS, JOB, ACTS, CAST, TYPES, PIKE, MAGDA, CASSIUS, INES, PELL, echoLoops, jobPlan, planOf, starsOf, starCount, isOpen, nextJob, movementStart, ASSIST } from "../../app/fold/campaign.js";
 import { CAMPAIGN_SOLUTIONS as SOL } from "./fold-campaign-solutions.js";
+
+// A turn that starts with ["rewind"] (1.24.0) first goes back to the start
+// of the turn before, at a Moment's cost, then plays it again: a replay with
+// Rewinds has one more entry than turns for each.
+const rewound = (actions) => actions[0]?.[0] === "rewind";
+const BOARDED = JOBS.filter((j) => j.plan);
 
 function play(id, turns, opts) {
   let st = F.newRun(jobPlan(id, opts));
   for (const actions of turns) {
-    if (st.phase !== "play") break;
+    if (st.phase !== "play" && !rewound(actions)) break;
     st = actions.reduce(F.applyAction, st);
     st = F.runTurn(st).state;
   }
   return st;
 }
 
-for (const job of JOBS) {
+for (const job of BOARDED) {
   test(`${job.id} ${job.name}: the winning replay finishes it, and the best earns three stars`, () => {
     const sol = SOL[job.id];
     assert.ok(sol, "every job has replays");
     for (const [key, turns] of Object.entries({ win: sol.win, best: sol.best })) {
-      assert.equal(turns.length, job.plan.turns.length, `${key}: one entry for each turn`);
+      assert.equal(turns.length - turns.filter(rewound).length, job.plan.turns.length, `${key}: one entry for each turn`);
       const st = play(job.id, turns);
       assert.equal(st.phase, "won", `${key} finishes the job`);
       if (key === "best") assert.deepEqual(starsOf(st), [true, true, true]);
@@ -78,7 +84,7 @@ test("Lantern Row's stars mean what they say", () => {
   assert.ok(g.inventions.some((i) => i.wonders?.includes("life")));
   assert.ok(g.links.some((l) => l.up === "insulated" && l.to === "s34"));
   // Lantern Row's and the Undercroft's boards are five wide; the rest of the campaign is four by four.
-  for (const job of JOBS) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, ["lantern", "undercroft"].includes(job.act) ? 5 : 4, job.id);
+  for (const job of BOARDED) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).cols, ["lantern", "undercroft", "belltower"].includes(job.act) ? 5 : 4, job.id);
 });
 
 test("the Steamworks' stars mean what they say", () => {
@@ -146,12 +152,44 @@ test("the Undercroft's stars mean what they say", () => {
 });
 
 test("the assist gives one more Stability, and costs no star", () => {
-  for (const job of JOBS) {
+  for (const job of BOARDED) {
     const plan = jobPlan(job.id, { assist: true });
     assert.equal(F.newRun(plan).stability, (job.plan.stability ?? 3) + ASSIST);
     const st = play(job.id, SOL[job.id].best, { assist: true });
     assert.deepEqual(starsOf(st), [true, true, true], `${job.id} with the assist`);
   }
+});
+
+test("Guildmaster Pell's own replay finishes the Duel with the parts the game says he used", () => {
+  const st = play(PELL.job, SOL[PELL.job].win);
+  assert.equal(st.phase, "won");
+  assert.equal(st.stats.peak, PELL.parts);
+  assert.deepEqual(starsOf(st), [true, true, false], "matching him isn't beating him");
+  assert.ok(play(PELL.job, SOL[PELL.job].best).stats.peak < PELL.parts);
+});
+
+test("the Belltower's stars mean what they say", () => {
+  // The Bell Rope: the best meets the fourth beat on two chiming turns, the win on none.
+  assert.ok(play("e1", SOL.e1.best).stats.beat4Turns >= 2);
+  // Borrowed Time: the win rewinds once and still meets every goal; the best never does.
+  const w = play("e2", SOL.e2.win);
+  assert.equal(w.stats.rewinds, 1);
+  assert.equal(play("e2", SOL.e2.best).stats.rewinds, 0);
+  // Echoes: the best's two Echoes make a loop; the win's don't.
+  const e = play("e3", SOL.e3.best);
+  assert.ok(echoLoops(e).length > 0 && Object.values(e.nodes).filter((n) => n.kind === "echo").length >= 2);
+  assert.equal(echoLoops(play("e3", SOL.e3.win)).length, 0);
+  // Every Wonder: all four, and the last fold also the Heartspring only where a job asks.
+  const all = play("e7", SOL.e7.best);
+  const held = new Set(all.inventions.flatMap((i) => i.wonders || []));
+  for (const w4 of ["life", "time", "ecosystem", "dream"]) assert.ok(held.has(w4), w4);
+  assert.ok(!held.has("heart"), "Every Wonder doesn't make the Heartspring");
+  // The Heartspring: folded, and its Core up the Belltower on the last turn.
+  const g = play("eg", SOL.eg.best);
+  assert.ok(g.inventions.some((i) => i.wonders?.includes("heart")));
+  assert.ok(!play("eg", SOL.eg.win).inventions.some((i) => i.wonders?.includes("heart")));
+  // The Belltower's boards are five by five.
+  for (const job of BOARDED.filter((j) => j.act === "belltower")) assert.equal(F.boardOf(F.newRun(jobPlan(job.id))).rows, 5, job.id);
 });
 
 test("every job is well made: its sites, sources, terminals, goals, books and parts", () => {
@@ -162,10 +200,16 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
     assert.ok(TYPES[job.type], `${job.id} type`);
     assert.ok(CAST[job.client], `${job.id} client`);
     assert.ok(ACTS.some((a) => a.id === job.act && a.jobs.includes(job.id)));
-    for (const line of [...job.before, ...job.after]) assert.ok(CAST[line[0]] && line[1].length > 0, `${job.id} scene line`);
+    for (const line of [...job.before, ...job.after, ...Object.values(job.endings || {}).flat()]) assert.ok(CAST[line[0]] && line[1].length > 0, `${job.id} scene line`);
     assert.ok(job.letter.length > 20);
-    assert.equal(job.stars.length, 2);
     for (const a of job.needs || []) assert.ok(JOB[a], `${job.id} follows ${a}`);
+    // The Belltower (1.24.0): a Scene has no board and no stars, only a choice.
+    if (job.type === "scene") {
+      assert.ok(!job.plan && job.stars.length === 0 && job.choice.options.length >= 2, `${job.id} is a Scene with a choice`);
+      continue;
+    }
+    assert.equal(job.stars.length, 2);
+    if (job.endings) assert.deepEqual(Object.keys(job.endings).sort(), JOBS.find((j) => j.choice).choice.options.map((o) => o.id).sort(), `${job.id} has an ending for each choice`);
     const plan = job.plan;
     const sites = plan.features.map((f) => f.site);
     assert.equal(new Set(sites).size, sites.length, `${job.id}: one fixture a site`);
@@ -204,7 +248,15 @@ test("every job is well made: its sites, sources, terminals, goals, books and pa
       }
       for (const g of turn.goals) {
         const f = plan.features.find((x) => x.id === g.at);
+        if (g.wonder) {
+          assert.ok(WONDERS[g.wonder], `${job.id} turn ${t + 1} Wonder goal`);
+          assert.doesNotMatch(F.goalText(st, g), /undefined|NaN/);
+          continue;
+        }
+        if (g.fold) continue;
         assert.ok(f && f.kind === "terminal" && f.accepts.includes(g.res) && f.from <= t + 1, `${job.id} turn ${t + 1} goal at ${g.at}`);
+        // The Belltower (1.24.0): a goal on or by the fourth beat needs a turn that chimes.
+        if (g.on || g.by > 3) assert.equal(turn.chime, true, `${job.id} turn ${t + 1}: the fourth beat chimes`);
         assert.doesNotMatch(F.goalText(st, g), /undefined|NaN/);
         if (g.rhythm) assert.equal(g.rhythm.length, 3);
         // Lantern Row (1.22.0): a Lamp's goals are for nights; a Fine goal
@@ -245,9 +297,10 @@ test("the map opens in order: the Prologue, then Brasswick; a branch needs one a
     "b1", "b2", "b3", "b4", "b5a", "b6", "b8", "b9", "bg",
     "c1", "c2", "c3", "c4", "c5a", "c6", "c8", "c9", "cg",
     "d1", "d2", "d3", "d4", "d5", "d6a", "d7", "d9", "dg",
+    "e1", "e2", "e3", "e4", "e5a", "e6", "e8", "eg",
   ], "the main line, one arm of each branch, and not the Trials");
-  for (const id of ["a4b", "b5b", "c5b", "d6b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
-  for (const id of ["a7", "b7", "c7", "d8"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
+  for (const id of ["a4b", "b5b", "c5b", "d6b", "e5b"]) assert.equal(isOpen(id, progress), true, `the other arm, ${id}, stays open to play`);
+  for (const id of ["a7", "b7", "c7", "d8", "e7"]) assert.equal(isOpen(id, progress), true, `and so does the Trial ${id}`);
   assert.equal(isOpen("a5", { a4b: { stars: 1 } }), true, "either arm opens the Duel");
   assert.equal(isOpen("b6", { b5b: { stars: 1 } }), true, "and Magda's");
   assert.equal(isOpen("b1", { a9: { stars: 3 } }), false, "the Steamworks wait for the Market Clock");
@@ -255,6 +308,8 @@ test("the map opens in order: the Prologue, then Brasswick; a branch needs one a
   assert.equal(isOpen("c1", { b9: { stars: 3 } }), false, "Lantern Row waits for the Great Furnace");
   assert.equal(isOpen("d7", { d6b: { stars: 1 } }), true, "either arm opens Ines's Duel");
   assert.equal(isOpen("d1", { c9: { stars: 3 } }), false, "the Undercroft waits for the Lighthouse");
+  assert.equal(isOpen("e6", { e5b: { stars: 1 } }), true, "either arm opens Pell's Duel");
+  assert.equal(isOpen("e1", { d9: { stars: 3 } }), false, "the Belltower waits for the Root");
   assert.equal(isOpen("a5", { a3: { stars: 3 } }), false);
 });
 
@@ -286,7 +341,7 @@ test("goals count in words: 2 Steam and 2 Alloy, but 2 Cells; and no fixture is 
   assert.equal(F.goalText(st, { at: "clinic", res: "cell", n: 2, by: 3 }), "2 Cells to the Clinic");
   for (const res of ["matter", "alloy", "oil"]) assert.doesNotMatch(F.goalText(st, { at: "clinic", res, n: 3, by: 3 }), /s to/, res);
   // 1.23.0: a goal read "A Cell to the The Heart".
-  for (const job of JOBS) {
+  for (const job of BOARDED) {
     const run = F.newRun(jobPlan(job.id));
     for (const turn of job.plan.turns) for (const g of turn.goals) assert.doesNotMatch(F.goalText(run, g), /the The /, `${job.id} ${g.at}`);
   }

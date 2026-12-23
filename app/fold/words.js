@@ -49,6 +49,11 @@ export const LAWS = {
   Lanterns: "Beacons",
   Sentry: "Ward",
   Sentries: "Wards",
+  // The Belltower (1.24.0).
+  Moment: "Tick",
+  Moments: "Ticks",
+  Echo: "Ripple",
+  Echoes: "Ripples",
 };
 
 // Whole lines that read better rewritten than word for word: what each

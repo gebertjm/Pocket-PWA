@@ -88,8 +88,10 @@ test("a Wonder is kept: the run, its save, the Journal (and a later fold adds to
   assert.deepEqual(again.journal[0].wonders, ["time"]);
   assert.deepEqual(wondersFound(again.journal), ["time"]);
   assert.deepEqual(sanitizeFold({ journal: again.journal }).journal[0].wonders, ["time"]);
-  assert.equal(WONDER_IDS.length, 4);
-  for (const w of WONDER_IDS) assert.ok(WONDERS[w].name && WONDERS[w].how && WONDERS[w].mark);
+  // Four, and the Heartspring (1.24.0), which only the campaign makes.
+  assert.deepEqual(WONDER_IDS, ["life", "time", "dream", "ecosystem", "heart"]);
+  assert.deepEqual(WONDER_IDS.filter((w) => WONDERS[w].campaign), ["heart"]);
+  for (const w of WONDER_IDS) assert.ok(WONDERS[w].name && WONDERS[w].how && WONDERS[w].mark && WONDERS[w].goal);
 });
 
 test("the ghost earns a Wonder in few runs: they ask for a shape's gift used on purpose", () => {

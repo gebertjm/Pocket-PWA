@@ -3,6 +3,8 @@
 // Pure data, read by sim.js (rules) and main.js (screen).
 
 export const BEATS = 3; // an execution is three beats
+// The Belltower (1.24.0, campaign only): a turn that chimes has a fourth.
+export const CHIME_BEATS = 4;
 export const PORTS = 4; // links per node, in and out together
 export const SLOTS = 6; // processing nodes the network can hold (relays are free)
 export const START = Object.freeze({ insight: 2, stability: 3 });
@@ -26,6 +28,10 @@ export const RES = {
   // Lantern Row (1.22.0, campaign only). Oil, from an Oil source, oils the
   // first part it reaches: that part's Wear goes back to nothing.
   oil: { name: "Oil", atoms: { q: 0, m: 1 }, oil: true },
+  // The Belltower (1.24.0, campaign only). A Moment, from an Escapement, is
+  // borrowed time: banked in a Chronometer, it pays for a Rewind. It holds
+  // no Charge or Matter, and no part works it.
+  moment: { name: "Moment", atoms: { q: 0, m: 0 }, moment: true },
 };
 export const RES_IDS = Object.keys(RES);
 
@@ -84,10 +90,16 @@ export const KINDS = {
     name: "Sentry", plural: "Sentries", cost: 1, slot: true, still: true, guard: true, unlock: true,
     text: "Mites won't come next to it: one heading that way stops where it is. It takes no links.",
   },
+  // The Belltower (1.24.0, campaign only): a part with a memory of the turn
+  // before.
+  echo: {
+    name: "Echo", plural: "Echoes", cost: 2, slot: true, pass: true, echo: true, unlock: true,
+    text: "Passes one token a beat, and remembers it. Next turn, in the same beat, it sends a copy of what it passed, as well as whatever it passes then. Copies are plain, and an Echo can't be folded: echoes don't fold.",
+  },
 };
-export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "lens", "lantern", "sentry", "reservoir", "relay"];
+export const BUILDABLE = ["binder", "tuner", "splitter", "synchronizer", "catalyst", "press", "lens", "lantern", "sentry", "echo", "reservoir", "relay"];
 // Parts and resources only a campaign job offers: never in seeded runs.
-export const CAMPAIGN_UNLOCKS = ["press", "lens", "lantern", "sentry"];
+export const CAMPAIGN_UNLOCKS = ["press", "lens", "lantern", "sentry", "echo"];
 // A Boiler's Pressure: Steam left in it at the end of a turn adds to it, a
 // turn that draws it dry lets one off, and at BURST it bursts.
 export const BURST = 6;
@@ -98,6 +110,8 @@ export const WEAR = 6;
 // more Mites come from it. A part a Mite walks over gains MITE_WEAR Wear.
 export const NEST_CLEAR = 3;
 export const MITE_WEAR = 2;
+// Moments (1.24.0): a Chronometer holds MOMENT_MAX at most.
+export const MOMENT_MAX = 3;
 
 
 // Link upgrades. Besides its one change, a turn may upgrade one link; a
@@ -143,10 +157,12 @@ export const TOPOLOGY_IDS = Object.keys(TOPOLOGY);
 // life, time manipulation, dream architecture, or intelligent ecosystems".
 // An invention earns one by how it was folded; the Journal keeps the title.
 export const WONDERS = {
-  life: { name: "Living Core", mark: "❦", how: "Fold parts that make a Core while they form one Circuit, beside a Catalyst that holds a Signal.", text: "A loop that makes the heart of things, with a spark beside it: artificial life." },
-  time: { name: "Clockwork of Time", mark: "⧗", how: "Fold parts joined by an Instant or Capacitive link.", text: "It bends the beat: what it makes arrives before, or after, its time." },
-  dream: { name: "Dream Architecture", mark: "◈", how: "Fold an invention three folds deep.", text: "Rooms inside rooms inside rooms." },
-  ecosystem: { name: "Thinking Ecosystem", mark: "✿", how: "Fold the three parts of a Triad together, once one has worked on what waited in another.", text: "Three that share what they hold, now one mind." },
+  life: { name: "Living Core", goal: "fold a Living Core", mark: "❦", how: "Fold parts that make a Core while they form one Circuit, beside a Catalyst that holds a Signal.", text: "A loop that makes the heart of things, with a spark beside it: artificial life." },
+  time: { name: "Clockwork of Time", goal: "fold a Clockwork of Time", mark: "⧗", how: "Fold parts joined by an Instant or Capacitive link.", text: "It bends the beat: what it makes arrives before, or after, its time." },
+  dream: { name: "Dream Architecture", goal: "fold a Dream Architecture", mark: "◈", how: "Fold an invention three folds deep.", text: "Rooms inside rooms inside rooms." },
+  ecosystem: { name: "Thinking Ecosystem", goal: "fold a Thinking Ecosystem", mark: "✿", how: "Fold the three parts of a Triad together, once one has worked on what waited in another.", text: "Three that share what they hold, now one mind." },
+  // The fifth (1.24.0): only the campaign makes it, and the Journal keeps it.
+  heart: { name: "Heartspring", goal: "fold the Heartspring", mark: "◎", campaign: true, how: "Fold an invention that holds all four Wonders at once: in itself, or in the inventions folded into it.", text: "A spring that keeps time without taking it." },
 };
 export const WONDER_IDS = Object.keys(WONDERS);
 export const UNLOCKABLE = ["synchronizer", "catalyst", ...UPGRADE_IDS, ...TOPOLOGY_IDS];
@@ -278,6 +294,7 @@ export const INVENTION_NAMES = {
   alloy: "Alloy Forge",
   steam: "Steam Still",
   oil: "Oil Press",
+  moment: "Moment Glass",
 };
 
 // A run's plan: its fixtures and its turns. The tutorial is the eight turns
