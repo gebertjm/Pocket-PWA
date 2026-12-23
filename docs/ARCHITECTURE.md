@@ -910,6 +910,57 @@ style.
   `minmax(0, 1fr)` column; a browser test checks the page doesn't scroll
   sideways.
 
+## Fold: Lantern Row, Act III (1.22.0)
+
+Act III of the campaign: 11 jobs (c1 to cg) in `campaign.js`, played on a
+board five sites wide, with three new rules in `sim.js` and the screens
+for them. Every job has a winning and a three-star replay, as before.
+
+- **Bigger boards.** `plan.board {cols, rows}` (up to 5×5) sets a campaign
+  job's board; `boardOf` falls back to 4×4 for everything else.
+  `content.js` now lists `ALL_SITES` (25), and `SITES` is still the 16 of
+  4×4 in the same order, so seeded runs, the generator and old saves see
+  exactly what they did. `NEIGHBOURS` covers all 25. `onBoard` guards
+  building, installing, moving and `cleanRun`, which drops anything off
+  the board. The screen sizes its viewBox from the board (`boardBox`) and
+  draws `boardSites`.
+- **Fine work.** The Lens Grinder (`lens`, a pass part, cost 2) is the
+  second part in `CAMPAIGN_UNLOCKS`. Tokens carry `fine`; it survives
+  Relays, Reservoirs and other Lens Grinders, but anything a recipe part
+  makes is plain, and held or charged tokens are kept plain overnight.
+  `worth(d)` is 2 for a Fine delivery: goals, books and stall pay all use
+  it, and a goal with `fine: true` counts only Fine ones. The Lens
+  Grinder isn't in `FOLDABLE`, so no invention keeps Fine.
+- **Day and Night.** A turn with `night: true` is a night. A terminal with
+  `night: true` is a Lamp: by day, links to it carry nothing and the
+  tokens wait (they aren't lost). A source with `day: true` is a Skylight,
+  giving nothing at night. They're called Lamps, not Lanterns, so Act IV's
+  Lantern part keeps its name.
+- **Wear and Oil.** With `plan.wear`, each work adds 1 to `st.wear[uid]`
+  for recipe parts, Lens Grinders and inventions (Relays and Reservoirs
+  don't wear). At `WEAR` (6), or 12 for an invention (`wearLimit`), the
+  part seizes and does nothing. Oil, a resource from an Oil source,
+  reaching a part that wears resets it at once and goes no further; it
+  crosses Relays. Wear is keyed by the part's uid, so a moved part keeps
+  it and a new invention starts at 0.
+- **Stars.** New: Fine only, Fine at every terminal, n kept from a day
+  into a night, every Lamp lit every night, no seize, oiled at most n,
+  shielded n times, an invention n folds deep, a Bridge, and two Wonders.
+  Cassius is a recorded replay (`CAMPAIGN_SOLUTIONS.c6.win`), and a test
+  checks `CASSIUS.depth` against it.
+- **Screens.** Oil is a drop. A Fine token has a gold rim and a glint. A
+  part that wears has a bar above it (red, with a cross, when seized), and
+  its sheet gives its Wear now and after this turn. A gauge counts a Fine
+  delivery as two. Lamps have a moon and Skylights a sun, and either greys
+  while shut; a night tints the board and the turn sheet says "Night". The
+  Lantern Row map sits at V–VI, and the guide has a section, "Fine, Night
+  and Wear". On the narrowest phones (320 across) the beats bar tightens
+  and "Run turn" reads "Run", keeping its accessible name and 44px targets;
+  before, the bar ran off both sides of the screen.
+- **Saves.** Wear and the new stats live in the run, and `cleanRun` bounds
+  them; the save's shape is otherwise unchanged, so the backup version
+  stays 26.
+
 ## Fold: The Steamworks, Act II (1.21.0)
 
 Act II of the campaign: 11 jobs (b1 to bg) in `campaign.js`, three new

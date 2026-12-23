@@ -542,3 +542,7 @@ The campaign that follows is planned in [FOLD_CAMPAIGN.md](FOLD_CAMPAIGN.md).
 9. **1.21.0, The Steamworks.** Act II: 11 jobs and 33 more stars, bringing
    Boilers (Steam that won't wait, Pressure that bursts), the Press and
    heavy Alloy, a Duel with Magda Furnace and the Great Furnace. Done.
+10. **1.22.0, Lantern Row.** Act III: 11 jobs and 33 more stars on boards
+   five wide, bringing the Lens Grinder and Fine work, Day and Night (Lamps
+   and Skylights), Wear and Oil, a Duel of depth with Cassius Vane, the
+   midpoint reveal and the Lighthouse at World's End. Done.
