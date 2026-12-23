@@ -22,6 +22,7 @@ import { GUIDE, EXAMPLES, SHAPES, runExample, runShape } from "./guide.js";
 import { cue, wake, beatCues, changeCues, turnCues, setSoundSet, ambient } from "./sound.js";
 import { mountWorks, heavyEase } from "./machine.js";
 import { say, LOOKS, LOOK_IDS } from "./words.js";
+import { ROUTES, ROUTE, whereOnRoute, routeSummary, routesAt, stepText } from "./coach.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const U = 96; // board units to pixels
@@ -44,6 +45,7 @@ const el = {
   beats: $("#fold-beats"),
   hint: $("#fold-hint"),
   sheet: $("#fold-sheet"),
+  coach: $("#fold-coach"),
   result: $("#fold-result"),
   resultTitle: $("#fold-result-title"),
   resultList: $("#fold-result-list"),
@@ -215,8 +217,9 @@ function html(tag, props = {}, children = []) {
   return node;
 }
 
-const button = (label, onclick, { primary = false, disabled = false, title, cls = "" } = {}) =>
-  html("button", { type: "button", class: `button${primary ? "" : " button--ghost"} ${cls}`.trim(), text: label, onclick, disabled, title });
+// `coach` marks a button the tutorial coach can point at (1.27.0).
+const button = (label, onclick, { primary = false, disabled = false, title, cls = "", coach } = {}) =>
+  html("button", { type: "button", class: `button${primary ? "" : " button--ghost"} ${cls}`.trim(), text: label, onclick, disabled, title, "data-coach": coach });
 
 // The board's size in pixels: four by four, or Lantern Row's five wide
 // (1.22.0). Odd rows sit half a column right.
@@ -355,6 +358,7 @@ function render() {
   renderBoard();
   renderBeats();
   renderSheet();
+  renderCoach();
 }
 
 // The Undercroft (1.23.0): a job on two decks shows one at a time; these
@@ -951,7 +955,7 @@ function renderBeats() {
   }, [html("span", { "aria-hidden": "true", text: "▶" })]);
   // "Run turn", shortened to "Run" on the narrowest phones (1.22.0).
   const run = html("button", {
-    type: "button", class: "button fold__run", "aria-label": "Run turn", disabled: ui.playing || st.phase !== "play", onclick: runTheTurn,
+    type: "button", class: "button fold__run", "aria-label": "Run turn", disabled: ui.playing || st.phase !== "play", onclick: runTheTurn, "data-coach": "run",
   }, [html("span", { text: "Run" }), html("span", { class: "fold__run-more", text: " turn" })]);
   el.beats.classList.toggle("has-chime", lastBeat() > BEATS);
   el.beats.replaceChildren(html("div", { class: "fold__scrub" }, [...buttons, play]), run);
@@ -1017,7 +1021,7 @@ function sheetHead(title, { close = true, sub } = {}) {
   if (sub) head.append(html("span", { class: "fsheet__sub", text: sub }));
   if (close) {
     head.append(html("button", {
-      type: "button", class: "fsheet__close", "aria-label": "Close", text: "✕",
+      type: "button", class: "fsheet__close", "aria-label": "Close", text: "✕", "data-coach": "close",
       onclick: () => { ui.sel = null; ui.mode = null; ui.foldSites = []; render(); },
     }));
   }
@@ -1030,6 +1034,7 @@ const actions = (...buttons) => html("div", { class: "lsheet__actions" }, button
 function renderSheet() {
   let parts;
   if (st.phase !== "play") parts = sheetOver();
+  else if (ui.mode === "ways") parts = sheetWays();
   else if (ui.mode === "fold") parts = sheetFold();
   else if (ui.mode === "link") parts = sheetLinking();
   else if (ui.mode === "move") parts = sheetMoving();
@@ -1185,7 +1190,7 @@ function sheetTurn() {
     shapeSummary(),
     ...campaignNotes(),
     goalList(),
-    canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }) : null, grow) : null,
+    canFold || grow ? actions(canFold ? button("Fold…", () => { ui.mode = "fold"; ui.foldSites = []; ui.sel = null; render(); }, { coach: "fold" }) : null, grow) : null,
     ...forecast(),
     studyOffer(),
   ].filter(Boolean);
@@ -1303,12 +1308,12 @@ function sheetSiteBase(site, info) {
     return button(`${k.name}${k.cost ? ` ◆${k.cost}` : ""}`, () => tryDo(() => {
       commit(build(st, site, kind), { keepSel: true });
       showHint(`${k.name}: ${k.text}`);
-    }), { disabled: Boolean(why), title: why || k.text });
+    }), { disabled: Boolean(why), title: why || k.text, coach: `build:${kind}` });
   });
   const installs = st.inventions.map((inv) => {
     const why = installCheck(st, site, inv.id);
     return button(`${inv.name} ◆${INSTALL_COST}`, () => tryDo(() => commit(install(st, site, inv.id), { keepSel: true })),
-      { disabled: Boolean(why), title: why || recipeText(inv), cls: "button--invention" });
+      { disabled: Boolean(why), title: why || recipeText(inv), cls: "button--invention", coach: `install:${inv.id}` });
   });
   return [
     sheetHead("Empty site"),
@@ -1336,7 +1341,7 @@ function linkButtons(site) {
     const other = l.from === site ? l.to : l.from;
     const name = placeName(other);
     const label = l.from === site ? `→ ${name}` : `← ${name}`;
-    list.push(button(`${label}${l.filter ? ` (${RES[l.filter].name})` : ""}`, () => { ui.sel = { link: i }; render(); }, { cls: "button--chip" }));
+    list.push(button(`${label}${l.filter ? ` (${RES[l.filter].name})` : ""}`, () => { ui.sel = { link: i }; render(); }, { cls: "button--chip", coach: `link:${l.from}>${l.to}` }));
   });
   return list.length ? actions(...list) : null;
 }
@@ -1348,7 +1353,7 @@ function placeName(site, run = st) {
 
 function linkFromButton(site) {
   return button("Link from here", () => { ui.mode = "link"; ui.sel = { site }; render(); showHint("Tap where the link should go."); },
-    { disabled: portsUsed(st, site) >= PORTS, title: portsUsed(st, site) >= PORTS ? `Each part has ${PORTS} ports.` : undefined });
+    { disabled: portsUsed(st, site) >= PORTS, title: portsUsed(st, site) >= PORTS ? `Each part has ${PORTS} ports.` : undefined, coach: "linkfrom" });
 }
 
 function sheetFeature(site, f, live) {
@@ -1541,7 +1546,7 @@ function sheetLinking() {
   return [
     sheetHead(`Link from ${placeName(ui.sel.site)}`, { close: false }),
     text("Tap where the link should go. Tokens cross a link in one beat, one a beat."),
-    actions(button("Cancel", () => { ui.mode = null; render(); })),
+    actions(button("Cancel", () => { ui.mode = null; render(); }, { coach: "cancel" })),
   ];
 }
 
@@ -1550,7 +1555,7 @@ function sheetLink(i) {
   const outs = outsOf(st, l.from);
   const first = outs[0] === l;
   const chips = [null, ...RES_IDS.filter((r) => resInPlay(st, r))].map((r) => html("button", {
-    type: "button", class: "fchip", text: r ? RES[r].name : "Any", "aria-pressed": String(l.filter === r),
+    type: "button", class: "fchip", text: r ? RES[r].name : "Any", "aria-pressed": String(l.filter === r), "data-coach": `filter:${r}`,
     onclick: () => tryDo(() => commit(setFilter(st, i, r), { keepSel: true })),
   }));
   const rev = reverseCheck(st, i);
@@ -1581,10 +1586,168 @@ function sheetLink(i) {
     ups.length ? text(st.upgraded ? "You've upgraded a link this turn." : "Upgrade it (one link a turn, besides your change):") : null,
     ups.length ? actions(...ups) : null,
     actions(
-      outs.length > 1 ? button("Send first", () => tryDo(() => commit(sendFirst(st, i), { keepSel: false })), { disabled: first || Boolean(edit), title: edit || undefined }) : null,
+      outs.length > 1 ? button("Send first", () => tryDo(() => commit(sendFirst(st, i), { keepSel: false })), { disabled: first || Boolean(edit), title: edit || undefined, coach: "first" }) : null,
       button("Reverse", () => tryDo(() => commit(reverseLink(st, i), { keepSel: true })), { disabled: Boolean(rev), title: rev || undefined }),
-      button("Remove", () => tryDo(() => commit(removeLink(st, i))), { disabled: Boolean(edit), title: edit || undefined }),
+      button("Remove", () => tryDo(() => commit(removeLink(st, i))), { disabled: Boolean(edit), title: edit || undefined, coach: "unlink" }),
     ),
+  ].filter(Boolean);
+}
+
+// ---------- The tutorial coach (1.27.0) ----------
+// In the tutorial, a way through (coach.js) can be followed a step at a
+// time: the coach says what the next step is, marks the site or button to
+// tap, can take the step itself, and notices when the network leaves the
+// way. It only reads and points; every step is an ordinary action.
+
+const coachRoute = () => (st?.plan.kind === "tutorial" && data.coach ? ROUTE[data.coach] || null : null);
+// The network as this turn began: the first undo, or the network itself.
+const turnStart = () => history[0] || st;
+function coachWhere() {
+  const route = coachRoute();
+  return route ? whereOnRoute(route, st, turnStart()) : null;
+}
+function coachStep() {
+  const w = coachWhere();
+  return w?.at === "on" && !w.done ? coachRoute().turns[w.turn - 1].steps[w.step] : null;
+}
+
+// What to tap next for a step, as the board stands: a site, or a button
+// marked with `data-coach`.
+function coachTarget() {
+  if (ui.playing || ui.mode === "ways") return null;
+  const w = coachWhere();
+  if (w?.at === "on" && w.done) return ui.mode ? { coach: "cancel" } : { coach: "run" };
+  const step = coachStep();
+  if (!step) return null;
+  const [verb, a, b, c] = step;
+  const idx = st.links.findIndex((l) => l.from === a && l.to === b);
+  if (verb === "fold") {
+    if (ui.mode === "fold") {
+      const next = a.find((x) => !ui.foldSites.includes(x));
+      return next ? { site: next } : { coach: "foldgo" };
+    }
+    return ui.mode ? { coach: "cancel" } : ui.sel ? { coach: "close" } : { coach: "fold" };
+  }
+  if (verb === "link" && ui.mode === "link" && ui.sel?.site === a) return { site: b };
+  if (ui.mode) return { coach: "cancel" };
+  if (verb === "build" || verb === "install") return ui.sel?.site === a ? { coach: `${verb}:${b}` } : { site: a };
+  if (verb === "link") return ui.sel?.site === a ? { coach: "linkfrom" } : { site: a };
+  // A link's own sheet: Send first, Remove, or a filter.
+  if (idx >= 0 && ui.sel?.link === idx) return { coach: verb === "filter" ? `filter:${c}` : verb === "unlink" ? "unlink" : "first" };
+  return ui.sel?.site === a ? { coach: `link:${a}>${b}` } : { site: a };
+}
+
+// The same target, in words.
+function coachTapText(t) {
+  if (!t) return "";
+  if (t.site) return `Tap the ${placeName(t.site) === "site" ? "marked site" : placeName(t.site)}.`;
+  const label = el.root.querySelector(`[data-coach="${CSS.escape(t.coach)}"]`)?.getAttribute("aria-label") || el.root.querySelector(`[data-coach="${CSS.escape(t.coach)}"]`)?.textContent;
+  return t.coach === "close" ? "Close this sheet first." : t.coach === "cancel" ? "Cancel this first." : label ? `Tap ${label}.` : "";
+}
+
+// Take the next step for the person.
+function coachDo() {
+  const step = coachStep();
+  if (!step) return;
+  const [verb, a, b, c] = step;
+  if (verb === "fold") {
+    ui.mode = "fold";
+    ui.foldSites = [...a];
+    ui.sel = null;
+    return doFold();
+  }
+  ui.mode = null;
+  const idx = st.links.findIndex((l) => l.from === a && l.to === b);
+  const next = tryDo(() => {
+    switch (verb) {
+      case "build": return build(st, a, b);
+      case "install": return install(st, a, b);
+      case "link": return addLink(st, a, b);
+      case "unlink": return removeLink(st, idx);
+      case "first": return sendFirst(st, idx);
+      case "filter": return setFilter(st, idx, c);
+      default: return null;
+    }
+  });
+  if (next) commit(next);
+}
+
+function setCoach(id) {
+  data = saveFold({ ...data, coach: id });
+  ui.mode = null;
+  render();
+}
+
+function restartOn(id) {
+  if (!confirm("Start the tutorial again on this way? This tutorial's turns so far will be lost.")) return;
+  data = saveFold({ ...data, coach: id });
+  startRun(TUTORIAL);
+}
+
+function renderCoach() {
+  const on = st?.plan.kind === "tutorial" && st.phase === "play" && !inCampaign();
+  el.coach.hidden = !on;
+  el.board.querySelector(".fb-coach")?.remove();
+  for (const n of el.root.querySelectorAll(".is-coach")) n.classList.remove("is-coach");
+  if (!on) return;
+  const route = coachRoute();
+  const chip = (label, fn, opts = {}) => button(label, fn, { cls: "button--chip", ...opts });
+  const ways = (label = "Ways") => chip(label, () => { ui.mode = "ways"; ui.sel = null; render(); }, { coach: "ways" });
+  // A line or two of words, a smaller line under it, and a button or two.
+  const show = (main, sub, ...buttons) => el.coach.replaceChildren(
+    html("div", { class: "fcoach__words" }, [
+      html("p", { class: `fcoach__text${main.off ? " is-off" : ""}`, text: main.text || main }),
+      sub ? html("p", { class: "fcoach__sub", text: sub }) : null,
+    ]),
+    html("div", { class: "fcoach__buttons" }, buttons.filter(Boolean)),
+  );
+  if (!route) return show("Want a hand? Follow a way through, a step at a time.", null, ways("Show me"));
+  const w = coachWhere();
+  const target = coachTarget();
+  if (w.at === "on") {
+    const where = w.steps ? `${route.name} · step ${Math.min(w.step + 1, w.steps)} of ${w.steps}` : route.name;
+    const sub = (first) => [first, coachTapText(target)].filter(Boolean).join(" · ");
+    if (w.done) show(w.steps ? "That's this turn's work. Run the turn." : "Nothing to change this turn. Run it.", sub(route.name), ways());
+    else show(stepText(coachStep(), st, turnStart()), sub(where), chip("Do it", coachDo, { coach: "do", title: "Do this step for me" }), ways());
+  } else if (w.at === "astray") {
+    show({ text: "That isn't a step on this way. Undo to get back on it, or play on your own way.", off: true }, route.name, chip("Undo", undo), ways());
+  } else {
+    const other = routesAt(turnStart()).find((id) => id !== route.id);
+    if (other) show({ text: `This turn began on another way: ${ROUTE[other].name}.`, off: true }, route.name, chip("Follow it", () => setCoach(other)), ways());
+    else show({ text: "Your network left this way on an earlier turn. Play on, or start again on it.", off: true }, route.name, chip("Start again", () => restartOn(route.id)), ways());
+  }
+  // Mark what to tap.
+  if (target?.site) {
+    const { x, y } = px(target.site);
+    make("circle", { class: "fb-coach", cx: x, cy: y, r: 40, "aria-hidden": "true", "data-for": target.site }, el.board);
+  } else if (target?.coach) {
+    el.root.querySelector(`[data-coach="${CSS.escape(target.coach)}"]`)?.classList.add("is-coach");
+  }
+}
+
+// The ways through, to choose from, each with what it comes to.
+function sheetWays() {
+  const current = data.coach;
+  const route = coachRoute();
+  const note = route && coachWhere()?.at === "on" ? route.turns[st.turn - 1]?.note : null;
+  return [
+    sheetHead("Ways through the tutorial"),
+    note ? html("div", { class: "fways__now" }, [html("p", { class: "fway__name", text: `${route.name}, turn ${st.turn}` }), html("p", { class: "fway__text", text: note })]) : null,
+    text("Each of these wins the tutorial. Follow one and the coach marks every tap; you can still do anything yourself, and Undo gets you back on it. No way meets every goal: on turn 3 the Beacon's two Signals use all the Spark and the Quarry give, so the Clinic goes without."),
+    html("ul", { class: "fways" }, ROUTES.map((r) => {
+      const s = routeSummary(r);
+      return html("li", { class: `fway${current === r.id ? " is-current" : ""}` }, [
+        html("p", { class: "fway__name", text: r.name }),
+        html("p", { class: "fway__text", text: r.text }),
+        html("p", { class: "fway__stats", text: `${s.steps} steps · ${s.met} of ${s.goals} goals · ◆${s.insight} at the end · Stability ${s.stability} of ${START.stability}` }),
+        actions(button(current === r.id ? "Following" : "Follow this way", () => {
+          const where = whereOnRoute(r, st, turnStart());
+          if (where.at === "off" && st.turn > 1) return restartOn(r.id);
+          setCoach(r.id);
+        }, { primary: current !== r.id, disabled: current === r.id, coach: `way:${r.id}` })),
+      ]);
+    })),
+    current ? actions(button("Stop following", () => setCoach(null), { coach: "stop" })) : null,
   ].filter(Boolean);
 }
 
@@ -1601,8 +1764,8 @@ function sheetFold() {
     sheetHead("Fold", { close: false }),
     text(status, plan && !plan.ok ? "lsheet__fight is-bad" : "lsheet__text"),
     actions(
-      button(plan?.cost ? `Fold ◆${plan.cost}` : "Fold", doFold, { primary: true, disabled: !plan?.ok }),
-      button("Cancel", () => { ui.mode = null; ui.foldSites = []; render(); }),
+      button(plan?.cost ? `Fold ◆${plan.cost}` : "Fold", doFold, { primary: true, disabled: !plan?.ok, coach: "foldgo" }),
+      button("Cancel", () => { ui.mode = null; ui.foldSites = []; render(); }, { coach: "cancel" }),
     ),
   ];
 }
@@ -1830,6 +1993,7 @@ function startRun(plan) {
 
 function onBoardClick(event) {
   if (ui.playing || st.phase !== "play") return;
+  if (ui.mode === "ways") ui.mode = null; // the board, tapped, closes the ways sheet
   const siteEl = event.target.closest("[data-site]");
   const linkEl = event.target.closest("[data-link]");
   if (siteEl) return tapSite(siteEl.dataset.site);
