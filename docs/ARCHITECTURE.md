@@ -977,8 +977,10 @@ a winning and a three-star replay, as before.
   words them. The screen reads `trace.beats` everywhere it used `BEATS`
   (the beat bar, the preview's last frame, the guide's mini boards), and
   the beat bar adds a bronze fourth button. On a phone under 430 across a
-  chiming turn's Run button says only "Run"; under 360 the bar wraps and
-  Run takes a row of its own, so every target stays 44px.
+  chiming turn's beat buttons take fixed 44px widths and Run says only
+  "Run", without its key (CI's fallback font is wider than ours, and an
+  earlier, text-sized bar ran off a 375 screen there); under 360 the bar
+  wraps and Run takes a row of its own, so every target stays 44px.
 - **Moments and Rewind.** `RES.moment` (an hourglass) comes from an
   Escapement (a source) and is kept, up to `MOMENT_MAX` (3), when it
   reaches a Chronometer (a terminal with `chrono`). Where a job has a

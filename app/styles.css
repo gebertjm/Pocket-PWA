@@ -4277,6 +4277,16 @@ body.in-game {
    says only "Run", so the bar fits. */
 @media (max-width: 429px) {
   .fold__beats.has-chime .fold__run-more { display: none; }
+
+  /* Fixed widths, so it fits whatever font the phone draws it in. */
+  :root .fold__beats.has-chime .fold__beat {
+    width: 44px;
+    padding: 0;
+  }
+
+  :root .fold__beats.has-chime .fold__beat:first-child { font-size: 12px; }
+  :root .fold__beats.has-chime .fold__run { padding: 0 12px; }
+  :root .fold__beats.has-chime .fold__run::before { display: none; }
 }
 
 /* The narrowest phones (320 across): the beats bar keeps 44px targets but
