@@ -253,7 +253,7 @@ test("the Steamworks: Steam through a Relay is lost, the Boiler's gauge shows it
 });
 
 test("the Press is the Steamworks' own: offered there, with Alloy's links explained, and never in Brasswick", async ({ page }) => {
-  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens"]);
+  expect(CAMPAIGN_UNLOCKS).toEqual(["press", "lens", "lantern", "sentry"]);
   await seed(page, { campaign: upTo("b3") });
   await page.goto("./#/fold/campaign");
   await page.locator(".fcamp__job").filter({ has: page.locator(".fcamp__job-name", { hasText: /^The Press$/ }) }).click();
@@ -279,6 +279,7 @@ test("the Press is the Steamworks' own: offered there, with Alloy's links explai
   await expect(page.locator("#fold-sub")).toHaveText(/^Market Day · turn 1 of/); // the new board is up
   await tap(page, "s11");
   await expect(sheet(page).getByRole("button", { name: /^Press/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: /^(Lantern|Sentry)/ })).toHaveCount(0); // nor the Undercroft's parts
   await expect(sheet(page).getByRole("button", { name: "Relay" })).toBeVisible();
 });
 

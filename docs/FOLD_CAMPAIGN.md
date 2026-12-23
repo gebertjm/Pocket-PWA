@@ -5,8 +5,8 @@ jobs on a map. It gets harder as it goes, and it brings new mechanics act by
 act. The roguelite (a route map of random jobs that carry over between runs)
 is a separate build and isn't part of this plan.
 
-Status: **1.22.0 built**: the frame, the Prologue and Acts I to III. The
-tables below for those four show the jobs as built; the acts after
+Status: **1.23.0 built**: the frame, the Prologue and Acts I to IV. The
+tables below for those five show the jobs as built; the acts after
 them are still the plan. The owner's answers to §9: the new mechanics stay
 campaign-only, an assist mode (+1 Stability, no star penalty, off by
 default) is in, and the draft names stand.
@@ -317,23 +317,48 @@ The Missing Pages asks for every goal, not 5 parts.
 
 ### Act IV: The Undercroft (VII–IX)
 
-Board 5×4, **two decks** · 8 slots · 8 to 10 turns · Grand Work 14 · Stability 3 with no Respites.
-**New:** Fog (sites unseen until reached), Lanterns (parts that light),
-Mites and Sentries, Decks and Shafts.
+Board 5×4, **two decks** in some jobs · 8 slots · 7 or 8 turns · Grand Work 14.
+**New:** Fog and Lanterns, Mites and Sentries, Decks and Shafts.
+As built (1.23.0): in a foggy job a site is **found** once a part is built
+or a link ends next to it (or a Relay sits next to it), and a **Lantern**
+(◆1, a slot, no links) finds every site two round; what's found stays
+found, and some fixtures are hidden until then. Nothing can be built on, or
+linked to, a site still in the fog. **Mites** walk a route set by the job,
+drawn on the board a turn ahead; a link one of their steps crosses (or runs
+along, or touches between its ends) is **chewed** and carries nothing that
+turn, unless it's Insulated, and a link that only ends where they walk is
+safe. Where parts wear, every part on a walk gains 2 Wear. A walk stops
+before a site that is a **Sentry**'s (◆1, a slot, no links) or next to
+one. A **Nest** (a terminal that takes Oil) starts walks; 3 Oil over the
+job clears it. **Two decks** share their slots and their sites' places; a
+link stays on its deck, and a **Shaft** carries what reaches its mouth to
+its foot on the other deck, ready to send on a beat later (Steam is lost on
+the way). Circuits, Bridges and Redundancy count through Shafts. The
+screen shows one deck at a time, with a switch in the stats row.
 
 | # | Job | Type | Focus | ★★ / ★★★ |
 | --- | --- | --- | --- | --- |
-| IV-1 | Down the Stair | ⚙ | **Fog**: sites are unknown until a link reaches next to them or a **Lantern** lights them; hidden sources | 1 Lantern / every site found |
-| IV-2 | Something in the Walls | ⚙ | **Mites**: a forecast route each turn; links they cross carry nothing | No link chewed twice / Stability 3 |
-| IV-3 | Sentries | ⚙ | **Sentry** part: mites turn away from its neighbours | 1 Sentry / no link chewed |
-| IV-4 | The Two Decks | ⚙ | **Decks and Shafts**: a token down a shaft arrives on the other deck next beat | 2 shafts used / a Circuit across decks |
-| IV-5 | The Drowned Pumps | ⚒ | Riveted, in fog; drain the flood | 3 changes / 2 |
-| IV-6a | The Mite Queen | ⚙ | A Nest that breeds; Sentries or speed | Nest cleared by turn 6 / no part lost |
-| IV-6b | The Echoing Vault | ⚙ | Fog and a Nexus | Found by turn 3 / Nexus from beat 1 |
-| IV-7 | Ines Lark | ⚔ | Duel: more shapes than the Topologist | Equal / +2 |
-| IV-8 | Lights Out | ⧖ | Fog with no Lanterns; read the forecast | ◆8 left / every site found |
-| IV-9 | The Unwinder | ✉ ⚙ | **The twist**; a job alongside Master Vance (she plays her part on the other deck) | No mite harmed / a Wonder |
-| IV-G | **The Roots of the Regulator** | ⛭ | 14 turns, 3 movements: both decks, fog, mites, Pressure from below | Stability 2+ / two Wonders in one run |
+| IV-1 | Down the Stair | ⚙ | **Fog** and the **Lantern**; a hidden Coal Seam | The seam found by turn 3 / every site found |
+| IV-2 | Something in the Walls | ⚙ | **Mites**: a forecast walk each turn; links they cross carry nothing | No link chewed twice / Stability 3 |
+| IV-3 | Sentries | ⚙ | **Sentry**: Mites stop before its neighbours | 1 Sentry at most / no link ever chewed |
+| IV-4 | The Two Decks | ⚙ | **Decks and Shafts**: a Shaft adds a beat | 2 Shafts in use / a Circuit through both decks |
+| IV-5 | The Drowned Pumps | ⚒ | Riveted, in fog, a budget of 5; a hidden Sump | 3 changes at most / every goal, the optional ones too |
+| IV-6a | The Mite Queen | ⚙ | A Nest on a board that wears; Oil to the Nest or to the parts | Nest cleared by turn 6 / no part seized |
+| IV-6b | The Echoing Vault | ⚙ | Fog and a Nexus; a hidden Kiln | Kiln found by turn 3 / a Nexus on 3 turns |
+| IV-7 | Ines Lark | ⚔ | Duel: shapes at once, against her replay (3) | As many as Ines / two more |
+| IV-8 | Lights Out | ⧖ | Fog, Mites and no Lanterns | ◆8 left / every site found |
+| IV-9 | The Unwinder | ✉ ⚙ | **The twist**; Vance's riveted Tuner on the lower deck, her Mites | No link ever chewed / a Wonder |
+| IV-G | **The Roots of the Regulator** | ⛭ | 14 turns, 3 movements: fog, then a Boiler and a Nest below, then the hidden Heart | Stability 2 / two different Wonders |
+
+Where the build differs from the plan: a Mite wears every part on its
+walk, not only where it stops, and Relays find the fog as well as links
+and Lanterns. Some stars changed once the jobs were solved: Down the
+Stair's "1 Lantern" became finding the seam by turn 3 (a Lantern is the
+quick way, Relays the slow one); The Drowned Pumps asks for 3 changes and
+every goal, not 3 and then 2; The Echoing Vault's "Nexus from beat 1"
+(a held token can't count) became a Nexus on 3 turns; Ines counts shapes
+at once, at their peak; The Unwinder's "no Mite harmed" (nothing harms a
+Mite) became no link chewed; the Grand Work's ★★ is Stability 2 at the end.
 
 ### Act V: The Belltower (X–XI)
 
@@ -564,7 +589,7 @@ Each release is playable on its own and keeps everything before it working.
 | **1.20.0** (built) | The campaign frame: dial, district maps, job card, scenes, saves; Great Machine v1; Prologue and Act I (15 jobs) | Order Books, Riveted parts, Market Stalls, Rhythm goals |
 | **1.21.0** (built) | Act II: The Steamworks (11 jobs) | Boiler and Pressure, Steam, Press and Alloy |
 | **1.22.0** (built) | Act III: Lantern Row (11 jobs); 5×4 boards; the midpoint reveal | Fine work, Wear and Oil, Day and Night |
-| **1.23.0** | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
+| **1.23.0** (built) | Act IV: The Undercroft (11 jobs); two decks; the twist | Fog and Lanterns, Mites and Sentries, Decks and Shafts |
 | **1.24.0** | Act V: The Belltower (10 jobs); 5×5 boards; the Heartspring; three endings | The Fourth Beat, Moments and Rewind, Echo, the fifth Wonder |
 | **1.25.0** | Post-game: Masterwork difficulty, the Hours (12), the Regulator style, all Curios | (none) |
 
