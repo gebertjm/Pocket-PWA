@@ -278,3 +278,16 @@ test("the Grand Work's second movement starts on turn 5", () => {
   assert.equal(movementStart(plan, 8), 5);
   assert.equal(movementStart(jobPlan("p1"), 2), 1);
 });
+
+test("goals count in words: 2 Steam and 2 Alloy, but 2 Cells; and no fixture is called \"the The\"", () => {
+  // 1.21.0 regression: a goal asked for "2 Steams to the Root Engine".
+  const st = F.newRun(jobPlan("dg"));
+  assert.equal(F.goalText(st, { at: "engine", res: "steam", n: 2, by: 3 }), "2 Steam to the Root Engine");
+  assert.equal(F.goalText(st, { at: "clinic", res: "cell", n: 2, by: 3 }), "2 Cells to the Clinic");
+  for (const res of ["matter", "alloy", "oil"]) assert.doesNotMatch(F.goalText(st, { at: "clinic", res, n: 3, by: 3 }), /s to/, res);
+  // 1.23.0: a goal read "A Cell to the The Heart".
+  for (const job of JOBS) {
+    const run = F.newRun(jobPlan(job.id));
+    for (const turn of job.plan.turns) for (const g of turn.goals) assert.doesNotMatch(F.goalText(run, g), /the The /, `${job.id} ${g.at}`);
+  }
+});

@@ -1617,6 +1617,9 @@ export function recipeText(recipe) {
 }
 
 const KEEP_WORDS = { 2: "two", 3: "three", 4: "four" };
+// Matter, Steam, Alloy and Oil are counted without an s (1.23.0 fix).
+const MASS = new Set(["matter", "steam", "alloy", "oil"]);
+const many = (r) => (MASS.has(r) ? RES[r].name : `${RES[r].name}s`);
 export function goalText(st, g) {
   if (g.topo) return TOPOLOGY[g.topo]?.goal || "shape the network";
   if (g.fold) return g.fold >= 3 ? "fold an invention three folds deep" : "fold an invention that holds an invention";
@@ -1625,11 +1628,11 @@ export function goalText(st, g) {
   if (g.rhythm) {
     const on = g.rhythm.map((n, b) => (n ? b + 1 : 0)).filter(Boolean);
     const off = g.rhythm.map((n, b) => (n ? 0 : b + 1)).filter(Boolean);
-    const each = g.rhythm.some((n) => n > 1) ? `${g.rhythm.filter(Boolean).join(", then ")} ${RES[g.res].name}s` : one(g.res);
+    const each = g.rhythm.some((n) => n > 1) ? `${g.rhythm.filter(Boolean).join(", then ")} ${many(g.res)}` : one(g.res);
     const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : `${a[0]}`);
     return `${each} to the ${featureById(st, g.at)?.name || "terminal"} on beat${on.length > 1 ? "s" : ""} ${list(on)}${off.length ? `, and none on ${list(off)}` : ""}`;
   }
-  const what = g.n > 1 ? `${g.n} ${RES[g.res].name}s` : one(g.res);
+  const what = g.n > 1 ? `${g.n} ${many(g.res)}` : one(g.res);
   const base = `${what} to the ${featureById(st, g.at)?.name || "terminal"}${g.by < BEATS ? ` by beat ${g.by}` : ""}`;
   return g.keep ? `${base}, ${KEEP_WORDS[g.keep.of] || `${g.keep.of}`} turns running (${g.keep.k} of ${g.keep.of})` : base;
 }

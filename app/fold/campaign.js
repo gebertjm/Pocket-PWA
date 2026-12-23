@@ -1157,11 +1157,11 @@ export const JOBS = [
     name: "The Unwinder",
     letter: "You've followed my Mites far enough. Come down to the Regulator's roots. On the lower deck you'll find works of mine, riveted, feeding the roots their Signals; keep them running, and don't let my Mites chew what I've built, or yours. Bring Cells down the Shaft for my Cistern. And if you would fold something that bends the beat, I'd like to see it. — U.",
     before: [["tamsin", "The handwriting. Look at the handwriting."], ["unwinder", "Hello, apprentice."]],
-    after: [["vance", "Yes. It was me. Every Mite, every chewed link, every slow clock in Brasswick."], ["vance", "Pell means to overwind the Regulator at the Festival of Hours. It would freeze Brasswick's time entirely. So I've been starving it, Mite by Mite."], ["vance", "I can't stop it, and I won't wind it. But you could help me rebuild it. Come to the roots."]],
+    after: [["vance", "Yes. It was me. Every Mite, every chewed link, every slow clock in Coilhaven."], ["vance", "Pell means to overwind the Regulator at the Festival of Hours. It would freeze Coilhaven's time entirely. So I've been starving it, Mite by Mite."], ["vance", "I can't stop it, and I won't wind it. But you could help me rebuild it. Come to the roots."]],
     plan: {
       insight: 5, slots: 8, board: WIDE, decks: true, unlocks: { sentry: 1, insulated: 1, instant: 3 },
       features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), shaft("down", "s13", "u13", "Shaft"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s34", "Lamp", 3),
-        src("well", "cell", "u00", "Vance's Kiln"), nest("nest", "u24", "Vance's Nest"), term("roots", "signal", "u30", "The Roots"), term("cistern", "cell", "u33", "Cistern")],
+        src("well", "cell", "u00", "Vance's Kiln"), nest("nest", "u24", "Vance's Nest"), term("roots", "signal", "u30", "Roots"), term("cistern", "cell", "u33", "Cistern")],
       prebuilt: {
         nodes: { u11: { kind: "tuner", riveted: true } },
         links: [{ from: "u00", to: "u11", riveted: true }, { from: "u11", to: "u30", riveted: true }],
@@ -1188,7 +1188,7 @@ export const JOBS = [
       insight: 6, slots: 8, board: WIDE, decks: true, fog: true, movements: [1, 6, 11],
       unlocks: { lantern: 1, sentry: 1, instant: 1, insulated: 6 },
       features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), shaft("down", "s21", "u21", "Root Shaft"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s34", "Lamp", 3),
-        boiler("boiler", "u02", "Root Boiler", 6), term("engine", "steam", "u32", "Root Engine", 6), nest("nest", "u24", "Pell's Nest", 6), hide(term("heart", "cell", "u34", "The Heart", 11))],
+        boiler("boiler", "u02", "Root Boiler", 6), term("engine", "steam", "u32", "Root Engine", 6), nest("nest", "u24", "Pell's Nest", 6), hide(term("heart", "cell", "u34", "Heart", 11))],
       turns: [
         turn("I. The roots", "A Cell for the Clinic. The roots are dark on both decks.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
         turn("I. Feeling for them", "The same.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
