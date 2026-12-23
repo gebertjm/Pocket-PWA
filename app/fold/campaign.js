@@ -1178,6 +1178,36 @@ export const JOBS = [
     },
     stars: [S.noChew, S.wonder],
   },
+  {
+    id: "dg", act: "undercroft", type: "grand", main: true, client: "vance", needs: ["d9"],
+    name: "The Roots of the Regulator",
+    letter: "This is where the Regulator drinks: two decks of roots in the dark, a Boiler below that must never be left full, my Mites and Pell's, and somewhere the Heart of it all. Fourteen turns, in three movements. Don't stop it. Don't wind it. Learn how it works, so we can rebuild it. — Odile Vance",
+    before: [["vance", "I taught you to fold. Now fold something the Guild has never seen. Two Wonders, if you can."], ["tamsin", "You let us think you were dead."], ["vance", "I let the Guild think so. You were meant to keep the Ledger. You did."]],
+    after: [["vance", "Do you hear it? It's running slower. Not starving: resting."], ["vance", "Pell will overwind it at the Festival of Hours, from the Belltower. We go up, then. All the way up, inside the clock."], ["tamsin", "Into the Regulator itself."], ["vance", "Bring the Ledger."]],
+    plan: {
+      insight: 6, slots: 8, board: WIDE, decks: true, fog: true, movements: [1, 6, 11],
+      unlocks: { lantern: 1, sentry: 1, instant: 1, insulated: 6 },
+      features: [src("spark", "charge", "s00", "Spark"), src("quarry", "matter", "s02", "Quarry"), src("kiln", "cell", "s04", "Kiln"), shaft("down", "s21", "u21", "Root Shaft"), term("clinic", "cell", "s30", "Clinic"), term("lamp", "signal", "s34", "Lamp", 3),
+        boiler("boiler", "u02", "Root Boiler", 6), term("engine", "steam", "u32", "Root Engine", 6), nest("nest", "u24", "Pell's Nest", 6), hide(term("heart", "cell", "u34", "The Heart", 11))],
+      turns: [
+        turn("I. The roots", "A Cell for the Clinic. The roots are dark on both decks.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("I. Feeling for them", "The same.", { spark: 2, quarry: 2, kiln: 1 }, [goal("clinic", "cell", 1)]),
+        turn("I. The Lamp", "A Signal for the Lamp. An Instant link carries what a part makes in the beat it makes it; fold two parts it joins for the Clockwork of Time.", { spark: 3, quarry: 3, kiln: 1 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("I. Rooms", "Fold, and fold again: three folds deep is a Wonder of its own.", { spark: 3, quarry: 3, kiln: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("I. The first movement ends", "The same.", { spark: 3, quarry: 3, kiln: 2 }, [goal("lamp", "signal", 1), goal("clinic", "cell", 1)]),
+        turn("II. Pressure from below", "The second movement: the Root Boiler lights on the lower deck. Draw its Steam to the Root Engine, or its Pressure builds. Pell's Mites come out of a Nest below. Insulated links arrive.", { spark: 3, quarry: 3, kiln: 2, boiler: 2 }, [goal("engine", "steam", 1), goal("lamp", "signal", 1)], { mites: [["u24", "u23", "u22"]] }),
+        turn("II. Steam", "Two Steam for the Engine.", { spark: 3, quarry: 3, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("clinic", "cell", 1)], { mites: [["u24", "u14", "u13", "u12"]] }),
+        turn("II. Gnawing", "The same.", { spark: 3, quarry: 3, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1)], { mites: [["u24", "u23", "u32", "u31"]] }),
+        turn("II. Full fire", "Everything.", { spark: 4, quarry: 4, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u24", "u23", "u22", "u21"], ["u24", "u34", "u33"]] }),
+        turn("II. The second movement ends", "The same.", { spark: 4, quarry: 4, kiln: 2, boiler: 3 }, [goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u24", "u14", "u13"], ["u24", "u23", "u22", "u12"]] }),
+        turn("III. The Heart", "The third movement: the Heart of the Regulator is somewhere on the lower deck, and it wants Cells. Mites on both decks now.", { spark: 4, quarry: 4, kiln: 3, boiler: 3 }, [goal("heart", "cell", 1, { reward: 2 }), goal("engine", "steam", 2)], { mites: [["u24", "u23", "u22"], ["s20", "s21", "s22"]] }),
+        turn("III. Beating", "Two for the Heart.", { spark: 4, quarry: 4, kiln: 3, boiler: 3 }, [goal("heart", "cell", 1, { reward: 2 }), goal("engine", "steam", 2), goal("lamp", "signal", 1)], { mites: [["u24", "u34", "u33"], ["s20", "s10", "s11", "s12"]] }),
+        turn("III. Slowing", "The same.", { spark: 4, quarry: 4, kiln: 3, boiler: 3 }, [goal("heart", "cell", 1, { reward: 2 }), goal("engine", "steam", 2), goal("clinic", "cell", 1)], { mites: [["u24", "u14", "u13"], ["s20", "s21", "s31"]] }),
+        turn("III. The roots of the Regulator", "The Grand Work: both decks, the Heart, the Engine and the Lamp, all at once.", { spark: 5, quarry: 5, kiln: 3, boiler: 3 }, [goal("heart", "cell", 2, { reward: 3 }), goal("engine", "steam", 2), goal("lamp", "signal", 1), goal("clinic", "cell", 1)], { mites: [["u24", "u23", "u22", "u21"], ["s20", "s21", "s22", "s23"]], grand: true }),
+      ],
+    },
+    stars: [S.full(2), S.wonders(2)],
+  },
 ];
 
 export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
