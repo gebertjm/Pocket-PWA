@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fingerprints, stamp } from "../../scripts/stamp.mjs";
 
 const offlineReady = (page) =>
   expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
@@ -146,14 +147,23 @@ async function withTempServer(run) {
   const root = await mkdtemp(join(tmpdir(), "pocket-release-"));
   await cp(fileURLToPath(new URL("../../app/", import.meta.url)), root, { recursive: true });
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/serve.mjs", import.meta.url))], {
-    env: { ...process.env, PORT: "0", POCKET_ROOT: root },
+    env: { ...process.env, PORT: "0", POCKET_ROOT: root, POCKET_LOG: "1" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   try {
     const base = await new Promise((resolve) =>
       server.stdout.once("data", (chunk) => resolve(String(chunk).match(/http:\/\/\S+/)[0]))
     );
-    await run({ base, swPath: join(root, "sw.js") });
+    // What the server was asked for since the last call, sw.js aside: the browser
+    // may look at that more than once.
+    let log = "";
+    server.stdout.on("data", (chunk) => { log += chunk; });
+    const downloads = () => {
+      const list = [...log.matchAll(/^GET \/(.*)$/gm)].map((m) => m[1] || "./").filter((file) => file !== "sw.js").sort();
+      log = "";
+      return list;
+    };
+    await run({ base, root, swPath: join(root, "sw.js"), downloads });
   } finally {
     server.kill();
     await rm(root, { recursive: true, force: true });
@@ -193,6 +203,114 @@ test("updates wait for the person to accept them", async ({ page }) => {
     await expect(page.locator("#update-banner")).toBeHidden();
   });
 });
+
+const checkForUpdate = async (page, base) => {
+  await page.goto(`${base}#/settings`);
+  await page.getByRole("button", { name: "Check for update" }).click();
+};
+const acceptUpdate = async (page, version) => {
+  await expect(page.locator("#update-banner")).toBeVisible({ timeout: 15_000 });
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Update", exact: true }).click()]);
+  await expect(page.locator("#main [data-version]").first()).toHaveText(version, { timeout: 15_000 });
+};
+// Every file of the version in use, by fingerprint, and that no other is kept.
+const cached = (page) => page.evaluate(async () => {
+  const keys = (await caches.keys()).filter((key) => key.startsWith("pocket-shell-"));
+  if (keys.length !== 1) return keys;
+  const cache = await caches.open(keys[0]);
+  const base = new URL("./", location.href).pathname;
+  return Object.fromEntries(await Promise.all((await cache.keys()).map(async (request) => {
+    const digest = await crypto.subtle.digest("SHA-256", await (await cache.match(request)).arrayBuffer());
+    return [new URL(request.url).pathname.slice(base.length) || "./", Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("")];
+  })));
+});
+const edit = async (file, by = "\n// Edited by a test.\n") => writeFile(file, (await readFile(file, "utf8")) + by);
+
+test("a fix to one file downloads that file and the page, and no art", async ({ page, context }) => {
+  await withTempServer(async ({ base, root, downloads }) => {
+    await page.goto(base);
+    await offlineReady(page);
+    await edit(join(root, "app.js"));
+    await stamp(root, "9.9.9");
+    downloads();
+    await checkForUpdate(page, base);
+    await expect(page.locator("#update-banner")).toBeVisible({ timeout: 15_000 });
+    expect(downloads()).toEqual(["./", "app.js"]);
+    await acceptUpdate(page, "9.9.9");
+    expect(await cached(page)).toEqual(await fingerprints(root));
+    // The copied files work: a game that hadn't been opened before opens offline.
+    await context.setOffline(true);
+    await page.goto(`${base}#/palimpsest`);
+    await page.reload();
+    await expect(page.locator("#palimpsest-title")).toBeVisible();
+    await context.setOffline(false);
+  });
+});
+
+test("a release caught half published isn't installed, and is once it is whole", async ({ page }) => {
+  await withTempServer(async ({ base, root, downloads }) => {
+    await page.goto(base);
+    await offlineReady(page);
+    const before = await page.locator("#main [data-version]").first().textContent();
+    const old = await readFile(join(root, "app.js"), "utf8");
+    await edit(join(root, "app.js"));
+    await edit(join(root, "themes.js"));
+    await stamp(root, "9.9.9");
+    const fixed = await readFile(join(root, "app.js"), "utf8");
+    await writeFile(join(root, "app.js"), old); // the host still has the old one here
+    downloads();
+    await checkForUpdate(page, base);
+    let asked = [];
+    await expect.poll(() => (asked = [...asked, ...downloads()])).toContain("app.js"); // it was tried
+    await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return Boolean(r.installing || r.waiting); })).toBe(false);
+    await expect(page.locator("#update-banner")).toBeHidden();
+    await page.reload();
+    await expect(page.locator("#main [data-version]").first()).toHaveText(before);
+
+    await writeFile(join(root, "app.js"), fixed);
+    downloads();
+    await checkForUpdate(page, base);
+    await acceptUpdate(page, "9.9.9");
+    expect(await cached(page)).toEqual(await fingerprints(root));
+  });
+});
+
+// Real sw.js files of past releases. What each phone has is today's files,
+// two of them different.
+for (const version of ["1.23.0", "1.28.0", "1.39.0"]) {
+  test(`updating from ${version} downloads only what is new or changed, and keeps the saves`, async ({ page, context }) => {
+    const past = await readFile(new URL(`./fixtures/sw-${version}.js`, import.meta.url), "utf8");
+    const listed = [...past.match(/const PRECACHE = \[([\s\S]*?)\];/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    await withTempServer(async ({ base, root, swPath, downloads }) => {
+      const now = await readFile(swPath, "utf8");
+      const changed = ["fold/words.js", "lattice/yarn.js"];
+      const today = await Promise.all(changed.map((file) => readFile(join(root, file), "utf8")));
+      for (const file of changed) await edit(join(root, file));
+      await writeFile(swPath, past);
+      await page.goto(base);
+      await offlineReady(page);
+      await expect(page.locator("#main [data-version]").first()).toHaveText(version);
+      const save = JSON.stringify({ levels: { "1-1": { done: true, relic: true, best: 4 } } });
+      await page.evaluate((s) => localStorage.setItem("pocket-lattice-v1", s), save);
+
+      await Promise.all(changed.map((file, i) => writeFile(join(root, file), today[i])));
+      await writeFile(swPath, now);
+      downloads();
+      await checkForUpdate(page, base);
+      await expect(page.locator("#update-banner")).toBeVisible({ timeout: 15_000 });
+      const all = await fingerprints(root);
+      expect(downloads()).toEqual(["./", ...changed, ...Object.keys(all).filter((file) => !listed.includes(file))].sort());
+      await acceptUpdate(page, now.match(/const VERSION = "([^"]+)"/)[1]);
+      expect(await cached(page)).toEqual(all);
+      expect(await page.evaluate(() => localStorage.getItem("pocket-lattice-v1"))).toBe(save);
+      await context.setOffline(true);
+      await page.goto(`${base}#/lattice`);
+      await page.reload();
+      await expect(page.locator("#lattice-title")).toBeVisible();
+      await context.setOffline(false);
+    });
+  });
+}
 
 test("phones stuck on broken 0.1.0 recover on their own", async ({ page }) => {
   const broken = await readFile(new URL("./fixtures/sw-0.1.0.js", import.meta.url), "utf8");
