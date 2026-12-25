@@ -312,5 +312,5 @@ That was the last stage of this plan. An epilogue has a plan of its own
 built behind a switch in 1.46.0 and 1.47.0, and released in 1.48.0.
 
 **Bare Ground** is an idea for a second way through, the other way round
-([12-bare-ground.md](12-bare-ground.md)). One building of it has been tried on paper, and
+([12-bare-ground.md](12-bare-ground.md)). All of it has been designed and tried on paper, and
 nothing is built.

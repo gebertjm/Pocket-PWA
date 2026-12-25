@@ -2,9 +2,11 @@
 // down a room at a time. Walking, warmth, power and light are the game's own.
 import { conditions } from "../../app/palimpsest/engine/conditions.js";
 import { SIDES, beyond, layout, reachable } from "../../app/palimpsest/engine/grid.js";
+import { holds } from "../../app/palimpsest/engine/rules.js";
 
 // `entries`: { name: { plate, at, turn } }, without the first room, which stays.
-// `jobs`: { name: { needs: [condition] } }, what a room has to have when it goes.
+// `jobs`: { name: { needs: [condition], when } }, what a room has to have when it
+// goes, and anything else that has to be so (engine/rules.js).
 // A state is a bit for each room that still stands. `same`: a building of the same
 // rooms, whose facts can be used again.
 export function building(content, start, entries, jobs, same = null) {
@@ -12,6 +14,9 @@ export function building(content, start, entries, jobs, same = null) {
   const full = (1 << names.length) - 1;
   const has = (mask, i) => (mask >> i) & 1;
   const seen = same?.seen || new Map();
+  const whole = layout(content, [start, ...Object.values(entries)]);
+  const first = reachable(whole);
+  const shut = new Set(names.filter((_, i) => !first.has(whole.rooms[i + 1])));
 
   // Which rooms can be walked to, what is true of each, and how many doorways
   // stand open on nothing.
@@ -21,22 +26,23 @@ export function building(content, start, entries, jobs, same = null) {
     const plan = layout(content, [start, ...ids.map((i) => entries[names[i]])]);
     const now = conditions(content, plan);
     const got = reachable(plan);
-    const state = { walk: 0, open: 0, now: {}, bare: {} };
+    const state = { walk: 0, open: 0, now: {}, bare: {}, facts: { plan: { ...plan, reach: got, now } } };
     plan.rooms.forEach((room, k) => {
       const open = room.doors.filter((d) => !plan.on(beyond(d.at, d.side))).length;
       state.open += open;
       if (!k) return;
       state.bare[ids[k - 1]] = open;
       const bit = 1 << ids[k - 1];
-      // A place with no doors is stepped into over a wall, from bare ground.
-      if (got.has(room) || (!room.doors.length && room.cells.some((c) => SIDES.some((s) => { const [x, y] = beyond(c, s); return x >= 0 && y >= 0 && x < content.footprint.columns && y < content.footprint.rows && !plan.on([x, y]); })))) state.walk |= bit;
+      // A place with no way in when everything stands is stepped into over a wall,
+      // from bare ground.
+      if (got.has(room) || (shut.has(names[ids[k - 1]]) && room.cells.some((c) => SIDES.some((s) => { const [x, y] = beyond(c, s); return x >= 0 && y >= 0 && x < content.footprint.columns && y < content.footprint.rows && !plan.on([x, y]); })))) state.walk |= bit;
       for (const [kind, rooms] of Object.entries(now)) if (rooms.has(room)) state.now[kind] = (state.now[kind] || 0) | bit;
     });
     seen.set(mask, state);
     return state;
   }
 
-  const ready = (mask, i, by = jobs) => (by[names[i]]?.needs || []).every((kind) => ((at(mask).now[kind] || 0) >> i) & 1);
+  const ready = (mask, i, by = jobs) => (by[names[i]]?.needs || []).every((kind) => ((at(mask).now[kind] || 0) >> i) & 1) && holds(at(mask).facts, by[names[i]]?.when);
   // Why a room can't go, or null. Nobody may be left with no way in.
   function why(mask, i, by = jobs) {
     if (!has(mask, i)) return "gone";
