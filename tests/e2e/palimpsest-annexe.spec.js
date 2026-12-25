@@ -255,3 +255,58 @@ test("a backup carries the second ground to another phone", async ({ page }) => 
   expect((await saved(page, "notes")).plans).toEqual(before.notes.plans);
   expect(await saved(page, "world")).toEqual(before.world);
 });
+
+test("the stamp and the card index: found there, and used on either ground, two at a time once both stories are told", async ({ page }) => {
+  await seed(page, { run: inside(["crossing-gate", "rags"]), notes: READ, world: { ...TOLD, solved: at(["entry", "rest"]), ground: "annexe" } });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("./#/palimpsest");
+  await touch(page, "stamp").press("Enter");
+  await game(page).getByRole("button", { name: "Take it" }).click();
+  await expect(game(page).locator(".pal-say")).toContainText("until the next expedition");
+  await expect(touch(page, "stamp")).toHaveCount(0);
+  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
+  const cards = game(page).locator(".pal-tray .pal-card");
+  const name = await cards.nth(1).locator("b").textContent();
+  const coherence = (await saved(page, "run")).coherence;
+  await cards.nth(1).click();
+  await game(page).getByRole("button", { name: /^Stamp it: withdraw/ }).click();
+  await expect(game(page).locator(".pal-say")).toContainText("is withdrawn until your next expedition");
+  const run = await saved(page, "run");
+  expect([run.coherence, run.used.withdrawn.length, run.tray.length]).toEqual([coherence, 1, 3]);
+  await page.reload();
+  await expect(cards).toHaveCount(3);
+  expect((await saved(page, "run")).used.withdrawn.map((id) => ANNEXE.plates[id].short || ANNEXE.plates[id].name)).toEqual([name]);
+  // With every tool found, two of them can go along, and all of it still fits.
+  await page.evaluate(() => {
+    const key = "pocket-palimpsest-world-v1";
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), tools: ["stamp", "index", "paperweight", "chisel"].map((id) => ({ id, number: 1 })), tool: "stamp", ground: undefined }));
+    localStorage.removeItem("pocket-palimpsest-run-v1");
+  });
+  await page.goto("./?again#/palimpsest");
+  await expect(page.getByText("Two tools go with you")).toBeVisible();
+  const tool = (id) => page.locator(`[data-tool="${id}"]`);
+  await tool("index").click();
+  await expect(tool("stamp")).toHaveAttribute("aria-pressed", "true");
+  await expect(tool("index")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Set out" }).click();
+  const next = (await saved(page, "run")).cabinet.slice(0, 3).map((id) => CONTENT.plates[id].name);
+  await expect(game(page).locator(".pal-say__next")).toHaveText(`Next in the cabinet: ${next.join(", then ")}.`);
+  const shape = () => page.evaluate((wide) => {
+    const n = document.querySelector("#palimpsest");
+    n.style.fontFamily = wide;
+    const cut = [...n.querySelectorAll(".pal-row .pal-button, .pal-say")].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 || b.getBoundingClientRect().right > innerWidth).map((b) => b.textContent);
+    const small = [...n.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5).map((b) => b.textContent);
+    return { across: n.scrollWidth - innerWidth, down: n.scrollHeight - innerHeight, cut, small };
+  }, WIDE);
+  expect(await shape()).toEqual({ across: 0, down: 0, cut: [], small: [] });
+  // The fullest row there is: the paperweight and the stamp.
+  await page.evaluate(() => { const key = "pocket-palimpsest-run-v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), tool: "stamp", second: "paperweight" })); });
+  await page.reload();
+  await cards.nth(0).click();
+  await expect(game(page).getByRole("button", { name: "Hold", exact: true })).toBeVisible();
+  expect((await shape()).small).toEqual([]);
+  expect((await shape()).cut.filter((text) => text.length < 20)).toEqual([]);
+  await game(page).getByRole("button", { name: "Cancel" }).click();
+  await game(page).getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Your other tool is the paperweight");
+});

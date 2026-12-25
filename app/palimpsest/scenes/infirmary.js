@@ -4,6 +4,7 @@ import { draw } from "../ui/dom.js";
 import { sketch } from "./sketch.js";
 
 export function infirmary(state) {
+  const { pockets } = state;
   const s = sketch({ w: 4.4, d: 6.2, h: 3.5, seed: 151 });
   const t = (v) => v.toFixed(1);
   const svg = [s.shell({ boards: 9, dado: 1.3 })];
@@ -35,6 +36,8 @@ export function infirmary(state) {
     draw("ellipse", { class: "pal-s-china", cx: t(bx), cy: t(by), rx: 23, ry: 6.5 }), draw("path", { class: "pal-s-china", d: `M${t(bx - 17)} ${t(by - 13)}q2 14 12 14h10q10 0 12 -14z` }), draw("ellipse", { class: "pal-s-sand", cx: t(bx), cy: t(by - 13), rx: 17, ry: 4.6 }),
     draw("path", { class: "pal-s-line", "stroke-width": 2, d: `M${t(bx + 8)} ${t(by - 14)}l17 -13` }),
   ]));
+  // On the floor by the near bed, a drawer of cards.
+  if (!pockets.includes("index")) svg.push(s.part("index", [s.box(-1.05, -0.62, 0, 0.24, 1.15, 1.95, "wood"), ...[1.25, 1.42, 1.59, 1.76].map((z) => s.face([[-1.01, 0.2, z], [-0.66, 0.2, z], [-0.66, 0.36, z + 0.04], [-1.01, 0.36, z + 0.04]], "paper", 0, "fine")).reverse()]));
   svg.push(s.lamp(0.2, 2.9, 0.5, true));
   return svg;
 }

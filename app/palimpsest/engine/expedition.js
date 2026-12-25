@@ -8,6 +8,7 @@
 //   { type: "change" }                     a new tray
 //   { type: "cut", at, side }              a doorway cut in a plain wall
 //   { type: "hold", slot }                 keep one tray plate back (or let it go)
+//   { type: "withdraw", slot }             a tray plate out of the expedition
 //   { type: "take", item }                 something picked up
 //   { type: "use", puzzle, on }            something done to a puzzle; `on` is
 //                                          "with <item>" to use what you carry
@@ -15,7 +16,7 @@ import { conditions } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, signature, stand } from "./grid.js";
 import { hidingPlaces } from "./history.js";
-import { cleanBeginning, entryOf, restore } from "./ink.js";
+import { cleanBeginning, entryOf, inHand, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
 import { cleanSeed, stream } from "./rng.js";
 import { holds } from "./rules.js";
@@ -45,6 +46,7 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
     pockets: [],
     tools: [...from.tools],
     tool: from.tool,
+    ...(from.second ? { second: from.second } : {}),
     machines: {},
     log: [],
   };
@@ -57,8 +59,14 @@ export const sheetOf = (content, run) => run.sheets[content.sheet];
 // The conditions of a layout, given what this run has started.
 export const conditionsOf = (content, run, plan) => conditions(content, plan, (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); });
 
-// What the tool you carry does: { hold } or { cut, cuts }. One at a time.
-export const toolOf = (content, run) => content.items[run.tool]?.tool || {};
+// What the tools you carry do: { hold }, { cut, cuts }, { withdraw } or
+// { ahead }, or two of them together.
+export const toolOf = (content, run) => Object.assign({}, ...inHand(run).map((id) => content.items[id]?.tool));
+// The plates withdrawn so far, and how many more can be.
+export const withdrawnOf = (run) => run.used.withdrawn || [];
+export const stampsLeft = (content, run) => Math.max(0, (toolOf(content, run).withdraw || 0) - withdrawnOf(run).length);
+// The next plates in the cabinet, for whoever has the card index.
+export const ahead = (content, run) => run.cabinet.slice(0, toolOf(content, run).ahead || 0);
 // What cutting a doorway costs, and how many there can be.
 export function cutting(content, run) {
   const { cut = content.rules.cut, cuts = 1 } = toolOf(content, run);
@@ -174,6 +182,13 @@ export function canHold(content, run, { slot }) {
   return run.tray[slot] ? null : "That plate isn't in the tray.";
 }
 
+export function canWithdraw(content, run, { slot }) {
+  const { withdraw } = toolOf(content, run);
+  if (!withdraw) return "You have nothing to stamp it with.";
+  if (!stampsLeft(content, run)) return "The stamp is dry until next time.";
+  return run.tray[slot] ? null : "That plate isn't in the tray.";
+}
+
 const canReach = (content, run, plate) => [...look(content, run).reach].some((r) => r.plate === plate);
 
 export function canTake(content, run, { item }) {
@@ -193,7 +208,7 @@ export function canUse(content, run, { puzzle, on }) {
   return null;
 }
 
-const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, take: canTake, use: canUse };
+const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, withdraw: canWithdraw, take: canTake, use: canUse };
 export const can = (content, run, action) => (CAN[action.type] ? CAN[action.type](content, run, action) : "Unknown action.");
 
 // A machine back where it began isn't kept, so the same state is saved alike.
@@ -212,7 +227,7 @@ export function outcome(content, run, action, lasting) {
   const log = [...run.log, writeAction(run, action)];
   if (action.type === "take" && content.items[action.item].tool) {
     const { taken } = content.items[action.item];
-    return { run: { ...run, tools: [...run.tools, action.item], tool: run.tool || action.item, log }, say: run.tool ? `${taken} One tool is all you can use at a time, so this one is for another day.` : taken, grants: [{ type: "tool", id: action.item }] };
+    return { run: { ...run, tools: [...run.tools, action.item], tool: run.tool || action.item, log }, say: run.tool ? `${taken} You have a tool with you already, so this one is for another day.` : taken, grants: [{ type: "tool", id: action.item }] };
   }
   if (action.type === "take") return { run: { ...run, pockets: [...run.pockets, action.item], log }, say: content.items[action.item].taken, grants: [] };
   if (action.type !== "use") return { run: apply(content, run, action), say: "", grants: [] };
@@ -258,6 +273,13 @@ export function apply(content, run, action) {
     return { ...run, coherence: run.coherence - changeCost(content, run), ...fill(traySize(content, look(content, run)), sendBack(run)), log };
   }
   if (action.type === "hold") return { ...run, held: run.held === action.slot ? null : action.slot, log };
+  // Out of the tray, and not back to the cabinet: the next one comes at once.
+  if (action.type === "withdraw") {
+    const { slot } = action;
+    const held = run.held === null || run.held === slot ? null : run.held - (run.held > slot ? 1 : 0);
+    const left = { tray: run.tray.filter((_, i) => i !== slot), cabinet: run.cabinet, held };
+    return { ...run, ...fill(run.tray.length, left), used: { ...run.used, withdrawn: [...withdrawnOf(run), run.tray[slot]] }, log };
+  }
   return { ...run, coherence: run.coherence - cutting(content, run).cost, used: { ...run.used, cut: [...run.used.cut, { at: [...action.at], side: action.side }] }, log };
 }
 
@@ -267,6 +289,7 @@ export function finished(content, run) {
   const slips = run.slips > 0 && run.cabinet.some((plate) => placements(content, run, plate).some((p) => p.cost <= run.coherence));
   if (slips) return false;
   if (!canCut(content, run)) return false;
+  if (stampsLeft(content, run) && run.cabinet.some((plate) => placements(content, run, plate).some((p) => p.cost <= run.coherence))) return false;
   if (canChange(content, run)) return true;
   const after = run.coherence - changeCost(content, run);
   return !run.cabinet.some((plate) => placements(content, run, plate).some((p) => p.cost <= after));
@@ -274,13 +297,14 @@ export function finished(content, run) {
 
 // ---------- The log ----------
 // "lay 2 darkroom D1 2", "slip works", "slip #XIII", "change", "cut B3 N",
-// "hold 1", "take survey", "use dynamo field".
+// "hold 1", "withdraw 0 lodge", "take survey", "use dynamo field".
 // It replays an expedition from its seed.
 
 export function writeAction(run, a) {
   if (a.type === "lay") return `lay ${a.slot} ${run.tray[a.slot]} ${cellName(a.at)} ${a.turn}`;
   if (a.type === "slip") return `slip ${a.department || `#${a.number}`}`;
   if (a.type === "hold") return `hold ${a.slot}`;
+  if (a.type === "withdraw") return `withdraw ${a.slot} ${run.tray[a.slot]}`;
   if (a.type === "take") return `take ${a.item}`;
   if (a.type === "use") return `use ${a.puzzle} ${a.on}`;
   if (a.type === "cut") return `cut ${cellName(a.at)} ${a.side}`;
@@ -293,6 +317,7 @@ export function readAction(text) {
   if (type === "slip" && w.length === 1) return w[0][0] === "#" ? { type, number: w[0].slice(1) } : { type, department: w[0] };
   if (type === "cut" && w.length === 2 && parseCell(w[0])) return { type, at: parseCell(w[0]), side: w[1] };
   if (type === "hold" && w.length === 1) return { type, slot: Number(w[0]) };
+  if (type === "withdraw" && w.length === 2) return { type, slot: Number(w[0]) };
   if (type === "take" && w.length === 1) return { type, item: w[0] };
   if (type === "use" && w.length >= 2) return { type, puzzle: w[0], on: w.slice(1).join(" ") };
   if (type === "change" && !w.length) return { type };
@@ -324,18 +349,21 @@ export function checkRun(content, raw) {
     if (!known(raw.tray) || !known(raw.cabinet)) return null;
     const sheet = checkSheet(content, raw.sheets[content.sheet]);
     if (!sheet) return null;
-    const have = [...raw.tray, ...raw.cabinet, ...sheet.slice(1).map((r) => r.plate).filter((id) => !content.plates[id].lost)].sort().join();
+    const withdrawn = Array.isArray(raw.used?.withdrawn) ? raw.used.withdrawn : [];
+    if (!known(withdrawn)) return null;
+    const have = [...raw.tray, ...raw.cabinet, ...withdrawn, ...sheet.slice(1).map((r) => r.plate).filter((id) => !content.plates[id].lost)].sort().join();
     const want = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id)).sort().join();
     if (have !== want) return null;
     const plan = layout(content, sheet);
     const items = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => Object.hasOwn(content.items, id));
     const tools = items(raw.tools).filter((id) => content.items[id].tool);
     const tool = tools.includes(raw.tool) ? raw.tool : null;
+    const second = tool && tool !== raw.second && tools.includes(raw.second) ? { second: raw.second } : {};
     return {
       v: VERSION, content: content.version, seed, number: raw.number, from: cleanBeginning(content, raw.from), sheets: { [content.sheet]: sheet },
       coherence: raw.coherence, slips: raw.slips, tray: [...raw.tray], cabinet: [...raw.cabinet],
-      held: content.items[tool]?.tool.hold && Number.isInteger(raw.held) && raw.tray[raw.held] ? raw.held : null, used: { cut: cleanCuts(raw.used?.cut).filter((c) => plan.on(c.at)) },
-      pockets: items(raw.pockets).filter((id) => !content.items[id].tool).slice(0, content.rules.pockets), tools, tool,
+      held: toolOf(content, { tool, ...second }).hold && Number.isInteger(raw.held) && raw.tray[raw.held] ? raw.held : null, used: { cut: cleanCuts(raw.used?.cut).filter((c) => plan.on(c.at)), ...(withdrawn.length ? { withdrawn: [...withdrawn] } : {}) },
+      pockets: items(raw.pockets).filter((id) => !content.items[id].tool).slice(0, content.rules.pockets), tools, tool, ...second,
       machines: cleanMachines(content, raw.machines),
       log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 400) : [],
     };

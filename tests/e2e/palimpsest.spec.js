@@ -442,13 +442,13 @@ test("a backup carries the game to another phone, and one from before leaves it 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const file = JSON.parse(text);
-  expect([file.version, file.data.palimpsest]).toEqual([28, before]);
+  expect([file.version, file.data.palimpsest]).toEqual([29, before]);
   // Reset, and put it back: with the game already loaded, it goes on from there.
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
   await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
   expect(await stored(page)).toEqual({ run: null, notes: null, world: null });
-  await importing(page, 28, text);
+  await importing(page, 29, text);
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   const after = await stored(page);
   expect(after.run).toEqual({ ...before.run, open: false });

@@ -72,6 +72,10 @@ async function report() {
     ["No tool", base[3][1]],
     ["The Paperweight", tool("paperweight")],
     ["The Chisel", tool("chisel")],
+    ["The Stamp", tool("stamp")],
+    ["The Card Index", tool("index")],
+    ["The Paperweight and the Stamp", tool("paperweight", { from: { tools: ["paperweight", "stamp"], tool: "paperweight", second: "stamp" } })],
+    ["The Stamp and the Card Index", tool("stamp", { from: { tools: ["stamp", "index"], tool: "stamp", second: "index" } })],
     ["The Paperweight, and knows plate numbers", tool("paperweight", { numbers: true })],
   ];
   const held = [
@@ -147,7 +151,7 @@ ${await table(know)}
 
 ## Tools
 
-One goes with you at a time. The bot cuts only when nothing else is left to it,
+One goes with you at a time, or two once the second story is told. The bot cuts only when nothing else is left to it,
 so it makes little of the Chisel; a player can cut to save a lay or two.
 
 ${await table(tools)}

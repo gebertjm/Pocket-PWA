@@ -162,7 +162,10 @@ export const PUZZLES = {
 export const ITEMS = {
   survey: { name: "the survey", room: "vestibule", taken: "You take out the pins, and roll up what is left of the survey." },
   negative: { name: "the glass plate", room: "laboratory", taken: "You take the plate in its sleeve. It's heavier than it looks." },
-  // Tools are found once and kept for good; one goes with you at a time.
+  // Tools are found once and kept for good; one goes with
+  // you at a time, and later two.
   paperweight: { name: "the paperweight", room: "drawing", tool: { hold: true }, about: "holds one plate in the tray while others go back", taken: "You take the paperweight. It can hold one plate in the tray for you." },
   chisel: { name: "the chisel", room: "crossing", tool: { cut: 1, cuts: 2 }, about: "cuts a doorway for ◇1, twice", taken: "You take the chisel. Doorways will come easier now." },
+  stamp: { name: "the stamp", room: "rags", tool: { withdraw: 2 }, about: "withdraws a plate for the whole expedition, twice", taken: "You take the stamp. It says WITHDRAWN. A plate you stamp won't come up again until the next expedition." },
+  index: { name: "the card index", room: "infirmary", tool: { ahead: 3 }, about: "shows the next three plates in the cabinet", taken: "You take the card index. The cards put themselves in order as you carry it: the order the plates will come in." },
 };

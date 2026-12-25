@@ -5,7 +5,7 @@
 //   careless   sees the board but not what rooms do: likes going north, dislikes cost
 //   builder    knows where every room stood, and the plate numbers
 //   skilled    looks two lays ahead, using only plates it has already seen
-import { can, canChange, canCut, canSlip, changeCost, cuttable, goesBack, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
+import { ahead, can, canChange, canCut, canSlip, changeCost, cuttable, goesBack, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
 import { works } from "../app/palimpsest/engine/conditions.js";
 import { SIDES, beyond, hasOpening, inside, opposite, stand } from "../app/palimpsest/engine/grid.js";
 import { trueRooms } from "../app/palimpsest/engine/ink.js";
@@ -73,7 +73,7 @@ function imagine(content, run, o) {
     sheets: { ...run.sheets, [content.sheet]: [...sheetOf(content, run), { plate: o.plate, at: o.at, turn: o.turn }] },
     coherence: run.coherence - o.cost + (gain.coherence || 0),
     slips: run.slips + (gain.slips || 0),
-    tray: run.tray.filter((_, i) => i !== o.slot && i !== goesBack(run, o.slot)),
+    tray: [...run.tray.filter((_, i) => i !== o.slot && i !== goesBack(run, o.slot)), ...ahead(content, run).slice(0, 2)], // the card index shows these
     held: null,
   };
 }
@@ -132,6 +132,11 @@ export function play(content, n, bot, goal, { numbers = false, held = null, from
       const standing = sheetOf(content, run).map((r) => r.plate);
       const slot = run.tray.indexOf(["furnace", "dynamo", "laboratory"].find((id) => !standing.includes(id) && run.tray.includes(id)));
       if (slot >= 0 && slot !== run.held) { run = apply(content, run, { type: "hold", slot }); continue; }
+    }
+    // The stamp takes out what the plan has no use for.
+    if (goal === "lab" && !can(content, run, { type: "withdraw", slot: 0 })) {
+      const slot = run.tray.findIndex((id) => !["furnace", "dynamo", "laboratory"].includes(id) && !content.plates[id].conducts);
+      if (slot >= 0) { run = apply(content, run, { type: "withdraw", slot }); continue; }
     }
     const all = options(content, run);
     if (!all.length) {

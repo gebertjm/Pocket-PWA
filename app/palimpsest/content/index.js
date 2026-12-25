@@ -40,7 +40,7 @@ export const CONTENT = {
   ],
   // How an expedition stands that was begun before there were puzzles.
   before: { machines: { dynamo: "running" } },
-  rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2, pins: 2, dry: 3, sure: "passage", pockets: 4 },
+  rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2, pins: 2, dry: 3, sure: "passage", pockets: 4, two: "rest" },
   truth: TRUTH,
   // What the cabinet says to a number it has no plate for. No slip is spent.
   answers: {
