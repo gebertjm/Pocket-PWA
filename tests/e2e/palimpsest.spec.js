@@ -710,6 +710,7 @@ for (const [width, height] of [[390, 664], [320, 568]]) {
     expect(await broken()).toEqual([]);
     await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
     expect(await broken()).toEqual([]);
+    expect(await page.evaluate(() => Math.min(...[...document.querySelectorAll("#palimpsest .pal-touch__hit, #palimpsest .pal-exits button")].map((n) => n.getBoundingClientRect()).flatMap((b) => [b.width, b.height])))).toBeGreaterThanOrEqual(43.9);
     expect(await page.evaluate(() => { const n = document.querySelector("#palimpsest"); return [n.scrollWidth - innerWidth, n.scrollHeight - innerHeight]; })).toEqual([0, 0]);
   });
 }
@@ -805,3 +806,21 @@ test("the photograph is set beside its entry in the book", async ({ page }) => {
   await book.press("Enter");
   await expect(page.getByRole("dialog", { name: "The book of photographs" })).toBeVisible();
 });
+
+for (const [width, height] of [[393, 740], [320, 568], [844, 390]]) {
+  test(`the words about a room are never cut off at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    // A Laboratory with light coming in has the most to say.
+    await preview(page, inside([["passage", [2, 1], 0], ["refectory", [3, 1], 0], ["laboratory", [3, 3], 0]]));
+    await page.goto("./#/palimpsest");
+    const say = game(page).locator(".pal-say--scene");
+    await expect(say).toContainText("Light comes in from the Refectory.");
+    for (const font of ["", WIDE]) {
+      await game(page).evaluate((n, f) => { n.style.fontFamily = f; }, font);
+      expect(await say.evaluate((n) => n.scrollHeight - n.clientHeight), font || "usual font").toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => { const n = document.querySelector("#palimpsest"); return n.scrollHeight - innerHeight; })).toBe(0);
+    }
+    // The room itself is still there to be looked at.
+    expect((await game(page).locator(".pal-scene").boundingBox()).height).toBeGreaterThan(height * 0.4);
+  });
+}
