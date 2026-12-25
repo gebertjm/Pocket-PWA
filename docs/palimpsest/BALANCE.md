@@ -57,6 +57,18 @@ can always be walked to: what the puzzle asks for is knowledge.
 | Knows plate numbers, 1 slip | 94% | 0% | 5.8 | 17.8 | 7.1 |
 | Knows plate numbers, 2 slips | 99% | 0% | 4.5 | 19.2 | 9.2 |
 
+## Tools
+
+One goes with you at a time. The bot cuts only when nothing else is left to it,
+so it makes little of the Chisel; a player can cut to save a lay or two.
+
+| | Goal met | Stuck | Rooms laid | Choices each lay | Coherence left |
+|---|---|---|---|---|---|
+| No tool | 76% | 2% | 7.8 | 17.9 | 4.8 |
+| The Paperweight | 74% | 2% | 7.7 | 18.4 | 4.6 |
+| The Chisel | 76% | 2% | 7.8 | 17.9 | 4.8 |
+| The Paperweight, and knows plate numbers | 96% | 0% | 5.7 | 17.9 | 7.4 |
+
 ## Ink by accident
 
 > This section and the next give away a hidden rule.

@@ -21,6 +21,9 @@ const ROOM = "#/palimpsest/room";
 // Each room's drawing, fetched when it is first entered.
 const DRAWINGS = {
   vestibule: () => import("./scenes/vestibule.js").then((m) => m.vestibule),
+  passage: () => import("./scenes/passage.js").then((m) => m.passage),
+  crossing: () => import("./scenes/crossing.js").then((m) => m.crossing),
+  drawing: () => import("./scenes/drawing.js").then((m) => m.drawing),
   furnace: () => import("./scenes/furnace.js").then((m) => m.furnace),
   dynamo: () => import("./scenes/dynamo.js").then((m) => m.dynamo),
   lodge: () => import("./scenes/lodge.js").then((m) => m.lodge),
@@ -76,6 +79,12 @@ function act(action) {
   return { ...done, kept: saveRun(run, true, inside) && kept };
 }
 
+// Pins and tools: always changed from what is saved, never from an old copy.
+function change(fn) {
+  const world = fn(loadWorld(CONTENT));
+  return { world, saved: saveWorld(world) };
+}
+
 async function showRoom() {
   const index = inside;
   screen = null; // the plan is built again on the way out
@@ -118,7 +127,7 @@ export function enter(sub, { fresh = false } = {}) {
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
   if (full && ended) {
-    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), onWorld: saveWorld, onAgain: setOut, onJournal: () => journal(root), onDone: () => { ended = null; location.hash = HUB; } });
+    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), onWorld: change, onAgain: setOut, onJournal: () => journal(root), onDone: () => { ended = null; location.hash = HUB; } });
     return;
   }
   if (sub === "room") {
@@ -149,7 +158,7 @@ export function enter(sub, { fresh = false } = {}) {
     }));
     return;
   }
-  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), world: loadWorld(CONTENT), onWorld: saveWorld, closed, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at) });
+  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), world: loadWorld(CONTENT), onWorld: change, closed, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at) });
 }
 
 // Another part of the app is on screen now.

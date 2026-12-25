@@ -4,7 +4,7 @@
 //
 //   careless   sees the board but not what rooms do: likes going north, dislikes cost
 //   skilled    looks two lays ahead, using only plates it has already seen
-import { canChange, canCut, canSlip, changeCost, cuttable, goals, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
+import { can, canChange, canCut, canSlip, changeCost, cuttable, goals, goesBack, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
 import { works } from "../app/palimpsest/engine/conditions.js";
 import { SIDES, beyond, inside } from "../app/palimpsest/engine/grid.js";
 import { trueRooms } from "../app/palimpsest/engine/ink.js";
@@ -53,7 +53,8 @@ function imagine(content, run, o) {
     sheets: { ...run.sheets, [content.sheet]: [...sheetOf(content, run), { plate: o.plate, at: o.at, turn: o.turn }] },
     coherence: run.coherence - o.cost + (gain.coherence || 0),
     slips: run.slips + (gain.slips || 0),
-    tray: run.tray.filter((_, i) => i !== o.slot).slice(1),
+    tray: run.tray.filter((_, i) => i !== o.slot && i !== goesBack(run, o.slot)),
+    held: null,
   };
 }
 
@@ -105,6 +106,12 @@ export function play(content, n, bot, goal, { numbers = false, held = null, from
       const need = ["furnace", "dynamo", "laboratory"].find((id) => !standing.includes(id) && !run.tray.includes(id));
       const slip = need && { type: "slip", number: content.plates[need].number };
       if (slip && !canSlip(content, run, slip)) { run = apply(content, run, slip); continue; }
+    }
+    // The paperweight goes on the next plate the plan needs.
+    if (goal === "lab" && !can(content, run, { type: "hold", slot: 0 })) {
+      const standing = sheetOf(content, run).map((r) => r.plate);
+      const slot = run.tray.indexOf(["furnace", "dynamo", "laboratory"].find((id) => !standing.includes(id) && run.tray.includes(id)));
+      if (slot >= 0 && slot !== run.held) { run = apply(content, run, { type: "hold", slot }); continue; }
     }
     const all = options(content, run);
     if (!all.length) {

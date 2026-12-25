@@ -1,6 +1,6 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, finished, goals, look, placements, sheetOf } from "../engine/expedition.js";
+import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goals, goesBack, look, placements, sheetOf, toolOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
@@ -128,11 +128,12 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     el.tray.replaceChildren(...run.tray.map((plate, slot) => {
       const p = content.plates[plate];
       const on = ui.slot === slot;
-      const leaving = run.tray.length > 1 && slot === (ui.slot === 0 ? 1 : 0);
+      const held = run.held === slot;
+      const leaving = run.tray.length > 1 && slot === goesBack(run, ui.slot ?? -1);
       return html("button", {
         type: "button", class: `pal-card${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-slot": slot, onclick: () => chooseSlot(slot),
-        "aria-label": `${p.name}, plate ${p.number}, ${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}${leaving && !on ? ", goes back next" : ""}`,
-      }, [html("i", { class: "pal-card__number", text: leaving && !on ? `${p.number} · leaves` : p.number }), drawPlate(content, plate, on && way ? way.turn : 0), html("b", { text: p.short || p.name }), html("small", { text: `${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}` })]);
+        "aria-label": `${p.name}, plate ${p.number}, ${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}${held ? ", held" : leaving && !on ? ", goes back next" : ""}`,
+      }, [html("i", { class: "pal-card__number", text: held ? `${p.number} · held` : leaving && !on ? `${p.number} · leaves` : p.number }), drawPlate(content, plate, on && way ? way.turn : 0), html("b", { text: p.short || p.name }), html("small", { text: `${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}` })]);
     }));
   }
 
@@ -166,6 +167,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       const n = ui.cell ? ways(ui.slot, ui.cell).length : 0;
       el.row.replaceChildren(
         button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
+        toolOf(content, run).hold ? button(run.held === ui.slot ? "Let go" : "Hold", () => { const letGo = run.held === ui.slot; act({ type: "hold", slot: ui.slot }, letGo ? "It can go back like the others." : `The ${content.plates[run.tray[ui.slot]].name} stays when others go back.`); }) : "",
         button("Turn", turn, { disabled: n < 2 }),
         button(way ? `Lay ◇${way.cost}` : "Lay", lay, { cls: "pal-button--go", disabled: Boolean(no), "aria-label": way ? `Lay it for ${way.cost} coherence` : "Lay" }),
       );
@@ -176,7 +178,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       el.row.replaceChildren(
         button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
         button("Next wall", () => { ui.wall = (ui.wall + 1) % walls.length; render(); }, { disabled: walls.length < 2 }),
-        button(`Cut ◇${content.rules.cut}`, () => act({ type: "cut", at: wall.at, side: wall.side }, `Cut a doorway onto ${cellName(beyond(wall.at, wall.side))}.`), { cls: "pal-button--go" }),
+        button(`Cut ◇${cutting(content, run).cost}`, () => act({ type: "cut", at: wall.at, side: wall.side }, `Cut a doorway onto ${cellName(beyond(wall.at, wall.side))}.`), { cls: "pal-button--go" }),
       );
       return;
     }
@@ -193,7 +195,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     el.row.replaceChildren(
       button(cost ? `New tray ◇${cost}` : "New tray, free", () => act({ type: "change" }, "A new tray."), { disabled: Boolean(can(content, run, { type: "change" })) }),
       button("Use a slip", slips, { disabled: run.slips < 1 }),
-      button(`Cut ◇${content.rules.cut}`, () => { clear(); ui.cutting = true; render(); }, { disabled: Boolean(canCut(content, run)), "aria-label": `Cut a doorway for ${content.rules.cut} coherence` }),
+      button(`Cut ◇${cutting(content, run).cost}`, () => { clear(); ui.cutting = true; render(); }, { disabled: Boolean(canCut(content, run)), "aria-label": `Cut a doorway for ${cutting(content, run).cost} coherence` }),
     );
   }
 
@@ -315,6 +317,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
       "A slip adds a plate to the tray, by department or by number.",
       "If nothing in the tray fits, a new tray is free. Once an expedition you can cut a doorway in a plain wall.",
+      "Tools you find are yours for good. One goes with you on each expedition.",
     ].map((text) => html("li", { text })))]);
   }
 
@@ -330,6 +333,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       }, { cls: "pal-button--go" });
       return [
         goalList(),
+        run.tool ? html("p", { text: `Your tool is ${content.items[run.tool].name}: it ${content.items[run.tool].about}.` }) : null,
         run.pockets.length ? html("p", { text: `You are carrying ${list(run.pockets.map((item) => content.items[item].name))}.` }) : null,
         html("div", { class: "pal-menu" }, [button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),
         html("p", { class: "pal-note", text: `Leaving ends the expedition: the rooms are lost, and the plan is kept. You can close the app at any time instead and come back to it. Seed ${run.seed}.` }),

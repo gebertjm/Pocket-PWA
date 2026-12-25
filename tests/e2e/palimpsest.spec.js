@@ -189,7 +189,7 @@ test("a new tray, a slip by number, and a cut doorway", async ({ page }) => {
   await expect(game(page).getByRole("img", { name: "19 coherence" })).toBeVisible();
   await game(page).getByRole("button", { name: "Use a slip" }).click();
   const box = page.getByRole("dialog").getByLabel("Number");
-  await box.fill("XII");
+  await box.fill("XIV");
   await box.press("Enter");
   await expect(page.getByRole("alert")).toContainText("no plate with that number");
   await box.fill("v");
@@ -205,7 +205,7 @@ test("a new tray, a slip by number, and a cut doorway", async ({ page }) => {
   await game(page).getByRole("button", { name: "Cut ◇2", exact: true }).click();
   const after = await saved(page);
   expect(after.coherence).toBe(before - 2);
-  expect(after.used.cut).toBeTruthy();
+  expect(after.used.cut).toHaveLength(1);
   await expect(game(page).getByRole("button", { name: /^Cut a doorway/ })).toBeDisabled();
 });
 
@@ -308,7 +308,8 @@ test("go into the Vestibule, look, read, and come back to the same room after cl
   await touch("door-0").click();
   await expect(say).toContainText("The north door is shut. Nothing stands behind it yet.");
   await game(page).getByRole("button", { name: /open on the Drawing Office/ }).last().click();
-  await expect(say).toContainText("hasn't been drawn yet");
+  await expect(game(page).getByRole("heading", { name: "Drawing Office" })).toBeFocused();
+  await game(page).getByRole("button", { name: /open on the Vestibule/ }).last().click();
   await game(page).getByRole("button", { name: /open on the Furnace Room/ }).last().click();
   await expect(game(page).getByRole("heading", { name: "Furnace Room" })).toBeFocused();
   await touch("card").click();
@@ -488,14 +489,14 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
   test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
     await page.setViewportSize(size);
     const run = example();
-    const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3], ["laboratory", 0, 4], ["dynamo", 4, 2], ["darkroom", 4, 5]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
+    const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3], ["laboratory", 0, 4], ["dynamo", 4, 2], ["darkroom", 4, 5], ["passage", 0, 2], ["drawing", 2, 5]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
     const rest = [...run.tray, ...run.cabinet];
     for (const { plate } of laid) rest.splice(rest.indexOf(plate), 1);
     const full = { ...run, tray: rest.slice(0, 3), cabinet: rest.slice(3), sheets: { 1941: [...run.sheets[1941], ...laid] } };
     await preview(page, { ...full, inside: 0 });
     await page.goto("./#/palimpsest");
     // Every room, with the doors in sight from where the player stands.
-    for (const [inside, name, reach, machines = {}] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2], [6, "Laboratory", 1], [7, "Dynamo Room", 2], [8, "Darkroom", 0], [8, "Darkroom", 0, { develop: "printed" }], [6, "Laboratory", 1, { lamp: "seen" }], [5, "Porter's Lodge", 2, { keys: CONTENT.puzzles.keys.order.answer.join(" ") }]]) {
+    for (const [inside, name, reach, machines = {}] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2], [6, "Laboratory", 1], [7, "Dynamo Room", 2], [8, "Darkroom", 0], [2, "Crossing", 3], [9, "Passage", 2], [10, "Drawing Office", 2], [8, "Darkroom", 0, { develop: "printed" }], [6, "Laboratory", 1, { lamp: "seen" }], [5, "Porter's Lodge", 2, { keys: CONTENT.puzzles.keys.order.answer.join(" ") }]]) {
       await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, { ...full, open: true, inside, machines }]);
       await page.reload();
       await expect(game(page).getByRole("heading", { name })).toBeVisible();
@@ -696,3 +697,104 @@ for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
     }
   });
 }
+
+test("in a Crossing between four rooms with long names, no name is broken on most phones", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await preview(page, inside([["laboratory", [3, 0], 1], ["refectory", [0, 0], 1], ["darkroom", [2, 2], 0], ["crossing", [2, 1], 0]]));
+  await page.goto("./#/palimpsest");
+  const names = game(page).locator(".pal-exits [data-door] span");
+  await expect(names).toHaveCount(4);
+  expect(await names.evaluateAll((list) => list.filter((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.y))).size > 1; }).map((n) => n.textContent))).toEqual([]);
+});
+
+test("a tool is found, kept, and chosen before setting out", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await preview(page, inside([["drawing", [3, 0], 0]]));
+  await page.goto("./#/palimpsest");
+  await game(page).locator('[data-touch="paperweight"]').press("Enter");
+  await game(page).getByRole("button", { name: "Take it" }).click();
+  await expect(game(page).locator(".pal-say")).toContainText("It can hold one plate");
+  await expect(game(page).locator('[data-touch="paperweight"]')).toHaveCount(0);
+  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
+  // Hold a plate: it stays through a new tray, and says so.
+  const cards = game(page).locator(".pal-tray .pal-card");
+  await cards.nth(1).click();
+  await game(page).getByRole("button", { name: "Hold", exact: true }).click();
+  await expect(cards.nth(1)).toHaveAttribute("aria-label", /, held$/);
+  const name = await cards.nth(1).locator("b").textContent();
+  await page.waitForTimeout(400);
+  await game(page).getByRole("button", { name: /^New tray/ }).click();
+  await expect(cards.first()).toHaveAttribute("aria-label", /, held$/);
+  expect(await cards.first().locator("b").textContent()).toBe(name);
+  await page.reload();
+  await expect(cards.first()).toHaveAttribute("aria-label", /, held$/);
+  await cards.first().click();
+  await expect(game(page).getByRole("button", { name: "Let go", exact: true })).toBeVisible();
+  // Four buttons in the row still fit on the narrowest phone.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
+  expect(await page.evaluate(() => [...document.querySelectorAll("#palimpsest .pal-row .pal-button")].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().width < 43.5).map((b) => b.textContent))).toEqual([]);
+  // After leaving, it can be left behind or taken again.
+  await game(page).getByRole("button", { name: "Cancel" }).click();
+  await game(page).getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Your tool is the paperweight");
+  await page.getByRole("button", { name: "Leave" }).click();
+  await page.getByRole("button", { name: "Tap again to leave" }).click();
+  const tool = game(page).locator('[data-tool="paperweight"]');
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await tool.click();
+  await expect(tool).toBeFocused();
+  await expect(tool).toHaveAttribute("aria-pressed", "false");
+  await game(page).getByRole("button", { name: "Set out again" }).click();
+  expect((await saved(page)).tool).toBeNull();
+  expect((await saved(page)).tools).toEqual(["paperweight"]);
+  expect(errors).toEqual([]);
+});
+
+test("pins and tools chosen on one page don't undo each other", async ({ page }) => {
+  await preview(page, null);
+  await seedWorld(page, { v: 1, attested: [{ id: "lodge", number: 1 }], pins: [], dry: 0, solved: [], tools: [{ id: "chisel", number: 1 }, { id: "paperweight", number: 1 }], tool: "chisel" });
+  await page.goto("./#/palimpsest");
+  await page.locator('[data-tool="paperweight"]').click();
+  await page.locator('[data-pin="lodge"]').click();
+  await page.locator('[data-tool="chisel"]').click();
+  const world = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-palimpsest-world-v1")));
+  expect([world.tool, world.pins, world.attested.length, world.tools.length]).toEqual(["chisel", ["lodge"], 1, 2]);
+});
+
+test("a number nobody listed gets an answer, and keeps the slip", async ({ page }) => {
+  await preview(page, fresh({ open: true }));
+  await page.goto("./#/palimpsest/plan");
+  await game(page).getByRole("button", { name: "Use a slip" }).click();
+  const slip = page.getByRole("dialog", { name: "Requisition slip" });
+  for (const [number, words] of [["xi", "Withdrawn, 1940"], ["XII", "comes back blank"], ["xiv", "no plate with that number"]]) {
+    await slip.getByLabel("Number").fill(number);
+    await slip.getByRole("button", { name: "Send" }).click();
+    await expect(slip.getByRole("alert")).toContainText(words);
+  }
+  await slip.getByLabel("Number").fill("x");
+  await slip.getByRole("button", { name: "Send" }).click();
+  await expect(game(page).locator(".pal-say")).toContainText("The slip brought the Laboratory.");
+});
+
+test("the photograph is set beside its entry in the book", async ({ page }) => {
+  await preview(page, inside([["passage", [2, 1], 0], ["passage", [2, 3], 2], ["crossing", [1, 3], 0], ["records", [0, 4], 0]]));
+  await page.addInitScript(([key, notes]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(notes)); }, [NOTES, { v: 1, expeditions: 1, plans: [], found: [{ id: "photo-north", number: 1 }], notes: [], links: [] }]);
+  await page.goto("./#/palimpsest");
+  const book = game(page).locator('[data-touch="platebook"]');
+  await book.press("Enter");
+  await game(page).getByRole("button", { name: "Read it" }).click();
+  await expect(page.getByRole("dialog", { name: "The book of photographs" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await book.press("Enter");
+  await game(page).getByRole("button", { name: "17", exact: true }).click();
+  await expect(game(page).locator(".pal-say")).toContainText("don't agree");
+  await book.press("Enter");
+  await game(page).getByRole("button", { name: "19", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "The back of the photograph" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // From now on the book is just a book.
+  await book.press("Enter");
+  await expect(page.getByRole("dialog", { name: "The book of photographs" })).toBeVisible();
+});

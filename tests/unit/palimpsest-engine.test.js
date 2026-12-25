@@ -178,7 +178,10 @@ test("slips: by department or number, refused without being spent", () => {
   assert.equal(by.coherence, 20);
   assert.match(E.canSlip(CONTENT, run, { department: "house" }), /House/);
   assert.match(E.canSlip(CONTENT, run, { department: "nowhere" }), /Write/);
-  assert.match(E.canSlip(CONTENT, run, { number: "XII" }), /no plate/);
+  assert.match(E.canSlip(CONTENT, run, { number: "XIV" }), /no plate/);
+  // The numbers nobody listed get an answer, and keep the slip.
+  for (const [number, words] of [["I", /never leaves/], ["XI", /Withdrawn, 1940/], ["XII", /blank/]]) assert.match(E.canSlip(CONTENT, run, { number }), words);
+  assert.match(E.canSlip(CONTENT, run, { number: "constructor" }), /no plate/);
   assert.match(E.canSlip(CONTENT, run, {}), /Write/);
   assert.match(E.canSlip(CONTENT, by, { department: "works" }), /no slips/);
 });

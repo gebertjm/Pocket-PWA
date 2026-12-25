@@ -937,6 +937,22 @@
 .pal-s-belt { fill: none; stroke: var(--pal-w-coal); stroke-width: 4; }
 .pal-s-spark { fill: none; stroke: #ffd870; stroke-width: 1.6; }
 
+.pal-s-worn { fill: var(--pal-w-tile); opacity: 0.55; }
+.pal-s-bucket { fill: #b5473c; stroke: var(--line); stroke-width: 1; }
+.pal-s-sand { fill: var(--pal-w-wood); stroke: var(--line); stroke-width: 0.8; }
+.pal-s-paper-side,
+.pal-s-paper-top { fill: var(--pal-floor); }
+.pal-s-book-red-side,
+.pal-s-book-red-top { fill: var(--pal-w-brick); }
+.pal-s-brass.pal-s-edge { stroke-width: 1; }
+
+.pal-s-numeral {
+  fill: var(--pal-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
 /* The Laboratory and the Darkroom. */
 .pal-s-slate { fill: #2f3b3a; }
 .pal-s-chalk { fill: none; stroke: #e9ebe2; stroke-width: 1.1; }
@@ -1006,11 +1022,12 @@
   padding-bottom: calc(var(--safe-bottom) + 10px);
 }
 
-/* Names wrap, and never push the row off the screen: fonts differ in width. */
+/* Longer names get more room. They wrap, and never push the row off the screen:
+   fonts differ in width. */
 .pal-exits .pal-button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   align-content: center;
-  min-width: 0;
+  min-width: 44px;
   min-height: 52px;
   padding: 0 2px;
   font-size: 14px;
@@ -1023,6 +1040,18 @@
   color: var(--pal-soft);
   font-size: 12px;
   font-weight: 500;
+}
+
+/* Four doors and the plan. */
+.pal-exits:has(> :nth-child(5)) {
+  gap: 4px;
+  padding-inline: 8px;
+}
+
+.pal-exits:has(> :nth-child(5)) .pal-button {
+  padding: 0 1px;
+  font-size: 13px;
+  letter-spacing: -0.02em;
 }
 
 .pal-exits .pal-button--go {
@@ -1125,7 +1154,6 @@
 .pal-g-bar { fill: none; stroke: #2b2926; stroke-width: 1.6; }
 .pal-g-glow { fill: #d9d3c4; opacity: 0.35; }
 .pal-g-snow { fill: #d5d2cb; opacity: 0.8; }
-.pal-p-text.is-print { fill: #2b2926; }
 
 /* ---------- The journal ---------- */
 .pal-icon {

@@ -24,11 +24,12 @@ export function sceneState(content, run, room) {
   room.doors.forEach((door, i) => {
     const b = behind(content, plan, door);
     doors[`door-${i}`] = b.kind === "room" ? { kind: "room", light: lightOf(content, plan, b.room) } : { kind: b.kind === "wall" ? "wall" : "shut" };
+    if (b.kind === "room") doors[`door-${i}`].number = content.plates[b.room.plate].number;
     if (b.kind === "room" && plan.now.lit.get(room) === b.room) spill ||= `door-${i}`;
   });
   const windows = Object.fromEntries(room.windows.map((w, i) => [`window-${i}`, plan.on(beyond(w.at, w.side)) ? "wall" : "day"]));
   const puzzles = Object.fromEntries(Object.keys(content.puzzles).map((id) => [id, stateOf(content, run, id)]));
-  return { doors, windows, spill, puzzles, pockets: run.pockets, warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
+  return { doors, windows, spill, puzzles, pockets: [...run.pockets, ...run.tools], warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
 }
 
 export function doorWords(content, plan, door) {
@@ -117,7 +118,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
   function offer(key, list) {
     exits.hidden = list.length > 0;
     choices.hidden = !list.length;
-    choices.replaceChildren(...(list.length ? [button("Leave it", () => { offer(key, []); focusOn(key); }), ...list.map(([text, act]) => button(text, () => { offer(key, []); act(); focusOn(key); }, { cls: "pal-button--go" }))] : []));
+    choices.replaceChildren(...(list.length ? [button("Leave it", () => { offer(key, []); focusOn(key); }), ...list.map(([text, act]) => button(text, () => { offer(key, []); act(); if (!root.querySelector("dialog[open]")) focusOn(key); }, { cls: "pal-button--go" }))] : []));
   }
   // Does something here and says what came of it. What was found is shown.
   function act(action) {
@@ -154,7 +155,10 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     }
     const words = typeof part.say === "string" ? part.say : "warm" in part.say ? part.say[state.warm ? "warm" : "cold"] : part.say[state.powered ? "powered" : "dead"];
     tell(words);
+    const choices = part.choose ? content.puzzles[part.choose].choices : [];
     offer(key, [
+      ...(part.reads ? [["Read it", () => read(part.reads)]] : []),
+      ...choices.map(([on, text]) => [text, () => act({ type: "use", puzzle: part.choose, on })]),
       ...(part.take ? [["Take it", () => act({ type: "take", item: part.take })]] : []),
       ...(part.accepts ? run.pockets.map((item) => [`Use ${content.items[item].name}`, () => act({ type: "use", puzzle: part.accepts, on: `with ${item}` })]) : []),
     ]);

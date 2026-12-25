@@ -3,6 +3,7 @@
 //   room     where it is
 //   panel    for steps: the switches of its board, each down in some states
 //   look     for order: how its board is drawn (ui/board.js)
+//   choices  actions offered in the room, as [action, words]
 //   dial     a needle, from 0 to 1 by state, that moves only when `when` holds
 //   uses     what the player has to have learned; a document `teaches` it
 // Nothing here can be used up or spoiled: a wrong move only goes back a step.
@@ -78,6 +79,21 @@ export const PUZZLES = {
       { on: "with negative", say: "The lamp is dead, and the glass is still in its sleeve." },
     ],
   },
+  // Four entries in the plate book, and a photograph to set beside one.
+  mount: {
+    room: "records",
+    scope: "forever",
+    uses: ["photograph"],
+    start: "loose",
+    end: "mounted",
+    choices: [["entry 16", "16"], ["entry 17", "17"], ["entry 18", "18"], ["entry 19", "19"]],
+    steps: [
+      { on: "entry 19", when: { knows: "photo-north" }, to: "mounted", give: ["photo-dated"], say: "It agrees in everything. As you hold it to the page, ink comes up on the back." },
+      { on: "entry 16", say: "You hold the photograph to the entry. They don't agree." },
+      { on: "entry 17", say: "You hold the photograph to the entry. They don't agree." },
+      { on: "entry 18", say: "You hold the photograph to the entry. They don't agree." },
+    ],
+  },
   develop: {
     room: "darkroom",
     scope: "expedition",
@@ -97,4 +113,7 @@ export const PUZZLES = {
 export const ITEMS = {
   survey: { name: "the survey", room: "vestibule", taken: "You take out the pins, and roll up what is left of the survey." },
   negative: { name: "the glass plate", room: "laboratory", taken: "You take the plate in its sleeve. It's heavier than it looks." },
+  // Tools are found once and kept for good; one goes with you at a time.
+  paperweight: { name: "the paperweight", room: "drawing", tool: { hold: true }, about: "holds one plate in the tray while others go back", taken: "You take the paperweight. It can hold one plate in the tray for you." },
+  chisel: { name: "the chisel", room: "crossing", tool: { cut: 1, cuts: 2 }, about: "cuts a doorway for ◇1, twice", taken: "You take the chisel. Doorways will come easier now." },
 };

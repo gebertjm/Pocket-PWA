@@ -78,7 +78,7 @@ export const DOCUMENTS = {
       "16. The Refectory, laid for five. 20 February, noon.",
       "17. North front, under snow. 26 February, morning.",
       "18. North front, the thaw. 28 February, dusk. Nobody in, every window dark.",
-      "19. North front again. 2 March, dusk. One window lit. Not yet developed.",
+      "19. North front again. 2 March, dusk. Not yet developed.",
       "There is no 20.",
     ],
   },
@@ -143,9 +143,52 @@ export const DOCUMENTS = {
     title: "A photograph of the north front",
     kind: "Photograph",
     picture: "north",
+    teaches: ["photograph"],
     lines: [
-      "Printed from a glass plate marked 19.",
-      "The north front, with old snow lying in patches. One window is lit, and someone is standing at it.",
+      "The north front at dusk, with old snow lying in patches.",
+      "One window is lit, and someone is standing at it. Nothing on the print says when it was taken.",
+    ],
+  },
+  "photo-dated": {
+    title: "The back of the photograph",
+    kind: "In Dr Ellery's hand",
+    lines: [
+      "2 March. I set up in the snow and waited for the light to go.",
+      "Ten to six, by the Darkroom clock. Mr Hale at his window. He saw me, and waved.",
+      "I must print this for him.",
+    ],
+  },
+  "fire-notice": {
+    title: "A fire notice",
+    kind: "Printed notice",
+    lines: [
+      "IN CASE OF FIRE",
+      "Leave your work. Don't go back for plates.",
+      "From the south passage, leave through the Vestibule.",
+      "From the north passage, leave by the west door.",
+      "Dr Sarr will count heads in front of the building.",
+    ],
+  },
+  register: {
+    title: "The register of plates",
+    kind: "Register",
+    lines: [
+      "Every room has its number, and the cabinet knows no other name for it. Write the number on a slip and that plate comes, and not some cousin of it. C. Wray.",
+      "I Vestibule. II Passage. III Crossing. IV Furnace Room. V Dynamo Room. VI Porter's Lodge. VII Refectory. VIII Records Room. IX Drawing Office. X Laboratory.",
+      "XIII Darkroom.",
+      "Lent: 2 March, the survey, to Mr Hale for the afternoon. Back by supper. O.S., for C.W.",
+    ],
+  },
+  "office-rules": {
+    title: "Rules of the drawing office",
+    kind: "Pinned to the wall",
+    lines: [
+      "1. Measure first. The building is always right.",
+      "2. No door of mine opens on a wall, or off the edge of the sheet.",
+      "3. Pencil for what you think. Ink for what is so.",
+      "4. Black ink, and only black.",
+      "5. If a line looks wrong, go and stand in it.",
+      "C. Wray",
     ],
   },
 };

@@ -68,7 +68,6 @@ function north() {
   const window = (x, lit) => draw("g", {}, [draw("rect", { class: lit ? "pal-g-lit" : "pal-g-dark", x, y: 158, width: 30, height: 42 }), draw("path", { class: "pal-g-bar", d: `M${x + 10} 158v42M${x + 20} 158v42M${x} 174h30M${x - 3} 201h36` })]);
   svg.append(window(137, true), draw("path", { class: "pal-g-dark", d: "M143 200V191Q143 185 150 184H154Q161 185 161 191V200Z" }), draw("ellipse", { class: "pal-g-dark", cx: 152, cy: 178, rx: 4, ry: 5.2 }), draw("path", { class: "pal-g-dark", d: "M150 181h4v5h-4z" }), window(239, false));
   svg.append(draw("path", { class: "pal-g-glow", d: "M137 232h30l16 34h-62z" }), draw("path", { class: "pal-g-snow", d: "M18 246q30 -10 62 0t40 4q-50 10 -102 6zM170 262q40 -12 112 -4v18q-60 6 -112 -14zM40 298q50 -14 106 -2t70 10q-90 14 -176 -8zM18 126q60 -7 110 0zM236 126q24 -6 46 0z" }));
-  svg.append(text(150, 353, "19", "is-hand is-print"));
   return svg;
 }
 

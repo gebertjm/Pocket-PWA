@@ -40,13 +40,13 @@ export function stand(content, { plate, at, turn }) {
 export const inside = (content, [x, y]) => x >= 0 && y >= 0 && x < content.footprint.columns && y < content.footprint.rows;
 
 // The rooms of a sheet, worked out: `rooms` in the order laid, and `on(cell)`.
-export function layout(content, sheet, cut = null) {
+export function layout(content, sheet, cuts = []) {
   const rooms = sheet.map((entry) => stand(content, entry));
   const { columns, rows } = content.footprint;
   const cells = new Array(columns * rows).fill(null);
   for (const room of rooms) for (const [x, y] of room.cells) if (inside(content, [x, y])) cells[y * columns + x] = room;
   const on = (cell) => (inside(content, cell) ? cells[cell[1] * columns + cell[0]] : null);
-  if (cut) on(cut.at)?.doors.push({ ...cut, cut: true });
+  for (const cut of cuts) on(cut.at)?.doors.push({ ...cut, cut: true });
   return { rooms, on };
 }
 

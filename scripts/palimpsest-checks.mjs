@@ -35,9 +35,9 @@ function references(content) {
     need(plate, "plates", plate);
     for (const [key, base] of Object.entries(scene.parts)) for (const part of [base, ...(base.cases || [])]) {
       const where = `${plate}, ${key}`;
-      if (part.document) need(where, "documents", part.document);
+      for (const id of [part.document, part.reads].filter(Boolean)) need(where, "documents", id);
       if (part.take) need(where, "items", part.take);
-      for (const id of [part.board, part.accepts].filter(Boolean)) {
+      for (const id of [part.board, part.accepts, part.choose].filter(Boolean)) {
         need(where, "puzzles", id);
         if (content.puzzles[id] && content.puzzles[id].room !== plate) out.push(`${where}: "${id}" belongs in ${content.puzzles[id].room}.`);
       }
@@ -59,6 +59,7 @@ function references(content) {
       if (itemOf(s.on)) need(id, "items", itemOf(s.on));
       if (!s.say) out.push(`${id}: a step on "${s.on}" says nothing.`);
     }
+    for (const [on] of p.choices || []) if (!p.steps.some((q) => q.on === on)) out.push(`${id}: choosing "${on}" does nothing.`);
     for (const b of p.panel || []) for (const s of b.down) if (!states.has(s)) out.push(`${id}: its ${b.name} switch is down in "${s}", which is no state of it.`);
     if (p.dial) for (const s of states) if (!Object.hasOwn(p.dial.at, s)) out.push(`${id}: its dial has no reading for "${s}".`);
   }
@@ -89,9 +90,9 @@ function gather(content, without = null) {
     for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) {
       for (const part of [base, ...(base.cases || []).map((c) => ({ ...base, ...c }))]) {
         if (!could(part.when, got)) continue;
-        if (part.document) got.documents.add(part.document);
+        for (const id of [part.document, part.reads].filter(Boolean)) got.documents.add(id);
         if (part.take) got.items.add(part.take);
-        for (const id of [part.board, part.accepts].filter(Boolean)) got.met.add(id);
+        for (const id of [part.board, part.accepts, part.choose].filter(Boolean)) got.met.add(id);
       }
     }
     for (const id of got.met) {
@@ -142,7 +143,7 @@ function waitsFor(content, id) {
   const givers = (g) => Object.entries(content.puzzles).filter(([, q]) => (q.order ? q.give || [] : q.steps.flatMap((s) => s.give || [])).includes(g)).map(([k]) => k);
   const add = (when) => { for (const [word, about] of wordsIn(when)) { if (word === "solved") out.add(about); if (word === "knows" || word === "has") givers(about).forEach((k) => out.add(k)); } };
   for (const s of p.steps || []) { add(s.when); if (itemOf(s.on)) givers(itemOf(s.on)).forEach((k) => out.add(k)); }
-  for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) for (const part of [base, ...(base.cases || [])]) if ([part.board, part.accepts].includes(id)) add(part.when);
+  for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) for (const part of [base, ...(base.cases || [])]) if ([part.board, part.accepts, part.choose].includes(id)) add(part.when);
   return out;
 }
 
