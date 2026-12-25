@@ -1,7 +1,7 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
 import { look } from "../engine/expedition.js";
-import { behind, through } from "../engine/grid.js";
+import { behind, beyond, through } from "../engine/grid.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
 import { button, draw, html, openDialog } from "./dom.js";
 import { roomWords, sideName, where } from "./words.js";
@@ -10,8 +10,8 @@ const TAP = 56; // the least a thing's target may be, in the drawing's units
 
 const lightOf = (content, plan, room) => (content.plates[room.plate].emits === "warm" ? "warm" : plan.now.lit.has(room) ? "lit" : plan.now.powered.has(room) ? "powered" : "dark");
 
-// What a room's drawing needs to know. `doors` go by the plate's own order, so
-// a drawing is right whichever way the plate was turned.
+// What a room's drawing needs to know. `doors` and `windows` go by the
+// plate's own order, so a drawing is right whichever way the plate was turned.
 export function sceneState(content, run, room) {
   const plan = look(content, run);
   const doors = {};
@@ -21,7 +21,8 @@ export function sceneState(content, run, room) {
     doors[`door-${i}`] = b.kind === "room" ? { kind: "room", light: lightOf(content, plan, b.room) } : { kind: b.kind === "wall" ? "wall" : "shut" };
     if (b.kind === "room" && plan.now.lit.get(room) === b.room) spill ||= `door-${i}`;
   });
-  return { doors, spill, warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
+  const windows = Object.fromEntries(room.windows.map((w, i) => [`window-${i}`, plan.on(beyond(w.at, w.side)) ? "wall" : "day"]));
+  return { doors, windows, spill, warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
 }
 
 export function doorWords(content, plan, door) {
@@ -58,7 +59,7 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
   const say = html("div", { class: "pal-say pal-say--scene", "aria-live": "polite" });
   const svg = draw("svg", { class: `pal-scene${room.plate === content.start.plate ? " is-ink" : ""}`, viewBox: `0 0 ${WIDE} ${HIGH}`, role: "group", "aria-label": `Inside the ${plate.name}` });
   const art = draw("g", { "aria-hidden": "true" }, drawing(state));
-  if (!state.lit && !state.powered) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));
+  if (!state.lit && !state.powered && !scene.glows) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));
   const hits = draw("g");
   svg.append(art, hits);
 
@@ -109,6 +110,7 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
   // Targets over the drawing, sized from what was drawn but never too small.
   function target(key, label, act) {
     const node = art.querySelector(`[data-part="${key}"]`);
+    if (!node) return null; // a door behind you
     const box = (node.querySelector(".pal-s-hit") || node).getBBox();
     const w = Math.max(TAP, box.width);
     const h = Math.max(TAP, box.height);

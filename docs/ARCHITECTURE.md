@@ -1506,7 +1506,7 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
 A fourth game in the making, about laying a lost building's rooms on its empty
 footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
-(1.29.0 has the first, the Vestibule).
+(the Vestibule in 1.29.0, four more in 1.30.0).
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows

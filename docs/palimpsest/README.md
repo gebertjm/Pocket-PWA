@@ -1,7 +1,8 @@
 # The Palimpsest: planning documents
 
-**Status: stage 2 is under way.** Gate 1 passed on 2026-12-25. 1.29.0 has the
-first room you can enter, and the rest wait for the owner to approve its look.
+**Status: stage 2 is under way.** Gate 1 passed on 2026-12-25. The
+owner approved the look and the names that day. 1.30.0 has the five rooms you
+can enter; the journal comes next.
 Turn the game on under Settings → Preview. [BALANCE.md](BALANCE.md) has what
 the bots found.
 

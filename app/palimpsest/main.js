@@ -19,6 +19,10 @@ const ROOM = "#/palimpsest/room";
 // Each room's drawing, fetched when it is first entered.
 const DRAWINGS = {
   vestibule: () => import("./scenes/vestibule.js").then((m) => m.vestibule),
+  furnace: () => import("./scenes/furnace.js").then((m) => m.furnace),
+  lodge: () => import("./scenes/lodge.js").then((m) => m.lodge),
+  refectory: () => import("./scenes/refectory.js").then((m) => m.refectory),
+  records: () => import("./scenes/records.js").then((m) => m.records),
 };
 
 const view = document.querySelector('[data-view="palimpsest"]');

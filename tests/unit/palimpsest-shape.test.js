@@ -66,6 +66,11 @@ test("rooms and documents fit together", () => {
       assert.ok(part.name && Boolean(part.document) !== Boolean(part.say), `${plate}: ${key} has words or a document`);
       if (part.document) opened.add(part.document);
     }
+    // A door or window the drawing leaves out must be one behind the player.
+    const { doors, windows } = CONTENT.plates[plate];
+    const drawn = (kind, list) => list.filter((_, i) => drawing.includes(`"${kind}-${i}"`)).length;
+    assert.ok(drawn("door", doors) >= doors.length - 1, `${plate}: its doors are drawn`);
+    assert.equal(drawn("window", windows), windows.length, `${plate}: its windows are drawn`);
   }
   const pictures = read("palimpsest/scenes/pictures.js");
   for (const [id, doc] of Object.entries(CONTENT.documents)) {

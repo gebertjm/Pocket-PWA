@@ -22,6 +22,9 @@
   --pal-w-leaf: #a9bfae;
   --pal-w-iron: #cfcabd;
   --pal-w-brick: #d9a88e;
+  --pal-w-sky: #e3ecec;
+  --pal-w-grass: #b9c79a;
+  --pal-w-coal: #5c5650;
   --pal-w-gloom: #4a3a1c;
   --pal-w-gloom-by: 0.1;
 }
@@ -47,6 +50,9 @@
   --pal-w-leaf: #2b5f73;
   --pal-w-iron: #2a4c70;
   --pal-w-brick: #5a4a5e;
+  --pal-w-sky: #7ea6c6;
+  --pal-w-grass: #3f6d6a;
+  --pal-w-coal: #0a1b2f;
   --pal-w-gloom: #04101f;
   --pal-w-gloom-by: 0.34;
 }
@@ -628,7 +634,21 @@
 .pal-s-iron { fill: var(--pal-w-iron); }
 .pal-s-iron-warm { fill: var(--pal-w-brick); }
 .pal-s-paper { fill: var(--pal-floor); }
-.pal-s-stone { fill: var(--pal-w-side); }
+.pal-s-stone,
+.pal-s-stone-side,
+.pal-s-stone-top { fill: var(--pal-w-side); }
+.pal-s-sky { fill: var(--pal-w-sky); }
+.pal-s-grass { fill: var(--pal-w-grass); }
+.pal-s-coal { fill: var(--pal-w-coal); }
+.pal-s-iron-side { fill: var(--pal-w-coal); }
+.pal-s-iron-top { fill: var(--pal-w-iron); }
+.pal-s-hollow { fill: var(--pal-w-gloom); opacity: 0.45; }
+.pal-s-fire { fill: #f08a4b; }
+.pal-s-flame { fill: #ffd870; }
+.pal-s-pipe { fill: none; stroke: var(--pal-w-iron); }
+.pal-s-book { fill: var(--pal-w-leaf); }
+.pal-s-book-red { fill: var(--pal-w-brick); }
+.pal-s-china { fill: var(--pal-floor); stroke: var(--line); stroke-width: 0.8; }
 
 .pal-s-brass,
 .pal-s-knob {
@@ -645,7 +665,7 @@
   stroke: var(--line);
 }
 
-.pal-s-line { stroke-width: 1.1; }
+.pal-s-line:not([stroke-width]) { stroke-width: 1.1; }
 .pal-s-bold { stroke-width: 1.7; }
 .pal-s-fine { stroke-width: 0.7; }
 
@@ -670,6 +690,34 @@
   fill: var(--pal-w-iron);
   stroke: var(--line);
   stroke-width: 1;
+}
+
+.pal-s-lump {
+  fill: var(--pal-w-coal);
+  stroke: var(--line);
+  stroke-width: 0.8;
+}
+
+.pal-s-shaft {
+  fill: none;
+  stroke: var(--pal-w-wood);
+  stroke-width: 3;
+}
+
+.pal-s-key {
+  fill: var(--pal-w-iron);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.pal-s-knob.is-dull {
+  fill: var(--line);
+}
+
+.pal-s-brassline {
+  fill: none;
+  stroke: var(--pal-gold);
+  stroke-width: 2;
 }
 
 .pal-s-bulb.is-on {
@@ -753,6 +801,10 @@
   color: var(--pal-soft);
   font-size: 12px;
   font-weight: 500;
+}
+
+.pal-exits .pal-button--go {
+  min-width: max-content;
 }
 
 .pal-exits .pal-button--go small {
