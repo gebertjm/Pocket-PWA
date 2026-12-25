@@ -23,6 +23,12 @@ export const CONTENT = {
   before: { machines: { dynamo: "running" } },
   rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2, pins: 2, dry: 3, sure: "passage", pockets: 4 },
   truth: TRUTH,
+  // What the cabinet says to a number it has no plate for. No slip is spent.
+  answers: {
+    I: "The Vestibule never leaves the ground.",
+    XI: "The slip comes back stamped: Withdrawn, 1940.",
+    XII: "The slip comes back blank. Even the number you wrote on it has gone.",
+  },
   // What a room gives at every start, once it has been attested.
   gifts: { lodge: { slips: 1 }, refectory: { coherence: 2 } },
   // What still stands in the grass.

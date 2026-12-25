@@ -1,11 +1,11 @@
 // The Palimpsest's saves, all in localStorage: the expedition under way; the
 // notes (past plans, documents found, and what the player wrote); and the world
-// (rooms in ink, pins, and puzzles solved for good).
+// (rooms in ink, pins, puzzles solved for good, and tools).
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
-import { checkRun, checkSheet, goals, sheetOf } from "./engine/expedition.js";
-import { attest, cleanWorld, endOn, solve, trueRooms } from "./engine/ink.js";
+import { checkRun, checkSheet, cleanCuts, goals, sheetOf } from "./engine/expedition.js";
+import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
 
 export const RUN_KEY = "pocket-palimpsest-run-v1";
@@ -38,9 +38,7 @@ const whole = (n, max = 1e6) => (Number.isInteger(n) && n >= 0 && n <= max ? n :
 function cleanPlan(content, raw) {
   const sheet = checkSheet(content, raw?.sheet);
   if (!sheet || !whole(raw.number)) return null;
-  const c = raw.cut;
-  const cut = Array.isArray(c?.at) && c.at.length === 2 && c.at.every(Number.isInteger) && ["N", "E", "S", "W"].includes(c.side) ? { at: [...c.at], side: c.side } : null;
-  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut, coherence: whole(raw.coherence, 999), met: content.goals.map((g) => g.id).filter((id) => Array.isArray(raw.met) && raw.met.includes(id)), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut: cleanCuts(raw.cut), coherence: whole(raw.coherence, 999), met: content.goals.map((g) => g.id).filter((id) => Array.isArray(raw.met) && raw.met.includes(id)), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
 }
 
 export function cleanNotes(content, raw) {
@@ -89,7 +87,7 @@ export function keepGrants(content, grants, number) {
   const notes = loadNotes(content);
   const world = loadWorld(content);
   const found = grants.filter((g) => g.type === "evidence").reduce((n, g) => find(n, g.id, number), notes);
-  const solved = grants.filter((g) => g.type === "solve").reduce((w, g) => solve(w, g.id, number), world);
+  const solved = grants.reduce((w, g) => (g.type === "solve" ? solve(w, g.id, number) : g.type === "tool" ? gain(w, g.id, number) : w), world);
   const a = found === notes || saveNotes(found);
   const b = solved === world || saveWorld(solved);
   return a && b;

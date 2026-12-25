@@ -142,7 +142,9 @@ test("damaged notes keep whatever is good", () => {
   const notes = S.loadNotes(CONTENT);
   assert.deepEqual(notes.plans.map((p) => p.number), [4, 6]);
   assert.deepEqual(notes.plans[1].met, ["lab"]);
-  assert.equal(notes.plans[1].cut, null);
+  assert.deepEqual(notes.plans[1].cut, []);
+  // Before 1.35.0 a plan had one cut or none.
+  assert.deepEqual(S.cleanNotes(CONTENT, { plans: [{ ...good, cut: { at: [2, 1], side: "N" } }, { ...good, number: 7, cut: null }] }).plans.map((p) => p.cut), [[{ at: [2, 1], side: "N" }], []]);
   assert.equal(notes.expeditions, 6);
 });
 

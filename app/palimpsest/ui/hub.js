@@ -1,6 +1,6 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
-import { entryOf, lastingSheet, togglePin } from "../engine/ink.js";
+import { carry, entryOf, lastingSheet, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture } from "./plan.js";
 import { where } from "./words.js";
@@ -9,15 +9,16 @@ const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "r
 const met = (content, plan) => content.goals.filter((g) => plan.met.includes(g.id)).map((g) => `✓ ${g.text}`);
 
 // Rooms in ink, and which of them to begin with. Nothing until there is one.
-// `keep` saves the world and says whether it could.
-function inkPanel(content, world, keep, { map = true } = {}) {
+// `change` takes a function from world to world, and gives the new one and
+// whether it could be saved.
+function inkPanel(content, world, change, { map = true } = {}) {
   if (!world.attested.length) return null;
   const box = html("div", { class: `pal-stays${map ? "" : " pal-stays--list"}` });
   const fill = (failed) => {
     const sheet = lastingSheet(content, world);
     const gift = (id) => { const g = content.gifts[id]; return g ? (g.coherence ? `◇${g.coherence} more at every start` : `${g.slips} more slip at every start`) : null; };
     box.replaceChildren(
-      map ? html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet, cut: null, ink: sheet.map((_, i) => i) }, "What stays in ink")) : "",
+      map ? html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet, cut: [], ink: sheet.map((_, i) => i) }, "What stays in ink")) : "",
       html("div", { class: "pal-stays__pins" }, [
         html("p", { text: `Rooms in ink don't fade. Pin up to ${content.rules.pins === 2 ? "two" : content.rules.pins}, and they'll be standing when you next set out.` }),
         ...world.attested.map(({ id }) => {
@@ -25,7 +26,7 @@ function inkPanel(content, world, keep, { map = true } = {}) {
           const entry = entryOf(content, id);
           return html("button", {
             type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-pin": id, disabled: !on && world.pins.length >= content.rules.pins,
-            onclick: () => { world = togglePin(content, world, id); const saved = keep(world); fill(!saved); box.querySelector(`[data-pin="${id}"]`).focus({ preventScroll: true }); },
+            onclick: () => { const done = change((w) => togglePin(content, w, id)); world = done.world; fill(!done.saved); box.querySelector(`[data-pin="${id}"]`).focus({ preventScroll: true }); },
           }, [html("span", { text: `${content.plates[entry.plate].name}, ${where(stand(content, entry))}` }), html("small", { text: [on ? "pinned" : null, gift(id)].filter(Boolean).join(", ") })]);
         }),
         failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,
@@ -36,9 +37,30 @@ function inkPanel(content, world, keep, { map = true } = {}) {
   return box;
 }
 
+// Tools found, and which one to take. Nothing until there is one.
+function toolPanel(content, world, change) {
+  if (!world.tools.length) return null;
+  const box = html("div", { class: "pal-stays pal-stays--list" });
+  const fill = (failed) => box.replaceChildren(html("div", { class: "pal-stays__pins" }, [
+    html("p", { text: "One tool goes with you when you set out." }),
+    ...world.tools.map(({ id }) => {
+      const on = world.tool === id;
+      const item = content.items[id];
+      return html("button", {
+        type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-tool": id,
+        onclick: () => { const done = change((w) => carry(w, w.tool === id ? null : id)); world = done.world; fill(!done.saved); box.querySelector(`[data-tool="${id}"]`).focus({ preventScroll: true }); },
+      }, [html("span", { text: item.name[4].toUpperCase() + item.name.slice(5) }), html("small", { text: `${on ? "with you: " : ""}${item.about}` })]);
+    }),
+    failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,
+  ]));
+  fill(false);
+  return box;
+}
+
 export function renderHub(content, view, { run, notes, world, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
   const ink = inkPanel(content, world, onWorld);
+  const tools = toolPanel(content, world, onWorld);
   view.replaceChildren(
     html("p", { class: "pal-hub__back" }, html("a", { href: "#/play", text: "‹ Other games" })),
     html("h2", { class: "view__title", id: "palimpsest-title" }, [html("span", { text: "The Palimpsest " }), html("span", { class: "tag", text: "Preview" })]),
@@ -53,6 +75,7 @@ export function renderHub(content, view, { run, notes, world, closed, onSetOut, 
       ]),
     ]),
     ...(ink ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ink])] : []),
+    ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: "Past plans" }),
       plans.length ? html("div", { class: "pal-archive" }, plans.map((plan) => html("button", {
@@ -72,6 +95,7 @@ export function renderSummary(content, root, plan, { laid, world, onAgain, onDon
     html("p", { text: `${laid} ${laid === 1 ? "room" : "rooms"} laid, ◇ ${plan.coherence} left.` }),
     ...met(content, plan).map((text) => html("p", { text })),
     inkPanel(content, world, onWorld, { map: false }),
+    toolPanel(content, world, onWorld),
     kept ? null : html("p", { class: "pal-say__wrong", text: "This plan couldn't be saved. Storage may be full or blocked." }),
     html("div", { class: "pal-row" }, [button("Done", onDone), button("Journal", () => onJournal()), button("Set out again", onAgain, { cls: "pal-button--go" })]),
   ]));

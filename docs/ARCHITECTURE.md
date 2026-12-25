@@ -1560,6 +1560,15 @@ gate was passed too. Stage 3 adds puzzles, beginning with 1.33.0.
   A unit test runs the same checks, and feeds them content broken on purpose.
 - **Things you pick up are never used up** and stay until you leave, so there
   is no way to lose one, and trying something in the wrong place only says so.
+- **Tools are found once and kept in the world**; the one chosen goes into
+  `from` with the pins. Finding one with empty hands uses it at once. The Chisel
+  allows a second cut, so `used.cut` is a list since 1.35.0; one cut or none, as
+  saved before, is still read in runs and past plans.
+- **A number the cabinet has no plate for may get an answer**
+  (`content.answers`), and never costs a slip. Numbers work without having found
+  the register: knowledge isn't locked behind a save.
+- **Pins and tools are changed from what is saved,** not from the page's copy, so
+  two panels on one page can't undo each other.
 - **Puzzles about order are proved by trying every arrangement.** Their clues
   are written as tests in `scripts/palimpsest-clues.mjs`, outside the app;
   exactly one arrangement may fit. The keys' handles are drawn from the plates'

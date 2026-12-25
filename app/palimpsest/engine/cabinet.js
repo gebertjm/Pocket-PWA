@@ -26,15 +26,22 @@ export function newCabinet(content, next, { standing = [], sure = null } = {}) {
 export const traySize = (content, plan) =>
   content.rules.tray + plan.rooms.reduce((n, room) => n + (daylit(plan, room) ? content.plates[room.plate].moreTray || 0 : 0), 0);
 
-export function fill(size, { tray, cabinet }) {
+export function fill(size, { tray, cabinet, held = null }) {
   const need = Math.max(0, size - tray.length);
-  return { tray: [...tray, ...cabinet.slice(0, need)], cabinet: cabinet.slice(need) };
+  return { tray: [...tray, ...cabinet.slice(0, need)], cabinet: cabinet.slice(need), held };
 }
 
-// After a lay: the leftmost plate left goes back, the rest move left.
-export const slide = ({ tray, cabinet }) => ({ tray: tray.slice(1), cabinet: [...cabinet, ...tray.slice(0, 1)] });
+// A tray may hold one plate back: `held` is its place in the tray, or null.
+// After a lay: the leftmost plate left that isn't held goes back, and the rest
+// move left. leaving() says which that is, or -1.
+export const leaving = ({ tray, held = null }) => tray.findIndex((_, i) => i !== held);
+export function slide({ tray, cabinet, held = null }) {
+  const out = leaving({ tray, held });
+  if (out < 0) return { tray, cabinet, held };
+  return { tray: tray.filter((_, i) => i !== out), cabinet: [...cabinet, tray[out]], held: held !== null && held > out ? held - 1 : held };
+}
 
-export const sendBack = ({ tray, cabinet }) => ({ tray: [], cabinet: [...cabinet, ...tray] });
+export const sendBack = ({ tray, cabinet, held = null }) => ({ tray: tray.filter((_, i) => i === held), cabinet: [...cabinet, ...tray.filter((_, i) => i !== held)], held: held === null ? null : 0 });
 
 // The plate a requisition slip would bring: by department, the next of its
 // kind; by number, that very plate. -1 if the cabinet has none.

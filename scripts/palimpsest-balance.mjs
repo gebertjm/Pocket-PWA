@@ -32,6 +32,13 @@ const know = [
   ["Knows plate numbers, 1 slip", playMany(CONTENT, COUNT, "skilled", "lab", { numbers: true })],
   ["Knows plate numbers, 2 slips", playMany(withRules({ slips: 2 }), COUNT, "skilled", "lab", { numbers: true })],
 ];
+const tool = (id, how) => playMany(CONTENT, COUNT, "skilled", "lab", { from: { tools: [id], tool: id }, ...how });
+const tools = [
+  ["No tool", base[3][1]],
+  ["The Paperweight", tool("paperweight")],
+  ["The Chisel", tool("chisel")],
+  ["The Paperweight, and knows plate numbers", tool("paperweight", { numbers: true })],
+];
 const held = [
   ["Keeps the Laboratory for next time", playMany(CONTENT, COUNT, "skilled", "lab", { held: "laboratory" })],
   ["Keeps the Dynamo Room for next time", playMany(CONTENT, COUNT, "skilled", "lab", { held: "dynamo" })],
@@ -83,6 +90,13 @@ ${table(misfit)}
 ## Knowledge
 
 ${table(know)}
+
+## Tools
+
+One goes with you at a time. The bot cuts only when nothing else is left to it,
+so it makes little of the Chisel; a player can cut to save a lay or two.
+
+${table(tools)}
 
 ## Ink by accident
 

@@ -7,11 +7,12 @@
 //   { type: "slip", department | number }  a requisition slip
 //   { type: "change" }                     a new tray
 //   { type: "cut", at, side }              a doorway cut in a plain wall
+//   { type: "hold", slot }                 keep one tray plate back (or let it go)
 //   { type: "take", item }                 something picked up
 //   { type: "use", puzzle, on }            something done to a puzzle; `on` is
 //                                          "with <item>" to use what you carry
 import { conditions, works } from "./conditions.js";
-import { fill, find, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
+import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, opposite, parseCell, reachable, stand } from "./grid.js";
 import { cleanBeginning, entryOf } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
@@ -36,8 +37,11 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
     coherence: rules.coherence + gift("coherence"),
     slips: rules.slips + gift("slips"),
     ...newCabinet(content, stream(seed, "cabinet"), { standing: pinned.map((p) => p.plate), sure: from.sure }),
-    used: { cut: null },
+    held: null,
+    used: { cut: [] },
     pockets: [],
+    tools: [...from.tools],
+    tool: from.tool,
     machines: {},
     log: [],
   };
@@ -49,6 +53,20 @@ export const sheetOf = (content, run) => run.sheets[content.sheet];
 
 // The conditions of a layout, given what this run has started.
 export const conditionsOf = (content, run, plan) => conditions(content, plan, (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); });
+
+// What the tool you carry does: { hold } or { cut, cuts }. One at a time.
+export const toolOf = (content, run) => content.items[run.tool]?.tool || {};
+// What cutting a doorway costs, and how many there can be.
+export function cutting(content, run) {
+  const { cut = content.rules.cut, cuts = 1 } = toolOf(content, run);
+  return { cost: cut, cuts };
+}
+
+// The plate that goes back to the cabinet when the one at `slot` is laid.
+export function goesBack(run, slot) {
+  const rest = run.tray.map((_, i) => i).filter((i) => i !== slot);
+  return rest[leaving({ tray: rest, held: run.held === null || run.held === slot ? null : rest.indexOf(run.held) })] ?? null;
+}
 
 const plans = new WeakMap();
 // Everything worked out from the layout, kept while the run is.
@@ -63,7 +81,7 @@ export function look(content, run) {
 // Whether a condition holds (engine/rules.js). `lasting` is what the run itself
 // doesn't know: { known, attested }, both sets of ids.
 export function so(content, run, when, { known = new Set(), attested = new Set() } = {}) {
-  return holds({ plan: look(content, run), pockets: run.pockets, solved: (id) => isSolved(content, run, id), known, attested }, when);
+  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested }, when);
 }
 
 export const priceOf = (content, room, wrong) => room.cells.length + content.rules.misfit * wrong.length;
@@ -140,6 +158,7 @@ export function canSlip(content, run, { department, number }) {
   if (run.slips < 1) return "You have no slips.";
   if (department ? !content.departments[department] : !number) return "Write a department or a number.";
   if (find(content, run.cabinet, { department, number }) >= 0) return null;
+  if (number && Object.hasOwn(content.answers, number)) return content.answers[number];
   return department ? `Nothing from ${content.departments[department]} is left in the cabinet.` : "The cabinet has no plate with that number.";
 }
 
@@ -151,21 +170,27 @@ export function canChange(content, run) {
 }
 
 export function canCut(content, run, place = null) {
-  if (run.used.cut) return "You have already cut a doorway.";
-  if (run.coherence < content.rules.cut) return `Cutting a doorway costs ${content.rules.cut}.`;
+  const { cost, cuts } = cutting(content, run);
+  if (run.used.cut.length >= cuts) return cuts > 1 ? "You have already cut two doorways." : "You have already cut a doorway.";
+  if (run.coherence < cost) return `Cutting a doorway costs ${cost}.`;
   const all = cuttable(content, run);
   if (!all.length) return "There is no wall to cut.";
   if (place && !all.some((w) => isCell(place.at) && w.side === place.side && cellName(w.at) === cellName(place.at))) return "You can't cut there.";
   return null;
 }
 
+export function canHold(content, run, { slot }) {
+  if (!toolOf(content, run).hold) return "You have nothing to hold it with.";
+  return run.tray[slot] ? null : "That plate isn't in the tray.";
+}
+
 const canReach = (content, run, plate) => [...look(content, run).reach].some((r) => r.plate === plate);
 
 export function canTake(content, run, { item }) {
   if (!Object.hasOwn(content.items, item ?? "")) return "There is nothing like that here.";
-  if (run.pockets.includes(item)) return "You already have it.";
+  if (run.pockets.includes(item) || run.tools.includes(item)) return "You already have it.";
   if (!canReach(content, run, content.items[item].room)) return "You can't reach it.";
-  if (run.pockets.length >= content.rules.pockets) return "Your pockets are full.";
+  if (!content.items[item].tool && run.pockets.length >= content.rules.pockets) return "Your pockets are full.";
   return null;
 }
 
@@ -178,7 +203,7 @@ export function canUse(content, run, { puzzle, on }) {
   return null;
 }
 
-const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut, take: canTake, use: canUse };
+const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, take: canTake, use: canUse };
 export const can = (content, run, action) => (CAN[action.type] ? CAN[action.type](content, run, action) : "Unknown action.");
 
 // A machine back where it began isn't kept, so the same state is saved alike.
@@ -189,12 +214,16 @@ function withState(content, machines, id, state) {
 
 // Does something in a room, and says what came of it: { run, say, grants }.
 // Grants are what lasts, for save.js to keep:
-//   { type: "evidence", id }   { type: "solve", id }
+//   { type: "evidence", id }   { type: "solve", id }   { type: "tool", id }
 // Keeping one twice changes nothing.
 export function outcome(content, run, action, lasting) {
   const no = can(content, run, action);
   if (no) throw new Error(no);
   const log = [...run.log, writeAction(run, action)];
+  if (action.type === "take" && content.items[action.item].tool) {
+    const { taken } = content.items[action.item];
+    return { run: { ...run, tools: [...run.tools, action.item], tool: run.tool || action.item, log }, say: run.tool ? `${taken} One tool is all you can use at a time, so this one is for another day.` : taken, grants: [{ type: "tool", id: action.item }] };
+  }
   if (action.type === "take") return { run: { ...run, pockets: [...run.pockets, action.item], log }, say: content.items[action.item].taken, grants: [] };
   if (action.type !== "use") return { run: apply(content, run, action), say: "", grants: [] };
   const id = action.puzzle;
@@ -215,7 +244,6 @@ export function apply(content, run, action) {
   const no = can(content, run, action);
   if (no) throw new Error(no);
   const log = [...run.log, writeAction(run, action)];
-  const { rules } = content;
   if (action.type === "lay") {
     const { slot, at, turn } = action;
     const plate = run.tray[slot];
@@ -228,7 +256,8 @@ export function apply(content, run, action) {
       slips: run.slips + (gain.slips || 0),
       log,
     };
-    const left = slide({ tray: run.tray.filter((_, i) => i !== slot), cabinet: run.cabinet });
+    const held = run.held === null || run.held === slot ? null : run.held - (run.held > slot ? 1 : 0);
+    const left = slide({ tray: run.tray.filter((_, i) => i !== slot), cabinet: run.cabinet, held });
     return { ...next, ...fill(traySize(content, look(content, next)), left) };
   }
   if (action.type === "slip") {
@@ -238,7 +267,8 @@ export function apply(content, run, action) {
   if (action.type === "change") {
     return { ...run, coherence: run.coherence - changeCost(content, run), ...fill(traySize(content, look(content, run)), sendBack(run)), log };
   }
-  return { ...run, coherence: run.coherence - rules.cut, used: { ...run.used, cut: { at: [...action.at], side: action.side } }, log };
+  if (action.type === "hold") return { ...run, held: run.held === action.slot ? null : action.slot, log };
+  return { ...run, coherence: run.coherence - cutting(content, run).cost, used: { ...run.used, cut: [...run.used.cut, { at: [...action.at], side: action.side }] }, log };
 }
 
 // Nothing more can be done but look around and leave.
@@ -254,12 +284,13 @@ export function finished(content, run) {
 
 // ---------- The log ----------
 // "lay 2 darkroom D1 2", "slip works", "slip #XIII", "change", "cut B3 N",
-// "take survey", "use dynamo field".
+// "hold 1", "take survey", "use dynamo field".
 // It replays an expedition from its seed.
 
 export function writeAction(run, a) {
   if (a.type === "lay") return `lay ${a.slot} ${run.tray[a.slot]} ${cellName(a.at)} ${a.turn}`;
   if (a.type === "slip") return `slip ${a.department || `#${a.number}`}`;
+  if (a.type === "hold") return `hold ${a.slot}`;
   if (a.type === "take") return `take ${a.item}`;
   if (a.type === "use") return `use ${a.puzzle} ${a.on}`;
   if (a.type === "cut") return `cut ${cellName(a.at)} ${a.side}`;
@@ -271,6 +302,7 @@ export function readAction(text) {
   if (type === "lay" && w.length === 4 && parseCell(w[2])) return { type, slot: Number(w[0]), at: parseCell(w[2]), turn: Number(w[3]) };
   if (type === "slip" && w.length === 1) return w[0][0] === "#" ? { type, number: w[0].slice(1) } : { type, department: w[0] };
   if (type === "cut" && w.length === 2 && parseCell(w[0])) return { type, at: parseCell(w[0]), side: w[1] };
+  if (type === "hold" && w.length === 1) return { type, slot: Number(w[0]) };
   if (type === "take" && w.length === 1) return { type, item: w[0] };
   if (type === "use" && w.length >= 2) return { type, puzzle: w[0], on: w.slice(1).join(" ") };
   if (type === "change" && !w.length) return { type };
@@ -302,12 +334,14 @@ export function checkRun(content, raw) {
     const want = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id)).sort().join();
     if (have !== want) return null;
     const plan = layout(content, sheet);
-    const c = raw.used?.cut;
-    const cut = c && isCell(c.at) && SIDES.includes(c.side) && plan.on(c.at) ? { at: [...c.at], side: c.side } : null;
+    const items = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => Object.hasOwn(content.items, id));
+    const tools = items(raw.tools).filter((id) => content.items[id].tool);
+    const tool = tools.includes(raw.tool) ? raw.tool : null;
     return {
       v: VERSION, content: content.version, seed, number: raw.number, from: cleanBeginning(content, raw.from), sheets: { [content.sheet]: sheet },
-      coherence: raw.coherence, slips: raw.slips, tray: [...raw.tray], cabinet: [...raw.cabinet], used: { cut },
-      pockets: [...new Set(Array.isArray(raw.pockets) ? raw.pockets : [])].filter((id) => Object.hasOwn(content.items, id)).slice(0, content.rules.pockets),
+      coherence: raw.coherence, slips: raw.slips, tray: [...raw.tray], cabinet: [...raw.cabinet],
+      held: content.items[tool]?.tool.hold && Number.isInteger(raw.held) && raw.tray[raw.held] ? raw.held : null, used: { cut: cleanCuts(raw.used?.cut).filter((c) => plan.on(c.at)) },
+      pockets: items(raw.pockets).filter((id) => !content.items[id].tool).slice(0, content.rules.pockets), tools, tool,
       machines: cleanMachines(content, raw.machines),
       log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 400) : [],
     };
@@ -315,6 +349,9 @@ export function checkRun(content, raw) {
     return null;
   }
 }
+
+// Doorways cut, as saved: a list, or before 1.35.0 one or none.
+export const cleanCuts = (raw) => [].concat(raw || []).filter((c) => isCell(c?.at) && SIDES.includes(c.side)).slice(0, 2).map((c) => ({ at: [...c.at], side: c.side }));
 
 // An expedition from before there were puzzles goes on as it was.
 function cleanMachines(content, raw) {

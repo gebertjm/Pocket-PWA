@@ -5,7 +5,8 @@
 // { warm, cold } or { powered, dead }. `cases` change a part: the first whose
 // `when` holds (engine/rules.js) is laid over it. `intro` is what a board says
 // at first. `take` names something to pick up, `accepts` a puzzle that what you
-// carry can be tried on, and `gone` a part that isn't there.
+// carry can be tried on, `choose` one whose choices are offered here, `reads` a
+// document offered beside them, and `gone` a part that isn't there.
 // `mark` puts the ring somewhere other than the top right of the part. Doors
 // and windows are parts named door-0, window-0… in the order of the plate's
 // own lists, and need no entry here; one that can't be seen isn't drawn.
@@ -23,6 +24,38 @@ export const SCENES = {
       radiator,
       lamp,
       compass: { name: "A compass in the floor", say: "Brass, let into the tiles. North is straight ahead.", mark: [0.96, 0.2] },
+    },
+  },
+  passage: {
+    about: "A long, narrow corridor.",
+    parts: {
+      notice: { name: "A fire notice", document: "fire-notice" },
+      buckets: { name: "Fire buckets", say: "Three, full of sand. There's a cigarette end in the last one.", mark: [0.95, 0.1] },
+      floor: { name: "The floor", say: "Worn hollow down the middle. Someone went up and down here every night for years.", mark: [0.75, 0.15] },
+      lamp,
+    },
+  },
+  crossing: {
+    about: "Four doors, and hardly any wall between them.",
+    parts: {
+      signs: { name: "A number over the door", say: "Enamel, on a bracket. There's one over every door, for whatever is behind it. The ones over shut doors are blank.", mark: [1, 0.1] },
+      patch: {
+        name: "A patch in the wall", mark: [0.9, 0.12], take: "chisel",
+        say: "There was a doorway here once, and somebody bricked it up. Their chisel is still on the ledge.",
+        cases: [{ when: { has: "chisel" }, take: null, say: "There was a doorway here once, and somebody bricked it up." }],
+      },
+      lamp,
+    },
+  },
+  drawing: {
+    about: "Mr Wray's office. The windows are behind you.",
+    parts: {
+      rules: { name: "A list pinned to the wall", document: "office-rules" },
+      chest: { name: "A plan chest", say: "Thirteen shallow drawers, numbered. XI is empty. XII won't open, and when you look again you can't find it.", mark: [0.9, 0.12] },
+      register: { name: "A register", document: "register", mark: [0.12, 0.2] },
+      paperweight: { name: "A paperweight", say: "Solid brass, in the shape of a small house. It's holding down a stack of tracing linen.", take: "paperweight", mark: [0.85, 0.15], cases: [{ when: { has: "paperweight" }, gone: true }] },
+      square: { name: "A set square", say: "Left lying across a sheet with nothing drawn on it.", mark: [0.85, 0.3] },
+      lamp,
     },
   },
   furnace: {
@@ -78,7 +111,7 @@ export const SCENES = {
       jars: { name: "A shelf of jars", say: "Sand, sugar, iron filings. In each, the stuff has settled in the shape of some other jar.", mark: [0.9, 0.2] },
       lamp,
       benchlamp: { name: "A lamp with purple glass", accepts: "lamp", say: { powered: "It throws a violet light on the bench. Your cuffs shine, and so does the dust. Something could be laid under it.", dead: "It hangs over the bench with nothing under it. Dead." }, mark: [0.85, 0.3], cases: [{ when: { solved: "lamp" }, name: "The survey, under the lamp", say: null, document: "struck-line", accepts: null }] },
-      rack: { name: "A drying rack", say: "One glass plate, in a sleeve of black paper. The pencil on it says 19, and: not yet developed.", take: "negative", cases: [{ when: { has: "negative" }, say: "Empty now.", take: null }], mark: [0.85, 0.15] },
+      rack: { name: "A drying rack", say: "One glass plate, in a sleeve of black paper. On it, in pencil: not yet developed.", take: "negative", cases: [{ when: { has: "negative" }, say: "Empty now.", take: null }], mark: [0.85, 0.15] },
     },
   },
   darkroom: {
@@ -101,7 +134,11 @@ export const SCENES = {
       pad: { name: "A pad of slips", say: "Requisition slips. You took the top one when the room came back.", mark: [0.5, 0.6] },
       ledger: { name: "The stores ledger", document: "stores-ledger", mark: [0.1, 0.3] },
       letter: { name: "A letter, folded once", document: "ellery-letter", mark: [0.9, 0.2] },
-      platebook: { name: "A book of photographs taken", document: "plate-book", mark: [0.6, 0.1] },
+      platebook: {
+        name: "A book of photographs taken", document: "plate-book", mark: [0.6, 0.1],
+        // Once you have the photograph and haven't found its entry.
+        cases: [{ when: { all: [{ knows: "photo-north" }, { not: { solved: "mount" } }] }, reads: "plate-book", document: null, choose: "mount", say: "Every photograph has its line in the book, and a space beside it. Yours belongs at one of them." }],
+      },
     },
   },
 };

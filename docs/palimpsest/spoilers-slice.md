@@ -57,6 +57,9 @@ Study, taken down in 1940; asking for it returns "Withdrawn, 1940". XII
 returns a blank slip on which the number itself has faded. The Darkroom is
 XIII because XII already existed when it was added.
 
+**The tools.** The Paperweight is in the Drawing Office, on the tracing linen.
+The Chisel is in any Crossing, on the ledge of the bricked-up doorway.
+
 ## 3. The porter's keys
 
 Furnace, Dynamo, Refectory, Laboratory, Darkroom, Records. Checked: one order
@@ -83,7 +86,7 @@ wall. In it is the last document.
 |---|---|---|
 | Who was in the room | **Lucan Hale** | The photograph shows one lit window and a figure where there should be blank wall; the meal list sends his supper to XII; his place card is the unused one |
 | Who struck it out | **Lucan Hale** | The struck line glows violet under the lamp; the stores ledger issues violet ink to him alone; the survey was signed out to him that afternoon |
-| When | **2 March 1941** | The plate book dates the photograph to dusk on 2 March, with the window lit. Fenn's round at ten that night records ten paces of plain wall |
+| When | **2 March 1941** | The plate book has three plates of the north front: one under snow, one in the thaw with every window dark, and one on 2 March at dusk. Only the last fits, and set beside it the photograph gives the hour, ten to six. Fenn's round at ten that night records ten paces of plain wall |
 
 **The twist** is that the same name goes in both blanks, and that the date is
 the day *before* the Institute vanished. Players will suspect Wray, who drew

@@ -64,13 +64,14 @@ test("rooms and documents fit together", () => {
     for (const [key, part] of Object.entries(scene.parts)) {
       assert.ok(drawing.includes(`"data-part": "${key}"`), `${plate}: ${key} is drawn`);
       assert.ok(part.name && [part.document, part.say, part.board].filter(Boolean).length === 1, `${plate}: ${key} has words, a document or a board`);
-      for (const p of [part, ...(part.cases || [])]) if (p.document) opened.add(p.document);
+      for (const p of [part, ...(part.cases || [])]) for (const id of [p.document, p.reads].filter(Boolean)) opened.add(id);
     }
     // A door or window the drawing leaves out must be one behind the player.
     const { doors, windows } = CONTENT.plates[plate];
     const drawn = (kind, list) => list.filter((_, i) => drawing.includes(`"${kind}-${i}"`)).length;
     assert.ok(drawn("door", doors) >= doors.length - 1, `${plate}: its doors are drawn`);
-    assert.equal(drawn("window", windows), windows.length, `${plate}: its windows are drawn`);
+    // Every drawing looks north, so a window to the south is behind the player.
+    assert.equal(drawn("window", windows), windows.filter(([, side]) => side !== "S").length, `${plate}: its windows are drawn`);
   }
   const pictures = read("palimpsest/scenes/pictures.js");
   for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);

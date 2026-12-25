@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
 import { parseCell } from "../../app/palimpsest/engine/grid.js";
-import { beginning, emptyWorld, solve } from "../../app/palimpsest/engine/ink.js";
+import { beginning, carry, cleanWorld, emptyWorld, gain, solve } from "../../app/palimpsest/engine/ink.js";
 import { isSolved, stateOf } from "../../app/palimpsest/engine/puzzles.js";
 import { roomWords } from "../../app/palimpsest/ui/words.js";
 import { handle, handleWords } from "../../app/palimpsest/scenes/key.js";
@@ -215,4 +215,99 @@ test("the wrong thing in the wrong place says so, and changes nothing", () => {
     assert.ok(done.say);
   }
   assert.match(E.can(CONTENT, { ...run, pockets: [] }, { type: "use", puzzle: "develop", on: "with negative" }), /don't have/);
+});
+
+test("the photograph belongs at one entry, and only once you have it", () => {
+  const run = standing(["passage C2 0", "passage C4 2", "crossing B4 0", "records A5 0"]);
+  const have = { known: new Set(["photo-north"]) };
+  assert.deepEqual(E.outcome(CONTENT, run, E.readAction("use mount entry 19")).grants, [], "not without the photograph");
+  const { choices } = CONTENT.puzzles.mount;
+  const right = choices.map(([on]) => on).filter((on) => E.outcome(CONTENT, run, { type: "use", puzzle: "mount", on }, have).grants.length);
+  assert.deepEqual(right, ["entry 19"]);
+  const wrong = E.outcome(CONTENT, run, E.readAction("use mount entry 17"), have);
+  assert.deepEqual([wrong.grants, wrong.run.machines], [[], {}]);
+  assert.deepEqual(E.outcome(CONTENT, run, E.readAction("use mount entry 19"), have).grants, [{ type: "evidence", id: "photo-dated" }, { type: "solve", id: "mount" }]);
+});
+
+test("a tool is found once, works at once, and is kept for good", () => {
+  const { run, grants } = doAll(standing(["crossing C2 0"]), ["take chisel"]);
+  assert.deepEqual(grants, [{ type: "tool", id: "chisel" }]);
+  assert.deepEqual([run.tool, run.tools, run.pockets], ["chisel", ["chisel"], []], "it takes no pocket");
+  assert.match(E.can(CONTENT, run, { type: "take", item: "chisel" }), /already/);
+  assert.equal(E.so(CONTENT, run, { has: "chisel" }), true);
+  const world = grants.reduce((w, g) => gain(w, g.id, 1), emptyWorld());
+  assert.deepEqual([world.tools, world.tool], [[{ id: "chisel", number: 1 }], "chisel"]);
+  assert.equal(gain(world, "chisel", 2), world);
+  // A second one waits for another day; the next expedition takes the one chosen.
+  const second = doAll(standing(["drawing D1 0"], { from: beginning(CONTENT, world) }), ["take paperweight"]);
+  assert.equal(second.run.tool, "chisel");
+  assert.match(second.said[0], /another day/);
+  const both = gain(world, "paperweight", 2);
+  assert.equal(beginning(CONTENT, carry(both, "paperweight")).tool, "paperweight");
+  assert.equal(beginning(CONTENT, carry(both, null)).tool, null);
+  assert.equal(carry(world, "paperweight"), world, "not one you haven't found");
+  // Damaged: a tool nobody has, or something that is no tool.
+  assert.deepEqual(cleanWorld(CONTENT, { tools: [{ id: "survey", number: 1 }, { id: "chisel", number: 1 }], tool: "paperweight" }).tool, null);
+  const odd = E.checkRun(CONTENT, { ...run, tools: ["survey", "chisel"], tool: "survey", held: 1 });
+  assert.deepEqual([odd.tools, odd.tool, odd.held], [["chisel"], null, null]);
+});
+
+test("the chisel cuts twice, for one each", () => {
+  const from = beginning(CONTENT, gain(emptyWorld(), "chisel", 1));
+  const run = standing(["dynamo C2 0"], { from, tools: ["chisel"], tool: "chisel" });
+  const [a] = E.cuttable(CONTENT, run);
+  const one = E.apply(CONTENT, run, { type: "cut", ...a });
+  assert.equal(one.coherence, 19);
+  const two = E.apply(CONTENT, one, { type: "cut", ...E.cuttable(CONTENT, one)[0] });
+  assert.equal(two.coherence, 18);
+  assert.match(E.canCut(CONTENT, two), /two doorways/);
+  assert.equal(E.look(CONTENT, two).rooms.flatMap((r) => r.doors).filter((d) => d.cut).length, 2);
+  assert.deepEqual(E.checkRun(CONTENT, JSON.parse(JSON.stringify(two))), two);
+  // One cut, as it was saved before 1.35.0.
+  const old = E.checkRun(CONTENT, { ...standing(["dynamo C2 0"]), used: { cut: a } });
+  assert.deepEqual(old.used.cut, [{ at: a.at, side: a.side }]);
+  assert.match(E.canCut(CONTENT, old), /already/);
+  assert.deepEqual(E.checkRun(CONTENT, { ...old, used: { cut: null } }).used.cut, []);
+});
+
+test("the paperweight holds one plate while the others go back", () => {
+  const plain = standing([]);
+  assert.match(E.can(CONTENT, plain, { type: "hold", slot: 0 }), /nothing to hold/);
+  let run = standing([], { from: beginning(CONTENT, gain(emptyWorld(), "paperweight", 1)), tools: ["paperweight"], tool: "paperweight" });
+  const all = (r) => [...r.tray, ...r.cabinet].sort();
+  const name = run.tray[0];
+  run = E.apply(CONTENT, run, E.readAction("hold 0"));
+  assert.equal(E.goesBack(run, 1), 2, "not the one held");
+  assert.equal(E.goesBack(run, 0), 1);
+  const before = all(run);
+  run = E.apply(CONTENT, run, { type: "change" });
+  assert.equal(run.tray[run.held], name);
+  assert.deepEqual(all(run), before);
+  for (let n = 0; n < 4; n++) {
+    const o = E.options(CONTENT, run).find((q) => q.slot !== run.held);
+    if (!o) break;
+    const out = run.tray[E.goesBack(run, o.slot)];
+    const kept = run.cabinet.length;
+    run = E.apply(CONTENT, run, { type: "lay", slot: o.slot, at: o.at, turn: o.turn });
+    assert.equal(run.tray[run.held], name, "still held");
+    assert.ok(run.cabinet.includes(out) || kept < 2, "the other one went back");
+    assert.deepEqual(E.checkRun(CONTENT, JSON.parse(JSON.stringify(run))), run);
+  }
+  for (const held of ["length", "0", -1, 9, 0.5]) assert.equal(E.checkRun(CONTENT, { ...run, held }).held, null, `damaged: ${held}`);
+  // Letting go, or laying it, frees the weight.
+  assert.equal(E.apply(CONTENT, run, { type: "hold", slot: run.held }).held, null);
+  const o = E.options(CONTENT, run).find((q) => q.slot === run.held);
+  if (o) assert.equal(E.apply(CONTENT, run, { type: "lay", slot: o.slot, at: o.at, turn: o.turn }).held, null);
+});
+
+test("without the paperweight, trays go as they always did", () => {
+  let run = standing([]);
+  for (let n = 0; n < 6; n++) {
+    const [o] = E.options(CONTENT, run);
+    const left = run.tray.filter((_, i) => i !== o.slot);
+    const next = E.apply(CONTENT, run, { type: "lay", slot: o.slot, at: o.at, turn: o.turn });
+    assert.deepEqual(next.tray.slice(0, left.length - 1), left.slice(1));
+    assert.equal(next.held, null);
+    run = next;
+  }
 });
