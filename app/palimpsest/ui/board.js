@@ -1,7 +1,8 @@
 // Close up on a puzzle: its board in a dialog. Everything on it comes from the
 // puzzle's data, and what happens from the engine.
 import { can, so } from "../engine/expedition.js";
-import { stateOf } from "../engine/puzzles.js";
+import { isSolved, stateOf } from "../engine/puzzles.js";
+import { handle, handleSize, handleWords } from "../scenes/key.js";
 import { draw, html, openDialog } from "./dom.js";
 
 // A knife switch: a lever that stands up when open.
@@ -39,21 +40,80 @@ function panel(content, run, id, act) {
   ]);
 }
 
+// Puzzles about order: tap one thing and then another, and they change places.
+// Each look says how a thing is drawn, what it and its place are called, and
+// what else is on the board.
+const LOOKS = {
+  keys: {
+    place: (i) => `Hook ${i + 1}`,
+    words: (puzzle, id) => `key with a ${handleWords(id)}`,
+    draw(puzzle, id, i) {
+      const [w, h] = handleSize(id);
+      const u = 17;
+      return [draw("svg", { class: "pal-hook", viewBox: "0 0 64 86", "aria-hidden": "true" }, [
+        draw("path", { class: "pal-hook__stem", d: `M32 ${10 + h * u}V80M32 66h9M32 75h9` }),
+        draw("path", { class: "pal-hook__key", d: handle(id, u), transform: `translate(${32 - (w * u) / 2} 10)` }),
+        draw("circle", { class: "pal-hook__peg", cx: 32, cy: 7, r: 3.4 }),
+      ]), html("small", { text: String(i + 1) })];
+    },
+    // The seventh hook.
+    extra: () => [html("div", { class: "pal-swap is-empty", role: "img", "aria-label": "Hook 7: empty, and worn bright" }, [draw("svg", { class: "pal-hook", viewBox: "0 0 64 86" }, draw("circle", { class: "pal-hook__peg is-worn", cx: 32, cy: 7, r: 4 })), html("small", { text: "7" })])],
+  },
+  seats: {
+    place: (i) => ["The head of the table", "Far side, left", "Far side, right", "Near side, left", "Near side, right"][i],
+    words: (puzzle, id, i) => `${puzzle.names[id]}${i === 2 ? ". The napkin here has never been unfolded" : ""}`,
+    draw: (puzzle, id, i) => [
+      draw("svg", { class: "pal-place", viewBox: "0 0 64 40", "aria-hidden": "true" }, [
+        draw("circle", { class: "pal-place__dish", cx: 32, cy: 20, r: 17 }), draw("circle", { class: "pal-place__dish", cx: 32, cy: 20, r: 11 }),
+        i === 2 ? draw("path", { class: "pal-place__napkin", d: "M23 29L32 8L41 29ZM32 8V29" }) : draw("path", { class: "pal-place__napkin", d: "M20 22q5 -10 11 -5t12 -4q3 8 -5 12t-10 1t-8 -4z" }),
+      ]),
+      html("b", { text: puzzle.names[id] }),
+    ],
+    extra: () => [html("div", { class: "pal-table", "aria-hidden": "true" })],
+  },
+};
+
+function swaps(content, run, id, act, picked, pick) {
+  const puzzle = content.puzzles[id];
+  const look = LOOKS[puzzle.look];
+  const list = stateOf(content, run, id).split(" ");
+  return html("div", { class: `pal-panel pal-panel--${puzzle.look}` }, [
+    ...list.map((thing, i) => html("button", {
+      type: "button", class: "pal-swap", "data-on": `at-${i}`, "aria-pressed": String(picked === i), "aria-label": `${look.place(i)}: ${look.words(puzzle, thing, i)}`,
+      onclick: () => (isSolved(content, run, id) ? act("swap 0 1", i) : picked === null ? pick(i) : picked === i ? pick(null) : act(`swap ${picked} ${i}`, i)),
+    }, look.draw(puzzle, thing, i))),
+    ...look.extra(),
+  ]);
+}
+
 // `get` gives the run as it is; `onAct` does an action and gives what came of
 // it; `onDone` takes that in, and the room behind follows.
-export function openBoard(content, host, { id, title, get, onAct, onDone, onClose }) {
-  const say = html("p", { class: "pal-board__say", "aria-live": "polite" });
+export function openBoard(content, host, { id, title, intro = "", get, onAct, onDone, onClose }) {
+  const say = html("p", { class: "pal-board__say", "aria-live": "polite", text: content.puzzles[id].order && isSolved(content, get(), id) ? content.puzzles[id].say.after : intro });
   const box = html("div");
-  const act = (on) => {
+  const { order, look } = content.puzzles[id];
+  let picked = null;
+  const act = (on, at = null) => {
     const action = { type: "use", puzzle: id, on };
     const no = can(content, get(), action);
     const done = no ? { say: no, kept: true } : onAct(action);
-    say.textContent = `${done.say}${done.kept ? "" : " This couldn't be saved. Storage may be full or blocked."}`;
+    const words = done.say || (order ? swapped(on) : "");
+    picked = null;
+    say.textContent = `${words}${done.kept ? "" : " This couldn't be saved. Storage may be full or blocked."}`;
     if (!no) onDone(done); // first, so that get() gives the run as it is now
-    fill();
-    box.querySelector(`[data-on="${on}"]`)?.focus({ preventScroll: true });
+    fill(at === null ? on : `at-${at}`);
   };
-  const fill = () => box.replaceChildren(panel(content, get(), id, act));
+  const swapped = (on) => { const [, a, b] = on.split(" ").map(Number); return `${LOOKS[look].place(a)} and ${LOOKS[look].place(b).toLowerCase()}, changed over.`; };
+  const pick = (i) => {
+    const was = picked;
+    picked = i;
+    say.textContent = i === null ? "" : `${LOOKS[look].place(i)}. Tap another to change them over.`;
+    fill(`at-${i ?? was}`);
+  };
+  const fill = (focus = null) => {
+    box.replaceChildren((order ? swaps : panel)(content, get(), id, act, picked, pick));
+    if (focus) box.querySelector(`[data-on="${focus}"]`)?.focus({ preventScroll: true });
+  };
   fill();
   const dialog = openDialog(host, title, () => [box, say]);
   dialog.classList.add("pal-dialog--board");

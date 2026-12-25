@@ -1,6 +1,6 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
-import { goals, look, sheetOf, so } from "../engine/expedition.js";
+import { can, goals, look, sheetOf, so } from "../engine/expedition.js";
 import { behind, beyond, through } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { stateOf } from "../engine/puzzles.js";
@@ -40,10 +40,10 @@ export function doorWords(content, plan, door) {
   return `The ${side} door is shut. Nothing stands behind it yet.`;
 }
 
-function showDocument(content, host, id, onNote) {
+function showDocument(content, host, id, onNote, take = null) {
   const dialog = openDialog(host, content.documents[id].title, () => [
     documentBody(content, id),
-    html("div", { class: "pal-row pal-row--plain" }, button("Write a note", onNote)),
+    html("div", { class: "pal-row pal-row--plain" }, [button("Write a note", onNote), take ? button("Take it with you", () => { dialog.close(); take(); }) : null]),
   ]);
   dialog.classList.add("pal-dialog--doc");
 }
@@ -72,6 +72,17 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
   const hits = draw("g");
   svg.append(art, hits);
 
+  // The ways out, or what can be done with the thing just touched.
+  const exits = html("div", { class: "pal-row pal-exits" }, [
+    ...room.doors.map((door, i) => ({ door, i })).sort((a, b) => "WNES".indexOf(a.door.side) - "WNES".indexOf(b.door.side)).map(({ door, i }) => {
+      const to = through(plan, door);
+      const p = to && content.plates[to.plate];
+      return html("button", { type: "button", class: `pal-button${to ? "" : " is-shut"}`, "data-door": i, onclick: () => walk(door), "aria-label": doorWords(content, plan, door) }, [html("small", { text: sideName(door.side) }), html("span", { text: p ? p.short || p.name : behind(content, plan, door).kind === "wall" ? "bricks" : "shut" })]);
+    }),
+    html("button", { type: "button", class: "pal-button pal-button--go", onclick: onPlan }, [html("small", { text: "back to" }), html("span", { text: "The plan" })]),
+  ]);
+  const choices = html("div", { class: "pal-row pal-offer", hidden: true });
+
   root.replaceChildren(
     html("header", { class: "pal-top" }, [
       button("‹", onPlan, { cls: "pal-button--icon", "aria-label": "Back to the plan" }),
@@ -80,15 +91,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
       journalButton(() => onJournal()),
     ]),
     html("div", { class: "pal-stage" }, svg),
-    say,
-    html("div", { class: "pal-row pal-exits" }, [
-      ...room.doors.map((door, i) => ({ door, i })).sort((a, b) => "WNES".indexOf(a.door.side) - "WNES".indexOf(b.door.side)).map(({ door, i }) => {
-        const to = through(plan, door);
-        const p = to && content.plates[to.plate];
-        return html("button", { type: "button", class: `pal-button${to ? "" : " is-shut"}`, "data-door": i, onclick: () => walk(door), "aria-label": doorWords(content, plan, door) }, [html("small", { text: sideName(door.side) }), html("span", { text: p ? p.short || p.name : behind(content, plan, door).kind === "wall" ? "bricks" : "shut" })]);
-      }),
-      html("button", { type: "button", class: "pal-button pal-button--go", onclick: onPlan }, [html("small", { text: "back to" }), html("span", { text: "The plan" })]),
-    ]),
+    say, exits, choices,
   );
 
   function tell(text) {
@@ -109,23 +112,51 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     return goals(content, run).filter((g, i) => g.met && !met[i]).map((g) => ` Done: ${g.text}.`).join("");
   }
 
+  const focusOn = (key) => (hits.querySelector(`[data-touch="${key}"]`) || title).focus({ preventScroll: true });
+  // `list` is [words, what it does]; leaving is always one of them.
+  function offer(key, list) {
+    exits.hidden = list.length > 0;
+    choices.hidden = !list.length;
+    choices.replaceChildren(...(list.length ? [button("Leave it", () => { offer(key, []); focusOn(key); }), ...list.map(([text, act]) => button(text, () => { offer(key, []); act(); focusOn(key); }, { cls: "pal-button--go" }))] : []));
+  }
+  // Does something here and says what came of it. What was found is shown.
+  function act(action) {
+    const no = can(content, run, action);
+    if (no) return tell(no);
+    const done = onAct(action);
+    tell(`${done.say}${did(done)}${unkept(done)}`);
+    const found = done.grants.find((g) => g.type === "evidence");
+    if (found) read(found.id);
+  }
+  const unkept = (done) => (done.kept ? "" : " This couldn't be saved. Storage may be full or blocked.");
+  const read = (id, take = null) => { onRead(id); showDocument(content, root, id, () => onJournal(`doc:${id}`, true), take); };
+
   function touch(key) {
     const part = now(key);
     looked.add(key);
     marks();
+    offer(key, []);
     if (part.board) {
       tell(`${part.name}.`);
-      openBoard(content, root, { id: part.board, title: part.name, get: () => run, onAct, onDone: (done) => tell(`${done.say}${did(done)}`), onClose: () => hits.querySelector(`[data-touch="${key}"]`)?.focus({ preventScroll: true }) });
+      let found = null;
+      openBoard(content, root, {
+        id: part.board, title: part.name, intro: part.intro, get: () => run, onAct,
+        onDone: (done) => { tell(`${done.say || `${part.name}.`}${did(done)}`); found = done.grants.find((g) => g.type === "evidence") || found; },
+        onClose: () => { focusOn(key); if (found) read(found.id); },
+      });
       return;
     }
     if (part.document) {
-      onRead(part.document);
       tell(`${part.name}.`);
-      showDocument(content, root, part.document, () => onJournal(`doc:${part.document}`, true));
+      read(part.document, part.take ? () => { act({ type: "take", item: part.take }); focusOn(key); } : null);
       return;
     }
     const words = typeof part.say === "string" ? part.say : "warm" in part.say ? part.say[state.warm ? "warm" : "cold"] : part.say[state.powered ? "powered" : "dead"];
     tell(words);
+    offer(key, [
+      ...(part.take ? [["Take it", () => act({ type: "take", item: part.take })]] : []),
+      ...(part.accepts ? run.pockets.map((item) => [`Use ${content.items[item].name}`, () => act({ type: "use", puzzle: part.accepts, on: `with ${item}` })]) : []),
+    ]);
   }
 
   // Targets over the drawing, sized from what was drawn but never too small.
@@ -161,8 +192,9 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     rings = {};
     for (const key of Object.keys(scene.parts)) {
       const part = now(key);
+      if (part.gone) continue;
       const made = target(key, part.name, () => touch(key));
-      if (!made) continue; // it isn't there any more
+      if (!made) continue;
       const { g, box } = made;
       const [dx, dy] = part.mark || [1, 0];
       rings[key] = draw("g", { class: "pal-touch__mark", transform: `translate(${box.x + box.width * dx} ${box.y + box.height * dy})` }, [draw("circle", { r: 5 }), draw("circle", { class: "pal-touch__dot", r: 2 })]);

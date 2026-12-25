@@ -1558,6 +1558,12 @@ gate was passed too. Stage 3 adds puzzles, beginning with 1.33.0.
   every puzzle can be solved and is taught first, none wait for each other,
   the rooms each needs can stand together, and each deduction has one answer.
   A unit test runs the same checks, and feeds them content broken on purpose.
+- **Things you pick up are never used up** and stay until you leave, so there
+  is no way to lose one, and trying something in the wrong place only says so.
+- **Puzzles about order are proved by trying every arrangement.** Their clues
+  are written as tests in `scripts/palimpsest-clues.mjs`, outside the app;
+  exactly one arrangement may fit. The keys' handles are drawn from the plates'
+  own outlines and doors (`scenes/key.js`), so they can't disagree with them.
 - **An expedition begun before 1.33.0 keeps its power.** The dynamo then ran by
   itself, so such a run is read as having it started, for that expedition only.
 - **Ink is worked out, not granted.** A layout shows it, so `engine/ink.js` compares the layout with

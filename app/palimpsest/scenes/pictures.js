@@ -48,4 +48,28 @@ function brochure() {
   return svg;
 }
 
-export const PICTURES = { survey, brochure };
+// The survey in violet light: dark paper, pale marks, and one line that shines.
+function struck() {
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": "Part of the survey's list of rooms, in violet light. Between Laboratory and Darkroom a ruled line shines, and under it can be read: XII." });
+  svg.append(draw("rect", { class: "pal-p-night", x: 4, y: 4, width: 292, height: 364, rx: 4 }), draw("ellipse", { class: "pal-p-violet", cx: 150, cy: 186, rx: 138, ry: 160 }));
+  for (const [y, words] of [[62, "Records Room"], [112, "Drawing Office"], [162, "Laboratory"], [264, "Darkroom"]]) { const t = text(150, y, words, "is-hand is-dim"); svg.append(t); }
+  svg.append(text(150, 224, "XII", "is-under"));
+  svg.append(draw("path", { class: "pal-p-shine", d: "M44 213Q150 208 256 212M47 215Q130 218 254 210" }));
+  return svg;
+}
+
+// The north front at dusk, from outside: so east is on the left.
+function north() {
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": "A photograph of a long, low brick building at dusk, with patches of old snow. There are two windows, well apart. The one at the right-hand end is dark. The other, nearer the middle, is lit, and someone is standing at it." });
+  svg.append(draw("rect", { class: "pal-g-print", x: 4, y: 4, width: 292, height: 364, rx: 2 }), draw("rect", { class: "pal-g-sky", x: 18, y: 18, width: 264, height: 158 }), draw("rect", { class: "pal-g-ground", x: 18, y: 230, width: 264, height: 100 }));
+  let courses = "";
+  for (let y = 142; y < 230; y += 7) courses += `M18 ${y}H282`;
+  svg.append(draw("rect", { class: "pal-g-wall", x: 18, y: 134, width: 264, height: 98 }), draw("path", { class: "pal-g-line", d: courses }), draw("path", { class: "pal-g-dark", d: "M18 134H282V126H18ZM206 126V92h16v34z" }));
+  const window = (x, lit) => draw("g", {}, [draw("rect", { class: lit ? "pal-g-lit" : "pal-g-dark", x, y: 158, width: 30, height: 42 }), draw("path", { class: "pal-g-bar", d: `M${x + 10} 158v42M${x + 20} 158v42M${x} 174h30M${x - 3} 201h36` })]);
+  svg.append(window(137, true), draw("path", { class: "pal-g-dark", d: "M143 200V191Q143 185 150 184H154Q161 185 161 191V200Z" }), draw("ellipse", { class: "pal-g-dark", cx: 152, cy: 178, rx: 4, ry: 5.2 }), draw("path", { class: "pal-g-dark", d: "M150 181h4v5h-4z" }), window(239, false));
+  svg.append(draw("path", { class: "pal-g-glow", d: "M137 232h30l16 34h-62z" }), draw("path", { class: "pal-g-snow", d: "M18 246q30 -10 62 0t40 4q-50 10 -102 6zM170 262q40 -12 112 -4v18q-60 6 -112 -14zM40 298q50 -14 106 -2t70 10q-90 14 -176 -8zM18 126q60 -7 110 0zM236 126q24 -6 46 0z" }));
+  svg.append(text(150, 353, "19", "is-hand is-print"));
+  return svg;
+}
+
+export const PICTURES = { survey, brochure, struck, north };

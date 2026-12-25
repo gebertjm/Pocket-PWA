@@ -2,6 +2,7 @@
 // and engine/rules.js which conditions there are.
 //   room     where it is
 //   panel    for steps: the switches of its board, each down in some states
+//   look     for order: how its board is drawn (ui/board.js)
 //   dial     a needle, from 0 to 1 by state, that moves only when `when` holds
 //   uses     what the player has to have learned; a document `teaches` it
 // Nothing here can be used up or spoiled: a wrong move only goes back a step.
@@ -30,7 +31,70 @@ export const PUZZLES = {
       { on, to: "idle", say: "A blue flash, and all three switches spring open. The needle falls to nothing." },
     ]),
   },
+  // Six keys on seven hooks, in the order of the porter's round. Each handle
+  // is the outline of its room, notched where the doors are.
+  keys: {
+    room: "lodge",
+    scope: "forever",
+    uses: ["round"],
+    look: "keys",
+    order: {
+      begin: ["records", "laboratory", "dynamo", "refectory", "furnace", "darkroom"],
+      answer: ["furnace", "dynamo", "refectory", "laboratory", "darkroom", "records"],
+    },
+    say: {
+      solved: "The last key settles, and something lets go inside the counter. A drawer slides open by an inch.",
+      after: "They hang as Fenn liked them.",
+    },
+  },
+  // Five cards round the supper table: the head, then the far pair, left and
+  // right, then the near pair.
+  seats: {
+    room: "refectory",
+    scope: "forever",
+    uses: ["seating"],
+    look: "seats",
+    order: {
+      begin: ["wray", "hale", "sarr", "ellery", "fenn"],
+      answer: ["sarr", "ellery", "hale", "fenn", "wray"],
+    },
+    names: { sarr: "Dr Sarr", wray: "Mr Wray", ellery: "Dr Ellery", fenn: "Fenn", hale: "Mr Hale" },
+    give: ["seating"],
+    say: {
+      solved: "Nobody moves, and yet the table looks sat at. Ink comes up on the backs of the cards, as if it had been waiting.",
+      after: "Everyone is where they belong.",
+    },
+  },
+  lamp: {
+    room: "laboratory",
+    scope: "expedition",
+    uses: ["power"],
+    start: "bare",
+    end: "seen",
+    steps: [
+      { on: "with survey", when: { powered: "laboratory" }, to: "seen", give: ["struck-line"], say: "The paper goes dark, and one line on it shines." },
+      { on: "with survey", say: "Paper under a dead lamp. You see no more than you did before." },
+      { on: "with negative", when: { powered: "laboratory" }, say: "You hold the sleeve under the light. It's good black paper, and the glass inside stays safe. Nothing shines." },
+      { on: "with negative", say: "The lamp is dead, and the glass is still in its sleeve." },
+    ],
+  },
+  develop: {
+    room: "darkroom",
+    scope: "expedition",
+    uses: ["dark"],
+    start: "clean",
+    end: "printed",
+    steps: [
+      { on: "with negative", when: { dark: "darkroom" }, to: "printed", give: ["photo-north"], say: "Developer, stop, fixer. You count under your breath, and a building comes up through the paper." },
+      { on: "with negative", say: "There's light round the door. It would spoil the plate, so you leave it in its sleeve." },
+      { on: "with survey", say: "You'd only get a wet survey. You keep it out of the trays." },
+    ],
+  },
 };
 
 // Things that can be picked up, and carried until the expedition ends.
-export const ITEMS = {};
+// `room` is where they are; `taken` is said as you pick them up.
+export const ITEMS = {
+  survey: { name: "the survey", room: "vestibule", taken: "You take out the pins, and roll up what is left of the survey." },
+  negative: { name: "the glass plate", room: "laboratory", taken: "You take the plate in its sleeve. It's heavier than it looks." },
+};

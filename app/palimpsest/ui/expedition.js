@@ -310,6 +310,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       "A lay costs ◇1 for each cell, and ◇1 for each misfit: a door that meets a wall or the edge, or a window that gets covered.",
       "After a lay, the leftmost plate left in the tray goes back to the cabinet and new ones come in on the right.",
       "Pipes and wires go through walls; light and people go through doors.",
+      "What you pick up stays with you until you leave, and trying it on something never uses it up.",
       "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm and running. Passages and Crossings carry both on.",
       "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
       "A slip adds a plate to the tray, by department or by number.",
@@ -329,6 +330,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       }, { cls: "pal-button--go" });
       return [
         goalList(),
+        run.pockets.length ? html("p", { text: `You are carrying ${list(run.pockets.map((item) => content.items[item].name))}.` }) : null,
         html("div", { class: "pal-menu" }, [button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),
         html("p", { class: "pal-note", text: `Leaving ends the expedition: the rooms are lost, and the plan is kept. You can close the app at any time instead and come back to it. Seed ${run.seed}.` }),
       ];

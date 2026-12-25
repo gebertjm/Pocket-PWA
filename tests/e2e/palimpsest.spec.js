@@ -488,15 +488,15 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
   test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
     await page.setViewportSize(size);
     const run = example();
-    const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
+    const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3], ["laboratory", 0, 4], ["dynamo", 4, 2], ["darkroom", 4, 5]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
     const rest = [...run.tray, ...run.cabinet];
     for (const { plate } of laid) rest.splice(rest.indexOf(plate), 1);
     const full = { ...run, tray: rest.slice(0, 3), cabinet: rest.slice(3), sheets: { 1941: [...run.sheets[1941], ...laid] } };
     await preview(page, { ...full, inside: 0 });
     await page.goto("./#/palimpsest");
     // Every room, with the doors in sight from where the player stands.
-    for (const [inside, name, reach] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2]]) {
-      await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, { ...full, open: true, inside }]);
+    for (const [inside, name, reach, machines = {}] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2], [6, "Laboratory", 1], [7, "Dynamo Room", 2], [8, "Darkroom", 0], [8, "Darkroom", 0, { develop: "printed" }], [6, "Laboratory", 1, { lamp: "seen" }], [5, "Porter's Lodge", 2, { keys: CONTENT.puzzles.keys.order.answer.join(" ") }]]) {
+      await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, { ...full, open: true, inside, machines }]);
       await page.reload();
       await expect(game(page).getByRole("heading", { name })).toBeVisible();
       const shape = await page.evaluate((wide) => {
@@ -545,15 +545,129 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 553 }, { 
 }
 
 // Boards of puzzles: [room, rooms standing, the thing to touch].
-const BOARDS = [["dynamo", [["furnace", [1, 0], 0], ["dynamo", [2, 1], 0]], "board"]];
+const BOARDS = [
+  ["dynamo", [["furnace", [1, 0], 0], ["dynamo", [2, 1], 0]], "board"],
+  ["lodge", [["lodge", [1, 0], 0]], "keys"],
+  ["refectory", [["passage", [2, 1], 0], ["refectory", [3, 1], 0]], "places"],
+];
+// An expedition with these rooms standing, and the player in the last of them.
+const inside = (rooms, over = {}) => {
+  const run = fresh();
+  const left = [...run.tray, ...run.cabinet];
+  for (const [plate] of rooms) left.splice(left.indexOf(plate), 1);
+  return { ...run, open: true, inside: rooms.length, sheets: { 1941: [...run.sheets[1941], ...rooms.map(([plate, at, turn]) => ({ plate, at, turn }))] }, tray: left.slice(0, 3), cabinet: left.slice(3), ...over };
+};
+
+for (const [name, rooms, part, places, found] of [
+  ["the key board", [["lodge", [1, 0], 0]], "keys", CONTENT.puzzles.keys.order, null],
+  ["the supper table", [["passage", [2, 1], 0], ["refectory", [3, 1], 0]], "places", CONTENT.puzzles.seats.order, "The backs of the place cards"],
+]) {
+  test(`${name} is put in order by tapping two at a time, and stays in order`, async ({ page }) => {
+    await preview(page, inside(rooms));
+    await page.goto("./#/palimpsest");
+    await game(page).locator(`[data-touch="${part}"]`).press("Enter");
+    const board = page.locator(".pal-dialog--board");
+    const at = (i) => board.locator(`[data-on="at-${i}"]`);
+    // Picking one and tapping it again puts it back.
+    await at(1).click();
+    await expect(at(1)).toHaveAttribute("aria-pressed", "true");
+    await at(1).click();
+    await expect(at(1)).toHaveAttribute("aria-pressed", "false");
+    const now = [...places.begin];
+    for (const [i, want] of places.answer.entries()) {
+      const j = now.indexOf(want);
+      if (i === j) continue;
+      const label = await at(j).getAttribute("aria-label");
+      await at(i).click();
+      await at(j).click();
+      await expect(at(j)).toBeFocused();
+      [now[i], now[j]] = [now[j], now[i]];
+      expect((await at(i).getAttribute("aria-label")).split(": ")[1].split(".")[0]).toBe(label.split(": ")[1].split(".")[0]);
+    }
+    const { say } = CONTENT.puzzles[part === "keys" ? "keys" : "seats"];
+    await expect(board.locator(".pal-board__say")).toHaveText(say.solved);
+    await at(0).click();
+    await expect(board.locator(".pal-board__say")).toHaveText(say.after);
+    await board.getByRole("button", { name: "Close" }).click();
+    if (found) {
+      const doc = page.getByRole("dialog", { name: found });
+      await expect(doc).toBeVisible();
+      await doc.getByRole("button", { name: "Close" }).click();
+    } else {
+      await game(page).locator('[data-touch="drawer"]').press("Enter");
+      await expect(page.getByRole("dialog", { name: "The rounds log" })).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    // Solved for good: it is already so on the next expedition.
+    const world = await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-palimpsest-world-v1")));
+    expect(world.solved).toEqual([{ id: part === "keys" ? "keys" : "seats", number: 1 }]);
+  });
+}
+
+test("things can be carried from room to room, and tried where they might help", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await preview(page, inside([["laboratory", [2, 1], 0], ["darkroom", [3, 3], 0]], { inside: 0 }));
+  await page.goto("./#/palimpsest");
+  const say = game(page).locator(".pal-say");
+  const touch = (key) => game(page).locator(`[data-touch="${key}"]`);
+  // The survey can be read, and then taken; it leaves the desk.
+  await touch("survey").press("Enter");
+  await page.getByRole("dialog", { name: "The survey of 1941" }).getByRole("button", { name: "Take it with you" }).click();
+  await expect(say).toContainText("roll up what is left");
+  await expect(touch("survey")).toHaveCount(0);
+  await game(page).locator('[data-door="0"]').click();
+  await expect(game(page).getByRole("heading", { name: "Laboratory" })).toBeVisible();
+  // No power: nothing comes of it, and nothing is lost.
+  await touch("benchlamp").press("Enter");
+  await game(page).getByRole("button", { name: "Use the survey" }).click();
+  await expect(say).toContainText("dead lamp");
+  await touch("rack").press("Enter");
+  await game(page).getByRole("button", { name: "Leave it" }).click();
+  await expect(touch("rack")).toBeFocused();
+  await touch("rack").press("Enter");
+  await game(page).getByRole("button", { name: "Take it" }).click();
+  await touch("rack").press("Enter");
+  await expect(say).toContainText("Empty now.");
+  await expect(game(page).getByRole("button", { name: "Take it" })).toHaveCount(0);
+  await page.reload();
+  await game(page).locator('[data-door="1"]').click();
+  await expect(game(page).getByRole("heading", { name: "Darkroom" })).toBeVisible();
+  await touch("trays").press("Enter");
+  await game(page).getByRole("button", { name: "Use the glass plate" }).click();
+  const photo = page.getByRole("dialog", { name: "A photograph of the north front" });
+  await expect(photo.getByRole("img")).toBeVisible();
+  await photo.getByRole("button", { name: "Close" }).click();
+  // The print hangs on the line, and is in the journal.
+  await touch("line").press("Enter");
+  await expect(photo).toBeVisible();
+  await photo.getByRole("button", { name: "Close" }).click();
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  await expect(page.getByRole("dialog", { name: "Journal" })).toContainText("A photograph of the north front");
+  await page.keyboard.press("Escape");
+  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
+  await game(page).getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog")).toContainText("You are carrying the survey and the glass plate.");
+  expect(errors).toEqual([]);
+});
+
+test("the survey under the violet lamp", async ({ page }) => {
+  const rooms = [["furnace", [1, 0], 0], ["crossing", [2, 1], 0], ["passage", [2, 2], 0], ["dynamo", [3, 1], 3], ["laboratory", [3, 2], 1]];
+  await preview(page, inside(rooms, { machines: { dynamo: "running" }, pockets: ["survey"] }));
+  await page.goto("./#/palimpsest");
+  await game(page).locator('[data-touch="benchlamp"]').press("Enter");
+  await game(page).getByRole("button", { name: "Use the survey" }).click();
+  await expect(page.getByRole("dialog", { name: "The survey under the lamp" }).getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(game(page).locator('[data-touch="benchlamp"]')).toHaveAttribute("aria-label", "The survey, under the lamp");
+});
+
 for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
   test(`puzzle boards fit at ${size.width}×${size.height}, with room for a fingertip`, async ({ page }) => {
     await page.setViewportSize(size);
     for (const [room, rooms, part] of BOARDS) {
-      const run = fresh();
-      const left = [...run.tray, ...run.cabinet];
-      for (const [plate] of rooms) left.splice(left.indexOf(plate), 1);
-      const save = { ...run, open: true, inside: 1 + rooms.findIndex(([plate]) => plate === room), sheets: { 1941: [...run.sheets[1941], ...rooms.map(([plate, at, turn]) => ({ plate, at, turn }))] }, tray: left.slice(0, 3), cabinet: left.slice(3) };
+      const save = inside(rooms);
+      expect(rooms.at(-1)[0]).toBe(room);
       await page.goto("./");
       await page.evaluate(([key, s]) => { localStorage.setItem("pocket-preview-v1", "on"); localStorage.setItem(key, JSON.stringify(s)); }, [RUN, save]);
       await page.goto("./#/palimpsest");

@@ -47,6 +47,7 @@ export const DOCUMENTS = {
   "porter-card": {
     title: "The porter's round",
     kind: "Card, in pencil",
+    teaches: ["round"],
     lines: [
       "My round, for whoever has it after me.",
       "Boiler first. The dynamo straight after, before she cools.",
@@ -59,6 +60,7 @@ export const DOCUMENTS = {
   "meal-list": {
     title: "The kitchen's list",
     kind: "List",
+    teaches: ["seating"],
     lines: [
       "SUPPERS",
       "Dr Sarr: the head of the table. No salt.",
@@ -102,6 +104,48 @@ export const DOCUMENTS = {
       "Besides, I've stopped trusting rooms that have been moved. Casimir says a wall is only a line that somebody meant. I used to think he was joking.",
       "Ask him what happened when he drew the Refectory window a foot too far to the left.",
       "Maud",
+    ],
+  },
+  "rounds-log": {
+    title: "The rounds log",
+    kind: "Log",
+    lines: [
+      "1 March. All locked. North front from the outside, Records to the Darkroom: ten paces. Light on at Mr Hale's, as ever.",
+      "2 March, ten at night. All locked. North front, Records to the Darkroom: ten paces, and plain wall the whole way. No window, no light.",
+      "Walked it again. The same.",
+      "Went round by the passage and knocked where the door should be. Felt a fool.",
+      "I shall ask Mr Wray to look at his plan. He is back on the 4th.",
+      "T. Fenn",
+    ],
+  },
+  seating: {
+    title: "The backs of the place cards",
+    kind: "Five cards",
+    lines: [
+      "Dr Ottoline Sarr, Director.",
+      "Dr Maud Ellery, photographic chemist.",
+      "Tobias Fenn, night porter.",
+      "Casimir Wray, draughtsman.",
+      "Lucan Hale, researcher. Room XII.",
+      "And on the last, in another hand: Leave it laid. He'll come and sit down when he's finished. O.S.",
+    ],
+  },
+  "struck-line": {
+    title: "The survey under the lamp",
+    kind: "Seen in violet light",
+    picture: "struck",
+    lines: [
+      "Mr Wray's lettering stays black. The line ruled through it shines like a wire: it was drawn with another ink.",
+      "With the paper dark you can read what lies under it. A number, and no name: XII.",
+    ],
+  },
+  "photo-north": {
+    title: "A photograph of the north front",
+    kind: "Photograph",
+    picture: "north",
+    lines: [
+      "Printed from a glass plate marked 19.",
+      "The north front, with old snow lying in patches. One window is lit, and someone is standing at it.",
     ],
   },
 };
