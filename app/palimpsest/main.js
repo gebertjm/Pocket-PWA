@@ -7,10 +7,13 @@
 import { CONTENT } from "./content/index.js";
 import { newExpedition, outcome } from "./engine/expedition.js";
 import { beginning } from "./engine/ink.js";
+import { letterFor, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
 import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
+import { documentBody } from "./ui/document.js";
+import { openDialog } from "./ui/dom.js";
 import { openJournal } from "./ui/journal.js";
 import { sceneScreen } from "./ui/scene.js";
 
@@ -39,23 +42,26 @@ const root = document.querySelector("#palimpsest");
 
 let { run, open, inside, closed } = loadRun(CONTENT);
 let screen = null;
+let first = false; // the first expedition has just been set out on
 let ended = null; // the plan just finished, while its summary shows
 
 const go = (hash) => { if (location.hash === hash) enter("plan"); else location.hash = hash; };
 
 // The journal opens over any screen, and that screen waits underneath. It is
 // given what the player can already see, and nothing else.
-const { documents, plates, goals, start, footprint, survivals } = CONTENT;
+const { documents, plates, start, footprint, survivals } = CONTENT;
 const journal = (host, at = null, write = false) => {
-  const dialog = openJournal({ documents, plates, goals, start, footprint, survivals }, host, {
+  const dialog = openJournal({ documents, plates, start, footprint, survivals }, host, {
     at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
   });
   dialog.addEventListener("close", () => screen?.refresh()); // for the Trestle
 };
 
 function setOut() {
-  const n = crypto.getRandomValues(new Uint32Array(1))[0];
-  run = newExpedition(CONTENT, { seed: seedFrom(n), number: loadNotes(CONTENT).expeditions + 1, from: beginning(CONTENT, loadWorld(CONTENT)) });
+  const { expeditions } = loadNotes(CONTENT);
+  const seed = expeditions ? seedFrom(crypto.getRandomValues(new Uint32Array(1))[0]) : CONTENT.first;
+  run = newExpedition(CONTENT, { seed, number: expeditions + 1, from: beginning(CONTENT, loadWorld(CONTENT)) });
+  first = !expeditions;
   ended = null;
   closed = 0;
   screen = null;
@@ -70,6 +76,17 @@ function leave(last) {
   screen = null;
   ended = { plan, kept, laid: last.log.filter((l) => l.startsWith("lay ")).length };
   enter("plan");
+}
+
+const read = (id) => { const notes = loadNotes(CONTENT); const next = find(notes, id, run.number); if (next !== notes) saveNotes(next); };
+
+// The letter that begins it all, over the empty ground. It is on the desk and
+// in the journal afterwards.
+function begin() {
+  first = false;
+  read("commission");
+  const dialog = openDialog(root, documents.commission.title, () => [documentBody(CONTENT, "commission")]);
+  dialog.classList.add("pal-dialog--doc");
 }
 
 // What the player has learned for good, for conditions that ask.
@@ -108,13 +125,18 @@ async function showRoom() {
     onAct: act,
     onWalk: (next) => { inside = next; showRoom(); },
     onPlan: () => { location.hash = PLAN; },
-    onRead: (id) => { const notes = loadNotes(CONTENT); const next = find(notes, id, run.number); if (next !== notes) saveNotes(next); },
+    onRead: read,
     onJournal: (at, write) => journal(root, at, write),
   });
 }
 
+// Closes whatever is open over a screen. The phone's back leaves the screen
+// underneath, and a dialog hidden with it would still hold every tap.
+const shut = () => { for (const host of [root, view]) for (const dialog of host.querySelectorAll("dialog[open]")) dialog.close(); };
+
 // Shows one of the game's screens. `fresh` is true when it was just loaded.
 export function enter(sub, { fresh = false } = {}) {
+  shut();
   if (fresh && !sub && run && open) {
     location.replace(inside === null ? PLAN : ROOM);
     return;
@@ -131,7 +153,7 @@ export function enter(sub, { fresh = false } = {}) {
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
   if (full && ended) {
-    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), onWorld: change, onAgain: setOut, onJournal: () => journal(root), onDone: () => { ended = null; location.hash = HUB; } });
+    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), letter: letterFor(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT)), onWorld: change, onAgain: setOut, onJournal: (at) => journal(root, at), onDone: () => { ended = null; location.hash = HUB; } });
     return;
   }
   if (sub === "room") {
@@ -153,6 +175,7 @@ export function enter(sub, { fresh = false } = {}) {
     }
     saveRun(run);
     screen.show(run, { fresh: true, room });
+    if (first) begin();
     return;
   }
   ended = null;
@@ -163,11 +186,16 @@ export function enter(sub, { fresh = false } = {}) {
     }));
     return;
   }
-  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), world: loadWorld(CONTENT), onWorld: change, closed, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at) });
+  const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
+  renderHub(CONTENT, view, {
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: world.solved.some((s) => s.id === "entry"),
+    onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
+  });
 }
 
 // Another part of the app is on screen now.
 export function exit() {
+  shut();
   if (root.hidden) return;
   root.hidden = true;
   document.documentElement.classList.remove("pal-open");

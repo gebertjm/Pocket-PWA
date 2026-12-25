@@ -117,6 +117,12 @@ learned.
 whole Institute was gone, and on the survey none of the other lines are
 struck. So something else took the rest.
 
+**The form.** It appears under the Vestibule's door once the struck line has
+been read under the lamp and the twelfth room has stood. When it is right, the
+line on the survey is back in black, the twelfth room stands at every start
+(free, and not a pin), and there is a coat on the hooks with snow on it that
+doesn't melt. The Trustees' reply gives the larger question below.
+
 ## 6. People (draft names)
 
 | Name | Role | Pronouns |

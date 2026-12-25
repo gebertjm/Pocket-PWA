@@ -383,12 +383,6 @@
   font-weight: 650;
 }
 
-.pal-goals {
-  margin: 0;
-  color: var(--pal-soft);
-  white-space: pre-wrap;
-}
-
 .pal-row {
   display: grid;
   grid-auto-flow: column;
@@ -615,6 +609,33 @@
 .pal-input::placeholder {
   color: var(--pal-soft);
   opacity: 1;
+}
+
+/* A letter from the Trustees, on the game's page. */
+.pal-letter p {
+  margin: 0 0 8px;
+}
+
+.pal-dialog__body .pal-board__say:empty {
+  min-height: 0;
+}
+
+/* A form: each blank under its words, or beside them where there is room. */
+.pal-dialog__body .pal-blank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.pal-blank label {
+  flex: 1 1 200px;
+}
+
+.pal-blank select {
+  flex: 1 1 160px;
+  appearance: auto;
 }
 
 .pal-dialog .pal-say__wrong:empty {
@@ -900,6 +921,10 @@
   fill: var(--pal-w-iron);
   stroke: var(--line);
   stroke-width: 1;
+}
+
+.pal-s-snow {
+  fill: var(--pal-s-white, #f4f6f8);
 }
 
 .pal-s-lump {

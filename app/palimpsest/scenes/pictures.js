@@ -3,8 +3,8 @@ import { draw } from "../ui/dom.js";
 
 const text = (x, y, words, cls = "") => { const t = draw("text", { x, y, class: `pal-p-text ${cls}`.trim() }); t.textContent = words; return t; };
 
-function survey() {
-  const rooms = ["Vestibule", "Passage", "Crossing", "Furnace Room", "Dynamo Room", "Porter's Lodge", "Refectory", "Records Room", "Drawing Office", "Laboratory", null, "Darkroom"];
+function survey(whole = false) {
+  const rooms = ["Vestibule", "Passage", "Crossing", "Furnace Room", "Dynamo Room", "Porter's Lodge", "Refectory", "Records Room", "Drawing Office", "Laboratory", whole ? "XII" : null, "Darkroom"];
   const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": `The corner of a drawing. Survey of the Institute, February 1941. Drawn by C. Wray. One bay to five paces. Rooms: ${rooms.map((r) => r || "a line struck out").join(", ")}.` });
   svg.append(
     draw("path", { class: "pal-p-sheet", d: "M58 6H294V366H6V210L22 196L20 158L40 132L38 86L60 60Z" }),
@@ -19,6 +19,11 @@ function survey() {
     else svg.append(draw("path", { class: "pal-p-struck", d: `M112 ${y - 4}Q182 ${y - 7} 252 ${y - 4}M114 ${y - 3}Q170 ${y} 250 ${y - 5}M116 ${y - 6}Q190 ${y - 2} 249 ${y - 3}` }));
   });
   return svg;
+}
+
+// The same corner, with its line back.
+function restored() {
+  return survey(true);
 }
 
 // Handsome, symmetrical, and not what was there.
@@ -71,4 +76,4 @@ function north() {
   return svg;
 }
 
-export const PICTURES = { survey, brochure, struck, north };
+export const PICTURES = { survey: () => survey(), restored, brochure, struck, north };

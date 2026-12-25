@@ -4,12 +4,12 @@
 // real content and on content broken on purpose.
 import { apply, can, newExpedition, options, sheetOf, so } from "../app/palimpsest/engine/expedition.js";
 import { inside, parseCell, signature, stand } from "../app/palimpsest/engine/grid.js";
-import { endOf, startOf, statesOf } from "../app/palimpsest/engine/puzzles.js";
+import { endOf, isState, startOf, statesOf } from "../app/palimpsest/engine/puzzles.js";
 import { WORDS } from "../app/palimpsest/engine/rules.js";
 import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
 
 // Puzzles that are a single arrangement to find, and not steps to take.
-const whole = (p) => Boolean(p.order || p.place);
+const whole = (p) => Boolean(p.order || p.place || p.form);
 const itemOf = (on) => /^with (\S+)$/.exec(on)?.[1];
 
 // Every { word: about } in a condition, inside out.
@@ -59,6 +59,10 @@ function references(content) {
     if (p.place) {
       if (!Object.hasOwn(content.older.plates, p.place.answer.plate)) out.push(`${id}: the older sheet has no "${p.place.answer.plate}".`);
       else if (!p.place.spots.includes(endOf(p))) out.push(`${id}: its plate can't be laid where it belongs.`);
+      continue;
+    }
+    if (p.form) {
+      if (!isState(p, endOf(p))) out.push(`${id}: its answer isn't one of its choices.`);
       continue;
     }
     const states = statesOf(p);
@@ -215,7 +219,7 @@ export function groundFor(content, id) {
 // every plate to hand: first among true rooms, then by laying at random.
 export function findLayout(content, id, tries = 1500) {
   const when = groundFor(content, id);
-  const others = Object.keys(content.puzzles).filter((q) => q !== id && content.puzzles[q].scope === "forever");
+  const others = Object.keys(content.puzzles).filter((q) => q !== id && content.puzzles[q].scope === "forever" && !content.stays?.[q]); // a room that stays would come too soon
   const base = newExpedition(content, { seed: "K7M2QX", from: { solved: others } });
   const all = [...base.tray, ...base.cabinet];
   const open = { ...base, tray: all, cabinet: [] };
@@ -261,7 +265,9 @@ function* permutations(list) {
 
 // The arrangements that fit every clue. For a plate on an older sheet, the
 // places it could lie: the clues are given the room, and what stood over it.
-export const answers = (puzzle, clues, content = null) => (puzzle.place
+export const answers = (puzzle, clues, content = null) => (puzzle.form
+  ? puzzle.form.blanks.reduce((lists, b) => lists.flatMap((l) => Object.keys(b.choices).map((c) => [...l, c])), [[]]).filter((list) => clues.every((c) => c.holds(list)))
+  : puzzle.place
   ? puzzle.place.spots.filter((spot) => { const [cell, turn] = spot.split(" "); const room = stand(content.older, { plate: puzzle.place.answer.plate, at: parseCell(cell), turn: Number(turn) }); return clues.every((c) => c.holds(room, content)); }).map((spot) => [spot])
   : [...permutations([...puzzle.order.begin])].filter((list) => clues.every((c) => c.holds(list))));
 

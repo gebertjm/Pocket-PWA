@@ -116,8 +116,9 @@ test("the whole story can be played in one expedition from an empty save, and re
   assert.equal(layout(CONTENT, E.sheetOf(CONTENT, run)).rooms.flatMap((r) => r.cells).length, 30, "and leaves no bare ground");
   const known = new Set();
   const read = () => {
+    const attested = new Set(I.trueRooms(CONTENT, E.sheetOf(CONTENT, run)).values());
     for (const { plate } of E.sheetOf(CONTENT, run)) for (const part of Object.values(CONTENT.scenes[plate]?.parts || {})) {
-      const now = { ...part, ...part.cases?.find((c) => E.so(CONTENT, run, c.when, { known })) };
+      const now = { ...part, ...part.cases?.find((c) => E.so(CONTENT, run, c.when, { known, attested })) };
       if (now.gone) continue;
       if (now.document) known.add(now.document);
       if (now.reads) known.add(now.reads);
@@ -134,10 +135,17 @@ test("the whole story can be played in one expedition from an empty save, and re
   act("use study lay A5 0");
   act("use study lay D4 0");
   read();
-  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).sort(), "every document has been read");
-  assert.ok(run.log.length > 25);
+  // The last question, asked once both halves of it are known.
+  act("use entry send hale hale 2-march");
+  read();
+  const { log } = run;
   assert.deepEqual(E.checkRun(CONTENT, JSON.parse(JSON.stringify(run))), run);
-  assert.deepEqual(E.replay(CONTENT, run, run.log), run, "the seed and the log are the whole of it");
+  assert.deepEqual(E.replay(CONTENT, run, log), run, "the seed and the log are the whole of it");
+  assert.ok(log.length > 25);
+  // The survey they carried is back on the desk the next time, made good.
+  run = E.newExpedition(CONTENT, { seed: "K7M2QX", number: 2, from: { solved: ["entry"] } });
+  read();
+  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).sort(), "every document has been read");
 });
 
 test("starts of puzzles are states they can be in", () => {

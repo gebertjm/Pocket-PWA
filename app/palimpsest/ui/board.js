@@ -2,7 +2,7 @@
 // puzzle's data, and what happens from the engine.
 import { can, look, so } from "../engine/expedition.js";
 import { SIDES, cellName, parseCell, stand } from "../engine/grid.js";
-import { isSolved, spotOf, stateOf } from "../engine/puzzles.js";
+import { isSolved, spotOf, stateOf, writable } from "../engine/puzzles.js";
 import { handle, handleSize, handleWords } from "../scenes/key.js";
 import * as T from "../trestle.js";
 import { button, draw, html, openDialog } from "./dom.js";
@@ -115,12 +115,29 @@ function placing(content, run, id, act, hand, move) {
   ])]);
 }
 
+// Blanks to fill in, each from what the player has read about.
+function filling(content, run, id, act, picks, known) {
+  const { form } = content.puzzles[id];
+  const sent = stateOf(content, run, id);
+  const send = button("Send it", () => act(`send ${picks.join(" ")}`), { cls: "pal-button--go", "data-on": "send" });
+  const check = () => { send.disabled = Boolean(sent) || picks.some((p) => !p); };
+  const blanks = form.blanks.map((blank, i) => {
+    const can = writable(content, blank, known);
+    const box = html("select", { class: "pal-input", id: `pal-blank-${blank.id}`, disabled: Boolean(sent), onchange: () => { picks[i] = box.value; check(); } }, [html("option", { value: "", text: "–" }), ...can.map((c) => html("option", { value: c, text: blank.choices[c].text }))]);
+    box.value = sent ? sent.split(" ")[i] : picks[i];
+    return html("p", { class: "pal-blank" }, [html("label", { for: `pal-blank-${blank.id}`, text: blank.label }), box]);
+  });
+  check();
+  return html("div", { class: "pal-form" }, [html("p", { text: form.asks }), ...blanks, html("p", { class: "pal-note", text: "You can enter only people and days you have read about." }), html("div", { class: "pal-row pal-row--plain" }, send)]);
+}
+
 // `get` gives the run as it is; `onAct` does an action and gives what came of
 // it; `onDone` takes that in, and the room behind follows.
-export function openBoard(content, host, { id, title, intro = "", get, onAct, onDone, onClose }) {
-  const say = html("p", { class: "pal-board__say", "aria-live": "polite", text: content.puzzles[id].say && isSolved(content, get(), id) ? content.puzzles[id].say.after : intro });
+export function openBoard(content, host, { id, title, intro = "", known, get, onAct, onDone, onClose }) {
+  const say = html("p", { class: "pal-board__say", "aria-live": "polite", text: content.puzzles[id].say && isSolved(content, get(), id) ? content.puzzles[id].say.after : content.puzzles[id].form && stateOf(content, get(), id) ? content.puzzles[id].say.once : intro });
   const box = html("div");
-  const { order, look: board, place } = content.puzzles[id];
+  const { order, look: board, place, form } = content.puzzles[id];
+  const picks = form ? form.blanks.map(() => "") : null;
   let picked = null;
   // Where the plate is being held: first where it was last laid, or anywhere.
   let hand = place && handOf(stateOf(content, get(), id), place);
@@ -132,7 +149,7 @@ export function openBoard(content, host, { id, title, intro = "", get, onAct, on
     picked = null;
     say.textContent = `${words}${done.kept ? "" : " This couldn't be saved. Storage may be full or blocked."}`;
     if (!no) onDone(done); // first, so that get() gives the run as it is now
-    fill(place ? "lay" : at === null ? on : `at-${at}`);
+    fill(form ? "send" : place ? "lay" : at === null ? on : `at-${at}`);
   };
   const swapped = (on) => { const [, a, b] = on.split(" ").map(Number); return `${LOOKS[board].place(a)} and ${LOOKS[board].place(b).toLowerCase()}, changed over.`; };
   const pick = (i) => {
@@ -149,7 +166,7 @@ export function openBoard(content, host, { id, title, intro = "", get, onAct, on
     fill(key);
   };
   const fill = (focus = null) => {
-    box.replaceChildren(place ? placing(content, get(), id, act, hand, move) : (order ? swaps : panel)(content, get(), id, act, picked, pick));
+    box.replaceChildren(form ? filling(content, get(), id, act, picks, known) : place ? placing(content, get(), id, act, hand, move) : (order ? swaps : panel)(content, get(), id, act, picked, pick));
     if (focus) box.querySelector(`[data-on="${focus}"]:not(:disabled), [data-cell="${focus}"]`)?.focus({ preventScroll: true });
   };
   fill();

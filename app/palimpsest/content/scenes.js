@@ -18,12 +18,18 @@ export const SCENES = {
   vestibule: {
     about: "The entrance hall. The front door is behind you, locked.",
     parts: {
-      letter: { name: "A letter on the desk", document: "commission", mark: [0.12, 0.1] },
-      survey: { name: "A drawing pinned to the desk", document: "survey-1941", take: "survey", cases: [{ when: { has: "survey" }, gone: true }] },
+      coat: { name: "A coat on the hooks", gone: true, say: "Heavy, and grey, with snow on the shoulders. The snow isn't melting.", mark: [0.9, 0.12], cases: [{ when: { solved: "entry" }, gone: false }] },
+      letter: { name: "A letter on the desk", document: "commission", mark: [0.12, 0.1], cases: [{ when: { solved: "entry" }, document: "reply" }] },
+      survey: { name: "A drawing pinned to the desk", document: "survey-1941", take: "survey", cases: [{ when: { has: "survey" }, gone: true }, { when: { solved: "entry" }, document: "survey-whole", take: null }] },
       brochure: { name: "A rack of brochures", document: "brochure" },
       radiator,
       lamp,
       compass: { name: "A compass in the floor", say: "Brass, let into the tiles. North is straight ahead.", mark: [0.96, 0.2] },
+      // Once there is something to enter.
+      form: {
+        name: "A form under the door", gone: true, board: "entry", mark: [0.9, 0.15],
+        cases: [{ when: { solved: "entry" } }, { when: { all: [{ knows: "struck-line" }, { attested: "twelfth" }] }, gone: false }],
+      },
     },
   },
   passage: {

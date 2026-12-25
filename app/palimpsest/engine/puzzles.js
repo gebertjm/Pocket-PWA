@@ -1,4 +1,4 @@
-// Puzzles, as small machines written in content/puzzles.js. There are three
+// Puzzles, as small machines written in content/puzzles.js. There are four
 // kinds:
 //   steps  { start, end, steps: [{ from, on, when, to, say, give }] }
 //          The first step that matches is taken. `from` may be left out (any
@@ -6,6 +6,9 @@
 //   order  { order: { begin, answer } }: put things in order by swapping two.
 //   place  { place: { answer: { plate, at, turn }, spots } }: lay one plate on an
 //          older sheet. A state is where it lies ("D4 0"), or "" if nowhere.
+//   form   { form: { blanks: [{ id, label, choices: { id: { text, mentions } } }],
+//          answer } }: fill in every blank and send it, once an expedition. A
+//          state is what was sent ("a b c"), or "". It never says what is wrong.
 // `scope` is how long being solved lasts: "forever" or "expedition".
 // A machine's state is a short text, kept in run.machines.
 
@@ -13,8 +16,8 @@ import { cellName } from "./grid.js";
 
 const joined = (list) => list.join(" ");
 export const spotOf = ({ at, turn }) => `${cellName(at)} ${turn}`;
-export const startOf = (p) => (p.order ? joined(p.order.begin) : p.place ? "" : p.start);
-export const endOf = (p) => (p.order ? joined(p.order.answer) : p.place ? spotOf(p.place.answer) : p.end);
+export const startOf = (p) => (p.order ? joined(p.order.begin) : p.place || p.form ? "" : p.start);
+export const endOf = (p) => (p.order ? joined(p.order.answer) : p.place ? spotOf(p.place.answer) : p.form ? joined(p.form.answer) : p.end);
 
 export const stateOf = (content, run, id) => {
   const p = content.puzzles[id];
@@ -31,7 +34,17 @@ export function isState(p, state) {
   if (typeof state !== "string") return false;
   if (p.order) return joined(state.split(" ").sort()) === joined([...p.order.begin].sort());
   if (p.place) return state === "" || p.place.spots.includes(state);
+  if (p.form) return state === "" || isFilled(p, state);
   return statesOf(p).has(state);
+}
+
+const isFilled = (p, state) => { const list = state.split(" "); return list.length === p.form.blanks.length && p.form.blanks.every((b, i) => Object.hasOwn(b.choices, list[i])); };
+
+// What can be written in a blank by someone who has read these documents: only
+// names and days that one of them mentions.
+export function writable(content, blank, known) {
+  const read = [...known].map((id) => content.documents[id]).filter(Boolean).map((d) => [d.title, ...d.lines].join("\n")).join("\n");
+  return Object.keys(blank.choices).filter((id) => read.includes(blank.choices[id].mentions));
 }
 
 // What doing `on` to a machine in `state` comes to: { to, say, give, solved }.
@@ -53,6 +66,13 @@ export function step(p, state, on, holds) {
     if (state === endOf(p)) return { to: state, say: p.say.after, give: [], solved: false };
     const solved = to === endOf(p);
     return { to, say: solved ? p.say.solved : p.say.wrong, give: solved ? p.give || [] : [], solved };
+  }
+  if (p.form) {
+    const sent = /^send (.+)$/.exec(on)?.[1];
+    if (!sent || !isFilled(p, sent)) return null;
+    if (state) return { to: state, say: state === endOf(p) ? p.say.after : p.say.once, give: [], solved: false };
+    const solved = sent === endOf(p);
+    return { to: sent, say: solved ? p.say.solved : p.say.wrong, give: solved ? p.give || [] : [], solved };
   }
   const s = p.steps.find((q) => q.on === on && (!q.from || [].concat(q.from).includes(state)) && holds(q.when));
   if (!s) return p.steps.some((q) => q.on === on) ? { to: state, say: p.otherwise || "Nothing happens.", give: [], solved: false } : null;

@@ -119,7 +119,7 @@ test("after three dry expeditions the first tray always holds a Passage, until t
 
 test("a damaged world keeps whatever is good", () => {
   const w = I.cleanWorld(CONTENT, { attested: [{ id: "lodge", number: 2 }, { id: "lodge", number: 3 }, { id: "constructor" }, null, { id: "crossing", number: "x" }], pins: ["crossing", "furnace", "crossing", 4], dry: -1 });
-  assert.deepEqual(w, { v: 1, attested: [{ id: "lodge", number: 3 }, { id: "crossing", number: 0 }], pins: ["crossing"], dry: 0, solved: [], tools: [], tool: null });
+  assert.deepEqual(w, { v: 1, attested: [{ id: "lodge", number: 3 }, { id: "crossing", number: 0 }], pins: ["crossing"], dry: 0, solved: [], tools: [], tool: null, letters: false });
   assert.deepEqual(I.cleanWorld(CONTENT, { solved: [{ id: "dynamo", number: 2 }, { id: "toString" }, 4] }).solved, [{ id: "dynamo", number: 2 }]);
   for (const bad of [null, 5, [], "x"]) assert.deepEqual(I.cleanWorld(CONTENT, bad), I.emptyWorld());
   assert.deepEqual(I.cleanBeginning(CONTENT, { pins: ["lodge", "nonsense", "crossing", "furnace"], gifts: ["furnace"], sure: "laboratory" }), { pins: ["lodge", "crossing"], gifts: [], sure: null, solved: [], tools: [], tool: null });

@@ -11,9 +11,9 @@
 //   { type: "take", item }                 something picked up
 //   { type: "use", puzzle, on }            something done to a puzzle; `on` is
 //                                          "with <item>" to use what you carry
-import { conditions, works } from "./conditions.js";
+import { conditions } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
-import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, opposite, parseCell, reachable, stand } from "./grid.js";
+import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, stand } from "./grid.js";
 import { hidingPlaces } from "./history.js";
 import { cleanBeginning, entryOf, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
@@ -27,6 +27,8 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
   const { rules, start, sheet } = content;
   const from = cleanBeginning(content, given);
   const pinned = from.pins.map((id) => entryOf(content, id));
+  // Rooms that stand for good once something is solved.
+  const staying = from.solved.flatMap((id) => content.stays[id] || []).map((id) => entryOf(content, id));
   const gift = (what) => from.gifts.reduce((n, id) => n + (content.gifts[id][what] || 0), 0);
   return {
     v: VERSION,
@@ -34,7 +36,7 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
     seed,
     number,
     from,
-    sheets: { [sheet]: restore(content, [start, ...pinned].map(({ plate, at, turn }) => ({ plate, at: [...at], turn }))) },
+    sheets: { [sheet]: restore(content, [start, ...pinned, ...staying].map(({ plate, at, turn }) => ({ plate, at: [...at], turn }))) },
     coherence: rules.coherence + gift("coherence"),
     slips: rules.slips + gift("slips"),
     ...newCabinet(content, stream(seed, "cabinet"), { standing: pinned.map((p) => p.plate), sure: from.sure }),
@@ -124,20 +126,6 @@ export function cuttable(content, run) {
     if (inside(content, cell) && !plan.on(cell) && !hasOpening(room.doors, at, side) && !hasOpening(room.windows, at, side)) out.push({ at, side });
   }
   return out;
-}
-
-export function goals(content, run) {
-  const plan = look(content, run);
-  return content.goals.map((goal) => {
-    let met = false;
-    if (goal.works) met = [...plan.reach].some((r) => r.plate === goal.works && works(content, plan.now, r));
-    if (goal.opens) {
-      const { at, side } = goal.opens;
-      const far = beyond(at, side);
-      met = [...plan.reach].some((r) => hasOpening(r.doors, at, side) || hasOpening(r.doors, far, opposite(side)));
-    }
-    return { ...goal, met };
-  });
 }
 
 // ---------- Actions ----------

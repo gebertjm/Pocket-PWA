@@ -1508,7 +1508,8 @@ footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
 (the Vestibule in 1.29.0, four more in 1.30.0), a journal (1.31.0), and ink and pins (1.32.0); its
 gate was passed too. Stage 3 added puzzles (1.33.0 to 1.35.0), and stage 4 ends
-the first story: the Trestle in 1.36.0, and the last room in 1.37.0.
+the first story: the Trestle in 1.36.0, the last room in 1.37.0, and a beginning and an ending in
+1.38.0.
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1600,6 +1601,21 @@ the first story: the Trestle in 1.36.0, and the last room in 1.37.0.
   up from a sheet below: for now, hiding places. Nothing in it reads a newer
   sheet, and a plate laid on an older one is a puzzle of kind `place`, with every
   spot tried by the checks.
+- **The first expedition has a fixed seed** (`content.first`), the same for
+  everyone. It opens with the Trustees' letter, and the line under the plan says
+  how to lay, go in and leave, once each. The goals shown while testing are gone:
+  the game names none, and the bots keep theirs in `scripts/palimpsest-bots.mjs`.
+- **What the player finds out is asked on a form** (puzzles of kind `form`). It
+  offers only people and days that something they have read mentions, takes one
+  try an expedition, and never says which part is wrong. The checks try every
+  way to fill it in.
+- **A room can stand for good** once a puzzle is solved (`content.stays`). It is
+  worked out from what an expedition began with, so nothing more is saved.
+- **Help is a letter, and off by default** (`letters.js`; decision D10). After
+  three expeditions with nothing new it names a paper worth rereading, and not
+  why. How long it has been is worked out from the numbers on what was found.
+- **Leaving a screen closes what is open over it.** Until 1.38.0, the phone's
+  back with a paper open left a hidden dialog that held every tap.
 - **A place is only ever "wrong",** never "wrong in this way", as with every
   board.
 - **Rules never mention a true place.** Costs, misfits and lays are the same

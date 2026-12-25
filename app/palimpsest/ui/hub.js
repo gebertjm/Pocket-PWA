@@ -1,12 +1,11 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
-import { canPin, carry, entryOf, lastingSheet, togglePin } from "../engine/ink.js";
+import { askLetters, canPin, carry, entryOf, lastingSheet, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture } from "./plan.js";
 import { where } from "./words.js";
 
 const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "room" : "rooms"}`;
-const met = (content, plan) => content.goals.filter((g) => plan.met.includes(g.id)).map((g) => `✓ ${g.text}`);
 
 // Rooms in ink, and which of them to begin with. Nothing until there is one.
 // `change` takes a function from world to world, and gives the new one and
@@ -57,7 +56,25 @@ function toolPanel(content, world, change) {
   return box;
 }
 
-export function renderHub(content, view, { run, notes, world, closed, onSetOut, onResume, onJournal, onWorld }) {
+// Letters for a player who is stuck, if they want them. `letter` is a document.
+const letterText = (content, id) => `“We have heard nothing new from you, and there is no hurry. One of us has been through your papers and says that ‘${content.documents[id].title}’ is worth reading again. They won't say why. The Trustees”`;
+function letterPanel(content, letter, onJournal) {
+  return html("div", { class: "pal-letter" }, [html("p", { text: letterText(content, letter) }), button("Read it again", () => onJournal(`doc:${letter}`))]);
+}
+function lettersPanel(content, world, letter, change, onJournal) {
+  const box = html("div", { class: "pal-stays pal-stays--list" });
+  const fill = (failed) => box.replaceChildren(html("div", { class: "pal-stays__pins" }, [
+    html("p", { text: "If three expeditions bring you nothing new, the Trustees can write and name a paper worth reading again." }),
+    html("button", { type: "button", class: `pal-button pal-pin${world.letters ? " is-on" : ""}`, "aria-pressed": String(world.letters), "data-letters": "", onclick: () => { const done = change((w) => askLetters(w, !w.letters)); world = done.world; fill(!done.saved); box.querySelector("[data-letters]").focus({ preventScroll: true }); } },
+      [html("span", { text: "Let them write" }), html("small", { text: world.letters ? "yes" : "no" })]),
+    failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,
+    letter && world.letters ? letterPanel(content, letter, onJournal) : null,
+  ]));
+  fill(false);
+  return box;
+}
+
+export function renderHub(content, view, { run, notes, world, notice, letter, ended, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
   const ink = inkPanel(content, world, onWorld);
   const tools = toolPanel(content, world, onWorld);
@@ -68,7 +85,8 @@ export function renderHub(content, view, { run, notes, world, closed, onSetOut, 
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: run ? `Expedition ${run.number} is under way` : "Ready when you are" }),
       closed ? html("p", { class: "card__text", text: `Expedition ${closed} couldn't continue in this version. Its plan is kept below.` }) : null,
-      html("p", { class: "card__text", text: run ? `◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : "An early test. Tap the Vestibule on the plan to go in and look around." }),
+      html("p", { class: "card__text", text: run ? `◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? "The ground is bare again, but for the front door." : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
+      notice ? html("p", { class: "card__text", text: notice }) : null,
       html("div", { class: "button-row" }, [
         html("button", { type: "button", class: "button", text: run ? "Resume" : "Set out", onclick: run ? onResume : onSetOut }),
         html("button", { type: "button", class: "button button--ghost", text: "Journal", onclick: () => onJournal() }),
@@ -76,24 +94,25 @@ export function renderHub(content, view, { run, notes, world, closed, onSetOut, 
     ]),
     ...(ink ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ink])] : []),
     ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
+    ...(notes.expeditions && !ended ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: "Past plans" }),
       plans.length ? html("div", { class: "pal-archive" }, plans.map((plan) => html("button", {
-        type: "button", class: "pal-archive__item", "aria-label": `Expedition ${plan.number}, ${rooms(plan)}. ${met(content, plan).join(" ")}`, onclick: () => onJournal(`plan:${plan.number}`),
-      }, [planPicture(content, plan), html("span", { text: `No. ${plan.number}${plan.met.length ? ` ${"✓".repeat(plan.met.length)}` : ""}` })])))
+        type: "button", class: "pal-archive__item", "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.`, onclick: () => onJournal(`plan:${plan.number}`),
+      }, [planPicture(content, plan), html("span", { text: `No. ${plan.number}` })])))
         : html("p", { class: "card__text card__text--small", text: "Every plan you make is kept here after you leave." }),
     ]),
   );
 }
 
 // After leaving: the finished plan, and straight on to the next.
-export function renderSummary(content, root, plan, { laid, world, onAgain, onDone, onJournal, onWorld, kept }) {
+export function renderSummary(content, root, plan, { laid, world, letter, onAgain, onDone, onJournal, onWorld, kept }) {
   const title = html("h2", { class: "pal-top__title", tabindex: "-1", text: `Expedition ${plan.number} is over` });
   root.replaceChildren(html("div", { class: "pal-summary" }, [
     title,
     html("div", { class: "pal-print" }, planPicture(content, plan)),
     html("p", { text: `${laid} ${laid === 1 ? "room" : "rooms"} laid, ◇ ${plan.coherence} left.` }),
-    ...met(content, plan).map((text) => html("p", { text })),
+    letter ? letterPanel(content, letter, onJournal) : null,
     inkPanel(content, world, onWorld, { map: false }),
     toolPanel(content, world, onWorld),
     kept ? null : html("p", { class: "pal-say__wrong", text: "This plan couldn't be saved. Storage may be full or blocked." }),

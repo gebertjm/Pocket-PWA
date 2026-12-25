@@ -13,7 +13,6 @@ const NEAR = 10; // say so when this few notes are left
 export const journalButton = (onclick) => html("button", { type: "button", class: "pal-button pal-button--icon", "aria-label": "Journal", onclick }, draw("svg", { class: "pal-icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M6 3.5h11.5v17H6zM9 3.5v17M4 7h3.5M4 12h3.5M4 17h3.5M12 8h3M12 11.5h3" })));
 
 const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "room" : "rooms"}`;
-const met = (content, plan) => content.goals.filter((g) => plan.met.includes(g.id)).map((g) => `✓ ${g.text}`);
 const short = (text, n = 90) => { const t = text.trim().replace(/\s+/g, " "); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 
 // `get` and `set` read and write the saved notes. `number` is the expedition a
@@ -93,7 +92,7 @@ export function openJournal(content, host, { get, set, number, at = null, write 
   function row(notes, key, onclick = () => open({ key })) {
     if (key.startsWith("plan:")) {
       const plan = planOf(notes, key);
-      return html("button", { type: "button", class: "pal-archive__item", "data-key": key, onclick, "aria-label": `Expedition ${plan.number}, ${rooms(plan)}. ${met(content, plan).join(" ")}` }, [planPicture(content, plan), html("span", { text: `No. ${plan.number}${plan.met.length ? ` ${"✓".repeat(plan.met.length)}` : ""}` })]);
+      return html("button", { type: "button", class: "pal-archive__item", "data-key": key, onclick, "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.` }, [planPicture(content, plan), html("span", { text: `No. ${plan.number}` })]);
     }
     const note = noteOf(notes, key);
     const small = note ? [note.about && note.about !== here.key ? `On: ${nameOf(notes, note.about)}` : null, linksOf(notes, key).length ? "linked" : null].filter(Boolean).join(", ")
@@ -180,7 +179,7 @@ export function openJournal(content, host, { get, set, number, at = null, write 
     return [
       ...(plan ? [
         html("div", { class: "pal-print" }, planPicture(content, plan)),
-        html("p", { text: [`${rooms(plan)}, ◇ ${plan.coherence} left.`, ...met(content, plan)].join("  ") }),
+        html("p", { text: `${rooms(plan)}, ◇ ${plan.coherence} left.` }),
         html("p", { class: "pal-note", text: `Seed ${plan.seed}` }),
       ] : [documentBody(content, found.id), html("p", { class: "pal-note", text: found.number ? `Found on expedition ${found.number}.` : "" })]),
       html("div", { class: "pal-row pal-row--plain" }, [...writeButton(notes, "Write a note", key), linkButton(notes, key)]),

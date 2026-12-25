@@ -38,9 +38,30 @@ export const CONTENT = {
     { id: "drain", at: [4, 5], name: "a stone drain", say: "One slab of stone with a hole cut in it, worn as smooth as soap. Bits of floor tile are still stuck round its edge." },
     { id: "standing-door", at: [2, 4], side: "N", between: "between C5 and C6", name: "the Standing Door", say: "A door in its frame, locked, with nothing on either side. A small enamel plate on its south face numbers the room it belonged to: II." },
   ],
-  // Shown while testing stage 1 only.
-  goals: [
-    { id: "door", text: "Reach the Standing Door", opens: { at: [2, 4], side: "N" } },
-    { id: "lab", text: "Power the Laboratory", works: "laboratory" },
+  // The very first expedition is the same for everyone: a tray to start with,
+  // the furnace soon after, and the Standing Door within reach.
+  first: "3CN7DG",
+  // What stands from the start of every expedition once a puzzle is solved.
+  stays: { entry: ["twelfth"] },
+  // What the game's page says when the story calls for it.
+  notices: [
+    { when: { solved: "entry" }, say: "The Trustees have accepted your entry. The cabinet is yours for as long as you want it." },
+    { when: { all: [{ knows: "struck-line" }, { attested: "twelfth" }] }, say: "Something has been pushed under the door of the Vestibule." },
+  ],
+  // For a player who asked for letters and is stuck: the first of these they
+  // have read and haven't got everything from. `until` is when they have.
+  reread: [
+    { document: "stoker-card", until: { solved: "dynamo" } },
+    { document: "porter-card", until: { solved: "keys" } },
+    { document: "meal-list", until: { solved: "seats" } },
+    { document: "stores-ledger", until: { knows: "struck-line" } },
+    { document: "plate-book", until: { solved: "mount" } },
+    { document: "fire-notice", until: { attested: "passage-north" } },
+    { document: "ellery-letter", until: { all: [{ attested: "laboratory" }, { attested: "darkroom" }] } },
+    { document: "rounds-log", until: { attested: "records" } },
+    { document: "office-rules", until: { attested: "twelfth" } },
+    { document: "sarr-note", until: { solved: "study" } },
+    { document: "register", until: { solved: "entry" } },
+    { document: "photo-dated", until: { solved: "entry" } },
   ],
 };

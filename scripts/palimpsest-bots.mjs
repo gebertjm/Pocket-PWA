@@ -5,11 +5,30 @@
 //   careless   sees the board but not what rooms do: likes going north, dislikes cost
 //   builder    knows where every room stood, and the plate numbers
 //   skilled    looks two lays ahead, using only plates it has already seen
-import { can, canChange, canCut, canSlip, changeCost, cuttable, goals, goesBack, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
+import { can, canChange, canCut, canSlip, changeCost, cuttable, goesBack, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
 import { works } from "../app/palimpsest/engine/conditions.js";
-import { SIDES, beyond, inside, stand } from "../app/palimpsest/engine/grid.js";
+import { SIDES, beyond, hasOpening, inside, opposite, stand } from "../app/palimpsest/engine/grid.js";
 import { trueRooms } from "../app/palimpsest/engine/ink.js";
 import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
+
+// What the bots aim for. The game itself names no goals.
+export const GOALS = [
+  { id: "door", opens: { at: [2, 4], side: "N" } },
+  { id: "lab", works: "laboratory" },
+];
+export function goals(content, run) {
+  const plan = look(content, run);
+  return GOALS.map((goal) => {
+    let met = false;
+    if (goal.works) met = [...plan.reach].some((r) => r.plate === goal.works && works(content, plan.now, r));
+    if (goal.opens) {
+      const { at, side } = goal.opens;
+      const far = beyond(at, side);
+      met = [...plan.reach].some((r) => hasOpening(r.doors, at, side) || hasOpening(r.doors, far, opposite(side)));
+    }
+    return { ...goal, met };
+  });
+}
 
 // The dynamo, started if it's warm and can be walked to. Both bots know how.
 const START = ["field", "main", "lamps"].map((on) => ({ type: "use", puzzle: "dynamo", on }));
@@ -24,7 +43,7 @@ function value(content, given, goal) {
   let v = run.coherence * 0.35 + Math.min(open.length, 4) * 1.2 + run.slips;
   if (!open.length) v -= 25;
   if (goal === "door") {
-    const { at } = content.goals.find((g) => g.id === "door").opens;
+    const { at } = GOALS.find((g) => g.id === "door").opens;
     v += Math.max(...[...plan.reach].flatMap((r) => r.cells.map((c) => c[1]))) * 1.5;
     if (goals(content, run).find((g) => g.id === "door").met) v += 60;
     v -= Math.min(9, ...open.map((d) => Math.abs(d.at[0] - at[0]) + Math.abs(d.at[1] - at[1]))) * 2;

@@ -3,7 +3,7 @@
 import { draw } from "../ui/dom.js";
 import { sketch } from "./sketch.js";
 
-export function vestibule({ doors, warm, powered, spill }) {
+export function vestibule({ doors, warm, powered, spill, there }) {
   const s = sketch({ w: 4, d: 4, h: 3.4, seed: 11 });
   const at = { "door-0": ["back", 1.45], "door-1": ["right", 1.35], "door-2": ["left", 1.55] };
   const svg = [s.shell({ tiles: 8 })];
@@ -35,6 +35,16 @@ export function vestibule({ doors, warm, powered, spill }) {
   const [ux, uy] = s.P(s.on("back", 3.49, 1.74, -0.1));
   hooks.append(draw("path", { class: "pal-s-umbrella", d: `M${ux.toFixed(1)} ${(uy + 2).toFixed(1)}q-4 -5 -4 1M${ux.toFixed(1)} ${(uy + 2).toFixed(1)}v8l-4 6 3 30 1 5 1 -5 3 -30 -4 -6` }));
   svg.push(hooks);
+  // A coat that wasn't there before.
+  if (there.has("coat")) {
+    const [cx, cy] = s.P(s.on("back", 3.16, 1.76, -0.12));
+    const line = (d, cls) => draw("path", { class: cls, d: `M${cx.toFixed(1)} ${cy.toFixed(1)}${d}` });
+    svg.push(draw("g", { "data-part": "coat" }, [
+      line("q-11 2 -14 9l-3 38q0 3 4 3l1 -26 1 38q13 4 25 0l1 -38 1 26q4 0 4 -3l-3 -38q-4 -7 -14 -9z", "pal-s-umbrella"),
+      line("l-4 8 4 6 4 -6zm0 14v46", "pal-s-fine"),
+      line("m-14 9q3 -8 13 -9l-2 4q-5 1 -8 6zm28 0q-4 -7 -13 -9l2 4q5 1 8 6z", "pal-s-snow"),
+    ]));
+  }
 
   // The compass let into the floor.
   const [ox, oz, r] = [-0.62, 0.95, 0.62];
@@ -48,6 +58,13 @@ export function vestibule({ doors, warm, powered, spill }) {
   svg.push(compass);
 
   svg.push(draw("g", { "data-part": "lamp" }, s.pendant(0, 1.5, 0.62, powered)), letters);
+
+  // Something pushed under the front door, which is behind you.
+  if (there.has("form")) {
+    const paper = [[-1.5, 0, 0.42], [-0.98, 0, 0.3], [-0.84, 0, 0.78], [-1.36, 0, 0.9]];
+    const on = (a, b) => { const mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k); return mix(mix(paper[0], paper[1], a), mix(paper[3], paper[2], a), b); };
+    svg.push(draw("g", { "data-part": "form" }, [s.face(paper, "paper"), s.lines([0.8, 0.6, 0.45, 0.3].map((v, i) => s.stroke(on(0.14, v), on(i ? 0.84 : 0.5, v))), "fine")]));
+  }
 
   // The surveyor's desk: a sloping board with the survey pinned on it.
   const [l, rt, z0, z1, lo, hi] = [0.42, 1.62, 0.35, 0.95, 0.86, 1.3];
@@ -68,7 +85,7 @@ export function vestibule({ doors, warm, powered, spill }) {
   // The title block, the list of rooms, and one line ruled out.
   survey.append(s.lines([s.outline(quad(0.58, 0.92, 0.18, 0.9)), s.stroke(slope(0.58, 0.72), slope(0.92, 0.72)), s.stroke(slope(0.62, 0.82), slope(0.88, 0.82)),
     ...[0.62, 0.54, 0.46, 0.3, 0.24].map((v) => s.stroke(slope(0.62, v), slope(0.76 + s.wob(0.08), v)))], "fine"));
-  survey.append(s.lines(s.stroke(slope(0.61, 0.38), slope(0.88, 0.38)), "bold"));
+  survey.append(there.has("coat") ? s.lines(s.stroke(slope(0.62, 0.38), slope(0.8, 0.38)), "fine") : s.lines(s.stroke(slope(0.61, 0.38), slope(0.88, 0.38)), "bold"));
   svg.push(survey);
   // The letter, on the ledge.
   const letter = quad(-0.01, 0.31, 0.02, 0.52).map(([x, y, z], i) => [x + [0, 0.02, -0.02, -0.05][i], y + 0.015, z]);
