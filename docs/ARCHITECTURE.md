@@ -1501,6 +1501,16 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
   without the shapes, so the guide can say what each changed; a unit test
   holds each to its text.
 
+## Planned: The Palimpsest (not built)
+
+A plan for a fourth game, a mystery about reconstructing a lost building by
+laying its rooms on an empty footprint. It is documents only, in
+[palimpsest/](palimpsest/README.md): an assessment of this app, the game and
+technical designs, a played example, the first release, a roadmap and the
+decisions the owner needs to make. No file in `app/` changed for it. One open
+decision affects this document: the plan recommends `localStorage` for its
+saves, not the IndexedDB suggested under Storage below.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
