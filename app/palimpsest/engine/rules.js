@@ -1,0 +1,38 @@
+// Conditions written as data, for puzzles and for things in rooms:
+//   { all: [{ warm: "dynamo" }, { solved: "keys" }] }
+// Each word below is one kind of condition. `facts` is what is so just now:
+//   plan        the layout, with `reach` and `now` (warm, powered, lit, dark)
+//   pockets     things picked up on this expedition
+//   solved(id)  whether a puzzle is solved
+//   known       documents ever read
+//   attested    true rooms ever laid
+import { daylit } from "./conditions.js";
+import { beside, through } from "./grid.js";
+
+const some = (facts, plate, test = () => true) => facts.plan.rooms.some((r) => r.plate === plate && test(r));
+
+export const WORDS = {
+  all: (facts, list) => list.every((when) => holds(facts, when)),
+  any: (facts, list) => list.some((when) => holds(facts, when)),
+  not: (facts, when) => !holds(facts, when),
+  stands: (facts, plate) => some(facts, plate),
+  reachable: (facts, plate) => some(facts, plate, (r) => facts.plan.reach.has(r)),
+  warm: (facts, plate) => some(facts, plate, (r) => facts.plan.now.warm.has(r)),
+  powered: (facts, plate) => some(facts, plate, (r) => facts.plan.now.powered.has(r)),
+  dark: (facts, plate) => some(facts, plate, (r) => facts.plan.now.dark.has(r)),
+  daylit: (facts, plate) => some(facts, plate, (r) => daylit(facts.plan, r)),
+  beside: (facts, [a, b]) => some(facts, a, (r) => [...beside(facts.plan, r)].some((o) => o.plate === b)),
+  throughDoor: (facts, [a, b]) => some(facts, a, (r) => r.doors.some((d) => through(facts.plan, d)?.plate === b)),
+  has: (facts, item) => facts.pockets.includes(item),
+  knows: (facts, doc) => facts.known.has(doc),
+  attested: (facts, id) => facts.attested.has(id),
+  solved: (facts, puzzle) => facts.solved(puzzle),
+};
+
+// Nothing asked for always holds. Several words in one object all have to.
+export function holds(facts, when) {
+  return Object.entries(when || {}).every(([word, about]) => {
+    if (!Object.hasOwn(WORDS, word)) throw new Error(`No condition is called "${word}".`);
+    return WORDS[word](facts, about);
+  });
+}

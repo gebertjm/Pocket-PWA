@@ -1,9 +1,11 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
-import { look, sheetOf } from "../engine/expedition.js";
+import { goals, look, sheetOf, so } from "../engine/expedition.js";
 import { behind, beyond, through } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
+import { stateOf } from "../engine/puzzles.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
+import { openBoard } from "./board.js";
 import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
@@ -25,7 +27,8 @@ export function sceneState(content, run, room) {
     if (b.kind === "room" && plan.now.lit.get(room) === b.room) spill ||= `door-${i}`;
   });
   const windows = Object.fromEntries(room.windows.map((w, i) => [`window-${i}`, plan.on(beyond(w.at, w.side)) ? "wall" : "day"]));
-  return { doors, windows, spill, warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
+  const puzzles = Object.fromEntries(Object.keys(content.puzzles).map((id) => [id, stateOf(content, run, id)]));
+  return { doors, windows, spill, puzzles, pockets: run.pockets, warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
 }
 
 export function doorWords(content, plan, door) {
@@ -45,21 +48,27 @@ function showDocument(content, host, id, onNote) {
   dialog.classList.add("pal-dialog--doc");
 }
 
-// `drawing` is the room's function from scenes/. `seen` holds the documents
-// already read, and the things already looked at on this visit.
-export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, onPlan, onRead, onJournal }) {
-  const plan = look(content, run);
-  const room = plan.rooms[index];
+// A part as it is now: the first of its cases that holds, laid over it.
+export const partOf = (content, run, part, lasting) => ({ ...part, ...part.cases?.find((c) => so(content, run, c.when, lasting)) });
+
+// `drawing` is the room's function from scenes/. `lasting()` gives what the
+// player has learned for good (see main.js). `onAct` does something and gives
+// { run, say, kept }. Walking somewhere builds a new screen; doing something
+// draws this one again.
+export function sceneScreen(content, root, { run, index, drawing, lasting, onWalk, onPlan, onRead, onJournal, onAct }) {
+  let plan = look(content, run);
+  let room = plan.rooms[index];
   const plate = content.plates[room.plate];
   const scene = content.scenes[room.plate];
-  const state = sceneState(content, run, room);
-  const looked = new Set(Object.entries(scene.parts).filter(([, p]) => p.document && seen.has(p.document)).map(([k]) => k));
+  let state;
+  const { known } = lasting();
+  const now = (key) => partOf(content, run, scene.parts[key], lasting());
+  const looked = new Set(Object.keys(scene.parts).filter((k) => known.has(now(k).document)));
 
   const title = html("h2", { class: "pal-top__title", tabindex: "-1", text: plate.name });
   const say = html("div", { class: "pal-say pal-say--scene", "aria-live": "polite" });
   const svg = draw("svg", { class: `pal-scene${index === 0 || trueRooms(content, sheetOf(content, run)).has(index) ? " is-ink" : ""}`, viewBox: `0 0 ${WIDE} ${HIGH}`, role: "group", "aria-label": `Inside the ${plate.name}` });
-  const art = draw("g", { "aria-hidden": "true" }, drawing(state));
-  if (!state.lit && !state.powered && !scene.glows) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));
+  const art = draw("g", { "aria-hidden": "true" });
   const hits = draw("g");
   svg.append(art, hits);
 
@@ -93,10 +102,22 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
     return tell(`${doorWords(content, plan, door)}${to ? " The room beyond hasn't been drawn yet." : ""}`);
   }
 
+  function did(done) {
+    const met = goals(content, run).map((g) => g.met);
+    run = done.run;
+    fill();
+    return goals(content, run).filter((g, i) => g.met && !met[i]).map((g) => ` Done: ${g.text}.`).join("");
+  }
+
   function touch(key) {
-    const part = scene.parts[key];
+    const part = now(key);
     looked.add(key);
     marks();
+    if (part.board) {
+      tell(`${part.name}.`);
+      openBoard(content, root, { id: part.board, title: part.name, get: () => run, onAct, onDone: (done) => tell(`${done.say}${did(done)}`), onClose: () => hits.querySelector(`[data-touch="${key}"]`)?.focus({ preventScroll: true }) });
+      return;
+    }
     if (part.document) {
       onRead(part.document);
       tell(`${part.name}.`);
@@ -122,17 +143,34 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
     hits.append(g);
     return { g, box };
   }
-  room.doors.forEach((door, i) => { if (!door.cut) target(`door-${i}`, doorWords(content, plan, door), () => walk(door)); });
-  const rings = {};
-  for (const [key, part] of Object.entries(scene.parts)) {
-    const { g, box } = target(key, part.name, () => touch(key));
-    const [dx, dy] = part.mark || [1, 0];
-    rings[key] = draw("g", { class: "pal-touch__mark", transform: `translate(${box.x + box.width * dx} ${box.y + box.height * dy})` }, [draw("circle", { r: 5 }), draw("circle", { class: "pal-touch__dot", r: 2 })]);
-    g.append(rings[key]);
-  }
+  let rings = {};
   function marks() {
     for (const [key, ring] of Object.entries(rings)) ring.classList.toggle("is-seen", looked.has(key));
   }
-  marks();
+
+  // The drawing and its targets, for the run as it is.
+  function fill() {
+    plan = look(content, run);
+    room = plan.rooms[index];
+    state = sceneState(content, run, room);
+    const focused = hits.contains(document.activeElement) ? document.activeElement.dataset.touch : null;
+    art.replaceChildren(...drawing(state));
+    if (!state.lit && !state.powered && !scene.glows) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));
+    hits.replaceChildren();
+    room.doors.forEach((door, i) => { if (!door.cut) target(`door-${i}`, doorWords(content, plan, door), () => walk(door)); });
+    rings = {};
+    for (const key of Object.keys(scene.parts)) {
+      const part = now(key);
+      const made = target(key, part.name, () => touch(key));
+      if (!made) continue; // it isn't there any more
+      const { g, box } = made;
+      const [dx, dy] = part.mark || [1, 0];
+      rings[key] = draw("g", { class: "pal-touch__mark", transform: `translate(${box.x + box.width * dx} ${box.y + box.height * dy})` }, [draw("circle", { r: 5 }), draw("circle", { class: "pal-touch__dot", r: 2 })]);
+      g.append(rings[key]);
+    }
+    marks();
+    if (focused) hits.querySelector(`[data-touch="${focused}"]`)?.focus({ preventScroll: true });
+  }
+  fill();
   title.focus({ preventScroll: true });
 }

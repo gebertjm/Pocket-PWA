@@ -10,8 +10,14 @@ import { SIDES, beyond, inside } from "../app/palimpsest/engine/grid.js";
 import { trueRooms } from "../app/palimpsest/engine/ink.js";
 import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
 
-// How good a layout is for one purpose: "door" or "lab".
-function value(content, run, goal) {
+// The dynamo, started if it's warm and can be walked to. Both bots know how.
+const START = ["field", "main", "lamps"].map((on) => ({ type: "use", puzzle: "dynamo", on }));
+const waiting = (content, run) => { const plan = look(content, run); return [...plan.now.idle].some((r) => plan.reach.has(r)); };
+
+// How good a layout is for one purpose: "door", "lab", or "start" (a dynamo
+// that can be started).
+function value(content, given, goal) {
+  const run = waiting(content, given) ? { ...given, machines: { ...given.machines, dynamo: "running" } } : given;
   const plan = look(content, run);
   const open = plan.doorways;
   let v = run.coherence * 0.35 + Math.min(open.length, 4) * 1.2 + run.slips;
@@ -28,11 +34,12 @@ function value(content, run, goal) {
   const room = (rooms) => rooms.reduce((n, r) => n + r.cells.reduce((m, c) => m + SIDES.filter((s) => inside(content, beyond(c, s)) && !plan.on(beyond(c, s))).length, 0), 0);
   const carrying = (from, source) => plan.rooms.filter((r) => r === source || (from.has(r) && content.plates[r.plate].conducts));
   if (furnace) v += 8;
-  if (dynamo) v += works(content, plan.now, dynamo) ? 18 : -2;
+  if (dynamo) v += plan.now.powered.has(dynamo) ? (goal === "start" ? 60 : 18) : works(content, plan.now, dynamo) ? 2 : -2;
+  if (goal === "start") return v + (furnace && !dynamo ? Math.min(6, room(carrying(plan.now.warm, furnace))) : 0);
   if (lab) v += 6 + (works(content, plan.now, lab) && plan.reach.has(lab) ? 60 : 0);
   // Ground left beside the chain for what is still to come.
   if (furnace && !dynamo) v += Math.min(6, room(carrying(plan.now.warm, furnace)));
-  if (dynamo && !lab && works(content, plan.now, dynamo)) v += Math.min(8, room(carrying(plan.now.powered, dynamo)) * 1.3);
+  if (dynamo && !lab && plan.now.powered.has(dynamo)) v += Math.min(8, room(carrying(plan.now.powered, dynamo)) * 1.3);
   return v;
 }
 
@@ -68,7 +75,7 @@ function choose(content, run, bot, goal, all, next) {
   return best.o;
 }
 
-const met = (content, run, goal) => goals(content, run).find((g) => g.id === goal).met;
+const met = (content, run, goal) => (goal === "start" ? run.machines.dynamo === "running" : goals(content, run).find((g) => g.id === goal).met);
 
 // Plays one expedition. `numbers`: whether it knows plate numbers for its slips.
 // `held`: a plate carried over from the last expedition, added to the tray.
@@ -108,6 +115,7 @@ export function play(content, n, bot, goal, { numbers = false, held = null, from
     tally.laid++;
     tally.choices += all.length;
     run = apply(content, run, layAct(pick));
+    if (waiting(content, run)) for (const action of START) run = apply(content, run, action);
   }
   return { ...tally, won: met(content, run, goal), door: met(content, run, "door"), left: run.coherence, ink: trueRooms(content, sheetOf(content, run)).size - (from?.pins?.length || 0) };
 }

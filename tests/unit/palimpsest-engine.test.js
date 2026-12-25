@@ -25,7 +25,8 @@ const lay = (run, plate, at, cost) => {
 
 test("the example expedition plays out as docs/palimpsest/4-example-expedition.md says", () => {
   const cabinet = ["crossing", "crossing", "laboratory", "passage", "passage", "lodge", "refectory", "records", "drawing", "passage", "crossing", "dynamo"];
-  let run = start("K7M2QX", { tray: ["passage", "furnace", "darkroom"], cabinet });
+  // The dynamo was started on an earlier expedition.
+  let run = start("K7M2QX", { tray: ["passage", "furnace", "darkroom"], cabinet, from: { ...start().from, solved: ["dynamo"] } });
   // Tray, legal choices, plate, where, cost, coherence after.
   const moves = [
     ["passage furnace darkroom", 15, "furnace", "B1", 2, 18],
@@ -59,7 +60,7 @@ test("the example expedition plays out as docs/palimpsest/4-example-expedition.m
   assert.equal(E.finished(CONTENT, run), true);
   // The log replays it, given the same cabinet.
   assert.equal(run.log.length, 11);
-  let again = start("K7M2QX", { tray: ["passage", "furnace", "darkroom"], cabinet });
+  let again = start("K7M2QX", { tray: ["passage", "furnace", "darkroom"], cabinet, from: run.from });
   for (const line of run.log) again = E.apply(CONTENT, again, E.readAction(line));
   assert.deepEqual(again, run);
 });
@@ -115,7 +116,7 @@ test("warmth and power go through walls, and on through Passages and Crossings o
   assert.equal(now(standing(["furnace B1 0", "lodge C2 0", "dynamo D2 0"]), "warm", "dynamo"), false, "a Lodge doesn't carry it");
   const cold = standing(["dynamo C2 0", "laboratory D2 0"]);
   assert.equal(now(cold, "powered", "laboratory"), false, "a cold Dynamo Room makes nothing");
-  assert.equal(now(standing(["furnace A1 0", "crossing B1 0", "crossing B2 0", "dynamo C2 0", "laboratory D2 0"]), "powered", "laboratory"), true);
+  assert.equal(now(standing(["furnace A1 0", "crossing B1 0", "crossing B2 0", "dynamo C2 0", "laboratory D2 0"], { machines: { dynamo: "running" } }), "powered", "laboratory"), true);
 });
 
 test("daylight needs a window on open ground and spills through one door", () => {

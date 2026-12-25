@@ -1,0 +1,276 @@
+// Checks The Palimpsest's puzzles, documents and rooms as data, without
+// playing them on screen. check(content, clues) gives a list of what is wrong,
+// in words. scripts/palimpsest-check.mjs prints it; a unit test runs it on the
+// real content and on content broken on purpose.
+import { apply, can, newExpedition, options, sheetOf, so } from "../app/palimpsest/engine/expedition.js";
+import { endOf, startOf, statesOf } from "../app/palimpsest/engine/puzzles.js";
+import { WORDS } from "../app/palimpsest/engine/rules.js";
+import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
+
+const itemOf = (on) => /^with (\S+)$/.exec(on)?.[1];
+
+// Every { word: about } in a condition, inside out.
+function* wordsIn(when) {
+  for (const [word, about] of Object.entries(when || {})) {
+    if (word === "all" || word === "any") for (const w of about) yield* wordsIn(w);
+    else if (word === "not") yield* wordsIn(about);
+    else yield [word, about];
+  }
+}
+
+// What each word of a condition is about.
+const ABOUT = { knows: "documents", has: "items", solved: "puzzles", attested: "truth" };
+
+function references(content) {
+  const out = [];
+  const has = (kind, id) => Object.hasOwn(kind === "truth" ? content.truth[content.sheet] : content[kind], id);
+  const need = (where, kind, id) => { if (!has(kind, id)) out.push(`${where}: there is no "${id}" in ${kind}.`); };
+  const cond = (where, when) => {
+    for (const [word, about] of wordsIn(when)) {
+      if (!Object.hasOwn(WORDS, word)) { out.push(`${where}: no condition is called "${word}".`); continue; }
+      for (const id of [].concat(about)) need(where, ABOUT[word] || "plates", id);
+    }
+  };
+  for (const [plate, scene] of Object.entries(content.scenes)) {
+    need(plate, "plates", plate);
+    for (const [key, base] of Object.entries(scene.parts)) for (const part of [base, ...(base.cases || [])]) {
+      const where = `${plate}, ${key}`;
+      if (part.document) need(where, "documents", part.document);
+      if (part.take) need(where, "items", part.take);
+      for (const id of [part.board, part.accepts].filter(Boolean)) {
+        need(where, "puzzles", id);
+        if (content.puzzles[id] && content.puzzles[id].room !== plate) out.push(`${where}: "${id}" belongs in ${content.puzzles[id].room}.`);
+      }
+      cond(where, part.when);
+    }
+  }
+  for (const [id, p] of Object.entries(content.puzzles)) {
+    need(id, "plates", p.room);
+    if (!["forever", "expedition"].includes(p.scope)) out.push(`${id}: its scope is "${p.scope}".`);
+    for (const g of p.order ? p.give || [] : p.steps.flatMap((s) => s.give || [])) if (!has("documents", g) && !has("items", g)) out.push(`${id}: it gives "${g}", which is neither a document nor an item.`);
+    if (p.order) {
+      if ([...p.order.begin].sort().join() !== [...p.order.answer].sort().join()) out.push(`${id}: it doesn't begin with the same things it ends with.`);
+      if (p.order.begin.join() === p.order.answer.join()) out.push(`${id}: it begins solved.`);
+      continue;
+    }
+    const states = statesOf(p);
+    for (const s of p.steps) {
+      cond(id, s.when);
+      if (itemOf(s.on)) need(id, "items", itemOf(s.on));
+      if (!s.say) out.push(`${id}: a step on "${s.on}" says nothing.`);
+    }
+    for (const b of p.panel || []) for (const s of b.down) if (!states.has(s)) out.push(`${id}: its ${b.name} switch is down in "${s}", which is no state of it.`);
+    if (p.dial) for (const s of states) if (!Object.hasOwn(p.dial.at, s)) out.push(`${id}: its dial has no reading for "${s}".`);
+  }
+  for (const [id, item] of Object.entries(content.items)) need(id, "plates", item.room);
+  for (const id of Object.keys(content.items)) if (has("documents", id)) out.push(`"${id}" is both an item and a document.`);
+  return out;
+}
+
+// Which conditions could hold, for someone who has `got` these things and can
+// lay any room they like. Layouts are checked on their own, further down.
+function could(when, got) {
+  return Object.entries(when || {}).every(([word, about]) => {
+    if (word === "all") return about.every((w) => could(w, got));
+    if (word === "any") return about.some((w) => could(w, got));
+    if (word === "not") return true;
+    return ABOUT[word] && ABOUT[word] !== "truth" ? got[ABOUT[word]].has(about) : true;
+  });
+}
+
+// Starts with nothing and keeps adding what can be reached until nothing
+// changes. `without` leaves one puzzle unsolved. `order` is puzzles as solved.
+function gather(content, without = null) {
+  const got = { documents: new Set(), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
+  const size = () => got.documents.size + got.items.size + got.puzzles.size + got.met.size;
+  const give = (list) => { for (const g of list || []) (content.documents[g] ? got.documents : got.items).add(g); };
+  for (let before = -1; before !== size();) {
+    before = size();
+    for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) {
+      for (const part of [base, ...(base.cases || []).map((c) => ({ ...base, ...c }))]) {
+        if (!could(part.when, got)) continue;
+        if (part.document) got.documents.add(part.document);
+        if (part.take) got.items.add(part.take);
+        for (const id of [part.board, part.accepts].filter(Boolean)) got.met.add(id);
+      }
+    }
+    for (const id of got.met) {
+      const p = content.puzzles[id];
+      if (id === without) continue;
+      if (p.order) { give(p.give); if (!got.puzzles.has(id)) got.order.push(id); got.puzzles.add(id); continue; }
+      for (const s of pathsFrom(p, got).steps) give(s.give);
+      if (pathsFrom(p, got).states.has(p.end)) { if (!got.puzzles.has(id)) got.order.push(id); got.puzzles.add(id); }
+    }
+  }
+  return got;
+}
+
+// The steps that can be taken from a state, each with everything it asks for.
+// The engine takes the first that matches, so each also needs the ones before
+// it for the same action not to.
+function stepsFrom(p, state) {
+  const out = [];
+  for (const on of new Set(p.steps.map((s) => s.on))) {
+    const before = [];
+    for (const s of p.steps) {
+      if (s.on !== on || (s.from && ![].concat(s.from).includes(state))) continue;
+      out.push({ s, to: s.to ?? state, whens: [...(s.when ? [s.when] : []), ...before.map((when) => ({ not: when }))] });
+      if (!s.when) break; // nothing after it is ever reached
+      before.push(s.when);
+    }
+  }
+  return out;
+}
+
+// The states a machine can get to, and the steps on the way.
+function pathsFrom(p, got) {
+  const states = new Set([p.start]);
+  const steps = new Set();
+  const open = (s) => could(s.when, got) && (!itemOf(s.on) || got.items.has(itemOf(s.on)));
+  for (const state of states) for (const { s, to } of stepsFrom(p, state)) {
+    if (!open(s)) continue;
+    steps.add(s);
+    states.add(to);
+  }
+  return { states, steps: [...steps] };
+}
+
+// What a puzzle, or something in a room, is waiting for: names of puzzles.
+function waitsFor(content, id) {
+  const p = content.puzzles[id];
+  const out = new Set();
+  const givers = (g) => Object.entries(content.puzzles).filter(([, q]) => (q.order ? q.give || [] : q.steps.flatMap((s) => s.give || [])).includes(g)).map(([k]) => k);
+  const add = (when) => { for (const [word, about] of wordsIn(when)) { if (word === "solved") out.add(about); if (word === "knows" || word === "has") givers(about).forEach((k) => out.add(k)); } };
+  for (const s of p.steps || []) { add(s.when); if (itemOf(s.on)) givers(itemOf(s.on)).forEach((k) => out.add(k)); }
+  for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) for (const part of [base, ...(base.cases || [])]) if ([part.board, part.accepts].includes(id)) add(part.when);
+  return out;
+}
+
+function loopFrom(content, id, seen = []) {
+  if (seen.includes(id)) return [...seen.slice(seen.indexOf(id)), id];
+  for (const next of waitsFor(content, id)) { const loop = content.puzzles[next] && loopFrom(content, next, [...seen, id]); if (loop) return loop; }
+  return null;
+}
+
+function reachableContent(content) {
+  const got = gather(content);
+  const out = [];
+  const stuck = Object.keys(content.puzzles).filter((id) => !got.puzzles.has(id));
+  const loops = new Set();
+  for (const id of stuck) {
+    const loop = loopFrom(content, id);
+    if (loop) {
+      const key = [...new Set(loop)].sort().join();
+      if (!loops.has(key)) out.push(`These wait for each other: ${loop.join(" → ")}.`);
+      loops.add(key);
+    } else out.push(got.met.has(id) ? `${id}: it can't be solved.` : `${id}: nothing in any room leads to it.`);
+  }
+  for (const id of Object.keys(content.documents)) if (!got.documents.has(id)) out.push(`${id}: this document can't be found.`);
+  for (const id of Object.keys(content.items)) if (!got.items.has(id)) out.push(`${id}: this item can't be picked up.`);
+  return out;
+}
+
+// Everything a puzzle expects to have been learned is taught somewhere that
+// doesn't need that puzzle first. Documents are kept for good, so one is enough.
+function taught(content) {
+  const out = [];
+  const all = Object.values(content.documents).flatMap((d) => d.teaches || []);
+  for (const [id, p] of Object.entries(content.puzzles)) {
+    const before = new Set([...content.taught, ...[...gather(content, id).documents].flatMap((d) => content.documents[d].teaches || [])]);
+    for (const lesson of p.uses || []) if (!before.has(lesson)) out.push(`${id}: ${all.includes(lesson) ? `"${lesson}" is only taught after it` : `nothing teaches "${lesson}"`}.`);
+  }
+  return out;
+}
+
+// What has to hold on the ground, all at once, to solve a puzzle: its room and
+// its items' rooms within reach, and the conditions along its shortest way.
+export function groundFor(content, id) {
+  const p = content.puzzles[id];
+  const items = new Set();
+  const whens = [{ reachable: p.room }];
+  if (!p.order) {
+    const from = new Map([[p.start, null]]);
+    for (const state of from.keys()) for (const step of stepsFrom(p, state)) if (!from.has(step.to)) from.set(step.to, { ...step, state });
+    for (let at = from.get(p.end); at; at = from.get(at.state)) {
+      whens.push(...at.whens);
+      if (itemOf(at.s.on)) items.add(itemOf(at.s.on));
+    }
+  }
+  for (const item of items) if (content.items[item]) whens.push({ reachable: content.items[item].room });
+  // Only what is about the ground: the rest is checked by gathering.
+  return { all: whens.filter((when) => ![...wordsIn(when)].some(([word]) => ABOUT[word])) };
+}
+
+// Looks for rooms that could stand so, for the coherence there is and with
+// every plate to hand: first among true rooms, then by laying at random.
+export function findLayout(content, id, tries = 1500) {
+  const when = groundFor(content, id);
+  const others = Object.keys(content.puzzles).filter((q) => q !== id && content.puzzles[q].scope === "forever");
+  const base = newExpedition(content, { seed: "K7M2QX", from: { solved: others } });
+  const all = [...base.tray, ...base.cabinet];
+  const open = { ...base, tray: all, cabinet: [] };
+  const layOf = (o) => ({ type: "lay", slot: o.slot, at: o.at, turn: o.turn });
+  // Keeps every plate in hand, whatever the tray's size.
+  const lay = (run, o) => { const next = apply(content, run, layOf(o)); return { ...next, tray: run.tray.filter((_, i) => i !== o.slot), cabinet: [] }; };
+  if (so(content, open, when)) return open;
+  const entries = Object.values(content.truth[content.sheet]);
+  const seen = new Set();
+  for (const queue = [open]; queue.length;) {
+    const run = queue.shift();
+    for (const e of entries) {
+      const o = { slot: run.tray.indexOf(e.plate), at: e.at, turn: e.turn };
+      if (o.slot < 0 || can(content, run, layOf(o))) continue;
+      const next = lay(run, o);
+      const key = sheetOf(content, next).map((r) => r.plate + r.at).sort().join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (so(content, next, when)) return next;
+      queue.push(next);
+    }
+  }
+  const next = stream(seedFrom(7), "check");
+  for (let n = 0; n < tries; n++) {
+    let run = open;
+    for (let k = 0; k < 10; k++) {
+      const list = options(content, run).filter((o) => o.misfits.length < 2);
+      if (!list.length) break;
+      run = lay(run, list[Math.floor(next() * list.length)]);
+      if (so(content, run, when)) return run;
+    }
+  }
+  return null;
+}
+
+// Puzzles that need more than their own room to stand.
+export const needsGround = (content, id) => groundFor(content, id).all.length > 1;
+
+function* permutations(list) {
+  if (list.length < 2) { yield list; return; }
+  for (let i = 0; i < list.length; i++) for (const rest of permutations([...list.slice(0, i), ...list.slice(i + 1)])) yield [list[i], ...rest];
+}
+
+// The arrangements that fit every clue.
+export const answers = (puzzle, clues) => [...permutations([...puzzle.order.begin])].filter((list) => clues.every((c) => c.holds(list)));
+
+function deductions(content, clues) {
+  const out = [];
+  for (const [id, p] of Object.entries(content.puzzles)) {
+    if (!p.order) continue;
+    if (!clues[id]) { out.push(`${id}: no clues are written down for it in scripts/palimpsest-clues.mjs.`); continue; }
+    const fit = answers(p, clues[id]);
+    if (fit.length !== 1) out.push(`${id}: ${fit.length} arrangements fit its clues.`);
+    else if (fit[0].join() !== p.order.answer.join()) out.push(`${id}: the clues lead to ${fit[0].join(", ")}, not to its answer.`);
+  }
+  return out;
+}
+
+export function check(content, clues = {}) {
+  const broken = references(content);
+  if (broken.length) return broken; // the rest would only trip over these
+  const out = [...reachableContent(content), ...taught(content), ...deductions(content, clues)];
+  for (const id of Object.keys(content.puzzles)) if (startOf(content.puzzles[id]) !== endOf(content.puzzles[id]) && !findLayout(content, id)) out.push(`${id}: the rooms it needs can't stand together for ${content.rules.coherence} coherence.`);
+  return out;
+}
+
+// For the printed report: the order things can be solved in.
+export const solvingOrder = (content) => gather(content).order;

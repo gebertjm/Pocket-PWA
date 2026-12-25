@@ -1,8 +1,8 @@
 // The sentences the screen shows. Everything is worked out from the rules, so
 // the words can't disagree with them.
-import { conditions, works } from "../engine/conditions.js";
+import { works } from "../engine/conditions.js";
 import { cellName, layout, reachable, through } from "../engine/grid.js";
-import { look, sheetOf } from "../engine/expedition.js";
+import { conditionsOf, look, sheetOf } from "../engine/expedition.js";
 
 const SIDE = { N: "north", E: "east", S: "south", W: "west" };
 export const sideName = (side) => SIDE[side];
@@ -39,7 +39,7 @@ export function needWords(content, plan, now, room) {
   const { needs } = content.plates[room.plate];
   if (!needs) return "";
   const ok = works(content, now, room);
-  if (needs === "warm") return ok ? `Warm, from ${the(content, now.warm.get(room).plate)}: it makes power.` : "Cold. It needs warmth from the Furnace Room, through a shared wall or a Passage or Crossing.";
+  if (needs === "warm") return now.idle.has(room) ? `Warm, from ${the(content, now.warm.get(room).plate)}, but nobody has started it.` : ok ? `Warm, from ${the(content, now.warm.get(room).plate)}: it makes power.` : "Cold. It needs warmth from the Furnace Room, through a shared wall or a Passage or Crossing.";
   if (needs === "powered") return ok ? `It has power, from ${the(content, now.powered.get(room).plate)}.` : "No power. It needs a working Dynamo Room, through a shared wall or a Passage or Crossing.";
   if (!ok) {
     const from = now.lit.get(room);
@@ -72,7 +72,7 @@ export function layWords(content, run, way) {
   const before = look(content, run);
   const sheet = [...sheetOf(content, run), { plate: way.plate, at: way.at, turn: way.turn }];
   const plan = layout(content, sheet, run.used.cut);
-  const now = conditions(content, plan);
+  const now = conditionsOf(content, run, plan);
   const room = plan.rooms.at(-1);
   const plate = content.plates[way.plate];
   const notes = [];

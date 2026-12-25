@@ -1,8 +1,9 @@
 // What is in each room. `parts` are named in the room's drawing
 // (scenes/<plate>.js). Nearer things come after what is behind them, because
 // the later one takes the tap where two overlap. A part has words, or a
-// document to open. `say` may depend on the room: { warm, cold } or
-// { powered, dead }.
+// document to open, or a puzzle's board. `say` may depend on the room:
+// { warm, cold } or { powered, dead }. `cases` change a part: the first whose
+// `when` holds (engine/rules.js) is laid over it.
 // `mark` puts the ring somewhere other than the top right of the part. Doors
 // and windows are parts named door-0, window-0… in the order of the plate's
 // own lists, and need no entry here; one that can't be seen isn't drawn.
@@ -30,6 +31,21 @@ export const SCENES = {
       furnace: { name: "The furnace", say: "Burning well. You haven't seen anyone feed it.", mark: [0.9, 0.3] },
       flue: { name: "The flue", say: "Stone, where the walls are brick. The walls were built round it, and not the other way about.", mark: [0.9, 0.12] },
       coal: { name: "The coal", say: "A week's worth. The shovel's handle is worn to one person's grip.", mark: [0.45, 0.72] },
+      lamp,
+    },
+  },
+  dynamo: {
+    about: "Half the room is machine.",
+    parts: {
+      board: { name: "The switchboard", board: "dynamo", mark: [0.94, 0.06] },
+      gloves: { name: "A pair of gloves", say: "Rubber, on a nail by the board. One is scorched right across the palm." },
+      pipe: { name: "The steam pipe", say: { warm: "Too hot to hold. It comes in through the wall.", cold: "Cold. There's no steam in it." }, mark: [0.7, 0.35] },
+      dynamo: {
+        name: "The dynamo", mark: [0.72, 0.2],
+        say: "Iron and copper, and taller than you are. It isn't turning.",
+        cases: [{ when: { powered: "dynamo" }, say: "Turning, so evenly that you feel it in the floor before you hear it." }],
+      },
+      plate: { name: "The maker's plate", say: "Polished every day for years, until only two words are left: FIELD FIRST.", mark: [0.95, 0.1] },
       lamp,
     },
   },

@@ -1506,7 +1506,8 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
 A fourth game in the making, about laying a lost building's rooms on its empty
 footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
-(the Vestibule in 1.29.0, four more in 1.30.0) a journal (1.31.0), and ink and pins (1.32.0).
+(the Vestibule in 1.29.0, four more in 1.30.0), a journal (1.31.0), and ink and pins (1.32.0); its
+gate was passed too. Stage 3 adds puzzles, beginning with 1.33.0.
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1540,8 +1541,26 @@ drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
   save reads the stored notes first, so two writers can't undo each other.
 - **Limits:** 200 notes of 1,000 characters, 200 links, 40 plans. Past 40, the
   oldest plan without a note or a link goes first.
-- **What lasts is worked out, not reported.** The design had each action
-  return "grants". Instead `engine/ink.js` compares the layout with
+- **Puzzles are data** (`content/puzzles.js`): small state machines run by
+  `engine/puzzles.js`, with conditions written in the few words of
+  `engine/rules.js`. A new one changes only `content/`, plus a picture if it is
+  a new thing in a room. A machine's state is a short text in the expedition,
+  so a half-thrown switch survives closing the app. A wrong move can only go
+  back a step: nothing is used up or broken.
+- **Actions in rooms return grants.** `outcome()` gives the new run, what to
+  say, and what lasts (a document found, a puzzle solved for good).
+  `keepGrants()` in `save.js` writes those before the run; keeping one twice
+  changes nothing.
+- **What an expedition begins with is in it.** Puzzles solved earlier are part
+  of `from`, so rules such as "the dynamo runs once started" read only the run,
+  and a seed and a log still replay it.
+- **`npm run check:palimpsest` checks the content**: every reference exists,
+  every puzzle can be solved and is taught first, none wait for each other,
+  the rooms each needs can stand together, and each deduction has one answer.
+  A unit test runs the same checks, and feeds them content broken on purpose.
+- **An expedition begun before 1.33.0 keeps its power.** The dynamo then ran by
+  itself, so such a run is read as having it started, for that expedition only.
+- **Ink is worked out, not granted.** A layout shows it, so `engine/ink.js` compares the layout with
   `content/truth.js` after every action, and whatever is true is added to
   `pocket-palimpsest-world-v1` if it isn't there. Doing that twice changes
   nothing, and a write that was missed is made good by the next one.

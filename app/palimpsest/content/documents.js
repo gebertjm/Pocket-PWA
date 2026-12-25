@@ -1,5 +1,6 @@
 // Everything the player can read: at most 120 words each. `lines` are
-// paragraphs; `picture` names a drawing in scenes/pictures.js.
+// paragraphs; `picture` names a drawing in scenes/pictures.js; `teaches` is
+// what a puzzle may expect the reader to know (see content/puzzles.js).
 export const DOCUMENTS = {
   commission: {
     title: "A letter from the Trustees",
@@ -34,6 +35,7 @@ export const DOCUMENTS = {
   "stoker-card": {
     title: "The stoker's card",
     kind: "Card",
+    teaches: ["warmth", "power", "switches"],
     lines: [
       "To whoever has the shovel.",
       "Heat goes through walls and not through doors. What stands against this room is warm.",
