@@ -15,6 +15,11 @@
 
 ## 2. Files
 
+This is the whole plan. Stage 1 built the parts it needed: `engine/` without
+truth, rules, puzzles and history; `content/plates.js`; and in `ui/`, `hub.js`,
+`expedition.js`, `plan.js`, `words.js`, `dom.js` and `inspector.js`. The bots
+are in `scripts/palimpsest-bots.mjs`, so a unit test can use them.
+
 ```
 app/palimpsest/
   main.js          entry: loads the save, routes between screens
@@ -96,8 +101,8 @@ Cost isn't stored; it follows from the number of cells.
   cabinet: ["lodge", "records", …],
   pockets: ["negative-19"], tool: "paperweight",
   machines: { "dynamo-start": "running" },
-  used: { cut: false }, streams: { cabinet: 7 },
-  log: ["lay furnace B1 0", …]
+  used: { cut: null },
+  log: ["lay 1 furnace B1 0", "slip works", "change", "cut B2 N", …]
 }
 ```
 
@@ -164,8 +169,8 @@ worth it. The file will carry a spoiler warning.
 
 One seed per expedition makes several independent streams (`cabinet`,
 `contents`, and so on). Adding a draw to one leaves the others alone, so old
-seeds and tests survive most content changes. The number of draws taken is
-saved, so resuming continues the same sequence.
+seeds and tests survive most content changes. The cabinet is shuffled once and
+plates go back to the bottom, so there is no place in a sequence to save.
 
 ## 6. Saving
 
@@ -245,12 +250,12 @@ What must hold is that skipping ahead never breaks anything.
 | Bots | Written report, like Fold's; a few fast checks in CI |
 | Browser | At most 12 tests per device in the slice: lay a room, suspend and resume, read and note, one puzzle, the ending, both themes, screen reader list, offline |
 
-CI is close to its time limit. Before this game adds browser tests, split the
-browser suite into two parallel jobs (stage 1.0).
+CI ran close to its time limit, so stage 1.0 split the browser suite into one
+job per device.
 
 ## 10. Developer tools
 
-Opened with `#palimpsest?inspect=1`; never linked from the game, and not
+Opened at `#/palimpsest/inspect`; never linked from the game, and not
 loaded otherwise.
 
 - Start from a seed; copy the seed and log.

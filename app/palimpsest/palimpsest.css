@@ -1,0 +1,655 @@
+/* The Palimpsest. Loaded with the game. Light: pencil and ink on drafting
+   paper. Dark: white lines on a blueprint. A unit test checks the contrast. */
+:root {
+  --pal-paper: #f3ecdc;
+  --pal-sheet: #fbf7ec;
+  --pal-card: #efe6d2;
+  --pal-floor: #fffcf4;
+  --pal-grid: #ddd3bf;
+  --pal-ink: #2a2620;
+  --pal-pencil: #6b6256;
+  --pal-soft: #5e564a;
+  --pal-gold: #865b06;
+  --pal-red: #a83a24;
+  --pal-ghost: #ecdcb4;
+}
+
+:root[data-theme="dark"] {
+  --pal-paper: #12304f;
+  --pal-sheet: #0d2540;
+  --pal-card: #1a3d61;
+  --pal-floor: #1c3f63;
+  --pal-grid: #2a4a6c;
+  --pal-ink: #f2f7fc;
+  --pal-pencil: #a9c4de;
+  --pal-soft: #b9cfe4;
+  --pal-gold: #ffd36b;
+  --pal-red: #ffa48a;
+  --pal-ghost: #4a5a5e;
+}
+
+.pal-open,
+.pal-open body {
+  overflow: hidden;
+}
+
+.pal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 480px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  justify-content: center;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--pal-paper);
+  color: var(--pal-ink);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pal[hidden] {
+  display: none;
+}
+
+.pal-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+}
+
+.pal-top__title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  outline: none;
+}
+
+.pal-purse {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Buttons ---------- */
+.pal-button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--pal-pencil);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pal-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pal-button:disabled {
+  border-style: dashed;
+  color: var(--pal-soft);
+  cursor: default;
+}
+
+.pal-button--go:not(:disabled) {
+  border-color: var(--pal-ink);
+  background: var(--pal-ink);
+  color: var(--pal-paper);
+}
+
+.pal-button--quiet {
+  border-color: transparent;
+}
+
+.pal-button--icon {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  font-size: 24px;
+}
+
+.pal :focus-visible,
+.pal-dialog :focus-visible,
+.pal-archive :focus-visible {
+  outline: 3px solid var(--pal-gold);
+  outline-offset: 1px;
+}
+
+/* Focused by code, to start a screen reader at the top. */
+.pal .pal-top__title:focus-visible {
+  outline: none;
+}
+
+/* ---------- The plan ---------- */
+.pal-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.pal-plan {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.pal-plan [role="button"] {
+  cursor: pointer;
+}
+
+.pal-plan [role="button"]:focus-visible {
+  outline-offset: -3px;
+}
+
+.pal-plan__grid {
+  fill: none;
+  stroke: var(--pal-grid);
+}
+
+.pal-plan__relic {
+  fill: none;
+  stroke: var(--pal-ink);
+  stroke-width: 1.6;
+}
+
+.pal-plan__standing {
+  fill: none;
+  stroke: var(--pal-ink);
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.pal-room__floor {
+  fill: var(--pal-floor);
+}
+
+.pal-room__wall {
+  fill: none;
+  stroke: var(--pal-pencil);
+  stroke-width: 2.4;
+  stroke-linecap: square;
+}
+
+.pal-room__pane {
+  fill: none;
+  stroke: var(--pal-pencil);
+  stroke-width: 1.3;
+}
+
+.pal-room__swing {
+  fill: none;
+  stroke: var(--pal-pencil);
+  opacity: 0.45;
+}
+
+.pal-room__name {
+  fill: var(--pal-ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  text-anchor: middle;
+}
+
+.is-ink .pal-room__wall {
+  stroke: var(--pal-ink);
+  stroke-width: 3.4;
+}
+
+.is-cut-off .pal-room__wall {
+  stroke-dasharray: 5 5;
+}
+
+.is-chosen .pal-room__floor {
+  fill: var(--pal-card);
+}
+
+.is-ghost {
+  pointer-events: none;
+}
+
+.is-ghost .pal-room__floor {
+  fill: var(--pal-ghost);
+}
+
+.is-ghost .pal-room__wall,
+.is-ghost .pal-room__pane,
+.is-ghost .pal-room__swing {
+  stroke: var(--pal-gold);
+}
+
+.is-ghost .pal-room__swing {
+  opacity: 0.8;
+}
+
+.pal-way__hit {
+  fill: transparent;
+}
+
+.pal-way__ring {
+  fill: var(--pal-paper);
+  stroke: var(--pal-gold);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.pal-way__plus {
+  stroke: var(--pal-gold);
+  stroke-width: 2;
+}
+
+.pal-way.is-on .pal-way__ring {
+  fill: var(--pal-ghost);
+  stroke-dasharray: none;
+}
+
+.pal-cut {
+  stroke: var(--pal-gold);
+  stroke-width: 3;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.pal-cut.is-on {
+  stroke: var(--pal-red);
+  stroke-width: 7;
+  stroke-dasharray: none;
+}
+
+.pal-misfit {
+  pointer-events: none;
+}
+
+.pal-misfit circle {
+  fill: var(--pal-red);
+}
+
+.pal-misfit path {
+  stroke: var(--pal-paper);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+/* Filled when it has it, an outline when it doesn't. */
+.pal-mark {
+  stroke: var(--pal-gold);
+  stroke-width: 1;
+  fill: var(--pal-gold);
+}
+
+.pal-mark--warm {
+  stroke: var(--pal-red);
+  fill: var(--pal-red);
+}
+
+.pal-mark--lit {
+  stroke-width: 1.4;
+}
+
+.pal-mark--dark {
+  stroke: var(--pal-ink);
+  fill: var(--pal-ink);
+}
+
+.pal-mark.is-off {
+  fill: none;
+  stroke: var(--pal-soft);
+  stroke-dasharray: 2 1.5;
+}
+
+/* ---------- What you're looking at ---------- */
+.pal-say {
+  height: 66px;
+  overflow-y: auto;
+  padding: 4px 14px 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.pal-say p {
+  margin: 0 0 2px;
+}
+
+.pal-say__wrong {
+  margin: 0;
+  color: var(--pal-red);
+}
+
+.pal-say__news {
+  font-weight: 650;
+}
+
+.pal-goals {
+  margin: 0;
+  color: var(--pal-soft);
+  white-space: pre-wrap;
+}
+
+.pal-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  padding: 4px 12px 8px;
+}
+
+.pal-row .pal-button {
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+@media (max-width: 350px) {
+  .pal-row .pal-button {
+    font-size: 14px;
+  }
+}
+
+/* ---------- The tray ---------- */
+.pal-tray {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(68px, 1fr);
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 12px calc(var(--safe-bottom) + 10px);
+  background: var(--pal-sheet);
+}
+
+.pal-card {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 2px 5px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--pal-card);
+  color: var(--pal-ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pal-card.is-on {
+  border-color: var(--pal-gold);
+}
+
+.pal-card__number {
+  color: var(--pal-soft);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.pal-card small {
+  color: var(--pal-soft);
+  font-size: 11px;
+}
+
+.pal-plate {
+  width: 44px;
+  height: 44px;
+}
+
+/* A short screen: the plan matters more than pictures of the plates. */
+@media (max-height: 580px) {
+  .pal-say {
+    height: 50px;
+    font-size: 13px;
+    line-height: 1.22;
+  }
+
+  .pal-card {
+    min-height: 44px;
+  }
+
+  .pal-card .pal-plate {
+    display: none;
+  }
+}
+
+/* A phone on its side: the plan on the left, everything else on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pal {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+
+  .pal > * {
+    grid-column: 2;
+  }
+
+  .pal-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    padding: 8px 0 calc(var(--safe-bottom) + 8px);
+  }
+
+  .pal-say {
+    height: auto;
+  }
+
+  .pal-summary {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 520px) {
+  .pal-tray {
+    border-radius: 14px 14px 0 0;
+  }
+}
+
+/* ---------- Dialogs ---------- */
+.pal-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(640px, calc(100dvh - 32px));
+  padding: 0;
+  border: 1.5px solid var(--pal-pencil);
+  border-radius: 16px;
+  background: var(--pal-sheet);
+  color: var(--pal-ink);
+  font-size: 16px;
+  overflow: auto;
+}
+
+.pal-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.pal-dialog__head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 16px;
+  background: var(--pal-sheet);
+}
+
+.pal-dialog__head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.pal-dialog__body {
+  padding: 0 16px 16px;
+}
+
+.pal-dialog__body h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+
+.pal-dialog__body p {
+  margin: 4px 0 8px;
+}
+
+.pal-dialog__body label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pal-dialog .pal-note {
+  color: var(--pal-soft);
+  font-size: 14px;
+}
+
+.pal-menu {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.pal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.pal-choices .pal-button {
+  text-align: left;
+}
+
+.pal-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--pal-pencil);
+  border-radius: 12px;
+  background: var(--pal-paper);
+  color: var(--pal-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.pal-list,
+.pal-words {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pal-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--pal-grid);
+}
+
+.pal-list .pal-plate {
+  flex: none;
+}
+
+.pal-list small {
+  display: block;
+  color: var(--pal-soft);
+  font-size: 14px;
+}
+
+.pal-words li {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pal-dialog .pal-words li {
+  border-color: var(--pal-grid);
+}
+
+/* ---------- The game's page and the summary ---------- */
+.pal-hub__back {
+  margin: 0 4px;
+}
+
+.pal-hub__back a {
+  display: inline-grid;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pal-archive {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.pal-archive__item {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--pal-paper);
+  color: var(--pal-ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pal-archive__item .pal-plan {
+  height: auto;
+}
+
+.pal-archive .pal-room__name {
+  display: none;
+}
+
+.pal-print {
+  border-radius: 10px;
+  background: var(--pal-paper);
+}
+
+.pal-print .pal-plan {
+  height: min(52dvh, 400px);
+}
+
+.pal-summary {
+  grid-row: 1 / -1;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.pal-summary .pal-top__title {
+  font-size: 22px;
+}
+
+.pal-summary p {
+  margin: 0;
+}
+
+.pal-summary .pal-row {
+  padding: 8px 0 0;
+}
+
+.pal-inspect .input {
+  width: 100%;
+  margin: 0 0 8px;
+}
+
+.pal-inspect__log {
+  padding: 10px 14px;
+  font-family: ui-monospace, monospace;
+}

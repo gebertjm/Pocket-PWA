@@ -35,6 +35,14 @@ default, so ordinary use of the app doesn't change (decision D6).
 
 **Goal:** find out whether laying rooms is enjoyable by itself.
 
+**Built in 1.28.0; gate 1 is open.** What the bots say ([BALANCE.md](BALANCE.md)):
+
+- Stay at 20 coherence. A skilled bot powers the Laboratory 76% of the time and
+  a careless one almost never, with about 2% stuck. At 18 it is 70%, at 22 it
+  is 80%, and dead ends rise with coherence.
+- Don't add holding a plate yet. It helps a little (78% to 88%, by plate), which
+  is safe, but the bots can't say whether players miss it. Ask at the gate.
+
 ### 1.0 Groundwork
 
 - **Objective:** make space for a fourth game without slowing the others.

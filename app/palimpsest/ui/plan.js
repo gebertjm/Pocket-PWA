@@ -1,0 +1,164 @@
+// The plan, drawn from the rules' own data: walls, doors and windows are where
+// the plates say they are. One SVG, redrawn after every action.
+import { SIDES, beyond, cellName, stand } from "../engine/grid.js";
+import { works } from "../engine/conditions.js";
+import { draw } from "./dom.js";
+import { doorwayWords, roomWords, where } from "./words.js";
+
+const U = 64;
+const PAD = 8;
+
+const FLAME = "M0 -7C6 -1 5 6 0 6C-5 6 -6 0 -2 -3C-2 -1 0 -1 0 -7Z";
+const BOLT = "M3 -7L-4 1H0L-3 8L5 -1H1Z";
+const SUN = "M0 -3.2A3.2 3.2 0 1 1 0 3.2A3.2 3.2 0 1 1 0 -3.2ZM0 -7V-5M0 7V5M-7 0H-5M7 0H5M-5 -5L-3.6 -3.6M5 5L3.6 3.6M-5 5L-3.6 3.6M5 -5L3.6 -3.6";
+const MOON = "M3 -6A6.5 6.5 0 1 0 3 6A8 8 0 0 1 3 -6Z";
+const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON };
+
+// Walls with gaps for doors and panes for windows. `scale` is a cell's size.
+export function drawRoom(room, { x, y, u = U, cls = "", swing = true, label = null } = {}) {
+  const own = new Set(room.cells.map(String));
+  const g = draw("g", { class: `pal-room ${cls}`.trim() });
+  for (const cell of room.cells) g.append(draw("rect", { class: "pal-room__floor", x: x(cell), y: y(cell), width: u, height: u }));
+  let walls = "";
+  let panes = "";
+  let arcs = "";
+  for (const cell of room.cells) for (const side of SIDES) {
+    if (own.has(String(beyond(cell, side)))) continue;
+    const [l, t] = [x(cell), y(cell)];
+    const [ax, ay, bx, by] = { N: [l, t, l + u, t], E: [l + u, t, l + u, t + u], S: [l, t + u, l + u, t + u], W: [l, t, l, t + u] }[side];
+    const at = (k) => [ax + (bx - ax) * k, ay + (by - ay) * k];
+    const has = (openings) => openings.some((o) => o.side === side && String(o.at) === String(cell));
+    const [ix, iy] = { N: [0, 1], E: [-1, 0], S: [0, -1], W: [1, 0] }[side];
+    if (has(room.doors)) {
+      const [p, q] = [at(0.3), at(0.7)];
+      walls += `M${ax} ${ay}L${p}M${q}L${bx} ${by}`;
+      const r = u * 0.4;
+      arcs += `M${p}l${ix * r} ${iy * r}Q${q[0] + ix * r * 0.9} ${q[1] + iy * r * 0.9} ${q}`;
+    } else if (has(room.windows)) {
+      const [p, q] = [at(0.22), at(0.78)];
+      walls += `M${ax} ${ay}L${p}M${q}L${bx} ${by}`;
+      panes += `M${p}L${q}M${p[0] + ix * 3.5} ${p[1] + iy * 3.5}L${q[0] + ix * 3.5} ${q[1] + iy * 3.5}`;
+    } else walls += `M${ax} ${ay}L${bx} ${by}`;
+  }
+  if (swing && arcs) g.append(draw("path", { class: "pal-room__swing", d: arcs }));
+  g.append(draw("path", { class: "pal-room__wall", d: walls }));
+  if (panes) g.append(draw("path", { class: "pal-room__pane", d: panes }));
+  if (label) {
+    const mid = (f) => room.cells.reduce((n, c) => n + f(c) + u / 2, 0) / room.cells.length;
+    const [cx, cy] = [mid(x), mid(y)];
+    const wide = new Set(room.cells.map((c) => c[0])).size > 1;
+    const upright = room.cells.length > 1 && !wide;
+    const words = label.length > 11 && !wide && !upright ? label.split(" ") : [label];
+    words.forEach((w, i) => {
+      const text = draw("text", { class: "pal-room__name", x: upright ? 0 : cx, y: upright ? 4 : cy + 4 + (i - (words.length - 1) / 2) * 12, transform: upright ? `translate(${cx} ${cy}) rotate(-90)` : null });
+      text.textContent = w;
+      g.append(text);
+    });
+  }
+  return g;
+}
+
+// A plate alone, for its card.
+export function drawPlate(content, plate, turn = 0) {
+  const room = stand(content, { plate, at: [0, 0], turn });
+  const w = Math.max(...room.cells.map((c) => c[0])) + 1;
+  const h = Math.max(...room.cells.map((c) => c[1])) + 1;
+  const u = 20;
+  const svg = draw("svg", { class: "pal-plate", viewBox: "0 0 44 44", "aria-hidden": "true" });
+  svg.append(drawRoom(room, { u, x: ([x]) => 22 - (w * u) / 2 + x * u, y: ([, y]) => 22 + (h * u) / 2 - (y + 1) * u, swing: false }));
+  return svg;
+}
+
+// Which marks a room wears: what it makes, what it needs, what it carries.
+function marksOf(content, plan, room) {
+  const p = content.plates[room.plate];
+  const out = [];
+  if (p.emits === "warm") out.push(["warm", true]);
+  if (p.needs) out.push([p.needs, works(content, plan.now, room)]);
+  if (p.conducts) for (const k of ["warm", "powered"]) if (plan.now[k].has(room)) out.push([k, true]);
+  if (p.moreTray) out.push(["lit", plan.now.lit.get(room) === null]);
+  return out;
+}
+
+// `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
+// doorway chosen; `wall` a wall being considered for a cut.
+export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true } = {}) {
+  const { columns, rows } = content.footprint;
+  const x = ([cx]) => PAD + cx * U;
+  const y = ([, cy]) => PAD + (rows - 1 - cy) * U;
+  const w = columns * U + PAD * 2;
+  const h = rows * U + PAD * 2;
+  const svg = draw("svg", { class: "pal-plan", viewBox: `0 0 ${w} ${h}`, role: live ? "group" : "img", "aria-label": live ? "The plan" : "A finished plan" });
+  let grid = "";
+  for (let i = 0; i <= columns; i++) grid += `M${PAD + i * U} ${PAD}V${h - PAD}`;
+  for (let i = 0; i <= rows; i++) grid += `M${PAD} ${PAD + i * U}H${w - PAD}`;
+  svg.append(draw("path", { class: "pal-plan__grid", d: grid }));
+
+  // What still stands in the grass.
+  for (const s of content.survivals) {
+    if (s.side || plan.on(s.at)) continue;
+    const [sx, sy] = [x(s.at), y(s.at)];
+    svg.append(s.id === "chimney"
+      ? draw("path", { class: "pal-plan__relic", d: `M${sx + 5} ${sy + 22}h14v20h-14zl14 20m0 -20l-14 20` })
+      : draw("path", { class: "pal-plan__relic", d: `M${sx + 13} ${sy + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z` }));
+  }
+
+  for (const room of plan.rooms) {
+    const p = content.plates[room.plate];
+    const cut = !live || plan.reach.has(room) ? "" : " is-cut-off";
+    const g = drawRoom(room, { x, y, cls: `${room.plate === content.start.plate ? "is-ink" : ""}${cut}${chosen === room ? " is-chosen" : ""}`, label: p.short || p.name });
+    marksOf(content, plan, room).forEach(([kind, on], i) => {
+      const c = [...room.cells].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + i * 14} ${y(c) + 13})` }));
+    });
+    if (live) press(g, { room: plan.rooms.indexOf(room) }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}`);
+    svg.append(g);
+  }
+
+  // The Standing Door, over whatever has been laid across it.
+  for (const s of content.survivals.filter((q) => q.side)) svg.append(draw("path", { class: "pal-plan__standing", d: `M${x(s.at) + 18} ${y(s.at)}h28m-28 -5v10m28 -10v10` }));
+
+  if (live && !walls) {
+    for (const at of new Map(plan.doorways.map((d) => [cellName(d.at), d.at])).values()) {
+      const on = cell && cellName(cell) === cellName(at);
+      const g = draw("g", { class: `pal-way${on ? " is-on" : ""}` }, [
+        draw("rect", { class: "pal-way__hit", x: x(at), y: y(at), width: U, height: U }),
+        draw("circle", { class: "pal-way__ring", cx: x(at) + U / 2, cy: y(at) + U / 2, r: 10 }),
+        draw("path", { class: "pal-way__plus", d: `M${x(at) + 28} ${y(at) + 32}h8m-4 -4v8` }),
+      ]);
+      press(g, { cell: cellName(at) }, `Doorway ${doorwayWords(content, plan, at)}`, on);
+      svg.append(g);
+    }
+  }
+  if (walls) {
+    // Every wall that could be cut; a tap on the ground outside picks one.
+    const outside = new Map();
+    for (const o of walls) {
+      const at = beyond(o.at, o.side);
+      if (!outside.has(cellName(at))) outside.set(cellName(at), at);
+      const [l, t] = [x(o.at), y(o.at)];
+      const line = { N: `M${l + 20} ${t}h24`, S: `M${l + 20} ${t + U}h24`, E: `M${l + U} ${t + 20}v24`, W: `M${l} ${t + 20}v24` }[o.side];
+      svg.append(draw("path", { class: `pal-cut${o === wall ? " is-on" : ""}`, d: line }));
+    }
+    for (const [key, at] of outside) press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x(at), y: y(at), width: U, height: U })), { cell: key }, `Cut a doorway onto ${key}`);
+  }
+  if (ghost) {
+    const p = content.plates[ghost.plate];
+    svg.append(drawRoom(ghost, { x, y, cls: "is-ghost", label: p.short || p.name }));
+    for (const m of ghost.misfits) {
+      const [l, t] = [x(m.at), y(m.at)];
+      const [mx, my] = { N: [l + 32, t], S: [l + 32, t + U], E: [l + U, t + 32], W: [l, t + 32] }[m.side];
+      svg.append(draw("g", { class: "pal-misfit", transform: `translate(${mx} ${my})` }, [draw("circle", { r: 8 }), draw("path", { d: "M0 -4V1M0 3.6V4" })]));
+    }
+  }
+  return svg;
+
+  function press(node, data, label, on = false) {
+    node.setAttribute("role", "button");
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("aria-label", label);
+    if (on) node.setAttribute("aria-pressed", "true");
+    for (const [k, v] of Object.entries(data)) node.setAttribute(`data-${k}`, v);
+  }
+}
+
