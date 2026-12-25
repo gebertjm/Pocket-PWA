@@ -11,14 +11,14 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 26;
+  const BACKUP_VERSION = 27;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
-  const ROUTES = ["home", "play", "lattice", "loom", "fold", "palimpsest", "settings"];
+  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { lattice: "play", loom: "play", fold: "play", palimpsest: "play" };
+  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -104,7 +104,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
-    if (name === "palimpsest" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -121,38 +120,11 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     else palimpsest?.exit();
   }
 
-  // ---------- The Palimpsest, a preview ----------
+  // ---------- The Palimpsest ----------
   // Unlike the other games it is fetched the first time it's opened, so it
-  // doesn't slow the start of the app. Until it is finished it hides behind a
-  // switch in Settings, kept on this device only.
+  // doesn't slow the start of the app.
 
-  const PREVIEW_KEY = "pocket-preview-v1";
   let palimpsest = null;
-
-  function previewOn() {
-    try {
-      return localStorage.getItem(PREVIEW_KEY) === "on";
-    } catch {
-      return false;
-    }
-  }
-
-  function renderPreview() {
-    const on = previewOn();
-    $("#preview-palimpsest").checked = on;
-    $("#preview-open").hidden = !on;
-    $("#preview-entry").hidden = !on;
-  }
-
-  $("#preview-palimpsest").addEventListener("change", (event) => {
-    try {
-      if (event.target.checked) localStorage.setItem(PREVIEW_KEY, "on");
-      else localStorage.removeItem(PREVIEW_KEY);
-    } catch {
-      toast("Couldn't save. Storage may be full or blocked.");
-    }
-    renderPreview();
-  });
 
   function loadStyles(href) {
     return new Promise((resolve, reject) => {
@@ -180,16 +152,29 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     if (currentRoute() === "palimpsest") palimpsest.enter(location.hash.split("/")[2], { fresh });
   }
 
+  // Its saves, as they are, whether or not it has been opened. Null if there
+  // are none. Written after every action, so they are never behind.
+  const PALIMPSEST_KEYS = { run: "pocket-palimpsest-run-v1", notes: "pocket-palimpsest-notes-v1", world: "pocket-palimpsest-world-v1" };
+  function readPalimpsest() {
+    const saves = Object.entries(PALIMPSEST_KEYS).map(([name, key]) => {
+      try {
+        return [name, JSON.parse(localStorage.getItem(key))];
+      } catch {
+        return [name, null];
+      }
+    });
+    return saves.some(([, value]) => value) ? Object.fromEntries(saves) : null;
+  }
+
   // Clears its saves whether or not it has been opened.
   function resetPalimpsest() {
     try {
-      localStorage.removeItem(PREVIEW_KEY);
+      localStorage.removeItem("pocket-preview-v1"); // the switch it had before 1.39.0
       for (const key of Object.keys(localStorage)) if (key.startsWith("pocket-palimpsest-")) localStorage.removeItem(key);
     } catch {
       // Ignore, as above.
     }
     palimpsest?.forget();
-    renderPreview();
   }
 
   window.addEventListener("hashchange", () => renderRoute({ focus: true }));
@@ -434,7 +419,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest() },
     };
   }
 
@@ -451,7 +436,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // seeded runs (`fold.run.plan`, `fold.run.slots` and `fold.history`); a
   // version 13 run has no plan and is read as the tutorial. 26 adds Fold's
   // campaign (`fold.campaign`: stars, the job under way, scenes seen); an
-  // older backup's Fold gets an empty campaign.
+  // older backup's Fold gets an empty campaign. 27 adds The Palimpsest
+  // (`palimpsest`: the expedition under way, the notes and the world, or null).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -474,6 +460,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       lattice: parsed.version >= 3 && data.lattice ? sanitizeLattice(data.lattice) : null,
       loom: parsed.version >= 4 && data.loom ? cleanLoom(data.loom) : null,
       fold: parsed.version >= 13 && data.fold ? sanitizeFold(data.fold) : null,
+      palimpsest: parsed.version >= 27 && data.palimpsest && typeof data.palimpsest === "object" ? data.palimpsest : null, // cleaned by its own save.js
     };
   }
 
@@ -508,19 +495,23 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     const file = input.files && input.files[0];
     input.value = "";
     if (!file) return;
-    if (file.size > 1024 * 1024) {
+    if (file.size > 4 * 1024 * 1024) {
       toast("That file is too large to be a Pocket backup.");
       return;
     }
     try {
       const backup = parseBackup(await file.text());
+      // Fetched before anything is written, so it all goes in or none of it.
+      const restore = backup.palimpsest && (await import("./palimpsest/restore.js").catch(() => { throw new Error("Couldn't open The Palimpsest's part of it. Try again when you're online."); })).restore;
       savePrefs(backup.preferences);
       if (backup.game) saveProgress(backup.game);
       if (backup.lattice) saveLattice(backup.lattice);
       if (backup.loom) saveLoom(backup.loom);
       if (backup.fold) saveFold(backup.fold);
+      const kept = restore ? restore(backup.palimpsest) : true;
+      if (restore) palimpsest?.reload();
       gameChanged();
-      toast("Backup imported.");
+      toast(kept ? "Backup imported." : "The Palimpsest's part couldn't be saved. Storage may be full.");
     } catch (error) {
       toast(error.message);
     }
@@ -558,7 +549,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   $("[data-greeting]").textContent = greeting();
   applyPrefs();
-  renderPreview();
   renderRoute();
   renderInstall();
   renderOnline();

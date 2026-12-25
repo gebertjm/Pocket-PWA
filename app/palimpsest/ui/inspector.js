@@ -17,7 +17,7 @@ export function renderInspector(content, view, { run, number, onUse }) {
   const go = (text, fn) => html("button", { type: "button", class: "button button--ghost", text, onclick: () => { try { fn(); } catch (error) { out.textContent = error.message; } } });
   const given = () => { const s = cleanSeed(seed.value); if (!s) throw new Error("A seed is six letters and digits."); return { seed: s, number: run?.number || number, from: run?.from }; };
   view.replaceChildren(
-    html("p", { class: "pal-hub__back" }, html("a", { href: "#/palimpsest", text: "‹ The Palimpsest" })),
+    html("p", { class: "view__back" }, html("a", { href: "#/palimpsest", text: "‹ The Palimpsest" })),
     html("h2", { class: "view__title", id: "palimpsest-title", text: "Inspector" }),
     html("div", { class: "card pal-inspect" }, [
       html("h3", { class: "card__title", text: "Seed and log" }), seed, log, upTo,

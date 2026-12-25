@@ -89,8 +89,10 @@ Design and rules: [LATTICE_PLAN.md](LATTICE_PLAN.md).
   Waxing foes read `steps`, which the state key leaves out: that's safe
   because the breadth-first search reaches each state first at its fewest
   steps, and fewer steps never makes a foe stronger.
-- Both games live under the Play tab; a switcher at the top of each list moves
-  between `#/play` and `#/lattice`.
+- Every game lives under the Play tab. Since 1.39.0 the tab opens a list of games
+  (`#/games`), and each game's page has a way back to it; a fourth name didn't fit
+  the switcher that used to sit at the top of each. `#/play` is still Stash &
+  Dash, so old links work.
 - **Turn-free and deterministic** rather than real-time: the board is a graph,
   and it suits tapping on a phone. Since a state is small, a breadth-first
   search (`scripts/lattice-solve.mjs`) proves each level's fewest steps, which
@@ -1503,17 +1505,16 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
 
 ## The Palimpsest, a preview (since 1.28.0)
 
-A fourth game in the making, about laying a lost building's rooms on its empty
+The fourth game, about laying a lost building's rooms on its empty
 footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
 (the Vestibule in 1.29.0, four more in 1.30.0), a journal (1.31.0), and ink and pins (1.32.0); its
 gate was passed too. Stage 3 added puzzles (1.33.0 to 1.35.0), and stage 4 ends
-the first story: the Trestle in 1.36.0, the last room in 1.37.0, and a beginning and an ending in
-1.38.0.
+the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and an ending in
+1.38.0, and its release in 1.39.0.
 
-- **Behind a switch.** Settings → Preview, off by default, kept in
-  `pocket-preview-v1` on the device and not in the backup. Off, its route shows
-  Home. On, a card leads to it from the Play tab.
+- **Released in 1.39.0.** Until then it sat behind Settings → Preview, off by
+  default (`pocket-preview-v1`, now ignored, and removed by a reset).
 - **Loaded when opened.** `app.js` imports `palimpsest/main.js` and adds its
   stylesheet the first time the route is visited, so the start of the app does
   no more work than before. Its files are still precached for offline use.
@@ -1634,8 +1635,18 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, and a beginning
   journal's notes and links). They use `localStorage`, not the IndexedDB
   suggested under Storage below: full to every limit they are under 300 KB,
   and writing at once is what lets the app close at any moment. An
-  expedition that can't be read is closed and its plan kept. They join the
-  backup in stage 4; until then Settings says they aren't in it.
+  expedition that can't be read is closed and its plan kept. Backup
+  version 27 carries all three in one `palimpsest` entry, or null if the game
+  was never played; an older backup, or a null, leaves the game as it is.
+  `app.js` copies the saves as they are, so exporting doesn't load the game;
+  importing loads `restore.js`, before anything is written, to clean them. It
+  is all or nothing: if the phone is full, what was there is put back. The
+  largest file it takes went from 1 MB to 4 MB, since a full journal alone can
+  pass the old limit.
+- **Playing without touch or sight.** The plan's cards and buttons are drawn
+  afresh after every action, so `ui/expedition.js` puts focus back on the same
+  control, or on what it was about. Papers are sized in `rem`, and on an iPhone
+  from its own body style, which is the only way its text size reaches a page.
 - **Taps just after a lay are ignored** for a third of a second, so a double
   tap can't spend anything.
 - **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
@@ -1663,7 +1674,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 16, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 27, exportedAt, data: {
   preferences, game, lattice, loom, fold } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

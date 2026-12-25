@@ -19,9 +19,9 @@ const tap = async (page, id) => {
   await node(page, id).locator(".ln__ring").tap({ force: true });
 };
 
-test("the game switcher leads to Lattice, which lists every level with only the first open", async ({ page }) => {
-  await page.goto("./#/play");
-  await page.getByRole("navigation", { name: "Games" }).getByRole("link", { name: "Lattice" }).click();
+test("the list of games leads to Lattice, which lists every level with only the first open", async ({ page }) => {
+  await page.goto("./#/games");
+  await page.getByRole("link", { name: /^Lattice/ }).click();
   await expect(page).toHaveURL(/#\/lattice$/);
   await expect(page.getByRole("heading", { name: "Lattice", level: 2 })).toBeVisible();
   // The Play tab stays highlighted for either game.

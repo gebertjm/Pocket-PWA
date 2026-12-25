@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
 import { apply, changeCost, newExpedition, options, readAction } from "../../app/palimpsest/engine/expedition.js";
@@ -23,7 +24,6 @@ const RUN = "pocket-palimpsest-run-v1";
 const preview = (page, run = null) => page.addInitScript(([key, save]) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
-  localStorage.setItem("pocket-preview-v1", "on");
   if (save) localStorage.setItem(key, JSON.stringify(save));
 }, [RUN, run && { ...run, open: true }]);
 const saved = (page) => page.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); if (s) delete s.open; return s; }, RUN);
@@ -36,30 +36,45 @@ const settle = (page) => page.waitForTimeout(380); // see SETTLE in ui/expeditio
 
 const fresh = (over = {}) => ({ ...newExpedition(CONTENT, { seed: "K7M2QX" }), ...over });
 // The example expedition's cabinet (docs/palimpsest/4-example-expedition.md).
+// All ten rooms that fit together, legally laid.
+const everyRoom = () => {
+  const run = example();
+  const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3], ["laboratory", 0, 4], ["dynamo", 4, 2], ["darkroom", 4, 5], ["passage", 0, 2], ["drawing", 2, 5]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
+  const rest = [...run.tray, ...run.cabinet];
+  for (const { plate } of laid) rest.splice(rest.indexOf(plate), 1);
+  return { ...run, tray: rest.slice(0, 3), cabinet: rest.slice(3), sheets: { 1941: [...run.sheets[1941], ...laid] } };
+};
 const example = () => fresh({ tray: ["passage", "furnace", "darkroom"], cabinet: ["crossing", "crossing", "laboratory", "passage", "passage", "lodge", "refectory", "records", "drawing", "passage", "crossing", "dynamo"] });
 
-test("a switch in Settings, off at first, opens the game; its files load only then", async ({ page }) => {
-  await page.goto("./#/palimpsest");
-  await expect(page.locator("#home-title")).toBeVisible();
-  await page.goto("./#/play");
-  await expect(page.locator("#preview-entry")).toBeHidden();
-  await page.goto("./#/settings");
-  const toggle = page.getByRole("checkbox", { name: "The Palimpsest" });
-  await expect(toggle).not.toBeChecked();
+test("the Play tab lists every game, and this one's files load only when it's opened", async ({ page }) => {
+  await page.goto("./");
+  await page.locator('[data-tab="play"]').click();
+  await expect(page.getByRole("heading", { name: "Games", level: 2 })).toBeVisible();
+  await expect(page.locator(".game-card__name")).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest"]);
+  for (const [name, id] of [["Stash & Dash", "play"], ["Lattice", "lattice"], ["Fold", "fold"]]) {
+    await page.locator(".game-card", { hasText: name }).click();
+    await expect(page.locator(`#${id}-title`)).toBeVisible();
+    await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
+    await page.locator(`[data-view="${id}"]`).getByRole("link", { name: "‹ All games" }).click();
+    await expect(page.locator("#games-title")).toBeVisible();
+  }
   expect(fetched.get(page)).toEqual([]);
-  await toggle.check();
-  await page.reload();
-  await expect(toggle).toBeChecked();
-  expect(fetched.get(page)).toEqual([]);
-  await page.getByRole("link", { name: "Open The Palimpsest" }).click();
-  await expect(page.getByRole("heading", { name: /The Palimpsest/ })).toBeVisible();
+  await page.locator(".game-card", { hasText: "The Palimpsest" }).click();
+  await expect(page.locator("#palimpsest-title")).toHaveText("The Palimpsest");
   expect(fetched.get(page).length).toBeGreaterThan(5);
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
-  await page.goto("./#/settings");
-  await toggle.uncheck();
-  await page.goto("./#/palimpsest");
-  await expect(page.locator("#home-title")).toBeVisible();
+  await page.getByRole("link", { name: "‹ All games" }).click();
+  await expect(page.locator("#games-title")).toBeVisible();
 });
+
+for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }]) {
+  test(`the list of games fits at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto("./#/games");
+    await page.evaluate((wide) => { document.body.style.fontFamily = wide; }, WIDE);
+    expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll("[data-view=games] a")].filter((n) => n.getBoundingClientRect().height < 44).length])).toEqual([0, 0]);
+  });
+}
 
 test("set out, lay a room by tapping, and see what it will cost first", async ({ page }) => {
   await preview(page, example());
@@ -302,7 +317,7 @@ test("a damaged expedition closes with a message and the app goes on", async ({ 
 
 test("back leaves the plan, and other tabs and games are unharmed", async ({ page }) => {
   await preview(page);
-  await page.goto("./#/play");
+  await page.goto("./#/games");
   await page.getByRole("link", { name: /The Palimpsest/ }).click();
   await page.getByRole("button", { name: "Set out" }).click();
   await expect(game(page).locator(".pal-plan")).toBeVisible();
@@ -310,13 +325,13 @@ test("back leaves the plan, and other tabs and games are unharmed", async ({ pag
   await expect(game(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
   await page.goBack();
-  await expect(page.locator("#play-title")).toBeVisible();
+  await expect(page.locator("#games-title")).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe("hidden");
 });
 
 test("going back with a paper or the journal open leaves nothing in the way", async ({ page }) => {
   await preview(page);
-  await page.goto("./#/play");
+  await page.goto("./#/games");
   await page.getByRole("link", { name: /The Palimpsest/ }).click();
   await page.getByRole("button", { name: "Set out" }).click();
   await expect(page.getByRole("dialog")).toBeVisible(); // the opening letter
@@ -343,6 +358,152 @@ test("it opens and plays offline", async ({ page, context }) => {
   await page.reload();
   await expect(game(page).locator(".pal-plan")).toBeVisible();
   await context.setOffline(false);
+});
+
+test("a whole turn can be played from a keyboard without losing your place", async ({ page }) => {
+  await preview(page, inside(LAST.slice(0, 2), { number: 2, inside: null }));
+  await page.goto("./#/palimpsest/plan");
+  await expect(card(page, 0)).toBeVisible();
+  const at = () => page.evaluate(() => document.activeElement.dataset.slot || document.activeElement.textContent);
+  const press = async (button, then) => {
+    await button.press("Enter");
+    expect(await at()).toMatch(then);
+  };
+  const named = (name) => game(page).getByRole("button", { name });
+  await press(card(page, 1), /^1$/);
+  if (await named("Turn").isEnabled()) await press(named("Turn"), /^Turn$/);
+  await press(card(page, 1), /^1$/);
+  await press(card(page, 2), /^2$/);
+  await press(named("Cancel"), /^2$/); // back to the card it was about
+  await press(named(/^Cut a doorway/), /^Next wall$/);
+  await press(named("Next wall"), /^Next wall$/);
+  await press(named("Cancel"), /^Cut/);
+  await press(named("New tray"), /^New tray/);
+  await press(card(page, 0), /^0$/);
+  await page.waitForTimeout(500); // a second press straight after the first is ignored
+  await press(lay(page), /^0$/);
+});
+
+test("papers follow a larger text size, and still fit", async ({ page }) => {
+  await preview(page, inside([["furnace", [1, 0], 0]]));
+  await page.goto("./#/palimpsest");
+  await game(page).locator('[data-touch="card"]').press("Enter");
+  const line = page.locator(".pal-doc p").first();
+  const size = () => line.evaluate((n) => parseFloat(getComputedStyle(n).fontSize));
+  expect(await size()).toBeGreaterThanOrEqual(16);
+  const before = await size();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  expect(await size()).toBeCloseTo(before * 2, 0);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Close" })).toBeInViewport();
+  expect(await page.getByRole("dialog").evaluate((n) => Math.max(...[...n.querySelectorAll("*"), n].map((m) => m.scrollWidth - m.clientWidth).filter((d, i, l) => l.length && d > 0 && Number.isFinite(d)), 0))).toBeLessThanOrEqual(1);
+});
+
+test("every room, paper and board opens offline", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto("./");
+  await expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
+  await context.setOffline(true);
+  const all = everyRoom();
+  const last = inside(LAST);
+  await page.evaluate(([key, notes]) => { localStorage.setItem("pocket-palimpsest-notes-v1", JSON.stringify(notes)); localStorage.removeItem(key); }, [RUN, { expeditions: 1, found: Object.keys(CONTENT.documents).map((id) => ({ id, number: 1 })) }]);
+  const rooms = [...all.sheets[1941].map(({ plate }, i) => [plate, { ...all, open: true, inside: i }]), ["twelfth", last]];
+  expect(rooms.map(([plate]) => plate).sort()).toEqual(Object.keys(CONTENT.scenes).sort());
+  await page.goto("./#/palimpsest");
+  for (const [plate, save] of rooms) {
+    await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [RUN, save]);
+    await page.reload();
+    await expect(game(page).getByRole("heading", { name: CONTENT.plates[plate].name })).toBeVisible();
+    await expect(game(page).locator(".pal-scene [data-part]").first()).toBeAttached();
+  }
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  for (const id of ["survey-1941", "survey-whole", "photo-north", "struck-line", "brochure"]) {
+    await page.locator(`[data-key="doc:${id}"]`).click();
+    await expect(page.locator(".pal-picture")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
+  }
+  await context.setOffline(false);
+});
+
+const importing = (page, version, data) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(typeof data === "string" ? data : JSON.stringify({ format: "pocket-backup", version, data })) });
+const stored = (page) => page.evaluate(() => Object.fromEntries(["run", "notes", "world"].map((k) => [k, JSON.parse(localStorage.getItem(`pocket-palimpsest-${k}-v1`))])));
+
+test("a backup carries the game to another phone, and one from before leaves it alone", async ({ page }) => {
+  const run = inside(LAST.slice(0, 3), { number: 4, seed: "K7M2QX", inside: null });
+  const notes = { v: 1, expeditions: 3, plans: [], found: [{ id: "commission", number: 1 }], notes: [{ id: 1, text: "The drain — “here”", about: null, question: true, number: 2 }], links: [] };
+  const world = { v: 1, attested: [{ id: "lodge", number: 2 }], pins: ["lodge"], dry: 0, solved: [{ id: "dynamo", number: 2 }], tools: [{ id: "chisel", number: 3 }], tool: "chisel", letters: true };
+  await preview(page, run);
+  await seedNotes(page, notes);
+  await seedWorld(page, world);
+  await page.goto("./#/palimpsest/plan");
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+  await page.goto("./#/settings");
+  const before = await stored(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
+  const text = await readFile(await download.path(), "utf8");
+  const file = JSON.parse(text);
+  expect([file.version, file.data.palimpsest]).toEqual([27, before]);
+  // Reset, and put it back: with the game already loaded, it goes on from there.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Reset app" }).click();
+  await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
+  expect(await stored(page)).toEqual({ run: null, notes: null, world: null });
+  await importing(page, 27, text);
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  const after = await stored(page);
+  expect(after.run).toEqual({ ...before.run, open: false });
+  expect([after.world, after.notes.found, after.notes.notes[0].text]).toEqual([world, notes.found, notes.notes[0].text]);
+  await page.goto("./#/palimpsest");
+  await expect(page.getByText("Expedition 4 is under way")).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(game(page).locator(".pal-plan")).toContainText("Crossing");
+  // One from before 1.39.0, and one from a phone that never played.
+  await page.goto("./#/settings");
+  for (const [version, data] of [[26, { preferences: {}, fold: {} }], [27, { preferences: {}, palimpsest: null }]]) {
+    await page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
+    await importing(page, version, data);
+    await expect(page.locator("#toast")).toHaveText("Backup imported.");
+    expect((await stored(page)).notes).toEqual(after.notes);
+    expect((await stored(page)).world).toEqual(after.world);
+  }
+  // Damage in a backup is read as strictly as damage in a save.
+  await importing(page, 27, { preferences: {}, palimpsest: { run: { ...run, tray: ["ballroom"], open: true }, notes: { expeditions: 3, found: [{ id: "nothing" }, { id: "brochure", number: 2 }] }, world: "x" } });
+  await expect.poll(async () => (await stored(page)).notes.found).toEqual([{ id: "brochure", number: 2 }]);
+  await page.goto("./#/palimpsest");
+  await expect(page.getByText("Expedition 4 couldn't continue in this version")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expedition 4, 3 rooms." })).toBeVisible();
+});
+
+test("with no room for this game's part, a backup says so and the other games still get theirs", async ({ page }) => {
+  await seedNotes(page, { v: 1, expeditions: 7, plans: [], found: [], notes: [], links: [] });
+  await page.goto("./#/lattice");
+  await expect(page.locator("#lattice-star-total")).toHaveText("0 / 156");
+  await page.goto("./#/settings");
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    let refused = false;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "pocket-palimpsest-world-v1" && !refused) { refused = true; throw new Error("full"); }
+      set.call(this, k, v);
+    };
+  });
+  await importing(page, 27, { preferences: {}, lattice: { levels: { "1-1": { done: true, relic: true, best: 4 } } }, palimpsest: { notes: { expeditions: 2 }, world: {}, run: null } });
+  await expect(page.locator("#toast")).toHaveText("The Palimpsest's part couldn't be saved. Storage may be full.");
+  expect((await stored(page)).notes.expeditions).toBe(7);
+  await page.goto("./#/lattice");
+  await expect(page.locator("#lattice-star-total")).not.toHaveText("0 / 156");
+});
+
+test("a backup as full as the limits allow can be imported again", async ({ page }) => {
+  const plan = { seed: "K7M2QX", sheet: [CONTENT.start, ...LAST.map(([plate, at, turn]) => ({ plate, at, turn }))], cut: [], coherence: 3, ink: [1, 2, 3] };
+  const notes = { v: 1, expeditions: 40, plans: Array.from({ length: 40 }, (_, i) => ({ number: i + 1, ...plan })), found: Object.keys(CONTENT.documents).map((id) => ({ id, number: 1 })), notes: Array.from({ length: 200 }, (_, i) => ({ id: i + 1, text: "…".repeat(1000), about: null, question: false, number: 1 })), links: [] };
+  await seedNotes(page, notes);
+  await page.goto("./#/settings");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
+  await page.evaluate(() => localStorage.removeItem("pocket-palimpsest-notes-v1"));
+  await page.locator("#import-file").setInputFiles(await download.path());
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  const back = (await stored(page)).notes;
+  expect([back.plans.length, back.notes.length, back.notes[199].text.length]).toEqual([40, 200, 1000]);
 });
 
 test("resetting the app clears the game", async ({ page }) => {
@@ -744,11 +905,7 @@ test("the last question: one answer an expedition, and what changes when it's ri
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
   test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
     await page.setViewportSize(size);
-    const run = example();
-    const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3], ["laboratory", 0, 4], ["dynamo", 4, 2], ["darkroom", 4, 5], ["passage", 0, 2], ["drawing", 2, 5]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
-    const rest = [...run.tray, ...run.cabinet];
-    for (const { plate } of laid) rest.splice(rest.indexOf(plate), 1);
-    const full = { ...run, tray: rest.slice(0, 3), cabinet: rest.slice(3), sheets: { 1941: [...run.sheets[1941], ...laid] } };
+    const full = everyRoom();
     await preview(page, { ...full, inside: 0 });
     await page.goto("./#/palimpsest");
     const last = inside(LAST, { machines: { study: "D4 0" } });
@@ -948,7 +1105,7 @@ for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
       const save = inside(rooms);
       expect(rooms.at(-1)?.[0] ?? "vestibule").toBe(room);
       await page.goto("./");
-      await page.evaluate(([key, s, notes, world]) => { localStorage.setItem("pocket-preview-v1", "on"); localStorage.setItem(key, JSON.stringify(s)); localStorage.setItem("pocket-palimpsest-notes-v1", JSON.stringify(notes)); localStorage.setItem("pocket-palimpsest-world-v1", JSON.stringify(world)); }, [RUN, save, { found: READ }, { attested: [{ id: "twelfth", number: 1 }] }]);
+      await page.evaluate(([key, s, notes, world]) => { localStorage.setItem(key, JSON.stringify(s)); localStorage.setItem("pocket-palimpsest-notes-v1", JSON.stringify(notes)); localStorage.setItem("pocket-palimpsest-world-v1", JSON.stringify(world)); }, [RUN, save, { found: READ }, { attested: [{ id: "twelfth", number: 1 }] }]);
       await page.goto("./#/palimpsest");
       await page.reload();
       await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);

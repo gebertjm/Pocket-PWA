@@ -203,6 +203,13 @@ export function exit() {
   ended = null;
 }
 
+// The saves were changed from outside: a backup was imported.
+export function reload() {
+  ({ run, open, inside, closed } = loadRun(CONTENT));
+  screen = null;
+  ended = null;
+}
+
 // The app was reset.
 export function forget() {
   clearPalimpsest();

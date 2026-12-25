@@ -1,4 +1,5 @@
 // The Palimpsest's saves: nothing lost, damaged data handled, a size limit.
+import { readFileSync } from "node:fs";
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
@@ -204,4 +205,37 @@ test("the Trestle is kept with the notes, and notes from before it have an empty
   assert.deepEqual(S.loadNotes(CONTENT).trestle, { rooms, under: true });
   store.set(S.NOTES_KEY, JSON.stringify({ v: 1, expeditions: 2, plans: [], found: [], notes: [], links: [] }));
   assert.deepEqual(S.loadNotes(CONTENT).trestle, { rooms: [], under: false });
+});
+
+test("a backup replaces everything, or nothing if there is no room", () => {
+  const run = played(3);
+  const notes = { expeditions: 2, found: [{ id: "commission", number: 1 }] };
+  const world = { solved: [{ id: "dynamo", number: 2 }] };
+  S.saveRun(played(9));
+  S.saveNotes({ expeditions: 8, plans: [], found: [], notes: [], links: [] });
+  const before = new Map(store);
+  // The last write is the one that fails, and what was here comes back.
+  const set = localStorage.setItem;
+  let left = 2;
+  localStorage.setItem = (k, v) => { if (left-- === 0) throw new Error("full"); set(k, v); };
+  assert.equal(S.restoreSaves(CONTENT, { run, notes, world }), false);
+  localStorage.setItem = set;
+  assert.deepEqual([...store].map(([k, v]) => [k, JSON.parse(v)]).sort(), [...before].map(([k, v]) => [k, JSON.parse(v)]).sort());
+  assert.equal(S.restoreSaves(CONTENT, { run, notes, world }), true);
+  assert.deepEqual(S.loadRun(CONTENT).run, run);
+  assert.equal(S.loadRun(CONTENT).open, false);
+  assert.deepEqual([S.loadNotes(CONTENT).expeditions, S.loadNotes(CONTENT).found, S.loadWorld(CONTENT).solved], [2, notes.found, world.solved]);
+  assert.equal(S.restoreSaves(CONTENT, { run: null, notes, world }), true);
+  assert.equal(S.loadRun(CONTENT).run, null);
+});
+
+test("the saves of 1.38.0, the last release in Preview, read exactly as they were", () => {
+  const old = JSON.parse(readFileSync(new URL("./fixtures/palimpsest-1.38.0.json", import.meta.url), "utf8"));
+  store.set(S.RUN_KEY, JSON.stringify(old.run));
+  store.set(S.NOTES_KEY, JSON.stringify(old.notes));
+  store.set(S.WORLD_KEY, JSON.stringify(old.world));
+  const { open, inside, ...run } = old.run;
+  assert.deepEqual(S.loadRun(CONTENT), { run, open, inside, closed: 0 });
+  assert.deepEqual(S.loadNotes(CONTENT), old.notes);
+  assert.deepEqual(S.loadWorld(CONTENT), old.world);
 });

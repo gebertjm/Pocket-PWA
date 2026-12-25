@@ -36,9 +36,10 @@ test.afterEach(async ({ page }) => {
   expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
 });
 
-test("the Play tab lists every level with only the first unlocked", async ({ page }) => {
+test("Stash & Dash, from the Play tab, lists every level with only the first unlocked", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("link", { name: "Play" }).click();
+  await page.getByRole("link", { name: /^Stash & Dash/ }).click();
   await expect(page.getByRole("heading", { name: "Stash & Dash" })).toBeVisible();
   const levels = page.locator("[data-level]");
   await expect(levels).toHaveCount(37);
