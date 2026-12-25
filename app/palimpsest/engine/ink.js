@@ -27,9 +27,11 @@ function truthOf(content) {
 }
 
 // The true rooms of a sheet: a map from place in the sheet to id. The first
-// room was never in doubt.
+// room was never in doubt. On a new sheet (`content.blank`), where nothing ever
+// stood, whatever is laid is true, and has no name to keep.
 export function trueRooms(content, sheet) {
   const out = new Map();
+  if (content.blank) return new Map(sheet.map((_, i) => [i, null]).slice(1));
   sheet.forEach((entry, i) => {
     const id = i > 0 && truthOf(content).get(signature(stand(content, entry)));
     if (id) out.set(i, id);
@@ -65,7 +67,7 @@ export const entryOf = (content, id) => content.truth[content.sheet][id];
 // The world with a sheet's true rooms attested. The same world if none is new.
 export function attest(content, world, sheet, number) {
   const known = new Set(world.attested.map((a) => a.id));
-  const fresh = [...trueRooms(content, sheet).values()].filter((id) => !known.has(id));
+  const fresh = [...trueRooms(content, sheet).values()].filter((id) => id && !known.has(id));
   return fresh.length ? { ...world, attested: [...world.attested, ...fresh.map((id) => ({ id, number }))] } : world;
 }
 

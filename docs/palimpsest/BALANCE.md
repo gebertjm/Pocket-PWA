@@ -148,6 +148,37 @@ way to get something to it from a room on the older sheet.
 
 Bots can't say whether two sheets are confusing. Only people can.
 
+## The fourth ground
+
+For someone who knows where rooms stood and their plate numbers, with what the
+stories so far have given and nothing pinned. Each half of the errand is kept
+once it's done, so it needn't be all at once.
+
+| | Done | Coherence left |
+|---|---|---|
+| The longest errand, half of it | 100% | 12.5 |
+| The longest errand, all at once | 62% | 2.1 |
+| A fire below, and what is over it | 100% | 10.6 |
+| Every place round the lost room | 100% | 7.5 |
+
+## The last ground
+
+> This section gives away what the last ground is.
+
+The bot tries to please everybody, two lays ahead. 50 expeditions a line, so
+chance alone is about 12 points either way.
+
+| | Everybody pleased | Pleased | Rooms laid | Rubbed out | Coherence left |
+|---|---|---|---|---|---|
+| Lays as it goes | 14% | 6.3 of 8 | 10.0 | 1.0 | 0.8 |
+| And knows plate numbers | 14% | 6.2 of 8 | 9.8 | 0.8 | 1.1 |
+| The same, if nothing could be rubbed out | 10% | 5.7 of 8 | 9.8 | 0.0 | 0.5 |
+
+With a house in mind it's another matter. Of 120 tries at drawing one up, 9 came
+to a house that pleases everybody and can be paid for, and 9 of those are
+different. Built with what the cabinet brings, 40 times each:
+91% were finished, with 3.0 coherence left.
+
 ## An idea: hold one plate over to the next expedition
 
 Not in the game. The example expedition suggested it, because the last points

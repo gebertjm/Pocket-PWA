@@ -9,6 +9,7 @@ import { openBoard } from "./board.js";
 import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
+import { wishList } from "./wishes.js";
 import { roomWords, sideName, the, where } from "./words.js";
 
 const TAP = 56; // the least a thing's target may be, in the drawing's units
@@ -160,6 +161,15 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
         // Told a moment late: by now they may have gone on to something else.
         onClose: () => { if (!hits.contains(document.activeElement)) focusOn(key); if (found) read(found.id); },
       });
+      return;
+    }
+    if (part.wishes && part.choose) {
+      tell(`${part.name}.`);
+      const dialog = openDialog(root, part.name, (close) => [
+        html("p", { text: part.say }), wishList(content, run),
+        html("div", { class: "pal-row pal-row--plain" }, content.puzzles[part.choose].choices.map(([on, text]) => button(text, () => { close(); act({ type: "use", puzzle: part.choose, on }); }, { cls: "pal-button--go" }))),
+      ]);
+      dialog.addEventListener("close", () => { if (!root.querySelector("dialog[open]")) focusOn(key); });
       return;
     }
     if (part.document) {

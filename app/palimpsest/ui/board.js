@@ -104,6 +104,18 @@ const LOOKS = {
     ],
     extra: () => [],
   },
+  pegs: {
+    place: (i) => `Peg ${i + 1}`,
+    words: (puzzle, id) => puzzle.names[id],
+    draw: (puzzle, id) => [
+      draw("svg", { class: "pal-bell", viewBox: "0 0 44 56", "aria-hidden": "true" }, [draw("circle", { class: "pal-hook__peg", cx: 22, cy: 5, r: 3.4 }), draw("path", { class: "pal-bell__cup", d: {
+        pencil: "M22 8v8m-3 0h6v26l-3 9l-3 -9z", chain: "M22 8q-13 16 -8 34q8 11 16 0q5 -18 -8 -34m0 7q-7 12 -4 24q4 6 8 0q3 -12 -4 -24",
+        level: "M22 8v12m-16 0h32v14h-32zm9 4h14v5h-14z", staff: "M22 8v4m-4 0h8v41h-8zm0 9h8m-8 9h8m-8 9h8", pen: "M22 8v8m-3 0h6v18l4 8l-7 12l-7 -12l4 -8z",
+      }[id] })]),
+      html("small", { class: "pal-swap__name", text: puzzle.names[id] }),
+    ],
+    extra: () => [],
+  },
   figures: {
     place: (i) => ["The Gatehouse", "The Infirmary", "The Size Kitchen", "The room with no number", "Beyond the gate"][i],
     words: (puzzle, id) => puzzle.names[id],

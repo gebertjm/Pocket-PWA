@@ -1,9 +1,9 @@
 // The sentences the screen shows. Everything is worked out from the rules, so
 // the words can't disagree with them.
-import { needsOf, works } from "../engine/conditions.js";
+import { FLUE, needsOf, works } from "../engine/conditions.js";
 import { beside, cellName, layout, reachable, through } from "../engine/grid.js";
-import { conditionsOf, hollowOf, look, onSheet, pipesOf, sheetOf } from "../engine/expedition.js";
-import { overPipe, pipesIn } from "../engine/history.js";
+import { conditionsOf, fluesOf, hollowOf, look, onSheet, pipesOf, sheetOf, so } from "../engine/expedition.js";
+import { overFlue, overPipe, pipesIn } from "../engine/history.js";
 
 const SIDE = { N: "north", E: "east", S: "south", W: "west" };
 export const sideName = (side) => SIDE[side];
@@ -48,12 +48,14 @@ const giver = (content, kind) => { const p = Object.keys(content.plates).find((i
 function needWord(content, plan, now, room, needs) {
   const ok = now[needs].has(room);
   // How warmth and power get about. Over an older sheet, it's by its pipes.
-  const way = content.beneath ? "a shared wall or a run of old pipe" : "a shared wall or a Passage or Crossing";
-  const from = (kind) => { const source = now[kind].get(room); return `${the(content, source.plate)}${content.beneath && !beside(plan, room).has(source) ? ", by old pipe" : ""}`; };
+  const way = content.beneath?.pipes ? "a shared wall or a run of old pipe" : "a shared wall or a Passage or Crossing";
+  const from = (kind) => { const source = now[kind].get(room); return source === FLUE ? "the chimney under it" : `${the(content, source.plate)}${content.beneath && !beside(plan, room).has(source) ? ", by old pipe" : ""}`; };
   if (needs === "wet") return ok ? `Water comes in from ${the(content, now.wet.get(room).plate)}.` : `No water. It needs ${giver(content, "wet")} running, through a shared wall or a Passage or Crossing.`;
   if (needs === "aired") return ok ? `Air comes in from ${the(content, now.aired.get(room).plate)}.` : `No air. It needs a way by open doors from ${giver(content, "aired")}; Passages and Crossings send it on.`;
   if (needs === "dry") return ok ? "Dry." : `Not dry: water comes in from ${the(content, now.wet.get(room).plate)}.`;
   if (needs === "still") return ok ? "Still." : `Not still: air comes in from ${the(content, now.aired.get(room).plate)}.`;
+  if (needs === "cold") return ok ? "Cold, as it ought to be." : `Not cold: ${from("warm")} warms it.`;
+  if (needs === "warm" && !content.plates[room.plate].emits) return ok ? `Warm, from ${from("warm")}.` : `Cold. It needs ${Object.values(content.beneath?.plates || {}).some((p) => p.flue) ? "a chimney under it, with the fire lit" : `warmth, through ${way}`}.`;
   if (needs === "warm") return now.idle.has(room) ? `Warm, from ${from("warm")}, but nobody has started it.` : ok ? `Warm, from ${from("warm")}: it makes power.` : `Cold. It needs warmth from the Furnace Room, through ${way}.`;
   if (needs === "powered") return ok ? `It has power, from ${from("powered")}.` : `No power. It needs a working Dynamo Room, through ${way}.`;
   if (!ok) {
@@ -68,6 +70,9 @@ export const STUFF = { warm: "warmth", powered: "power", wet: "water", aired: "a
 const GIVES = { warm: "It warms the rooms it shares a wall with.", wet: "It wets the rooms it shares a wall with.", aired: "It sends air to the rooms its doors open on." };
 const DOES = { warm: "Warms", wet: "Wets", aired: "Sends air to" };
 
+// Who asked for this room, on a sheet where people have.
+const wishFor = (content, plate) => content.wishes?.find((w) => w.plate === plate);
+
 // A room that is standing, for a tap or the list.
 export function roomWords(content, run, room) {
   const plan = look(content, run);
@@ -77,22 +82,30 @@ export function roomWords(content, run, room) {
   const out = [];
   if (!plan.reach.has(room)) out.push("You can't reach it: no door leads there.");
   if (plate.needs) out.push(needWords(content, plan, now, room));
-  else if (plate.emits && now.idle.has(room)) out.push("Nobody has started it.");
+  else if (plate.emits && now.idle.has(room)) out.push(plate.emits === "warm" ? "Nobody has lit it." : "Nobody has started it.");
   else if (plate.emits) out.push(GIVES[plate.emits]);
   if (plate.conducts && content.carries.length) {
     const carries = content.carries.filter((kind) => now[kind].has(room)).map((kind) => STUFF[kind]);
     out.push(carries.length ? `Carries ${list(carries)} on.` : `Carries ${list(content.carries.map((kind) => STUFF[kind]))} on, once it has them.`);
   }
-  if (run.other) out.push(...oldWords(content, plan, pipesOf(content, run), hollowOf(content, run, room), room));
+  if (run.other) out.push(...oldWords(content, run, plan, room));
+  const wish = wishFor(content, room.plate);
+  if (wish) out.push(`${wish.who} asked for ${wish.say}. ${so(content, run, wish.when) ? "And so it is." : "It isn't quite."}`);
   if (plate.moreTray) out.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight, so no extra plate.");
   else if (!needsOf(plate).includes("dark") && now.lit.has(room)) out.push(now.lit.get(room) ? `Light comes in from ${the(content, now.lit.get(room).plate)}.` : "Daylit.");
   return out.join(" ");
 }
 
 // What one of two sheets has to do with the other, for a room on it.
-function oldWords(content, plan, pipes, hollows, room) {
+function oldWords(content, run, plan, room) {
   const out = [];
-  if (content.plates[room.plate].conducts) out.push(content.beneath ? "It carries nothing on." : "There's a pipe in the ground under it.");
+  const [pipes, hollows] = [pipesOf(content, run), hollowOf(content, run, room)];
+  const plate = content.plates[room.plate];
+  if (plate.conducts && content.pipes && !content.beneath) out.push("There's a pipe in the ground under it.");
+  if (plate.conducts && content.beneath?.pipes) out.push("It carries nothing on.");
+  if (plate.flue && !content.beneath) out.push(`Its chimney is at ${plate.flue.map((c) => cellName(room.cells[c])).join()}, and goes straight up.`);
+  const flue = content.beneath && overFlue(fluesOf(content.beneath, run), room);
+  if (flue && !needsOf(plate).includes("warm")) out.push(flue.lit ? "It's warm: a chimney comes up through it." : "A cold chimney comes up through it.");
   if (pipes.some((run) => room.cells.some((c) => run.has(String(c))))) {
     // Passages have nothing to gain by it.
     const others = [...new Set(overPipe(plan, pipes, room).filter((r) => !content.plates[r.plate].conducts).map((r) => the(content, r.plate)))];
@@ -115,7 +128,13 @@ function aboveWords(content, run, sheet, above) {
     if (above.plates[old.plate].needs && before !== now) out.push(`Above, ${the(above, old.plate)} ${now ? "starts working" : "stops working"}.`);
     if (!hollowOf(above, was.run, old).length && hollowOf(above, is.run, room).length) out.push(`Above, ${the(above, old.plate)} gets a hollow in its ${sideName(hollowOf(above, is.run, room)[0])} wall.`);
   });
-  if (content.plates[sheet.at(-1).plate].conducts) {
+  const { flue, starter } = content.plates[sheet.at(-1).plate];
+  if (flue) {
+    const [{ at, lit }] = fluesOf(content, after).slice(-1);
+    const over = is.plan.on(at);
+    out.push(over ? `Above, its chimney comes up through ${the(above, over.plate)}${lit || !starter ? "" : ", and will warm it once it's lit"}.` : `Its chimney goes up at ${cellName(at)}.`);
+  }
+  if (content.pipes && content.plates[sheet.at(-1).plate].conducts) {
     const cells = layout(content, sheet).rooms.at(-1).cells.map(String);
     const pipe = pipesIn(content, sheet).find((p) => cells.some((c) => p.has(c)));
     const over = [...new Set(is.plan.rooms.filter((r) => r.cells.some((c) => pipe.has(String(c)))).map((r) => the(above, r.plate)))];
@@ -136,11 +155,11 @@ export function layWords(content, run, way, above = null) {
   const notes = [];
   if (plate.needs) notes.push(needWords(content, plan, now, room));
   if (DOES[plate.emits]) {
-    if (now.idle.has(room)) notes.push("Nobody has started it yet.");
+    if (now.idle.has(room)) notes.push(plate.emits === "warm" ? "Nobody has lit it yet." : "Nobody has started it yet.");
     const next = [...now[plate.emits]].filter(([r, from]) => from === room && !needsOf(content.plates[r.plate]).includes("dark")).map(([r]) => the(content, r.plate));
     if (next.length) notes.push(`${DOES[plate.emits]} ${list([...new Set(next)])}.`);
   }
-  if (content.beneath) notes.push(...oldWords(content, { ...plan, now }, pipesOf(content, run), hollowOf(content, run, room), room));
+  if (content.beneath) notes.push(...oldWords(content, run, { ...plan, now }, room));
   if (plate.moreTray) notes.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight here, so no extra plate.");
   if (plate.onLay?.coherence) notes.push(`Gives ◇${plate.onLay.coherence}.`);
   if (plate.onLay?.slips) notes.push(`Gives ${plate.onLay.slips === 1 ? "a slip" : `${plate.onLay.slips} slips`}.`);
@@ -156,6 +175,13 @@ export function layWords(content, run, way, above = null) {
     if (before.reach.has(old) && !reach.has(then)) notes.push(`Cuts off ${the(content, old.plate)}.`);
   });
   if (above) notes.push(...aboveWords(content, run, sheet, above));
+  const after = content.wishes && { ...run, sheets: { ...run.sheets, [content.sheet]: sheet } };
+  for (const w of content.wishes || []) {
+    const [was, is] = [run, after].map((r) => so(content, r, w.when));
+    if (is && !was) notes.push(`${w.who} would have what they asked for.`);
+    else if (was && !is) notes.push(`${w.who} would lose what they asked for.`);
+    else if (!is && w.plate === way.plate) notes.push(`${w.who} asked for ${w.say}.`);
+  }
   return { title: `${plate.name}, ${where(way)}`, doors: doorsOf(way), notes, wrong: way.misfits.map((m) => misfitWords(content, m)) };
 }
 

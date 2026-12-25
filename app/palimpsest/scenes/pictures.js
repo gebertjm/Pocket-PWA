@@ -53,6 +53,35 @@ function brochure() {
   return svg;
 }
 
+// The first sheet of all, in violet light. The walls are where the brochure has
+// them; the names aren't, and there is one more room.
+function first() {
+  const rooms = [
+    ["A Front Door", 2, 0, 1, 1], ["Stairs", 1, 0, 1, 1], ["Clock", 3, 0, 1, 1], ["Field Office", 0, 1, 2, 1], ["Crossing", 2, 1, 1, 1], ["Cart Shed", 3, 1, 2, 1],
+    ["Hearth Hall", 0, 2, 2, 2], ["", 2, 2, 1, 2], ["Instruments", 3, 2, 1, 2], ["Pantry", 4, 2, 1, 2], ["Parlour", 0, 4, 2, 2], ["Passage", 2, 4, 1, 2], ["Drawing Floor", 3, 4, 2, 2],
+  ];
+  const u = 46;
+  const [x, y] = [(c) => 35 + c * u, (r, h) => 30 + (6 - r - h) * u];
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": `A plan of a house, in lines that shine. The front row: Stairs, a Front Door, a Clock. Behind it: the Field Office on the west, a Crossing, the Cart Shed on the east. Then the Hearth Hall on the west, the Instruments and the Pantry on the east, and between them a room with four doors, in which is written, very small: Me, for now. H.L. At the back: the Parlour, a Passage, the Drawing Floor.` });
+  svg.append(draw("rect", { class: "pal-p-night", x: 4, y: 4, width: 292, height: 364, rx: 4 }), draw("ellipse", { class: "pal-p-violet", cx: 150, cy: 172, rx: 140, ry: 162 }));
+  for (const [name, c, r, w, h] of rooms) {
+    svg.append(draw("rect", { class: "pal-p-shine", x: x(c) + 1.5, y: y(r, h) + 1.5, width: w * u - 3, height: h * u - 3 }));
+    const [cx, cy] = [x(c) + (w * u) / 2, y(r, h) + (h * u) / 2];
+    const up = h > w;
+    const words = name === "A Front Door" ? ["A Front", "Door"] : [name];
+    words.forEach((word, i) => {
+      const label = text(up ? 0 : cx, up ? 3 : cy + 3 + (i - (words.length - 1) / 2) * 11, word, "is-small is-pale");
+      if (up) label.setAttribute("transform", `translate(${cx} ${cy}) rotate(-90)`);
+      svg.append(label);
+    });
+  }
+  const [mx, my] = [x(2) + u / 2, y(2, 2) + u];
+  svg.append(text(mx, my - 3, "Me,", "is-small is-hers"), text(mx, my + 8, "for now.", "is-small is-hers"), text(mx, my + 20, "H.L.", "is-small is-hers"));
+  for (const d of [`M${mx - 7} ${y(2, 2)}h14`, `M${mx - 7} ${y(2, 2) + 2 * u}h14`, `M${x(2)} ${my + u / 2 - 7}v14`, `M${x(3)} ${my + u / 2 - 7}v14`]) svg.append(draw("path", { class: "pal-p-way", d }));
+  svg.append(text(150, 342, "H. Lorne, 1924", "is-hand is-dim"));
+  return svg;
+}
+
 // The survey in violet light: dark paper, pale marks, and one line that shines.
 function struck() {
   const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": "Part of the survey's list of rooms, in violet light. Between Laboratory and Darkroom a ruled line shines, and under it can be read: XII." });
@@ -117,4 +146,4 @@ function supper() {
   return svg;
 }
 
-export const PICTURES = { supper, blotter, survey: () => survey(), restored, brochure, struck, north };
+export const PICTURES = { supper, blotter, survey: () => survey(), restored, brochure, struck, north, first };

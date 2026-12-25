@@ -13,11 +13,12 @@ export function lodge(state) {
 
   // The key board: seven hooks, six keys, each handle cut to a shape.
   const board = s.part("keys", [s.face(s.pane("back", 0.28, 2.18, 1.42, 2.42, -0.06), "wood", 1), s.lines(s.outline(s.pane("back", 0.36, 2.1, 1.5, 2.34, -0.06)), "fine")]);
-  const hung = puzzles.keys.split(" ");
+  // On the last ground there is one to every hook, and nothing left to find.
+  const hung = puzzles.keys ? puzzles.keys.split(" ") : ["furnace", "dynamo", "refectory", "laboratory", "darkroom", "records", "twelfth"];
   for (let i = 0; i < 7; i++) {
     const [x, y] = s.P(s.on("back", 0.52 + i * 0.236, 2.22, -0.08));
-    board.append(draw("circle", { class: i === 6 ? "pal-s-brass" : "pal-s-knob is-dull", cx: t(x), cy: t(y), r: i === 6 ? 2.6 : 2 }));
-    if (i === 6) continue;
+    board.append(draw("circle", { class: !hung[i] ? "pal-s-brass" : "pal-s-knob is-dull", cx: t(x), cy: t(y), r: hung[i] ? 2 : 2.6 }));
+    if (!hung[i]) continue;
     const [wide, high] = handleSize(hung[i]);
     const u = 6;
     board.append(draw("path", { class: "pal-s-line", d: `M${t(x)} ${t(y + 3 + high * u)}V${t(y + 28)}m0 -5h4m-4 5h4` }), draw("path", { class: "pal-s-key", d: handle(hung[i], u), transform: `translate(${t(x - (wide * u) / 2)} ${t(y + 3)})` }));

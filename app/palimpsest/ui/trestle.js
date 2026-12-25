@@ -31,7 +31,7 @@ export function trestlePage(content, { get, change }) {
     const o = trestle.rooms[on];
     const full = trestle.rooms.length >= OUTLINES_KEPT;
     const room = o && stand(content, o);
-    say.textContent = o ? `${name(o)}, ${where(room)}, ${doorsOf(room)}. Tap the sheet to move it.` : full ? "The sheet is full. Rub something out first." : trestle.rooms.length ? "Tap an outline to pick it up." : "Pencil in a room and put it where you think it stood.";
+    say.textContent = o ? `${name(o)}, ${where(room)}, ${doorsOf(room)}. Tap the sheet to move it.` : full ? "The sheet is full. Rub something out first." : trestle.rooms.length ? "Tap an outline to pick it up." : (content.blank ? "Pencil in a room, to see how a house might go together." : "Pencil in a room and put it where you think it stood.");
     row.replaceChildren(
       button("Turn", () => act((t) => turn(content, t, on)), { disabled: !o }),
       button("Rub out", () => act((t) => rubOut(t, on)), { disabled: !o }),

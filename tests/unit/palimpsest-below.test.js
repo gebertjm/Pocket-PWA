@@ -261,7 +261,8 @@ test("the third story can be played through from its letter to its end", () => {
   for (const blank of BELOW.puzzles.supper.form.blanks) assert.deepEqual(writable(BELOW, blank, known), Object.keys(blank.choices), `${blank.id}: everything can be written by now`);
   act(`use supper send ${BELOW.puzzles.supper.form.answer.join(" ")}`);
   read();
-  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).sort(), "every paper on every ground has been read");
+  const later = new Set([...CONTENT.grounds.deep.papers, ...CONTENT.grounds.fair.papers]);
+  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).filter((id) => !later.has(id)).sort(), "every paper on every ground so far has been read");
   // Afterwards the room they are in stands at every start.
   const next = fresh({ solved: [...before.solved, "supper"] });
   assert.deepEqual(next.sheets[OLDER.sheet].map((r) => r.plate), ["vestibule", "boardroom"]);

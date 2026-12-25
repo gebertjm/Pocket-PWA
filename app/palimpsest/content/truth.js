@@ -59,4 +59,22 @@ export const TRUTH = {
     "old-boardroom": { plate: "boardroom", at: [1, 3], turn: 0 },
     "old-tracing": { plate: "tracing", at: [3, 5], turn: 0 },
   },
+  1924: {
+    "early-crossing": { plate: "crossing", at: [2, 1], turn: 0 },
+    "early-passage": { plate: "passage", at: [2, 4], turn: 2 },
+    "early-stair": { plate: "stair", at: [1, 0], turn: 0 },
+    "early-clock": { plate: "clockroom", at: [3, 0], turn: 0 },
+    "early-field": { plate: "field", at: [0, 1], turn: 0 },
+    "early-shed": { plate: "cartshed", at: [3, 1], turn: 0 },
+    "early-hearth": { plate: "hearth", at: [0, 2], turn: 0 },
+    "early-instruments": { plate: "instruments", at: [3, 2], turn: 0 },
+    "early-pantry": { plate: "pantry", at: [4, 2], turn: 0 },
+    "early-parlour": { plate: "parlour", at: [0, 4], turn: 0 },
+    "early-drafting": { plate: "drafting", at: [3, 4], turn: 0 },
+    "early-middle": { plate: "middle", at: [2, 2], turn: 0 },
+    "west-garden": { plate: "garden", at: [0, 0], turn: 0 },
+    "east-garden": { plate: "garden", at: [4, 0], turn: 0 },
+  },
+  // Nothing ever stood on the last one.
+  new: {},
 };

@@ -1,6 +1,6 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
-import { facesOf, groundNamed } from "../engine/grounds.js";
+import { facesOf, groundNamed, groundsOf } from "../engine/grounds.js";
 import { askLetters, canCarry, canPin, carry, chooseGround, entryOf, inHand, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture, planPrints, roomCount } from "./plan.js";
@@ -94,6 +94,7 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
   const plans = [...notes.plans].reverse();
   const ink = inkPanels(content, world, onWorld);
   const tools = toolPanel(content, world, onWorld);
+  const house = world.signed && groundsOf(content).find((g) => g.blank);
   view.replaceChildren(
     html("p", { class: "view__back" }, html("a", { href: "#/games", text: "‹ All games" })),
     html("h2", { class: "view__title", id: "palimpsest-title", text: "The Palimpsest" }),
@@ -109,6 +110,12 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
         html("button", { type: "button", class: "button button--ghost", text: "Journal", onclick: () => onJournal() }),
       ]),
     ]),
+    // How it all ended: the last sheet that was signed.
+    ...(house ? [html("div", { class: "card pal-house" }, [
+      html("h3", { class: "card__title", text: "The house" }),
+      html("div", { class: "pal-stays__plan" }, planPicture(house, { sheet: world.signed.sheet, cut: world.signed.cut, ink: world.signed.sheet.map((_, i) => i) }, "The house, as you signed it")),
+      html("p", { class: "card__text", text: `Drawn and signed by you, on expedition ${world.signed.number}. All seven are in, and the front door is open.` }),
+    ])] : []),
     ...(ink.length ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ...ink])] : []),
     ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
     ...(notes.expeditions && !ended ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),

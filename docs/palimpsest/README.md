@@ -1,8 +1,9 @@
 # The Palimpsest: planning documents
 
-**Status: stage 7 is done.** Gates 1 to 3 passed, and the slice is released.
-What is left is the owner's: the five questions in the
-[slice document](5-vertical-slice.md#10-how-well-know). The
+**Status: stage 8 is done, and with it the plan.** Gates 1 to 3 passed. What is
+left is the owner's: the five questions in the
+[slice document](5-vertical-slice.md#10-how-well-know), and two each in
+[9-act-two.md](9-act-two.md) and [10-act-three.md](10-act-three.md). The
 owner approved the look and the names that day. 1.30.0 has the five rooms you
 can enter and 1.31.0 the journal, and 1.32.0 ink and pins. 1.33.0 has the first
 puzzle and the way to make more, 1.34.0 four puzzles and two more
@@ -14,13 +15,13 @@ to grow: updates that download only what changed (1.40.0), and
 `npm run room` for making rooms (1.41.0). Stage 6 is new content: a second
 ground with eleven rooms and a second story in 1.42.0, and two more tools in 1.43.0
 ([8-act-one.md](8-act-one.md)). Stage 7 is the sheet of 1937, drafted under that
-of 1941 (1.44.0; [9-act-two.md](9-act-two.md)). Stage 8 waits for the owner. [BALANCE.md](BALANCE.md) has what
+of 1941 (1.44.0; [9-act-two.md](9-act-two.md)). Stage 8 is the sheet of 1924 and the
+end (1.45.0; [10-act-three.md](10-act-three.md)). [BALANCE.md](BALANCE.md) has what
 the bots found.
 
 On 2026-12-25 the owner accepted
 the four recommendations needed before stage 1 (the drafting system,
 `localStorage`, a list of games in the Play tab, and a Preview switch).
-Later stages still wait for their gates.
 [7-decisions-and-risks.md](7-decisions-and-risks.md) lists what is decided and
 what is open.
 
@@ -41,10 +42,12 @@ what is open.
 | [7-decisions-and-risks.md](7-decisions-and-risks.md) | Open decisions, risks, assumptions | Light |
 | [8-act-one.md](8-act-one.md) | Stage 6: the second ground, water and air | Light |
 | [9-act-two.md](9-act-two.md) | Stage 7: two sheets, the paper test, what comes up | Light |
+| [10-act-three.md](10-act-three.md) | Stage 8: the sheet of 1924, and the last one | Light |
 | [BALANCE.md](BALANCE.md) | Generated: how the bots fare under the drafting rules | Hidden rules, marked |
 | [spoilers-slice.md](spoilers-slice.md) | The true plan, the proof and the ending | **Everything** |
 | [spoilers-act-one.md](spoilers-act-one.md) | The same for the second story | **Everything** |
 | [spoilers-act-two.md](spoilers-act-two.md) | The same for the third | **Everything** |
+| [spoilers-act-three.md](spoilers-act-three.md) | The same for the fourth, and the end | **Everything** |
 
 ## Summary
 

@@ -350,6 +350,7 @@
 
 /* Lines, not shapes: they would close up if they were filled. */
 .pal-mark--aired,
+.pal-mark--cold,
 .pal-mark--still,
 .pal-mark--dry {
   fill: none;
@@ -1046,6 +1047,8 @@
 
 .pal-s-worn { fill: var(--pal-w-tile); opacity: 0.55; }
 .pal-s-bucket { fill: #b5473c; stroke: var(--line); stroke-width: 1; }
+.pal-s-sand-side,
+.pal-s-sand-top,
 .pal-s-sand { fill: var(--pal-w-wood); stroke: var(--line); stroke-width: 0.8; }
 .pal-s-paper-side,
 .pal-s-paper-top { fill: var(--pal-floor); }
@@ -1061,6 +1064,8 @@
 }
 
 /* The Laboratory and the Darkroom. */
+.pal-s-white-side,
+.pal-s-white-top,
 .pal-s-white { fill: #fdf6df; opacity: 0.9; }
 .pal-s-slate { fill: #2f3b3a; }
 .pal-s-chalk { fill: none; stroke: #e9ebe2; stroke-width: 1.1; }
@@ -1277,6 +1282,9 @@
 .pal-p-night { fill: #1b1630; }
 .pal-p-violet { fill: #6b4bb8; opacity: 0.35; }
 .pal-p-shine { fill: none; stroke: #eadcff; stroke-width: 1.8; stroke-linecap: round; }
+.pal-p-text.is-pale { fill: #cbbcf0; }
+.pal-p-text.is-hers { fill: #f4ecff; font-size: 9px; font-style: italic; }
+.pal-p-way { fill: none; stroke: #1b1630; stroke-width: 5; }
 .pal-p-text.is-dim { fill: #8b80b5; }
 .pal-p-text.is-under { fill: #c9b4f5; font-size: 38px; letter-spacing: 3px; }
 
@@ -1337,6 +1345,7 @@
 
 .pal-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
 }
@@ -1346,8 +1355,8 @@
 }
 
 .pal-chips .pal-button {
-  flex: 1;
-  padding: 0 4px;
+  flex: 1 1 auto;
+  padding: 0 10px;
 }
 
 .pal-chips [aria-pressed="true"] {
@@ -1767,12 +1776,14 @@
   height: auto;
 }
 
+.pal-panel--pegs,
 .pal-panel--bells {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
   padding: 14px 4px;
 }
 
+.pal-panel--pegs .pal-swap,
 .pal-panel--bells .pal-swap {
   padding-inline: 0;
 }
@@ -1812,4 +1823,102 @@
   .pal-top:has(.pal-top__year) ~ .pal-say:not(.pal-say--scene) {
     height: 86px;
   }
+}
+
+/* A chimney of the older sheet, seen on either. */
+.pal-room__flue {
+  pointer-events: none;
+}
+
+.pal-room__flue rect {
+  fill: var(--pal-paper);
+  stroke: #b8713c;
+  stroke-width: 1.8;
+}
+
+.pal-room__flue path {
+  fill: var(--pal-red);
+}
+
+.pal-room__flue.is-off path {
+  fill: none;
+  stroke: var(--pal-soft);
+  stroke-width: 1.4;
+}
+
+/* ---------- The last sheet ---------- */
+.pal-wish {
+  pointer-events: none;
+}
+
+.pal-wish circle {
+  fill: var(--pal-paper);
+  stroke: var(--pal-soft);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2;
+}
+
+.pal-wish text {
+  fill: var(--pal-soft);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.pal-wish.is-met circle {
+  fill: var(--pal-ink);
+  stroke: var(--pal-ink);
+  stroke-dasharray: none;
+}
+
+.pal-wish.is-met text {
+  fill: var(--pal-paper);
+}
+
+.pal-wishes {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.pal-wishes li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.pal-wishes small {
+  display: block;
+  color: var(--pal-soft);
+}
+
+.pal-wishes .is-met small {
+  color: inherit;
+  font-weight: 700;
+}
+
+.pal-wishes__mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px dashed var(--pal-soft);
+  border-radius: 50%;
+  color: var(--pal-soft);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.pal-wishes .is-met .pal-wishes__mark {
+  border: 1.5px solid var(--pal-ink);
+  background: var(--pal-ink);
+  color: var(--pal-paper);
+}
+
+.is-violet .is-ink .pal-room__wall,
+.is-violet .is-ink .pal-room__pane {
+  stroke: #7b52c9;
 }

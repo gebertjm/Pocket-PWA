@@ -10,6 +10,7 @@
 //   { type: "hold", slot }                 keep one tray plate back (or let it go)
 //   { type: "turn" }                       the other sheet, where there are two
 //   { type: "withdraw", slot }             a tray plate out of the expedition
+//   { type: "rub", at }                    a room rubbed out again, on a new sheet
 //   { type: "take", item }                 something picked up
 //   { type: "use", puzzle, on }            something done to a puzzle; `on` is
 //                                          "with <item>" to use what you carry
@@ -17,7 +18,7 @@ import { conditions } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, signature, stand } from "./grid.js";
 import { facesOf, facing } from "./grounds.js";
-import { hidingPlaces, hollowSides, hollowsIn, pipesIn } from "./history.js";
+import { fluesIn, hidingPlaces, hollowSides, hollowsIn, pipesIn } from "./history.js";
 import { cleanBeginning, entryOf, inHand, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
 import { cleanSeed, stream } from "./rng.js";
@@ -87,7 +88,10 @@ function cleanFrom(content, raw) {
 export const sheetOf = (content, run) => run.sheets[content.sheet];
 
 // The conditions of a layout, given what this run has started.
-export const conditionsOf = (content, run, plan) => conditions(content, plan, (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); }, pipesOf(content, run));
+const started = (content, run) => (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); };
+export const conditionsOf = (content, run, plan) => conditions(content, plan, started(content, run), pipesOf(content, run), content.beneath ? fluesOf(content.beneath, run) : []);
+// The chimneys of an older sheet.
+export const fluesOf = (older, run) => fluesIn(older, sheetOf(older, run), started(older, run));
 // Old pipes under this sheet, if there is one beneath it (engine/history.js).
 export const pipesOf = (content, run) => (content.beneath ? pipesIn(content.beneath, sheetOf(content.beneath, run)) : []);
 
@@ -225,6 +229,15 @@ export function canWithdraw(content, run, { slot }) {
   return run.tray[slot] ? null : "That plate isn't in the tray.";
 }
 
+// On a sheet with `rules.rub`, any room but the first can be rubbed out. Its
+// plate comes back to the tray, and its cost but for one.
+export function canRub(content, run, { at }) {
+  if (!content.rules.rub) return "It's in ink. It won't come out.";
+  const room = isCell(at) && look(content, run).on(at);
+  if (!room) return "There is nothing there.";
+  return room === look(content, run).rooms[0] ? `The ${content.plates[room.plate].name} never leaves the ground.` : null;
+}
+
 const canReach = (content, run, plate) => [...look(content, run).reach].some((r) => r.plate === plate);
 
 export function canTake(content, run, { item }) {
@@ -248,7 +261,7 @@ export function canUse(content, run, { puzzle, on }) {
 
 const canTurn = (content, run) => (run.other ? null : "There is only the one sheet.");
 
-const CAN = { turn: canTurn, lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, withdraw: canWithdraw, take: canTake, use: canUse };
+const CAN = { turn: canTurn, lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, withdraw: canWithdraw, rub: canRub, take: canTake, use: canUse };
 export const can = (content, run, action) => (CAN[action.type] ? CAN[action.type](content, run, action) : "Unknown action.");
 
 // A machine back where it began isn't kept, so the same state is saved alike.
@@ -260,6 +273,7 @@ function withState(content, machines, id, state) {
 // Does something in a room, and says what came of it: { run, say, grants }.
 // Grants are what lasts, for save.js to keep:
 //   { type: "evidence", id }   { type: "solve", id }   { type: "tool", id }
+//   { type: "sign", plan }     a finished sheet, signed: { sheet, cut }
 // Keeping one twice changes nothing.
 export function outcome(content, run, action, lasting) {
   const no = can(content, run, action);
@@ -280,6 +294,7 @@ export function outcome(content, run, action, lasting) {
     grants: [
       ...done.give.filter((g) => content.documents[g]).map((g) => ({ type: "evidence", id: g })),
       ...(done.solved && content.puzzles[id].scope === "forever" ? [{ type: "solve", id }] : []),
+      ...(done.solved && content.puzzles[id].signs ? [{ type: "sign", plan: { sheet: sheetOf(content, run), cut: run.used.cut } }] : []),
     ],
   };
 }
@@ -313,6 +328,18 @@ export function apply(content, run, action) {
     return { ...run, coherence: run.coherence - changeCost(content, run), ...fill(traySize(content, look(content, run)), sendBack(run)), log };
   }
   if (action.type === "turn") return { ...turned(run), log };
+  if (action.type === "rub") {
+    const room = look(content, run).on(action.at);
+    const gone = room.cells.map(String);
+    return {
+      ...run,
+      sheets: { ...run.sheets, [content.sheet]: sheetOf(content, run).filter((e) => String(e.at) !== String(room.at)) },
+      coherence: run.coherence + room.cells.length - 1,
+      tray: [...run.tray, room.plate],
+      used: { ...run.used, cut: run.used.cut.filter((c) => !gone.includes(String(c.at))) },
+      log,
+    };
+  }
   if (action.type === "hold") return { ...run, held: run.held === action.slot ? null : action.slot, log };
   // Out of the tray, and not back to the cabinet: the next one comes at once.
   if (action.type === "withdraw") {
@@ -328,6 +355,7 @@ export function apply(content, run, action) {
 // given the ground, not the sheet in view.
 export const finished = (content, run) => spent(facing(content, run), run) && (!run.other || spent(facing(content, turned(run)), turned(run)));
 export function spent(content, run) {
+  if (content.rules.rub && sheetOf(content, run).length > 1) return false;
   if (options(content, run).length) return false;
   const slips = run.slips > 0 && run.cabinet.some((plate) => placements(content, run, plate).some((p) => p.cost <= run.coherence));
   if (slips) return false;
@@ -340,7 +368,7 @@ export function spent(content, run) {
 
 // ---------- The log ----------
 // "lay 2 darkroom D1 2", "slip works", "slip #XIII", "change", "cut B3 N",
-// "turn", "hold 1", "withdraw 0 lodge", "take survey", "use dynamo field".
+// "turn", "rub B3", "hold 1", "withdraw 0 lodge", "take survey", "use dynamo field".
 // It replays an expedition from its seed.
 
 export function writeAction(run, a) {
@@ -348,6 +376,7 @@ export function writeAction(run, a) {
   if (a.type === "slip") return `slip ${a.department || `#${a.number}`}`;
   if (a.type === "hold") return `hold ${a.slot}`;
   if (a.type === "withdraw") return `withdraw ${a.slot} ${run.tray[a.slot]}`;
+  if (a.type === "rub") return `rub ${cellName(a.at)}`;
   if (a.type === "take") return `take ${a.item}`;
   if (a.type === "use") return `use ${a.puzzle} ${a.on}`;
   if (a.type === "cut") return `cut ${cellName(a.at)} ${a.side}`;
@@ -361,6 +390,7 @@ export function readAction(text) {
   if (type === "cut" && w.length === 2 && parseCell(w[0])) return { type, at: parseCell(w[0]), side: w[1] };
   if (type === "hold" && w.length === 1) return { type, slot: Number(w[0]) };
   if (type === "withdraw" && w.length === 2) return { type, slot: Number(w[0]) };
+  if (type === "rub" && w.length === 1 && parseCell(w[0])) return { type, at: parseCell(w[0]) };
   if (type === "take" && w.length === 1) return { type, item: w[0] };
   if (type === "use" && w.length >= 2) return { type, puzzle: w[0], on: w.slice(1).join(" ") };
   if ((type === "change" || type === "turn") && !w.length) return { type };

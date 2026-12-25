@@ -195,3 +195,65 @@ export const BELOW_WHERE = {
     { text: "And its south door is at the end of the long passage", source: doc("tracing-card"), of: ["tracing", "north"], holds: ({ tracing, north }) => meets(tracing, "S", north) },
   ],
 };
+
+// ---------- The fourth ground ----------
+
+export const DEEP_CLUES = {
+  ...BELOW_CLUES,
+  // Five instruments in the order of their use.
+  pegs: [
+    { text: "The pencil is first", holds: (l) => at(l, "pencil") === 0 },
+    { text: "The staff straight after the level", holds: (l) => at(l, "staff") === at(l, "level") + 1 },
+    { text: "The chain and the staff never side by side", holds: (l) => Math.abs(at(l, "chain") - at(l, "staff")) !== 1 },
+    { text: "The pen is last", holds: (l) => at(l, "pen") === l.length - 1 },
+  ],
+  // Who drew it, what there was before, and why somebody is still there.
+  first: [
+    { text: "The field book is Miss Lorne's: I pencilled a hall, and there it was", holds: ([who]) => who === "lorne" },
+    { text: "A field, because of what is standing in it: a front door", holds: ([, before]) => before === "door" },
+    { text: "A space with four doors and no name: a passage, I suppose. And in it, on the first sheet: Me, for now", holds: ([,, left]) => left === "passage" },
+  ],
+};
+
+export const DEEP_WHERE = {
+  rooms: { crossing: "early-crossing", passage: "early-passage", stair: "early-stair", clock: "early-clock", field: "early-field", shed: "early-shed", hearth: "early-hearth", instruments: "early-instruments", pantry: "early-pantry", parlour: "early-parlour", drafting: "early-drafting" },
+  clues: [
+    { text: "South of the Crossing is the Front Door", source: ["crossing", "signs"], of: ["crossing"], holds: ({ crossing }) => meets(crossing, "S", hall) },
+    { text: "West of it, the Field Office", source: ["crossing", "signs"], of: ["crossing", "field"], holds: ({ crossing, field }) => meets(crossing, "W", field) },
+    { text: "East of it, the Cart Shed", source: ["crossing", "signs"], of: ["crossing", "shed"], holds: ({ crossing, shed }) => meets(crossing, "E", shed) },
+    { text: "Stairs on the left of the front door", source: doc("stair-card"), of: ["stair"], holds: ({ stair }) => meets(stair, "E", hall) },
+    { text: "The clock on the right", source: doc("stair-card"), of: ["clock"], holds: ({ clock }) => meets(clock, "W", hall) },
+    { text: "The Field Office's window is on the west", source: ["field", "about"], of: ["field"], holds: ({ field }) => field.windows.every((w) => w.side === "W") },
+    { text: "The hearth's south door is for the Field Office", source: doc("hearth-card"), of: ["hearth", "field"], holds: ({ hearth, field }) => meets(hearth, "S", field) },
+    { text: "Its north door is for the Parlour", source: doc("hearth-card"), of: ["hearth", "parlour"], holds: ({ hearth, parlour }) => meets(hearth, "N", parlour) },
+    { text: "Its window is on the west", source: doc("hearth-card"), of: ["hearth"], holds: ({ hearth }) => hearth.windows.every((w) => w.side === "W") },
+    { text: "The Parlour looks west and north", source: doc("founders"), of: ["parlour"], holds: ({ parlour }) => parlour.windows.map((w) => w.side).sort().join() === "N,W" },
+    { text: "The passage has a door on the west for the Parlour", source: ["passage", "notice"], of: ["passage", "parlour"], holds: ({ passage, parlour }) => meets(passage, "W", parlour) },
+    { text: "The one at its north end opens on the grass", source: ["passage", "notice"], of: ["passage"], holds: ({ passage }) => passage.doors.some((d) => d.side === "N" && d.at[1] === NORTH) },
+    { text: "The shed is entered at the west end, and has two doors on the north", source: ["cartshed", "board"], of: ["shed"], holds: ({ shed }) => shed.doors.filter((d) => d.side === "N").length === 2 && shed.doors.some((d) => d.side === "W") },
+    { text: "The first is for the instruments", source: ["cartshed", "board"], of: ["shed", "instruments"], holds: ({ shed, instruments }) => shed.doors.some((d) => d.side === "N" && String(d.at) === String(shed.cells[0]) && door(instruments, beyond(d.at, "N"), "S")) },
+    { text: "The second is for the pantry", source: ["cartshed", "board"], of: ["shed", "pantry"], holds: ({ shed, pantry }) => shed.doors.some((d) => d.side === "N" && String(d.at) === String(shed.cells[1]) && door(pantry, beyond(d.at, "N"), "S")) },
+    { text: "The instruments' north door is for the Drawing Floor", source: doc("peg-card"), of: ["instruments", "drafting"], holds: ({ instruments, drafting }) => meets(instruments, "N", drafting) },
+    { text: "And their west door is for her", source: doc("peg-card"), of: ["instruments"], holds: ({ instruments }) => instruments.doors.some((d) => d.side === "W") },
+    { text: "The Drawing Floor's windows are on the north and the east", source: ["drafting", "windows"], of: ["drafting"], holds: ({ drafting }) => [...new Set(drafting.windows.map((w) => w.side))].sort().join() === "E,N" },
+  ],
+};
+
+// On the new sheet nothing is to be found out. This is one of the many ways that
+// everybody can have what they ask for, for the coherence there is.
+export const FAIR_WHERE = {
+  plan: [
+    { plate: "vestibule", at: [2, 0], turn: 0 },
+    { plate: "boardroom", at: [0, 2], turn: 3 },
+    { plate: "darkroom", at: [3, 0], turn: 1 },
+    { plate: "lodge", at: [1, 0], turn: 0 },
+    { plate: "furnace", at: [0, 1], turn: 1 },
+    { plate: "crossing", at: [0, 0], turn: 0 },
+    { plate: "middle", at: [2, 1], turn: 2 },
+    { plate: "kitchen", at: [2, 3], turn: 1 },
+    { plate: "twelfth", at: [3, 1], turn: 1 },
+    { plate: "drawing", at: [3, 3], turn: 0 },
+    { plate: "passage", at: [4, 4], turn: 2 },
+    { plate: "study", at: [3, 4], turn: 0 },
+  ],
+};
