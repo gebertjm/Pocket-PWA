@@ -2,6 +2,7 @@
 // two sheets share these.
 import { ANNEXE_ITEMS } from "./annexe-puzzles.js";
 import { BELOW_PUZZLES } from "./below-puzzles.js";
+import { POST } from "./epilogue.js";
 import { ITEMS, PEOPLE } from "./puzzles.js";
 
 const HOURS = { noon: "Noon", "ten-to-six": "Ten to six", six: "Six o'clock", "ten-to-eight": "Ten to eight", "ten-to-eleven": "Ten to eleven" };
@@ -11,6 +12,7 @@ export const DEEP_PUZZLES = {
   // Solved by now, all four, and still in their rooms.
   bells, telephone, hands,
   supper: { ...supper, ground: "below" },
+  post: { ...POST, ground: "fair" },
   fire: {
     room: "hearth",
     scope: "forever",

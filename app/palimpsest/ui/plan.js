@@ -81,6 +81,12 @@ function pipe(run, x, y) {
 // A chimney, in the corner of the cell it goes up from.
 const flue = ({ at, lit }, x, y) => draw("g", { class: `pal-room__flue${lit ? "" : " is-off"}`, transform: `translate(${x(at) + 13} ${y(at) + U - 14})` }, [draw("rect", { x: -9, y: -9, width: 18, height: 18 }), draw("path", { d: FLAME, transform: "scale(.8)" })]);
 
+// Where a room was that another has to be over: a ring round its squares.
+function ring(cells, x, y) {
+  const [xs, ys] = [cells.map(x), cells.map(y)];
+  return draw("rect", { class: "pal-plan__place", x: Math.min(...xs) + 6, y: Math.min(...ys) + 6, width: Math.max(...xs) - Math.min(...xs) + U - 12, height: Math.max(...ys) - Math.min(...ys) + U - 12, rx: 12 });
+}
+
 // An older sheet over the newer one: `rooms` show faintly through it, and one
 // plate lies on it. Every cell can be tapped.
 export function drawOlder(content, rooms, entry, done) {
@@ -159,7 +165,7 @@ export const inkWords = (content, run) => (violet(content, run) ? " Drawn in vio
 // doorway chosen; `wall` a wall being considered for a cut. `ink` has the
 // places in the sheet of rooms in ink, and `wet` those that just became so.
 // `other` is what there is to see of the other of two sheets: { rooms, pipes,
-// hollows, flues }.
+// hollows, flues, place }.
 export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null } = {}) {
   const { svg, x, y } = ground(content, { class: `pal-plan${violet(content, run) ? " is-violet" : ""}`, role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
   for (const r of other?.rooms || []) svg.append(drawRoom(r, { x, y, cls: "is-other", swing: false }));
@@ -173,6 +179,7 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
     if (live && !walls) press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x(s.at), y: y(s.at) - (s.side ? U / 2 : 0), width: U, height: U })), { relic: s.id }, `${s.name}, ${s.between || cellName(s.at)}`);
   }
 
+  const whose = [];
   for (const [i, room] of plan.rooms.entries()) {
     const p = content.plates[room.plate];
     const fresh = wet?.has(i) ? (p.lost ? " is-back" : " is-wet") : "";
@@ -182,13 +189,14 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
       const c = [...room.cells].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
       g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + k * 17} ${y(c) + 13})` }));
     });
-    // Whose room it is, on a sheet where people have asked for them.
+    // Whose room it is, on a sheet where people have asked for them: over any
+    // pipe, and clear of where two of them join.
     const wish = live && content.wishes?.find((w) => w.plate === room.plate);
     if (wish) {
       const c = [...room.cells].sort((a, b) => a[1] - b[1] || b[0] - a[0])[0];
       const letter = draw("text", { y: 4 });
       letter.textContent = wish.mark;
-      g.append(draw("g", { class: `pal-wish${so(content, run, wish.when) ? " is-met" : ""}`, transform: `translate(${x(c) + U - 14} ${y(c) + U - 14})` }, [draw("circle", { r: 9 }), letter]));
+      whose.push(draw("g", { class: `pal-wish${so(content, run, wish.when) ? " is-met" : ""}`, transform: `translate(${x(c) + U - 14} ${y(c) + (other ? 14 : U - 14)})` }, [draw("circle", { r: 9 }), letter]));
     }
     if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? inkWords(content, run) : ""}`);
     svg.append(g);
@@ -198,6 +206,8 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
   // drawn over them to be seen.
   for (const run of other?.pipes || []) svg.append(draw("path", { class: "pal-plan__pipe", d: pipe(run, x, y) }));
   for (const f of other?.flues || []) svg.append(flue(f, x, y));
+  if (other?.place?.length) svg.append(ring(other.place, x, y));
+  svg.append(...whose);
   for (const { at, side } of other?.hollows || []) svg.append(hollow([at, side], x, y));
 
   // The Standing Door, over whatever has been laid across it.
@@ -248,7 +258,7 @@ function press(node, data, label, on = false) {
 }
 
 // The Trestle (ui/trestle.js): outlines on a blank footprint, `on` the one in
-// hand. Every cell can be tapped.
+// hand, and a ring round `content.place` if there is one. Every cell can be tapped.
 export function drawTrestle(content, outlines, on = null) {
   const { svg, x, y } = ground(content, { role: "group", "aria-label": "The Trestle" });
   const label = (plate) => content.plates[plate].short || content.plates[plate].name;
@@ -256,9 +266,11 @@ export function drawTrestle(content, outlines, on = null) {
   svg.append(drawRoom(stand(content, content.start), { x, y, cls: "is-ink", label: label(content.start.plate) }));
   const rooms = outlines.map((o) => stand(content, o));
   rooms.map((room, i) => [room, i]).sort((a, b) => (a[1] === on) - (b[1] === on)).forEach(([room, i]) => svg.append(drawRoom(room, { x, y, cls: `is-outline${i === on ? " is-ghost" : ""}`, label: label(room.plate) })));
+  const place = content.place || [];
+  if (place.length) svg.append(ring(place, x, y));
   for (let cy = content.footprint.rows - 1; cy >= 0; cy--) for (let cx = 0; cx < content.footprint.columns; cx++) {
     const here = rooms.filter((r) => r.cells.some((c) => cellName(c) === cellName([cx, cy]))).map((r) => content.plates[r.plate].name);
-    press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x([cx, cy]), y: y([cx, cy]), width: U, height: U })), { cell: cellName([cx, cy]) }, `${cellName([cx, cy])}, ${list(here) || "blank"}`);
+    press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x([cx, cy]), y: y([cx, cy]), width: U, height: U })), { cell: cellName([cx, cy]) }, `${cellName([cx, cy])}, ${list(here) || "blank"}${place.some((c) => cellName(c) === cellName([cx, cy])) ? ", ringed" : ""}`);
   }
   return svg;
 }

@@ -1,16 +1,15 @@
-// SPOILERS. Checks the epilogue, and the part of it that is still on paper:
+// SPOILERS. Checks the epilogue: that it can be worked out, and finished.
 //   node scripts/epilogue/check.mjs
 import { pathToFileURL } from "node:url";
 import { ANNEXE, BELOW, CONTENT, DEEP, FAIR } from "../../app/palimpsest/content/index.js";
-import { look, so } from "../../app/palimpsest/engine/expedition.js";
+import { look, sheetOf, so } from "../../app/palimpsest/engine/expedition.js";
 import { cellName, inside, parseCell, through } from "../../app/palimpsest/engine/grid.js";
 import { facesOf } from "../../app/palimpsest/engine/grounds.js";
 import { layAll, standings } from "../palimpsest-checks.mjs";
 import { CLUES } from "./clues.mjs";
-import { HOUSES } from "./houses.mjs";
+import { FIRSTS, HOUSES } from "./houses.mjs";
 import { HELP, PAPERS, SIGNS } from "./papers.mjs";
 import { MIDDLE, PLANS, TRUE_ROOMS, arrangements, copied, reason } from "./search.mjs";
-import { YOURS } from "./sheet.mjs";
 
 const GROUNDS = { institute: CONTENT, annexe: ANNEXE, below: BELOW, deep: DEEP, fair: FAIR };
 const MIDDLE_PLATES = MIDDLE.plates;
@@ -68,27 +67,31 @@ export const PLACES = [...new Set(standings(FAIR, "middle")
   .filter((room) => room.doors.every((d) => { const [x, y] = d.at; return inside(FAIR, { N: [x, y + 1], S: [x, y - 1], E: [x + 1, y], W: [x - 1, y] }[d.side]); }))
   .map((room) => room.cells.map(cellName).sort().join("-")))].sort();
 
-// The last ground with the surveyor on the list, and the plate they chose.
-export const secondFair = (kind) => ({
-  ...FAIR,
-  plates: { ...FAIR.plates, yours: { number: "XLII", department: "survey", copies: 1, ...YOURS[kind] } },
-  wishes: [...FAIR.wishes, { id: "you", plate: "yours", when: { all: [{ reachable: "yours" }, { daylit: "yours" }] } }],
-});
 export const parseHouse = (text) => [FAIR.start, ...text.split(", ").map((t) => { const [plate, spot] = t.split(" "); const [at, turn] = spot.split("/"); return { plate, at: parseCell(at), turn: Number(turn) }; })];
+const wanting = (content, run) => content.wishes.filter((w) => !so(content, run, w.when)).map((w) => w.id);
 
-// Whether a house pleases everybody, laid a room at a time by the game's rules:
-// what it costs, or what is wrong.
-export function pleases(kind, place, text) {
-  const content = secondFair(kind);
-  const run = layAll(content, parseHouse(text));
+// The first house with Miss Lorne's room in a place, signed: its sheet.
+export function firstHouse(place) {
+  const run = layAll(FAIR, parseHouse(FIRSTS[place]));
   if (!run) return "it can't be laid";
-  const not = content.wishes.filter((w) => !so(content, run, w.when)).map((w) => w.id);
+  const not = wanting(FAIR, run);
   if (not.length) return `not for ${not.join(", ")}`;
-  const yours = look(content, run).rooms.find((r) => r.plate === "yours").cells.map(cellName);
-  if (!place.split("-").some((c) => yours.includes(c))) return "your room isn't over it";
-  return FAIR.rules.coherence - run.coherence;
+  if (look(FAIR, run).rooms.find((r) => r.plate === "middle").cells.map(cellName).sort().join("-") !== place) return "her room isn't there";
+  return sheetOf(FAIR, run);
 }
-const houses = () => Object.keys(YOURS).flatMap((kind) => PLACES.flatMap((place) => { const is = HOUSES[kind]?.[place] ? pleases(kind, place, HOUSES[kind][place]) : "no house is known"; return typeof is === "number" ? [] : [`${kind}, ${place}: ${is}`]; }));
+
+// Whether a house pleases everybody, laid a room at a time by the game's rules
+// over the first house for a place: what it costs, or what is wrong.
+export function pleases(kind, place, text) {
+  const content = FAIR.over[kind];
+  const under = firstHouse(place);
+  if (typeof under === "string") return `the first house: ${under}`;
+  const run = layAll(content, parseHouse(text), { under });
+  if (!run) return "it can't be laid";
+  const not = wanting(content, run);
+  return not.length ? `not for ${not.join(", ")}` : content.rules.coherence - run.coherence;
+}
+const houses = () => Object.keys(FAIR.over).flatMap((kind) => PLACES.flatMap((place) => { const is = HOUSES[kind]?.[place] ? pleases(kind, place, HOUSES[kind][place]) : "no house is known"; return typeof is === "number" ? [] : [`${kind}, ${place}: ${is}`]; }));
 
 export const faults = { sheet, words, answer, houses };
 
@@ -98,6 +101,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const c of CLUES) console.log(`  ${String(arrangements(CLUES.filter((o) => o !== c)).length).padStart(4)}  ${c.text}`);
   console.log(`  ${String(arrangements(CLUES.filter((c) => !c.rule)).length).padStart(4)}  without either rule`);
   console.log(`\nBy reasoning: ${reason(CLUES).steps.join("; ")}.`);
-  for (const [kind, all] of Object.entries(HOUSES)) { const costs = Object.entries(all).map(([p, t]) => pleases(kind, p, t)); console.log(`${kind}: ${costs.length} houses, ◇${Math.min(...costs)} to ◇${Math.max(...costs)} of ${FAIR.rules.coherence}`); }
+  for (const [kind, all] of Object.entries(HOUSES)) { const costs = Object.entries(all).map(([p, t]) => pleases(kind, p, t)); console.log(`${kind}: ${costs.length} houses, ◇${Math.min(...costs)} to ◇${Math.max(...costs)} of ${FAIR.over[kind].rules.coherence}`); }
   console.log(`${Object.keys(PAPERS).length} papers, ${Object.keys(SIGNS).length} signs, ${HELP.length} letters.`);
 }

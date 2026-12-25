@@ -4,7 +4,7 @@ import { look, sheetOf } from "../engine/expedition.js";
 import { cellName, parseCell, stand } from "../engine/grid.js";
 import { left, outlines, upThere } from "../engine/middle.js";
 import { move, pencil, rubOut, turn } from "../trestle.js";
-import { button, html } from "./dom.js";
+import { UNSAVED, button, html } from "./dom.js";
 import { journalButton } from "./journal.js";
 import { drawMiddle, drawPlate } from "./plan.js";
 import { doorsOf, list, roomWords, the, where } from "./words.js";
@@ -35,7 +35,7 @@ export function middleScreen(middle, root, { run, world, through, next, tip = ""
   function act(fn) {
     const done = change((w) => { const { pencil: _, ...rest } = w; const to = fn(outlines(middle, w), { rooms: w.pencil || [] }).rooms; return { ...rest, ...(to.length ? { pencil: to } : {}) }; });
     world = done.world;
-    news = done.saved ? "" : "This couldn't be saved. Storage may be full or blocked.";
+    news = done.saved ? "" : UNSAVED;
   }
 
   const el = {

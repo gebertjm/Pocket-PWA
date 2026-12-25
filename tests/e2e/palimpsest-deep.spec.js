@@ -186,6 +186,19 @@ test("a room is laid on the last sheet, and rubbed out again", async ({ page }) 
   await expect(game(page).locator("[data-slot]")).toHaveCount(5);
 });
 
+// Nothing stood on the last sheet, so there's nowhere that a room "stood".
+test("the Trestle says what it's for on the last sheet, and on the others", async ({ page }) => {
+  await seed(page, { run: house(3), notes: notes(papers(FAIR)), world: LAST });
+  await page.goto("./#/palimpsest");
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  const journal = page.locator("dialog[open]");
+  await journal.getByRole("button", { name: /^The Trestle/ }).click();
+  await journal.getByRole("button", { name: "The new sheet" }).click();
+  await expect(journal).toContainText("Pencil in a room, to see how a house might go together.");
+  await journal.getByRole("button", { name: "1937" }).click();
+  await expect(journal).toContainText("Pencil in a room and put it where you think it stood.");
+});
+
 for (const colorScheme of ["light", "dark"]) {
   test(`the list fills up, the sheet is signed, and the house is kept (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
@@ -252,7 +265,7 @@ for (const [ground, faces] of [[DEEP, facesOf(DEEP)], [FAIR, [FAIR]]]) {
       await page.setViewportSize(size);
       for (const face of faces) for (const plate of Object.keys(face.scenes)) {
         for (const [name, { there, ...pose }] of Object.entries(poses(face, plate))) {
-          await page.evaluate(stand, { plate, pose, ground: ground.id, sheet: face.sheet });
+          await page.evaluate(stand, { plate, pose, ground: ground.id, sheet: face.sheet, drawn: face.plates[plate].drawn });
           const { reach, across, down, ...shape } = await page.evaluate(measure, WIDE);
           if (across > 0 || down > 0 || shape.broken.length || shape.small.length || shape.wrong.length) wrong.push({ sheet: face.sheet, plate, name, width: size.width, across, down, ...shape });
         }
@@ -314,7 +327,7 @@ test("every room of the last grounds opens offline", async ({ page, context }) =
     ...[OLDER, NEWER].map((face) => [face, inside(every(OLDER), every(NEWER), face)]),
     [FAIR, house()],
     // What that house hasn't got: it needn't stand well to be looked into.
-    [FAIR, { ...house(1), sheets: { new: [FAIR.start, ...["hearth", "parlour", "music", "field"].map((plate, i) => ({ plate, at: [[0, 2], [2, 2], [0, 4], [2, 4]][i], turn: 0 }))] } }],
+    ...[["hearth", "parlour", "music", "field"], Object.keys(FAIR.over)].map((plates) => [FAIR, { ...house(1), sheets: { new: [FAIR.start, ...plates.map((plate, i) => ({ plate, at: [[0, 2], [2, 2], [0, 4], [2, 4]][i], turn: 0 }))] } }]),
   ];
   for (const [face, run] of all) for (const [i, { plate }] of run.sheets[face.sheet].entries()) {
     if (seen.has(`${face.id} ${face.sheet} ${plate}`)) continue;
@@ -325,7 +338,7 @@ test("every room of the last grounds opens offline", async ({ page, context }) =
       await put(page, house());
       await page.goto("./#/palimpsest/plan");
       await expect(game(page).locator(".pal-plan")).toBeVisible();
-      await page.evaluate(stand, { plate, pose: (({ there, ...pose }) => pose)(poses(FAIR, plate).alive), ground: "fair", sheet: "new" });
+      await page.evaluate(stand, { plate, pose: (({ there, ...pose }) => pose)(poses(FAIR, plate).alive), ground: "fair", sheet: "new", drawn: FAIR.plates[plate].drawn });
     } else await expect(name).toBeVisible();
     await expect(game(page).locator(".pal-scene [data-part]").first()).toBeAttached();
     seen.add(`${face.id} ${face.sheet} ${plate}`);

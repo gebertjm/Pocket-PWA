@@ -13,7 +13,9 @@ import { measure, stand, WIDE } from "./palimpsest-measure.mjs";
 import { faults, poses, starter, usePaper } from "./palimpsest-paper.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const fileOf = (plate) => `${root}app/palimpsest/scenes/${plate}.js`;
+// Some plates share a file, which they name.
+const drawn = (plate) => groundsOf(CONTENT).map((g) => g.plates[plate]?.drawn).find(Boolean) || plate;
+const fileOf = (plate) => `${root}app/palimpsest/scenes/${drawn(plate)}.js`;
 // Passages and Crossings are on every ground, with words of their own on each.
 // One ground is two sheets; its newer one is worth a look where its rooms have
 // something the first ground's don't.
@@ -66,7 +68,7 @@ async function look(plates) {
         for (const [theme, page] of Object.entries(phones)) {
           for (const size of SIZES) {
             await page.setViewportSize(size);
-            await page.evaluate(stand, { plate, pose, ground: ground.ground, sheet: ground.sheet });
+            await page.evaluate(stand, { plate, pose, ground: ground.ground, sheet: ground.sheet, drawn: drawn(plate) });
             if (size === PHONE || (name === "alive" && theme === "light")) pictures.push([`${name}, ${theme}, ${size.width}×${size.height}`, (await page.screenshot()).toString("base64")]);
             const { reach, ...shape } = await page.evaluate(measure, WIDE);
             for (const [what, value] of Object.entries(shape)) if (Array.isArray(value) ? value.length : value > 0) list.push(`${name}, ${size.width}×${size.height}: ${what} ${value}`);

@@ -18,7 +18,7 @@ import { conditions } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, signature, stand } from "./grid.js";
 import { facesOf, facing } from "./grounds.js";
-import { fluesIn, hidingPlaces, hollowSides, hollowsIn, pipesIn } from "./history.js";
+import { fluesIn, hidingPlaces, hollowSides, hollowsIn, pipesIn, placeIn } from "./history.js";
 import { cleanBeginning, entryOf, inHand, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
 import { cleanSeed, stream } from "./rng.js";
@@ -27,7 +27,8 @@ import { holds } from "./rules.js";
 export const VERSION = 1;
 
 // `from` is what lasts from earlier expeditions: see beginning() in ink.js.
-export function newExpedition(content, { seed, number = 1, from: given = null }) {
+// `under` is the sheet that was signed, where the ground is drawn over it.
+export function newExpedition(content, { seed, number = 1, from: given = null, under: signed = null }) {
   const { rules } = content;
   const from = cleanFrom(content, given);
   const gifts = Object.assign({}, ...facesOf(content).map((face) => face.gifts));
@@ -50,6 +51,7 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
     machines: {},
     log: [],
   };
+  if (content.yours) return { ...run, yours: content.yours, sheets: { ...run.sheets, [content.beneath.sheet]: signed || [content.start] } };
   return under ? { ...run, on: face.sheet, sheets: { ...run.sheets, [under.sheet]: standingAt(under, from) }, other: { on: under.sheet, ...handOf(under, seed, from) } } : run;
 }
 
@@ -95,6 +97,9 @@ export const fluesOf = (older, run) => fluesIn(older, sheetOf(older, run), start
 // Old pipes under this sheet, if there is one beneath it (engine/history.js).
 export const pipesOf = (content, run) => (content.beneath ? pipesIn(content.beneath, sheetOf(content.beneath, run)) : []);
 
+// Where a plate's room stands on the sheet beneath this one.
+export const placeOf = (content, run, plate) => (content.beneath ? placeIn(content.beneath, sheetOf(content.beneath, run), plate) : []);
+
 // What the tools you carry do: { hold }, { cut, cuts }, { withdraw } or
 // { ahead }, or two of them together.
 export const toolOf = (content, run) => Object.assign({}, ...inHand(run).map((id) => content.items[id]?.tool));
@@ -132,9 +137,9 @@ export const hidingOf = (content, run) => (content.beneath ? hollowsIn(content.b
 export const hollowOf = (content, run, room) => (run.other ? hollowSides(content.beneath ? hidingOf(content, run) : hollowsIn(content, sheetOf(content, run)), room) : []);
 
 // Whether a condition holds (engine/rules.js). `lasting` is what the run itself
-// doesn't know, or not from one sheet: { known, attested, inked }, sets of ids.
-export function so(content, run, when, { known = new Set(), attested = new Set(), inked = new Set() } = {}) {
-  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, inked, hiding: hidingOf(content, run), hollow: (room) => hollowOf(content, run, room).length > 0 }, when);
+// doesn't know, or not from one sheet: { known, attested, inked, kept }, sets of ids.
+export function so(content, run, when, { known = new Set(), attested = new Set(), inked = new Set(), kept = new Set() } = {}) {
+  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, inked, kept, hiding: hidingOf(content, run), hollow: (room) => hollowOf(content, run, room).length > 0, place: (plate) => placeOf(content, run, plate) }, when);
 }
 
 export const priceOf = (content, room, wrong) => room.cells.length + content.rules.misfit * wrong.length;
@@ -273,7 +278,8 @@ function withState(content, machines, id, state) {
 // Does something in a room, and says what came of it: { run, say, grants }.
 // Grants are what lasts, for save.js to keep:
 //   { type: "evidence", id }   { type: "solve", id }   { type: "tool", id }
-//   { type: "sign", plan }     a finished sheet, signed: { sheet, cut }
+//   { type: "sign", plan, over }  a finished sheet, signed: { sheet, cut }, and
+//                              whether it was drawn over another
 // Keeping one twice changes nothing.
 export function outcome(content, run, action, lasting) {
   const no = can(content, run, action);
@@ -294,7 +300,7 @@ export function outcome(content, run, action, lasting) {
     grants: [
       ...done.give.filter((g) => content.documents[g]).map((g) => ({ type: "evidence", id: g })),
       ...(done.solved && content.puzzles[id].scope === "forever" ? [{ type: "solve", id }] : []),
-      ...(done.solved && content.puzzles[id].signs ? [{ type: "sign", plan: { sheet: sheetOf(content, run), cut: run.used.cut } }] : []),
+      ...(done.solved && content.puzzles[id].signs ? [{ type: "sign", plan: { sheet: sheetOf(content, run), cut: run.used.cut }, over: Boolean(content.yours) }] : []),
     ],
   };
 }
@@ -397,7 +403,7 @@ export function readAction(text) {
   return null;
 }
 
-export function replay(content, { seed, number, from }, log) {
+export function replay(content, { seed, number, from, sheets }, log) {
   // What was found on the way counts later on; reading isn't in the log.
   const known = new Set();
   return log.reduce((run, line) => {
@@ -406,7 +412,7 @@ export function replay(content, { seed, number, from }, log) {
     const done = outcome(facing(content, run), run, action, { known });
     for (const g of done.grants) if (g.type === "evidence") known.add(g.id);
     return done.run;
-  }, newExpedition(content, { seed, number, from }));
+  }, newExpedition(content, { seed, number, from, under: content.yours && sheets?.[content.beneath.sheet] }));
 }
 
 // ---------- Reading a saved run ----------
@@ -429,8 +435,9 @@ export function checkRun(content, raw) {
     const { sheet, ...mine } = hand;
     const sheets = { [face.sheet]: sheet };
     if (two.other) { sheets[raw.other.on] = two.other.sheet; delete two.other.sheet; }
+    if (content.yours && !(sheets[content.beneath.sheet] = checkSheet(content.beneath, raw.sheets[content.beneath.sheet]))) return null;
     return {
-      v: VERSION, content: content.version, seed, number: raw.number, from: cleanFrom(content, raw.from), sheets,
+      v: VERSION, content: content.version, seed, number: raw.number, from: cleanFrom(content, raw.from), sheets, ...(content.yours ? { yours: content.yours } : {}),
       coherence: raw.coherence, slips: raw.slips, ...mine, ...two, tools, tool, ...second,
       machines: cleanMachines(content, raw.machines),
       log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 400) : [],

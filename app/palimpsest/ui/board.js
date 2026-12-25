@@ -5,7 +5,7 @@ import { SIDES, cellName, parseCell, stand } from "../engine/grid.js";
 import { isSolved, spotOf, stateOf, writable } from "../engine/puzzles.js";
 import { handle, handleSize, handleWords } from "../scenes/key.js";
 import * as T from "../trestle.js";
-import { button, draw, html, openDialog } from "./dom.js";
+import { UNSAVED, button, draw, html, openDialog } from "./dom.js";
 import { drawOlder } from "./plan.js";
 import { doorsOf, sideName, where } from "./words.js";
 
@@ -198,7 +198,7 @@ export function openBoard(content, host, { id, title, intro = "", known, get, on
     const done = no ? { say: no, kept: true } : onAct(action);
     const words = done.say || (order ? swapped(on) : "");
     picked = null;
-    say.textContent = `${words}${done.kept ? "" : " This couldn't be saved. Storage may be full or blocked."}`;
+    say.textContent = `${words}${done.kept ? "" : ` ${UNSAVED}`}`;
     if (!no) onDone(done); // first, so that get() gives the run as it is now
     fill(form ? "send" : place ? "lay" : at === null ? on : `at-${at}`);
   };

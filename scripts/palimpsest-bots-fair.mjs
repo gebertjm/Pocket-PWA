@@ -21,7 +21,7 @@ function value(content, run) {
     const room = at(w.plate);
     if (!room || so(content, run, w.when)) continue;
     if (w.id === "lorne") v += room.doors.filter((d) => { const o = plan.on(beyond(d.at, d.side)); return inside(content, beyond(d.at, d.side)) && !o; }).length === 0 ? -8 : 2;
-    else if (["hale", "wray"].includes(w.id)) v -= 6;
+    else if (["hale", "wray", "you"].includes(w.id)) v -= 6;
     else v += bare(room) ? 2 : -8;
   }
   return v;
@@ -32,9 +32,10 @@ const imagine = (content, run, o) => {
   return { ...run, sheets: { ...run.sheets, [content.sheet]: [...sheetOf(content, run), { plate: o.plate, at: o.at, turn: o.turn }] }, coherence: run.coherence - o.cost + (gain.coherence || 0), slips: run.slips + (gain.slips || 0), tray: run.tray.filter((_, i) => i !== o.slot), held: null };
 };
 
-export function settle(content, n, { from = null, numbers = true, width = 10, whim = 0 } = {}) {
+// `under` is the house below, for the second that is drawn there.
+export function settle(content, n, { from = null, under = null, numbers = true, width = 10, whim = 0 } = {}) {
   const next = stream(seedFrom(n), "whim");
-  let run = newExpedition(content, { seed: typeof n === "string" ? n : seedFrom(n * 7919 + 13), from });
+  let run = newExpedition(content, { seed: typeof n === "string" ? n : seedFrom(n * 7919 + 13), from, under });
   let rubs = 0;
   for (let step = 0; step < 90 && met(content, run).length < content.wishes.length; step++) {
     const has = new Set(sheetOf(content, run).map((r) => r.plate));
@@ -73,16 +74,16 @@ export function settleMany(content, count, how) {
 // For someone who has a plan: a whole sheet that pleases everybody, as drawn
 // with every plate to hand and no more coherence than there is. Different numbers
 // give different ones, or null.
-export function design(content, n) {
+export function design(content, n, { under } = {}) {
   const all = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id));
   const free = { ...content, rules: { ...content.rules, tray: all.length, slips: 0 } };
-  const { run, won } = settle(free, n, { numbers: false, width: 4, whim: 12 });
+  const { run, won } = settle(free, n, { under, numbers: false, width: 4, whim: 12 });
   return won ? sheetOf(free, run) : null;
 }
 
 // Lays that plan with what the cabinet brings.
-export function follow(content, plan, n, { from = null } = {}) {
-  let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), from });
+export function follow(content, plan, n, { from = null, under = null } = {}) {
+  let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), from, under });
   for (let step = 0; step < 120 && met(content, run).length < content.wishes.length; step++) {
     const left = plan.filter((e) => !sheetOf(content, run).some((r) => String(r.at) === String(e.at)));
     const lay = left.map((e) => ({ type: "lay", slot: run.tray.indexOf(e.plate), at: e.at, turn: e.turn })).find((a) => a.slot >= 0 && !can(content, run, a));

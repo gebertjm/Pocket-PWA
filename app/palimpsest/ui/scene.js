@@ -7,8 +7,9 @@ import { stateOf } from "../engine/puzzles.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
 import { openBoard } from "./board.js";
 import { documentBody } from "./document.js";
-import { button, draw, html, openDialog } from "./dom.js";
+import { UNSAVED, button, draw, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
+import { KEEP } from "./keep.js";
 import { wishList } from "./wishes.js";
 import { roomWords, sideName, the, where } from "./words.js";
 
@@ -62,14 +63,15 @@ const ofRoom = (say, state) => { const kind = Object.keys(OTHER).find((k) => k i
 export const partOf = (content, run, part, lasting) => ({ ...part, ...part.cases?.find((c) => so(content, run, c.when, lasting)) });
 
 // What is added to a thing after the end of the game (content/epilogue.js), as
-// { say, reads }, or null.
+// { say, reads, take, turn }, or null.
 export const alsoOf = (content, run, plate, key, lasting) => { const also = lasting.after && content.also?.[plate]?.[key]; return also && so(content, run, also.when, lasting) ? also : null; };
 
 // `drawing` is the room's function from scenes/. `lasting()` gives what the
 // player has learned for good (see main.js). `onAct` does something and gives
-// { run, say, kept }. Walking somewhere builds a new screen; doing something
-// draws this one again.
-export function sceneScreen(content, root, { run, index, drawing, lasting, onWalk, onPlan, onRead, onJournal, onAct }) {
+// { run, say, kept }. `onKeep` lets the player choose something to keep, and gives
+// back what came of it in words. Walking somewhere builds a new screen; doing
+// something draws this one again.
+export function sceneScreen(content, root, { run, index, drawing, lasting, onWalk, onPlan, onRead, onJournal, onAct, onKeep }) {
   let plan = look(content, run);
   let room = plan.rooms[index];
   const plate = content.plates[room.plate];
@@ -148,7 +150,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     const found = done.grants.find((g) => g.type === "evidence");
     if (found) read(found.id);
   }
-  const unkept = (done) => (done.kept ? "" : " This couldn't be saved. Storage may be full or blocked.");
+  const unkept = (done) => (done.kept ? "" : ` ${UNSAVED}`);
   const read = (id, take = null) => { onRead(id); showDocument(content, root, id, () => onJournal(`doc:${id}`, true), take); };
 
   function touch(key) {
@@ -176,19 +178,25 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
       dialog.addEventListener("close", () => { if (!root.querySelector("dialog[open]")) focusOn(key); });
       return;
     }
+    const also = alsoOf(content, run, room.plate, key, lasting());
+    if (part.document && also?.reads) {
+      tell(`${part.name}. ${also.say}`);
+      offer(key, [[content.documents[part.document].title, () => read(part.document)], [also.turn, () => read(also.reads)]]);
+      return;
+    }
     if (part.document) {
       tell(`${part.name}.`);
       read(part.document, part.take ? () => { act({ type: "take", item: part.take }); focusOn(key); } : null);
       return;
     }
-    const also = alsoOf(content, run, room.plate, key, lasting());
     const words = typeof part.say === "string" ? part.say : ofRoom(part.say, state);
     tell(also ? `${words} ${also.say}` : words);
     const choices = part.choose ? content.puzzles[part.choose].choices : [];
     offer(key, [
       ...[part.reads, also?.reads].filter(Boolean).map((id) => ["Read it", () => read(id)]),
       ...choices.map(([on, text]) => [text, () => act({ type: "use", puzzle: part.choose, on })]),
-      ...(part.take ? [["Take it", () => act({ type: "take", item: part.take })]] : []),
+      ...[part.take, also?.take].filter(Boolean).map((item) => ["Take it", () => act({ type: "take", item })]),
+      ...(part.keeps ? [[KEEP[part.keeps], () => onKeep(part.keeps, (said) => { fill(); if (said) tell(said); focusOn(key); })]] : []),
       ...(part.accepts ? run.pockets.map((item) => [`Use ${content.items[item].name}`, () => act({ type: "use", puzzle: part.accepts, on: `with ${item}` })]) : []),
     ]);
   }

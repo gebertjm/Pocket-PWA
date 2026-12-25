@@ -26,9 +26,9 @@ export function measure(wide) {
 // Shows a room by itself, posed (see poses() in palimpsest-paper.mjs). `extra`
 // is a plate and scene that the game doesn't have, for trying one out. `sheet`
 // is for a ground of two sheets: the one to stand on.
-export async function stand({ plate, pose, extra = null, ground = "institute", sheet = null }) {
+export async function stand({ plate, pose, extra = null, ground = "institute", sheet = null, drawn = plate }) {
   const from = (path) => import(new URL(`palimpsest/${path}`, document.baseURI).href);
-  const [{ CONTENT }, { newExpedition, turned }, { sceneScreen }, drawings] = await Promise.all([from("content/index.js"), from("engine/expedition.js"), from("ui/scene.js"), from(`scenes/${plate}.js`)]);
+  const [{ CONTENT }, { newExpedition, turned }, { sceneScreen }, drawings] = await Promise.all([from("content/index.js"), from("engine/expedition.js"), from("ui/scene.js"), from(`scenes/${drawn}.js`)]);
   const all = CONTENT.grounds[ground];
   const here = all.faces?.[sheet] || (all.middle?.sheet === sheet ? all.middle : all);
   const content = extra ? { ...here, plates: { ...here.plates, [plate]: extra.plate }, scenes: { ...here.scenes, [plate]: extra.scene } } : here;
@@ -42,7 +42,7 @@ export async function stand({ plate, pose, extra = null, ground = "institute", s
   root.style.fontFamily = "";
   sceneScreen(content, root, {
     run, index: 0, drawing: (state) => drawings[plate](Object.assign(state, pose, { there: state.there })),
-    lasting: () => ({ known: new Set(pose.done ? Object.keys(content.documents) : []), attested: new Set(pose.done ? ["twelfth", "vat"] : []) }),
+    lasting: () => ({ known: new Set(pose.done ? Object.keys(content.documents) : []), attested: new Set(pose.done ? ["twelfth", "vat"] : []), kept: new Set(pose.done ? Object.keys(CONTENT.epilogue.things) : []) }),
     onWalk: nothing, onPlan: nothing, onRead: nothing, onJournal: nothing, onAct: nothing,
   });
 }

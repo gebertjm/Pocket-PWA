@@ -17,8 +17,8 @@ ground with eleven rooms and a second story in 1.42.0, and two more tools in 1.4
 ([8-act-one.md](8-act-one.md)). Stage 7 is the sheet of 1937, drafted under that
 of 1941 (1.44.0; [9-act-two.md](9-act-two.md)). Stage 8 is the sheet of 1924 and the
 end (1.45.0; [10-act-three.md](10-act-three.md)). The
-first half of an epilogue is built, behind a switch that starts off (1.46.0;
-[11-epilogue.md](11-epilogue.md)). [BALANCE.md](BALANCE.md) has what
+epilogue is built, behind a switch that starts off (1.46.0 and 1.47.0;
+[11-epilogue.md](11-epilogue.md)), and isn't released yet. [BALANCE.md](BALANCE.md) has what
 the bots found.
 
 On 2026-12-25 the owner accepted

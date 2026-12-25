@@ -7,10 +7,11 @@
 import { CONTENT } from "./content/index.js";
 import { apply, newExpedition, outcome } from "./engine/expedition.js";
 import { stand } from "./engine/grid.js";
-import { facesOf, facing, groundNamed, groundOfRun } from "./engine/grounds.js";
-import { beginning, lastingSheet } from "./engine/ink.js";
+import { facesOf, facing, groundNamed, groundOfRun, over } from "./engine/grounds.js";
+import { placeIn } from "./engine/history.js";
+import { beginning, keptOf, lastingSheet } from "./engine/ink.js";
 import { inkIn, upThere } from "./engine/middle.js";
-import { begun, groundsFound, letterFor, middleFound, noticeOf } from "./letters.js";
+import { begun, factsOf, groundsFound, letterFor, middleFound, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
 import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, previewOn, saveNotes, saveRun, saveWorld } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
@@ -18,6 +19,7 @@ import { renderHub, renderSummary } from "./ui/hub.js";
 import { documentBody } from "./ui/document.js";
 import { openDialog } from "./ui/dom.js";
 import { openJournal } from "./ui/journal.js";
+import { openKeep } from "./ui/keep.js";
 import { middleScreen } from "./ui/middle.js";
 import { sceneScreen } from "./ui/scene.js";
 import { trestleOf } from "./trestle.js";
@@ -26,8 +28,9 @@ const HUB = "#/palimpsest";
 const PLAN = "#/palimpsest/plan";
 const ROOM = "#/palimpsest/room";
 
-// A room's drawing, fetched when it is first entered: scenes/<plate>.js.
-const drawingOf = async (plate) => (await import(`./scenes/${plate}.js`))[plate];
+// A room's drawing, fetched when it is first entered: scenes/<plate>.js, or the
+// file that the plate names.
+const drawingOf = async (plate, file = plate) => (await import(`./scenes/${file}.js`))[plate];
 
 const view = document.querySelector('[data-view="palimpsest"]');
 const root = document.querySelector("#palimpsest");
@@ -42,9 +45,11 @@ const go = (hash) => { if (location.hash === hash) enter("plan"); else location.
 // The journal opens over any screen, and that screen waits underneath. It is
 // given what the player can already see, and nothing else.
 const { documents } = CONTENT;
-const seen = ({ id, name, after, sheet, carries, plates, start, footprint, survivals }) => ({ id, name, after, sheet, carries, plates, start, footprint, survivals });
+const seen = ({ id, name, after, sheet, blank, place, carries, plates, start, footprint, survivals }) => ({ id, name, after, sheet, blank, place, carries, plates, start, footprint, survivals });
+// With where that room was in the house beneath, if there is one.
+const ringed = (g) => (g.yours ? { ...g, place: placeIn(g.beneath, run?.yours ? run.sheets[g.beneath.sheet] : loadWorld(CONTENT).signed.sheet, "middle") } : g);
 // The ground under way, or the one to set out on.
-const found = () => groundsFound(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT));
+const found = () => { const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)]; return groundsFound(CONTENT, notes, world).map((g) => (world.signed && previewOn() && begun(CONTENT, notes, world) ? over(g, world.yours) : g)); };
 const here = () => (run ? groundOfRun(CONTENT, run) : found().find((g) => g.id === loadWorld(CONTENT).ground) || CONTENT);
 // The sheet in view, where the ground under way has two.
 const face = () => facing(here(), run);
@@ -56,7 +61,7 @@ const after = () => previewOn() && begun(CONTENT, loadNotes(CONTENT), loadWorld(
 const between = (ground = here()) => (after() ? middleFound(ground, loadNotes(CONTENT), loadWorld(CONTENT)) : null);
 const journal = (host, at = null, write = false) => {
   const ground = here();
-  const dialog = openJournal({ documents, grounds: [...new Set([...found(), ground])].map(seen) }, host, {
+  const dialog = openJournal({ documents, grounds: [...new Map([...found(), ground].map((g) => [g.id, g])).values()].map(ringed).map(seen) }, host, {
     on: ground.id, at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
   });
   dialog.addEventListener("close", () => screen?.refresh()); // for the Trestle
@@ -67,7 +72,8 @@ function setOut() {
   const ground = here();
   // The first expedition on a ground is the same for everyone.
   const seed = expeditions && (ground === CONTENT || plans.some((p) => p.ground === ground.id)) ? seedFrom(crypto.getRandomValues(new Uint32Array(1))[0]) : ground.first;
-  run = newExpedition(ground, { seed, number: expeditions + 1, from: beginning(ground, loadWorld(CONTENT)) });
+  const world = loadWorld(CONTENT);
+  run = newExpedition(ground, { seed, number: expeditions + 1, from: beginning(ground, world), under: world.signed?.sheet });
   first = !expeditions;
   ended = null;
   closed = 0;
@@ -99,12 +105,12 @@ function begin() {
   read("commission");
   paper("commission");
 }
-// A number that is answered with a paper.
-const reply = (number) => { const { slips } = CONTENT.epilogue; return after() && Object.hasOwn(slips, number) ? () => { read(slips[number]); paper(slips[number]); } : null; };
+// A number that is answered with a paper, unless the cabinet has that plate.
+const reply = (number) => { const { slips } = CONTENT.epilogue; return after() && !Object.values(here().plates).some((p) => p.number === number && p.copies) && Object.hasOwn(slips, number) ? () => { read(slips[number]); paper(slips[number]); } : null; };
 
 // What the player has learned for good, for conditions that ask, and what stands
 // on every sheet of the expedition.
-const lasting = () => ({ known: new Set(loadNotes(CONTENT).found.map((f) => f.id)), attested: new Set(loadWorld(CONTENT).attested.map((a) => a.id)), inked: inkIn(here(), run), after: after() });
+const lasting = () => ({ known: new Set(loadNotes(CONTENT).found.map((f) => f.id)), attested: new Set(loadWorld(CONTENT).attested.map((a) => a.id)), inked: inkIn(here(), run), kept: keptOf(loadWorld(CONTENT)), after: after() });
 
 // Something done in a room. What lasts is written first, as when leaving.
 function act(action) {
@@ -129,7 +135,7 @@ async function showRoom() {
   const { plate } = there.sheets[content.sheet][index];
   let drawing;
   try {
-    drawing = await drawingOf(plate);
+    drawing = await drawingOf(plate, content.plates[plate].drawn);
   } catch {
     location.replace(PLAN);
     return;
@@ -139,6 +145,7 @@ async function showRoom() {
   sceneScreen(content, root, {
     run: there, index, drawing, lasting,
     onAct: act,
+    onKeep: (what, done) => openKeep(CONTENT.epilogue, root, what, { get: () => loadWorld(CONTENT), change, facts: () => factsOf(loadNotes(CONTENT), loadWorld(CONTENT)), done }),
     onWalk: (next) => { inside = next; showRoom(); },
     onPlan: () => { location.hash = PLAN; },
     onRead: read,
@@ -231,7 +238,7 @@ export function enter(sub, { fresh = false } = {}) {
   const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
   renderHub(here(), view, {
     grounds: found(), again: (id) => { enter(); view.querySelector(`[data-ground="${id}"]`)?.focus({ preventScroll: true }); },
-    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }, after()), ended: Boolean(world.signed) && !after(), middle: between(),
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world, after()), letter: letterFor(CONTENT, notes, { ...world, letters: true }, after()), ended: Boolean(world.signed) && (!after() || Boolean(world.over)), middle: between(), over: after() ? world.over : null,
     onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
   });
 }

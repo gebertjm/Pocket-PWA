@@ -17,7 +17,7 @@ export function trestlePage(content, { get, change }) {
   const act = (fn) => { change(fn); render(); };
 
   for (const [id, p] of Object.entries(content.plates)) {
-    if (id === content.start.plate || p.lost) continue;
+    if (id === content.start.plate || p.lost || !p.copies) continue;
     cards.append(html("button", { type: "button", class: "pal-outline", "data-pencil": id, "aria-label": `Pencil in the ${p.name}`, onclick: () => { change((t) => pencil(content, t, id)); on = get().rooms.length - 1; render(); } }, [drawPlate(content, id), html("span", { text: p.short || p.name })]));
   }
   const under = html("input", { type: "checkbox", checked: get().under, onchange: () => change((t) => ({ ...t, under: under.checked })) });

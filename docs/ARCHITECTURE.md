@@ -1721,7 +1721,7 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **The signed house is kept in the world** (`world.signed`: the expedition's
   number, its rooms and doorways). It is cleaned on reading like the rest, can be
   signed over, and marks the end of the story for the first screen.
-- **The game's files may come to 700 KB** (D19, D24). They stay in one precache: files
+- **The game's files may come to 700 KB** (D19, D24), and since 1.47.0 they nearly do. They stay in one precache: files
   fetched only when a ground is found would not be there offline.
 - **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
 - **Balance.** `npm run balance:palimpsest` rewrites
@@ -1739,9 +1739,18 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   in `engine/middle.js` and its screen in `ui/middle.js`. It has no log: it is
   `world.pencil`, judged by `settle` when an expedition ends, and it never writes to the
   sheets of an expedition. `run.up` says that the player is on it. Backup version 32.
-- **The rest of the epilogue is kept on paper.** `scripts/epilogue/` has the papers and
-  houses of its last stages, outside `app/`, so they aren't deployed. The clues are checked
-  there against the app's own files, so a unit test fails if a change breaks them.
+- **A ground can have variants** (1.47.0; spoiler: which). `ground.over` holds them, whole
+  grounds made from the first by `content/index.js`. `over()` in `engine/grounds.js` picks
+  one from the world when an expedition starts. After that `run.yours` says which it is on, so
+  a change in the world never alters an expedition under way. The variant's `beneath` is a
+  sheet the player signed, copied into the run.
+- **What the player chooses to keep is in the world, not the run**: `world.yours`,
+  `world.over` and `world.things`, all optional. Conditions ask with `kept`. The house that
+  was signed first stays in `world.signed`, which nothing in the epilogue writes to. Backup
+  version 33.
+- **`scripts/epilogue/` holds proofs, not content**: the solutions and the checks that use
+  them. They aren't deployed. They read the app's own files, so a unit test fails if a
+  change breaks them.
 
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.

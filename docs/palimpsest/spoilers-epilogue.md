@@ -3,11 +3,11 @@
 > **Stop here if you want to play this.** It gives away the end of the game and all
 > of the epilogue. The plan without spoilers is [11-epilogue.md](11-epilogue.md).
 
-**Parts 1 to 3 are built** (1.46.0), behind the Preview switch: the words are in
+**All five parts are built** (1.46.0 and 1.47.0), behind the Preview switch: the words are in
 [`content/epilogue.js`](../../app/palimpsest/content/epilogue.js) and
 [`content/middle-scenes.js`](../../app/palimpsest/content/middle-scenes.js), the plan in
-[`content/middle.js`](../../app/palimpsest/content/middle.js). Parts 4 and 5 are on paper,
-in [`scripts/epilogue/papers.mjs`](../../scripts/epilogue/papers.mjs). A check keeps the
+[`content/middle.js`](../../app/palimpsest/content/middle.js), and the second house at the
+end of [`content/index.js`](../../app/palimpsest/content/index.js). A check keeps the
 plan, the clues and the houses true while the game changes. Where this page and those
 files differ, the files are right.
 
@@ -174,12 +174,20 @@ small key, a cup of broth without salt.
 below can only help. Only the place matters. Four doors with a room behind each leave
 her room 17 places. With each of the three plates, every one of them has a house that
 works: 51 in all, in [`houses.mjs`](../../scripts/epilogue/houses.mjs), laid room by
-room with the game's rules and with nothing beneath. A door at each end costs ◇24 to
-◇29 of 34. One door with light on two sides costs ◇24 to ◇32, and the window seat ◇25
+room with the game's rules, over a first house that has her room there. A door at each
+end costs ◇24 to ◇29. One door with light on two sides costs ◇24 to ◇32, and the window seat ◇25
 to ◇33. These are the cheapest that a search found, and there may be cheaper. **The
-window seat over C2 to C3 is the tightest,** with ◇1 to spare, so E3 should try the last
-sheet with a little more coherence.
-A player who doesn't like their first house can sign another first.
+window seat over C2 to C3 is the tightest.** The first sheet allows ◇34. This one allows
+◇36, so that there is as much to spare with two more squares to lay.
+A player who doesn't like their first house can sign another first, or go back to the
+chair and choose another plate.
+
+**It's hard for its layout, not its cost.** In a minute each, a bot that lays as it goes
+finished the first house in 5 of 41 tries. It finished the second in 1 of 41 with light on
+two sides, and in none of 29 (a door at each end) or 28 (the window seat). ◇34 or ◇36 made
+no difference to it. A random search for whole layouts found the first in about 30 of 95
+rounds, a door at each end in 3 of 43, light on two sides in 2 or 3 of 42, and the window
+seat in 1 of 156.
 
 Signing brings a second letter, in eight hands. The eighth is yours, and you don't
 remember writing it. The game's first screen shows the two houses, one under the other.
@@ -212,22 +220,24 @@ story: it "has once or twice played back something that hadn't been said yet".
 Nothing marks this as done but that page, and that the door on the game's first
 screen stands open.
 
-## What building it takes
+## How it's built
 
-Done in E2:
+In E2:
 
 - `engine/middle.js`: a sheet that is pencilled, judged when an expedition ends, and
   that reads one sheet below and one above. `world.pencil` and `run.up`; backup version 32.
 - The words and the plan moved from `scripts/epilogue/` to `app/palimpsest/content/`.
-- **Until E3, the card in the gap is as far as it goes:** it names plate XLII, and there is
-  nothing to do with that yet.
 
-Left for E3:
+In E3:
 
-- A wish that names a place on the sheet beneath. `history.js` stays the only door between
-  sheets, and nothing goes down through it. The pencil in the flap is a flag in the
-  world, not an exception to that.
-- Saves: `world.over` (the second house) and the chosen plate. The first house stays in
-  `world.signed`. That needs a new backup version.
-- The rest of `scripts/epilogue/` moves to `app/palimpsest/content/`, with its checks.
-- The Vestibule's drawing needs its letter flap.
+- **The last ground has three variants, one for each plate** (`FAIR.over`), each with the
+  first house beneath it. `over(ground, yours)` in `engine/grounds.js` picks one when an
+  expedition starts, and only then: `run.yours` and `run.sheets.first` go with it, so
+  signing another first house halfway changes nothing under the player's feet.
+- `over: [plate, "middle"]` is the condition that names a place on the sheet beneath.
+  `history.js` is still the only door between sheets, and nothing goes down through it. The
+  pencil in the flap is a puzzle solved for good (`post`), not an exception to that.
+- Saves: `world.yours` (the plate), `world.over` (the second house) and `world.things`
+  (what stands in the room). The first house stays in `world.signed`. Backup version 33.
+- The plate and the things are chosen in `ui/keep.js`. `scenes/yours.js` draws all three
+  rooms.

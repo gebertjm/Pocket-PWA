@@ -9,6 +9,8 @@
 //   inked       true rooms standing now, on any sheet of the expedition
 //   hiding      hiding places an older sheet has left (engine/history.js)
 //   hollow(r)   whether a room has a hollow in one of its walls
+//   place(p)    the squares a plate's room has on the sheet beneath
+//   kept        what the player has chosen to keep (keptOf, engine/ink.js)
 import { daylit } from "./conditions.js";
 import { beside, through } from "./grid.js";
 import { hides } from "./history.js";
@@ -36,7 +38,9 @@ export const WORDS = {
   open: (facts, plate) => some(facts, plate, (r) => r.doors.every((d) => through(facts.plan, d))),
   hides: (facts, [plate, cell, side]) => some(facts, plate, (r) => hides(facts.hiding, r, cell, side)),
   hollow: (facts, plate) => some(facts, plate, (r) => facts.hollow(r)),
+  over: (facts, [a, b]) => { const under = facts.place(b).map(String); return some(facts, a, (r) => r.cells.some((c) => under.includes(String(c)))); },
   has: (facts, item) => facts.pockets.includes(item),
+  kept: (facts, id) => facts.kept.has(id),
   knows: (facts, doc) => facts.known.has(doc),
   attested: (facts, id) => facts.attested.has(id),
   ink: (facts, id) => facts.inked.has(id),

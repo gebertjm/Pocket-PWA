@@ -56,6 +56,12 @@ export function vestibule(state) {
 
   svg.push(s.lamp(0, 1.5, 0.62, powered), letters);
 
+  // Daylight through the letter flap of the front door, which is behind you.
+  if (there.has("flap")) {
+    const patch = (k) => [[-0.42 - k, 0.005, 0.06 - k], [0.14 + k, 0.005, 0.06 - k], [0.2 + k, 0.005, 0.24 + k], [-0.36 - k, 0.005, 0.24 + k]];
+    svg.push(s.part("flap", [s.fill(patch(0.05), "sky"), s.fill(patch(0), "flame"), s.lines(s.stroke([-0.4, 0.01, 0.2], [0.18, 0.01, 0.2]), "fine")]));
+  }
+
   // Something pushed under the front door, which is behind you.
   if (there.has("form")) {
     const paper = [[-1.5, 0, 0.42], [-0.98, 0, 0.3], [-0.84, 0, 0.78], [-1.36, 0, 0.9]];

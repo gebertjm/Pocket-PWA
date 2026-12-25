@@ -2,7 +2,8 @@
 // you know. What is new in them is that there's somebody there.
 import { BELOW_SCENES } from "./below-scenes.js";
 import { DEEP_SCENES } from "./deep-scenes.js";
-import { WISHES } from "./fair.js";
+import { THINGS } from "./epilogue.js";
+import { WISHES, YOURS, secondWishes } from "./fair.js";
 import { SCENES } from "./scenes.js";
 
 const lamp = { name: "The lamp", say: "Lit. Somebody has been round before you." };
@@ -13,7 +14,23 @@ const for_ = (id, name, not, yes, mark) => ({ ...said(name, not, mark), cases: [
 // A room as it was, with this instead of what there was to do there.
 const settled = ({ parts, ...scene }, about, changes) => ({ ...scene, about, parts: { ...Object.fromEntries(Object.entries(parts).filter(([, part]) => !part.gone).map(([key, { name, say, mark, document }]) => [key, { name, say, mark, ...(document ? { document } : {}) }])), ...(parts.radiator ? { radiator: { ...radiator, mark: parts.radiator.mark } } : {}), ...changes, lamp } });
 
+// SPOILERS. The surveyor's own room, whichever way its plate was inked.
+const yours = (plate) => ({
+  about: "A new room, and nobody's coat in it but yours.",
+  parts: {
+    bed: {
+      name: "A bed", say: "Made up, with the corner turned down. Nobody has slept in it. It isn't quite where it ought to be, and it seems to know.", mark: [0.5, 0.15],
+      cases: [{ when: secondWishes(plate).find((w) => w.id === "you").when, say: "Made up, with the corner turned down. If you put your ear to the floor, you can hear somebody humming in the room below." }],
+    },
+    chair: said("A chair", "Drawn in one line, by somebody who has only drawn one other. Mr Wray says that he can't think where he saw it.", [0.5, 0.04]),
+    box: { name: "A box by the door", keeps: "things", say: "Things you've been given, and never had anywhere to put.", mark: [0.9, 0.2] },
+    ...Object.fromEntries(Object.entries(THINGS).map(([id, { name, say }]) => [id, { name, say, gone: true, mark: [["seat", "broth"].includes(id) ? 0.4 : 0.9, 0.12], cases: [{ when: { kept: id }, gone: false }] }])),
+    lamp: { name: "The lamp", say: "Lit. You could read all night, if you'd left yourself anything to read." },
+  },
+});
+
 export const FAIR_SCENES = {
+  ...Object.fromEntries(Object.keys(YOURS).map((plate) => [plate, yours(plate)])),
   vestibule: {
     about: "The first hall again. The front door is behind you, with daylight all round the edge of it.",
     glows: true,
@@ -26,6 +43,7 @@ export const FAIR_SCENES = {
         cases: [{ when: { solved: "sign" }, choose: null, say: "Signed, and dry. It's a good house." }],
       },
       brochure: said("A rack of leaflets", "A new one. It has today's date on it. On the back, where the plan goes, it says: Please ask."),
+      flap: { name: "A patch of light on the floor", gone: true, say: "It's the shape of a letter flap. The front door is behind you, and that's daylight coming through it. It smells of cut grass, and nobody here has cut any.", accepts: "post", mark: [0.96, 0.2], cases: [{ when: { has: "pencil" }, gone: false }] },
       compass: said("A compass in the floor", "North is straight ahead. There's a chair by it for whoever gets tired of standing on it.", [0.96, 0.2]),
       lamp,
     },
@@ -114,4 +132,22 @@ export const FAIR_SCENES = {
     cup: said("Two cups", "One of them is for you.", [0.9, 0.1]),
     coat: said("A nail in the wall", "There's a straw hat on it.", [0.9, 0.1]),
   }),
+};
+
+// What is different in the second house. (ALSO_OVER in epilogue.js has the rest.)
+const { vestibule } = FAIR_SCENES;
+export const OVER_FAIR_SCENES = {
+  ...FAIR_SCENES,
+  vestibule: {
+    ...vestibule,
+    parts: {
+      ...vestibule.parts,
+      letter: { ...vestibule.parts.letter, document: "last-letter", cases: [{ when: { solved: "sign" }, document: "second-letter" }] },
+      survey: {
+        ...vestibule.parts.survey,
+        say: "Another sheet, in violet, and the last one showing through it. The list is pinned to the corner. There's a line on it that wasn't there before, in your own hand.",
+        cases: [{ when: { solved: "sign" }, choose: null, say: "Signed, and dry. There are two good houses now, and one of them is holding the other up." }],
+      },
+    },
+  },
 };

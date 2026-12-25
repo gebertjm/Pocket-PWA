@@ -20,6 +20,12 @@ export function draw(tag, attrs = {}, children = []) {
 }
 
 export const button = (text, onclick, { cls = "", ...rest } = {}) => html("button", { type: "button", class: `pal-button ${cls}`.trim(), text, onclick, ...rest });
+// One of a few things to choose, which stays down while it's chosen.
+export const pin = (on, props, children) => html("button", { type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), ...props }, children);
+
+// For when the browser won't keep something.
+export const UNSAVED = "This couldn't be saved. Storage may be full or blocked.";
+export const unsaved = (failed) => (failed ? html("p", { class: "pal-say__wrong", role: "alert", text: UNSAVED }) : null);
 
 // A dialog over the screen. Closes on its button, Escape, or a tap outside.
 export function openDialog(host, title, build) {
