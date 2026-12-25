@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
+import { measure, stand, WIDE } from "../../scripts/palimpsest-measure.mjs";
+import { poses, starter } from "../../scripts/palimpsest-paper.mjs";
 import { apply, changeCost, newExpedition, options, readAction } from "../../app/palimpsest/engine/expedition.js";
 
 const problems = new WeakMap();
@@ -31,7 +33,6 @@ const game = (page) => page.locator("#palimpsest");
 const card = (page, slot) => game(page).locator(`[data-slot="${slot}"]`);
 const lay = (page) => game(page).getByRole("button", { name: /^Lay/ });
 // Phones' fonts differ in width; this one is wider than most.
-const WIDE = "'DejaVu Sans', sans-serif";
 const settle = (page) => page.waitForTimeout(380); // see SETTLE in ui/expedition.js
 
 const fresh = (over = {}) => ({ ...newExpedition(CONTENT, { seed: "K7M2QX" }), ...over });
@@ -916,28 +917,47 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
       await page.reload();
       if (extra) await expect(game(page).locator(`[data-touch="${extra}"]`)).toHaveCount(1);
       await expect(game(page).getByRole("heading", { name })).toBeVisible();
-      const shape = await page.evaluate((wide) => {
-        const root = document.querySelector("#palimpsest");
-        const box = (n) => n.getBoundingClientRect();
-        const things = [...root.querySelectorAll("[data-touch]")];
-        // No room's name is broken in the middle of a word, whatever the font.
-        const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.y))).size; };
-        const broken = () => [...root.querySelectorAll(".pal-exits span")].filter((n) => lines(n) > n.textContent.split(" ").length).map((n) => n.textContent);
-        const narrow = broken();
-        root.style.fontFamily = wide;
-        return {
-          broken: [...narrow, ...broken()],
-          across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
-          small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
-          // A tap on a thing's mark must reach that thing and not its neighbour.
-          wrong: things.filter((n) => n.querySelector(".pal-touch__mark")).filter((n) => { const b = box(n.querySelector(".pal-touch__mark")); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-touch]") !== n; }).map((n) => n.dataset.touch),
-          reach: things.filter((n) => !n.querySelector(".pal-touch__mark")).length,
-        };
-      }, WIDE);
+      const shape = await page.evaluate(measure, WIDE);
       expect(shape, name).toEqual({ broken: [], across: 0, down: 0, small: [], wrong: [], reach });
     }
   });
 }
+
+// Every room by itself, in every state its drawing has, and with no list to
+// keep: a new room is tested as soon as it is in content/scenes.js.
+const RIGHT = { broken: [], small: [], wrong: [] };
+test("every room can be tapped in every state", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await expect(card(page, 0)).toBeVisible();
+  const wrong = [];
+  for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    for (const plate of Object.keys(CONTENT.scenes)) for (const [name, { there, ...pose }] of Object.entries(poses(CONTENT, plate))) {
+      await page.evaluate(stand, { plate, pose });
+      const { reach, across, down, ...shape } = await page.evaluate(measure, WIDE);
+      if (across > 0 || down > 0 || JSON.stringify(shape) !== JSON.stringify(RIGHT)) wrong.push({ plate, name, width: size.width, across, down, ...shape });
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+// Made by `npm run room -- new`, for a plate the game doesn't have.
+test("a new room can be entered and tapped before it has been drawn properly", async ({ page }) => {
+  const plate = { number: "XX", name: "Pump Room", department: "works", copies: 1, cells: [[0, 0], [1, 0], [0, 1], [1, 1]], doors: [[0, "S"], [2, "W"], [3, "N"], [1, "E"]], windows: [[3, "E"]] };
+  const scene = { about: "Not drawn yet.", parts: Object.fromEntries(["radiator", "pump", "valve", "gauge", "lamp"].map((key) => [key, { name: key, say: `The ${key}.` }])) };
+  const content = { ...CONTENT, plates: { ...CONTENT.plates, pumps: plate }, scenes: { ...CONTENT.scenes, pumps: scene } };
+  await page.route("**/scenes/pumps.js", (route) => route.fulfill({ contentType: "text/javascript", body: starter(content, "pumps") }));
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await expect(card(page, 0)).toBeVisible();
+  for (const [name, { there, ...pose }] of Object.entries(poses(content, "pumps"))) {
+    await page.evaluate(stand, { plate: "pumps", pose, extra: { plate, scene } });
+    expect(await page.evaluate(measure, WIDE), name).toMatchObject({ ...RIGHT, reach: 3 });
+  }
+  await game(page).locator('[data-touch="pump"]').click();
+  await expect(game(page).locator(".pal-say")).toHaveText("The pump.");
+});
 
 for (const size of [{ width: 320, height: 568 }, { width: 375, height: 553 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
   test(`everything fits at ${size.width}×${size.height}, and is big enough to tap`, async ({ page }) => {

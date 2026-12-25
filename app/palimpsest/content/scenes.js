@@ -147,7 +147,7 @@ export const SCENES = {
   records: {
     about: "Paper from floor to ceiling. The only door is behind you.",
     parts: {
-      radiator,
+      radiator: { ...radiator, mark: [0.5, -0.12] }, // clear of the table in front of it
       shelves: { name: "The shelves", say: "Box files, one shelf for every year from 1924. You'd need a month.", mark: [0.75, 0.12] },
       lamp,
       pad: { name: "A pad of slips", say: "Requisition slips. You took the top one when the room came back.", mark: [0.5, 0.6] },

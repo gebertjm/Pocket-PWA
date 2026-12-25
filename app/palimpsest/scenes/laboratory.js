@@ -3,15 +3,15 @@
 import { draw } from "../ui/dom.js";
 import { sketch } from "./sketch.js";
 
-export function laboratory({ doors, powered, puzzles, pockets, spill, there }) {
+export function laboratory(state) {
+  const { powered, puzzles, pockets, there } = state;
   const s = sketch({ w: 7, d: 6.6, h: 3.9, seed: 83 });
   const t = (v) => v.toFixed(1);
   const svg = [s.shell({ tiles: 10, dado: 1.3 })];
-  if (spill === "door-1") svg.push(s.spill("back", 4.9));
-  svg.push(draw("g", { "data-part": "door-1" }, s.door("back", 4.9, doors["door-1"], { wide: 1.2 })));
+  svg.push(...s.doors(state, { "door-1": ["back", 4.9, { wide: 1.2 }] }));
 
   // The blackboard: a square, an arrow, and the same square.
-  const board = draw("g", { "data-part": "board" }, [s.face(s.pane("back", 1.1, 4.3, 1.45, 3.05, -0.05), "wood", 1), s.fill(s.pane("back", 1.2, 4.2, 1.55, 2.95, -0.06), "slate")]);
+  const board = s.part("board", [s.face(s.pane("back", 1.1, 4.3, 1.45, 3.05, -0.05), "wood", 1), s.fill(s.pane("back", 1.2, 4.2, 1.55, 2.95, -0.06), "slate")]);
   const chalk = (list) => s.lines(list.map(([a, b, c, e]) => s.stroke(s.on("back", a, b, -0.07), s.on("back", c, e, -0.07))), "chalk");
   const square = (x, y) => [[x, y, x + 0.5, y], [x + 0.5, y, x + 0.5, y + 0.5], [x + 0.5, y + 0.5, x, y + 0.5], [x, y + 0.5, x, y]];
   board.append(chalk([...square(1.5, 2.2), ...square(3.2, 2.2), [2.2, 2.45, 2.95, 2.45], [2.95, 2.45, 2.8, 2.55], [2.95, 2.45, 2.8, 2.35], [1.5, 1.85, 2.5, 1.85], [2.62, 1.85, 3.7, 1.85]]));
@@ -19,10 +19,10 @@ export function laboratory({ doors, powered, puzzles, pockets, spill, there }) {
   svg.push(board);
 
   // Jars on a shelf along the left wall. The stuff in them doesn't fit them.
-  const jars = draw("g", { "data-part": "jars" }, s.face([s.on("left", 2.6, 1.75), s.on("left", 6.2, 1.75), s.on("left", 6.2, 1.75, -0.32), s.on("left", 2.6, 1.75, -0.32)], "wood-top", 1));
+  const jars = s.part("jars", s.face([s.on("left", 2.6, 1.75), s.on("left", 6.2, 1.75), s.on("left", 6.2, 1.75, -0.32), s.on("left", 2.6, 1.75, -0.32)], "wood-top", 1));
   [2.85, 3.55, 4.25, 4.95, 5.65].forEach((z, i) => {
     const [x, y] = s.P(s.on("left", z, 1.77, -0.18));
-    const k = 372 / (z + 3.5);
+    const k = s.size(z);
     const [w, h] = [k * 0.13, k * 0.42];
     jars.append(
       draw("path", { class: "pal-s-glass", d: `M${t(x - w)} ${t(y)}v${t(-h * 0.8)}q0 ${t(-h * 0.2)} ${t(w * 0.5)} ${t(-h * 0.2)}h${t(w)}q${t(w * 0.5)} 0 ${t(w * 0.5)} ${t(h * 0.2)}v${t(h * 0.8)}z` }),
@@ -33,12 +33,12 @@ export function laboratory({ doors, powered, puzzles, pockets, spill, there }) {
   svg.push(jars);
   // Another room's cupboard, come through the wall below the shelf.
   if (there.has("cupboard")) {
-    const hole = draw("g", { "data-part": "cupboard" }, [s.face(s.pane("left", 4.75, 6.1, 0.98, 1.66, -0.02), "trim", 2), s.fill(s.pane("left", 4.85, 6.0, 1.04, 1.6, -0.03), "coal")]);
+    const hole = s.part("cupboard", [s.face(s.pane("left", 4.75, 6.1, 0.98, 1.66, -0.02), "trim", 2), s.fill(s.pane("left", 4.85, 6.0, 1.04, 1.6, -0.03), "coal")]);
     hole.append(s.face([s.on("left", 6.0, 1.04, -0.03), s.on("left", 6.0, 1.6, -0.03), s.on("left", 6.2, 1.6, -0.75), s.on("left", 6.2, 1.04, -0.75)], "leaf"));
     hole.append(s.face(s.pane("left", 5.1, 5.6, 1.08, 1.38, -0.05), "paper", 0, "fine"));
     svg.push(hole);
   }
-  svg.push(draw("g", { "data-part": "lamp" }, s.pendant(-0.4, 3.4, 0.8, powered)));
+  svg.push(s.lamp(-0.4, 3.4, 0.8, powered));
 
   // The bench across the room.
   const [z0, z1, top] = [1.6, 2.75, 0.96];
@@ -47,7 +47,7 @@ export function laboratory({ doors, powered, puzzles, pockets, spill, there }) {
   svg.push(s.lines([0, 1, 2, 3].flatMap((i) => [front(-2.2 + i * 1.17, -1.13 + i * 1.17, 0.12, 0.52), front(-2.2 + i * 1.17, -1.13 + i * 1.17, 0.58, 0.8)]), "fine"));
 
   // A drying rack: pegs in two rows, and one plate in black paper.
-  const rack = draw("g", { "data-part": "rack" }, s.box(0.95, 2.25, top, top + 0.08, 1.95, 2.45, "wood"));
+  const rack = s.part("rack", s.box(0.95, 2.25, top, top + 0.08, 1.95, 2.45, "wood"));
   for (let i = 0; i < 6; i++) {
     const x = 1.05 + i * 0.2;
     if (i === 2 && !pockets.includes("negative")) {
@@ -62,7 +62,7 @@ export function laboratory({ doors, powered, puzzles, pockets, spill, there }) {
   const [bx, by] = s.P([-1.75, top, 2.2]);
   const [hx, hy] = s.P([-0.85, top + 0.78, 2.1]);
   const [px, py] = s.P([-0.85, top, 2.1]);
-  const bench = draw("g", { "data-part": "benchlamp" });
+  const bench = s.part("benchlamp");
   if (powered) bench.append(draw("path", { class: "pal-s-violet", d: `M${t(hx - 13)} ${t(hy + 6)}L${t(px - 42)} ${t(py + 5)}q42 13 84 0L${t(hx + 13)} ${t(hy + 6)}z` }));
   if (under) {
     bench.append(s.flat(-1.2, -0.45, 1.85, 2.35, top + 0.01, powered ? "slate" : "paper", 0.02));

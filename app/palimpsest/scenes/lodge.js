@@ -3,18 +3,16 @@ import { draw } from "../ui/dom.js";
 import { handle, handleSize } from "./key.js";
 import { sketch } from "./sketch.js";
 
-export function lodge({ doors, warm, powered, puzzles, spill }) {
+export function lodge(state) {
+  const { warm, powered, puzzles } = state;
   const s = sketch({ w: 4, d: 3.7, h: 3.1, seed: 31 });
   const t = (v) => v.toFixed(1);
   const svg = [s.shell({ boards: 9 })];
-  for (const [name, wall, from] of [["door-1", "back", 2.55], ["door-0", "right", 1.15]]) {
-    if (spill === name) svg.push(s.spill(wall, from));
-    svg.push(draw("g", { "data-part": name }, s.door(wall, from, doors[name])));
-  }
-  svg.push(draw("g", { "data-part": "radiator" }, s.radiator("left", 0.85, 1.0, warm)));
+  svg.push(...s.doors(state, { "door-1": ["back", 2.55], "door-0": ["right", 1.15] }));
+  svg.push(s.part("radiator", s.radiator("left", 0.85, 1.0, warm)));
 
   // The key board: seven hooks, six keys, each handle cut to a shape.
-  const board = draw("g", { "data-part": "keys" }, [s.face(s.pane("back", 0.28, 2.18, 1.42, 2.42, -0.06), "wood", 1), s.lines(s.outline(s.pane("back", 0.36, 2.1, 1.5, 2.34, -0.06)), "fine")]);
+  const board = s.part("keys", [s.face(s.pane("back", 0.28, 2.18, 1.42, 2.42, -0.06), "wood", 1), s.lines(s.outline(s.pane("back", 0.36, 2.1, 1.5, 2.34, -0.06)), "fine")]);
   const hung = puzzles.keys.split(" ");
   for (let i = 0; i < 7; i++) {
     const [x, y] = s.P(s.on("back", 0.52 + i * 0.236, 2.22, -0.08));
@@ -33,7 +31,7 @@ export function lodge({ doors, warm, powered, puzzles, spill }) {
   svg.push(s.lines([s.outline(front(-1.8, -0.85, 0.12, 0.6)), s.outline(front(-0.75, 0.15, 0.12, 0.6)), s.outline(front(-0.75, 0.15, 0.68, 0.9))], "fine"));
   // Once the keys hang right, it stands open by a hand's width.
   const out = puzzles.keys === "furnace dynamo refectory laboratory darkroom records" ? 0.3 : 0;
-  const drawer = draw("g", { "data-part": "drawer" });
+  const drawer = s.part("drawer");
   if (out) drawer.append(
     s.face([[-1.8, 0.92, z0 - out], [-0.85, 0.92, z0 - out], [-0.85, 0.92, z0], [-1.8, 0.92, z0]], "coal"),
     s.face([[-1.7, 0.93, z0 - out + 0.04], [-1.0, 0.93, z0 - out + 0.04], [-1.0, 0.93, z0], [-1.7, 0.93, z0]], "paper", 0, "fine"),
@@ -45,7 +43,7 @@ export function lodge({ doors, warm, powered, puzzles, spill }) {
   svg.push(drawer);
 
   // On it: the porter's card, a kettle, a cup.
-  svg.push(draw("g", { "data-part": "card" }, [s.flat(-0.62, 0.05, z0 + 0.08, z0 + 0.62, top + 0.01, "paper", -0.05), s.writing(-0.55, -0.05, z0 + 0.14, z0 + 0.58, top + 0.012, 4)]));
+  svg.push(s.part("card", [s.flat(-0.62, 0.05, z0 + 0.08, z0 + 0.62, top + 0.01, "paper", -0.05), s.writing(-0.55, -0.05, z0 + 0.14, z0 + 0.58, top + 0.012, 4)]));
   const [kx, ky] = s.P([-1.35, top, z0 + 0.45]);
   svg.push(draw("g", {}, [
     draw("path", { class: "pal-s-shade", d: `M${t(kx - 13)} ${t(ky)}q-3 -16 7 -19h12q10 3 7 19z` }),
@@ -61,6 +59,6 @@ export function lodge({ doors, warm, powered, puzzles, spill }) {
     s.box(c.x, c.x + 0.05, 0, 0.46, c.z, c.z + 0.05), s.box(c.x + 0.45, c.x + 0.5, 0, 0.46, c.z, c.z + 0.05),
     s.box(c.x, c.x + 0.5, 0.44, 0.5, c.z, c.z + 0.5),
   ]));
-  svg.push(draw("g", { "data-part": "lamp" }, s.pendant(0, 1.6, 0.45, powered)));
+  svg.push(s.lamp(0, 1.6, 0.45, powered));
   return svg;
 }

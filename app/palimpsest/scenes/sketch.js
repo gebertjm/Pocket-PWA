@@ -268,5 +268,29 @@ export function sketch({ w = 4, d = 4, h = 3.4, seed = 1 }) {
     );
     return g;
   };
+
+  // ---------- What a room's drawing is made of ----------
+
+  // A thing that can be touched, by its name in content/scenes.js.
+  api.part = (key, ...drawn) => draw("g", { "data-part": key }, drawn.flat());
+
+  // How big a metre is at a distance, for things drawn flat on the page.
+  api.size = (z) => F / (z - EYE[2]);
+
+  // The doors in sight: { "door-1": [wall, from, size] }, furthest first. Light
+  // from the next room falls in front of the door it comes through. A room is
+  // always drawn looking north, so a door to the south is behind you.
+  api.doors = ({ doors, spill }, at) => Object.entries(at).flatMap(([name, [wall, from, size]]) => [
+    ...(spill === name ? [api.spill(wall, from)] : []), api.part(name, api.door(wall, from, doors[name], size)),
+  ]);
+
+  // The windows: { "window-0": [wall, from, wide, bottom, top] }. Daylight comes
+  // first and reaches `into` metres, so it lies under whatever is drawn later.
+  api.windows = ({ windows }, at, into = 3) => [
+    ...Object.entries(at).filter(([name]) => into && windows[name] === "day").map(([, [wall, from, wide]]) => api.spill(wall, from, wide, into)),
+    ...Object.entries(at).map(([name, [wall, from, wide, bottom, top]]) => api.part(name, api.window(wall, from, wide, bottom, top, windows[name]))),
+  ];
+
+  api.lamp = (x, z, drop, on) => api.part("lamp", api.pendant(x, z, drop, on));
   return api;
 }

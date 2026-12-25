@@ -21,21 +21,8 @@ const HUB = "#/palimpsest";
 const PLAN = "#/palimpsest/plan";
 const ROOM = "#/palimpsest/room";
 
-// Each room's drawing, fetched when it is first entered.
-const DRAWINGS = {
-  vestibule: () => import("./scenes/vestibule.js").then((m) => m.vestibule),
-  passage: () => import("./scenes/passage.js").then((m) => m.passage),
-  crossing: () => import("./scenes/crossing.js").then((m) => m.crossing),
-  drawing: () => import("./scenes/drawing.js").then((m) => m.drawing),
-  furnace: () => import("./scenes/furnace.js").then((m) => m.furnace),
-  dynamo: () => import("./scenes/dynamo.js").then((m) => m.dynamo),
-  lodge: () => import("./scenes/lodge.js").then((m) => m.lodge),
-  refectory: () => import("./scenes/refectory.js").then((m) => m.refectory),
-  laboratory: () => import("./scenes/laboratory.js").then((m) => m.laboratory),
-  darkroom: () => import("./scenes/darkroom.js").then((m) => m.darkroom),
-  twelfth: () => import("./scenes/twelfth.js").then((m) => m.twelfth),
-  records: () => import("./scenes/records.js").then((m) => m.records),
-};
+// A room's drawing, fetched when it is first entered: scenes/<plate>.js.
+const drawingOf = async (plate) => (await import(`./scenes/${plate}.js`))[plate];
 
 const view = document.querySelector('[data-view="palimpsest"]');
 const root = document.querySelector("#palimpsest");
@@ -113,7 +100,7 @@ async function showRoom() {
   const { plate } = run.sheets[CONTENT.sheet][index];
   let drawing;
   try {
-    drawing = await DRAWINGS[plate]();
+    drawing = await drawingOf(plate);
   } catch {
     location.replace(PLAN);
     return;
