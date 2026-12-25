@@ -220,7 +220,7 @@ D4).
   each, with named parts to touch. (The first plan was hand-made SVG of 10 to
   20 KB; code keeps doors, light and warmth true to the plan.) They load when first opened. Sizes are checked by a
   test.
-- **Budget for the slice** (500 KB from 1.42.0, 600 KB since 1.45.0; D14, D19)**:** 400 KB for all the game's files, before
+- **Budget for the slice** (500 KB from 1.42.0, 600 KB from 1.45.0, 700 KB since 1.46.0; D14, D19, D24)**:** 400 KB for all the game's files, before
   compression. This grows the app's download by about a quarter.
 - **A code fix doesn't download the art again** (1.40.0): an update fetches only
   the files that changed. See "Offline and updates" in `../ARCHITECTURE.md`.

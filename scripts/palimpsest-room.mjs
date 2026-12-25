@@ -17,7 +17,7 @@ const fileOf = (plate) => `${root}app/palimpsest/scenes/${plate}.js`;
 // Passages and Crossings are on every ground, with words of their own on each.
 // One ground is two sheets; its newer one is worth a look where its rooms have
 // something the first ground's don't.
-const every = groundsOf(CONTENT).flatMap((g) => facesOf(g).map((face) => ({ ...face, ground: g.id, key: g === CONTENT ? "" : g.faces ? `-${face.sheet}` : `-${g.id}` })));
+const every = groundsOf(CONTENT).flatMap((g) => [...facesOf(g), g.middle].filter(Boolean).map((face) => ({ ...face, ground: g.id, key: g === CONTENT ? "" : g.faces ? `-${face.sheet}` : `-${g.id}` })));
 const groundsWith = (plate) => every.filter((g) => g.scenes[plate] && (g.key !== "-1941" || g.scenes[plate] !== CONTENT.scenes[plate]));
 const PORT = 4187;
 const PHONE = { width: 393, height: 659 };

@@ -88,7 +88,7 @@ export function roomWords(content, run, room) {
     const carries = content.carries.filter((kind) => now[kind].has(room)).map((kind) => STUFF[kind]);
     out.push(carries.length ? `Carries ${list(carries)} on.` : `Carries ${list(content.carries.map((kind) => STUFF[kind]))} on, once it has them.`);
   }
-  if (run.other) out.push(...oldWords(content, run, plan, room));
+  if (run.other || content.beneath) out.push(...oldWords(content, run, plan, room));
   const wish = wishFor(content, room.plate);
   if (wish) out.push(`${wish.who} asked for ${wish.say}. ${so(content, run, wish.when) ? "And so it is." : "It isn't quite."}`);
   if (plate.moreTray) out.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight, so no extra plate.");

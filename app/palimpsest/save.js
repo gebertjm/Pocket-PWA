@@ -8,6 +8,7 @@
 import { checkRun, checkSheet, cleanCuts, onSheet, sheetOf } from "./engine/expedition.js";
 import { facesOf, facing, groundNamed, groundOfRun, groundsOf, tagOf } from "./engine/grounds.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
+import { left, middleOf, outlines, settle, standing } from "./engine/middle.js";
 import { cleanJournal, inUse } from "./journal.js";
 import { cleanTrestle } from "./trestle.js";
 
@@ -15,6 +16,8 @@ export const RUN_KEY = "pocket-palimpsest-run-v1";
 export const NOTES_KEY = "pocket-palimpsest-notes-v1";
 export const WORLD_KEY = "pocket-palimpsest-world-v1";
 export const PLANS_KEPT = 40;
+// Settings has a switch for what isn't finished yet (app.js writes it).
+export const PREVIEW_KEY = "pocket-palimpsest-preview-v1";
 
 function read(key) {
   try {
@@ -29,6 +32,14 @@ function write(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export function previewOn() {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) === "on";
   } catch {
     return false;
   }
@@ -91,7 +102,18 @@ export function planOf(content, run) {
 const signedOn = (content) => groundsOf(content).find((g) => g.blank);
 function wholeWorld(content, raw) {
   const plan = raw?.signed && signedOn(content) && cleanSheet(signedOn(content), raw.signed);
-  return { ...cleanWorld(content, raw), ...(plan ? { signed: { number: whole(raw.signed.number), sheet: plan.sheet, cut: plan.cut } } : {}) };
+  const world = cleanWorld(content, raw);
+  const pencil = cleanPencil(content, world, raw?.pencil);
+  return { ...world, ...(plan ? { signed: { number: whole(raw.signed.number), sheet: plan.sheet, cut: plan.cut } } : {}), ...(pencil.length ? { pencil } : {}) };
+}
+
+// What is pencilled in on the sheet with no plates: no more of a room than there
+// were, and nothing over what is in ink.
+function cleanPencil(content, world, raw) {
+  const middle = middleOf(content);
+  if (!middle || !raw) return [];
+  const more = left(middle, world);
+  return cleanTrestle(outlines(middle, world), { rooms: raw }).rooms.filter((o) => more[o.plate]-- > 0);
 }
 
 export const loadWorld = (content) => wholeWorld(content, read(WORLD_KEY));
@@ -119,8 +141,9 @@ export function keepGrants(content, grants, number) {
 // ---------- The expedition under way ----------
 
 // `open`: whether the expedition was on screen, so the game comes back to it;
-// `inside`: the room you were in, by its place in the sheet, or null.
-export const saveRun = (run, open = true, inside = null) => write(RUN_KEY, { ...run, open, inside });
+// `inside`: the room you were in, by its place in the sheet, or null. `up` is
+// whether that sheet is the one with no plates.
+export const saveRun = (run, open = true, inside = null, up = false) => write(RUN_KEY, { ...run, open, inside, ...(up ? { up } : {}) });
 
 export function clearRun() {
   try {
@@ -130,7 +153,7 @@ export function clearRun() {
   }
 }
 
-// { run, open, inside, closed }. A run that can't be played any more is dropped; if its
+// { run, open, inside, up, closed }. A run that can't be played any more is dropped; if its
 // plan can still be drawn it joins the past plans, and `closed` is its number.
 export function loadRun(all) {
   const raw = read(RUN_KEY);
@@ -138,9 +161,10 @@ export function loadRun(all) {
   if (!raw) return { run: null, open: false, inside: null, closed: 0 };
   const run = checkRun(content, raw);
   if (run) {
-    const face = facing(content, run);
-    const place = sheetOf(face, run)[raw.inside];
-    return { run, open: raw.open === true, inside: place && face.scenes[place.plate] ? raw.inside : null, closed: 0 };
+    const up = raw.up === true && Boolean(content.middle);
+    const face = up ? content.middle : facing(content, run);
+    const place = (up ? standing(face, loadWorld(all)) : sheetOf(face, run))[raw.inside];
+    return { run, open: raw.open === true, inside: place && face.scenes[place.plate] ? raw.inside : null, ...(up ? { up } : {}), closed: 0 };
   }
   let plan = null;
   try {
@@ -154,9 +178,15 @@ export function loadRun(all) {
   return { run: null, open: false, inside: null, closed: plan ? plan.number : 0 };
 }
 
-export function endRun(content, run) {
+// `after`: whether what comes after the end has begun.
+export function endRun(content, run, { after = false } = {}) {
   const plan = planOf(content, run);
   keepInk(content, run);
+  if (after && content.middle) {
+    const world = loadWorld(content);
+    const next = settle(content, run, world);
+    if (next !== world) saveWorld(next);
+  }
   const notes = loadNotes(content);
   // Counted once, even if the app closed before the run was cleared.
   if (!notes.plans.some((p) => p.number === plan.number)) saveWorld(endOn(loadWorld(content)));

@@ -263,6 +263,26 @@ export function drawTrestle(content, outlines, on = null) {
   return svg;
 }
 
+// The sheet with no plates (ui/middle.js). `plan` has what is in ink there, and
+// `outlines` what is pencilled in; `on` is the outline in hand, and `chosen` a
+// room in ink. `through` is what shows of the sheets on either side of it, as
+// { content, rooms }. Every cell can be tapped.
+export function drawMiddle(content, plan, outlines, { on = null, chosen = null, wet = new Set(), through = [] } = {}) {
+  const { svg, x, y } = ground(content, { role: "group", "aria-label": `The sheet of ${content.sheet}` });
+  const label = (c, plate) => c.plates[plate].short || c.plates[plate].name;
+  for (const [i, t] of through.entries()) for (const r of t.rooms) svg.append(drawRoom(r, { x, y, cls: `is-through${i ? " is-second" : ""}`, swing: false, label: through.length > 1 ? null : label(t.content, r.plate) }));
+  plan.rooms.forEach((room, i) => svg.append(drawRoom(room, { x, y, cls: `is-ink${wet.has(i) ? (content.plates[room.plate].lost ? " is-back" : " is-wet") : ""}${plan.reach.has(room) || !room.doors.length ? "" : " is-cut-off"}${chosen === i ? " is-chosen" : ""}`, label: label(content, room.plate) })));
+  outlines.map((room, i) => [room, i]).sort((a, b) => (a[1] === on) - (b[1] === on)).forEach(([room, i]) => svg.append(drawRoom(room, { x, y, cls: `is-outline${i === on ? " is-ghost" : ""}`, label: label(content, room.plate) })));
+  for (let cy = content.footprint.rows - 1; cy >= 0; cy--) for (let cx = 0; cx < content.footprint.columns; cx++) {
+    const key = cellName([cx, cy]);
+    const has = (rooms) => rooms.filter((r) => r.cells.some((c) => cellName(c) === key));
+    const words = [...has(plan.rooms).map((r) => `${content.plates[r.plate].name} in ink`), ...has(outlines).map((r) => `${content.plates[r.plate].name} in pencil`)];
+    const behind = through.map((t) => `${t.content.sheet}: ${has(t.rooms).map((r) => t.content.plates[r.plate].name).join() || "nothing known"}`);
+    press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x([cx, cy]), y: y([cx, cy]), width: U, height: U })), { cell: key }, `${key}, ${[list(words) || "blank", ...behind].join(". ")}`);
+  }
+  return svg;
+}
+
 // How many rooms were laid or came back, on all the sheets of a plan.
 export const roomCount = (plan) => { const n = plan.sheet.length - 1 + (plan.over ? plan.over.sheet.length - 1 : 0); return `${n} ${n === 1 ? "room" : "rooms"}`; };
 

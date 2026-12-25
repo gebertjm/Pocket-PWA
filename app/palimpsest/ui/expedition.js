@@ -15,8 +15,11 @@ import { STUFF, doorsOf, doorwayWords, layWords, list, roomWords, sideName, the,
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
 
-// `ground` may be two sheets. `content` is then the one in view.
-export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEnter, onJournal, under }) {
+// `ground` may be two sheets. `content` is then the one in view. `between()` is
+// the sheet between them, if there is one (ui/middle.js), and `onUp` shows it.
+// `reply(number)` shows a paper that comes back for a number on a slip, if one
+// does.
+export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEnter, onJournal, under, between, onUp, reply }) {
   let run = null;
   let content = ground;
   let ui = {};
@@ -111,7 +114,11 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
 
   // The other of two sheets, and what of it can be seen from this one.
   const otherFace = () => facesOf(ground).find((face) => face.sheet !== content.sheet);
+  // Up from the older of two is the sheet between them, where there is one.
+  const above = () => (content.beneath || !run.other ? null : between());
+  let stop = false; // whether it was there when this was last shown
   function turnOver() {
+    if (above()) return onUp();
     const to = otherFace();
     act({ type: "turn" }, `The sheet of ${to.sheet}${to.beneath ? ", over the other" : ", under the other"}.`);
   }
@@ -152,8 +159,9 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     const wall = walls ? walls[ui.wall] : null;
     el.title.textContent = `Expedition ${run.number}${run.on ? `, ${run.on}` : ""}`;
     if (run.other) {
-      el.year.replaceChildren(html("b", { text: run.on }), html("small", {}, ["⇄", html("span", { text: ` ${run.other.on}` })]));
-      el.year.setAttribute("aria-label", `The sheet of ${run.on}. Turn to ${run.other.on}`);
+      const to = above()?.sheet || run.other.on;
+      el.year.replaceChildren(html("b", { text: run.on }), html("small", {}, ["⇄", html("span", { text: ` ${to}` })]));
+      el.year.setAttribute("aria-label", `The sheet of ${run.on}. Turn to ${to}`);
     }
     el.purse.replaceChildren(
       html("span", { role: "img", "aria-label": `${run.coherence} coherence`, text: `◇ ${run.coherence}` }),
@@ -226,7 +234,8 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
   // to know: laying, going in, and leaving.
   function guide() {
     if (run.other && spent(content, run)) return `Nothing more can be laid on this sheet. Turn to ${run.other.on}.`;
-    if (run.other && !run.log.includes("turn")) return `Choose a plate. The year at the top turns to ${run.other.on}.`;
+    if (above()?.fresh) return `The year at the top has a stop that it didn't have before: ${above().sheet}.`;
+    if (run.other && !run.log.includes("turn")) return `Choose a plate. The year at the top turns to ${above()?.sheet || run.other.on}.`;
     if (content.wishes) {
       const met = content.wishes.filter((w) => so(content, run, w.when)).length;
       return met === content.wishes.length ? "Everybody has what they asked for. The sheet is on the desk in the Vestibule." : `${met} of ${content.wishes.length} things on the list are done. It's in the menu, and on the desk in the Vestibule.`;
@@ -323,6 +332,9 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     openDialog(root, "Requisition slip", (close) => {
       const error = html("p", { class: "pal-say__wrong", role: "alert" });
       const send = (what) => {
+        // Some numbers are answered with a paper, and no slip is spent.
+        const paper = what.number && reply(what.number);
+        if (paper) { close(); paper(); return; }
         const no = canSlip(content, run, what);
         if (no) { error.textContent = no; return; }
         settled = 0;
@@ -450,7 +462,10 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
       run = next;
       content = facing(ground, run);
       clear();
-      ui.room = room;
+      // The first time there's a new stop, it's said before anything else.
+      const told = stop;
+      stop = Boolean(above()?.fresh);
+      ui.room = stop && !told ? null : room;
       render();
       if (fresh) el.title.focus({ preventScroll: true });
     },

@@ -2,6 +2,7 @@
 // through both. Spoilers: this reads content/truth.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { EPILOGUE_DOCUMENTS } from "../../app/palimpsest/content/epilogue.js";
 import { BELOW, CONTENT, DEEP } from "../../app/palimpsest/content/index.js";
 import { FLUE } from "../../app/palimpsest/engine/conditions.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
@@ -172,7 +173,7 @@ test("the fourth story can be played through from its letter to its end", () => 
   assert.equal(no("use first send lorne door passage"), null);
   act("use first send lorne door passage");
   read();
-  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).filter((id) => !CONTENT.grounds.fair.papers.includes(id)).sort(), "every paper but those on the last sheet has been read");
+  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).filter((id) => !CONTENT.grounds.fair.papers.includes(id) && !EPILOGUE_DOCUMENTS[id]).sort(), "every paper but those on the last sheet has been read");
 });
 
 test("nothing carried between the sheets can be lost", () => {

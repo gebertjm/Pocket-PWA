@@ -4,9 +4,9 @@
 import { DEEP } from "../../app/palimpsest/content/index.js";
 import { SIDES, beyond, cellName, hasOpening, inside, layout, opposite, stand } from "../../app/palimpsest/engine/grid.js";
 import { facesOf } from "../../app/palimpsest/engine/grounds.js";
-import { MIDDLE_PLATES, MIDDLE_TRUTH } from "./sheet.mjs";
 
-export const MIDDLE = { ...DEEP.faces["1924"], sheet: "1931", plates: MIDDLE_PLATES, truth: { 1931: MIDDLE_TRUTH }, faces: undefined };
+export const MIDDLE = DEEP.middle;
+const { plates: MIDDLE_PLATES, truth: { 1931: MIDDLE_TRUTH } } = MIDDLE;
 const whole = (content) => layout(content, [content.start, ...Object.values(content.truth[content.sheet])]);
 const [older, newer] = facesOf(DEEP).map(whole);
 export const PLANS = { older, newer, middle: whole(MIDDLE) };
