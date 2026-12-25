@@ -4,13 +4,16 @@
 import { daylit } from "./conditions.js";
 import { shuffle } from "./rng.js";
 
-export function newCabinet(content, next) {
-  const plates = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id));
+// `standing`: plates pinned to the plan, which the cabinet no longer has.
+// `sure`: a plate the first tray must hold.
+export function newCabinet(content, next, { standing = [], sure = null } = {}) {
+  const plates = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies - standing.filter((s) => s === id).length).fill(id));
   const cabinet = shuffle(plates, next);
   const tray = cabinet.splice(0, content.rules.tray);
   // The first tray always has a plate that leads on: a Passage or a Crossing.
-  if (!tray.some((id) => content.plates[id].conducts)) {
-    const k = cabinet.findIndex((id) => content.plates[id].conducts);
+  const leads = (id) => (sure ? id === sure : content.plates[id].conducts);
+  if (!tray.some(leads)) {
+    const k = cabinet.findIndex(leads);
     if (k >= 0) {
       cabinet.push(tray[0]);
       [tray[0]] = cabinet.splice(k, 1);

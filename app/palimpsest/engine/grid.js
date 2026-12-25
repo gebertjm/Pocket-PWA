@@ -100,7 +100,8 @@ export function doorways(content, plan) {
   return out;
 }
 
-const signature = (room) => JSON.stringify([
+// Two rooms with the same signature are the same to a player.
+export const signature = (room) => JSON.stringify([
   room.cells.map(String).sort(),
   room.doors.map((d) => `${d.at}${d.side}`).sort(),
   room.windows.map((d) => `${d.at}${d.side}`).sort(),

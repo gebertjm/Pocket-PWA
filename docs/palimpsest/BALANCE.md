@@ -45,6 +45,31 @@ expeditions for each line, the same seeds every time.
 | Knows plate numbers, 1 slip | 94% | 0% | 5.8 | 17.8 | 7.1 |
 | Knows plate numbers, 2 slips | 99% | 0% | 4.5 | 19.2 | 9.2 |
 
+## Ink by accident
+
+> This section and the next give away a hidden rule.
+
+How often an expedition has a room in ink when the bot isn't looking for it.
+"Within three" assumes three separate tries.
+
+| | In one | Within three | Rooms in ink |
+|---|---|---|---|
+| Careless | 34% | 71% | 0.5 |
+| Skilled, busy with the Laboratory | 47% | 85% | 0.6 |
+| Careless, sure of a Passage | 38% | 76% | 0.5 |
+
+A bot turns plates at random, so the sure Passage helps it little. On screen,
+choosing the Passage and tapping Lay is already the true lay.
+
+## What pins and gifts are worth
+
+| | Goal met | Stuck | Rooms laid | Choices each lay | Coherence left |
+|---|---|---|---|---|---|
+| Nothing pinned | 76% | 2% | 7.8 | 17.9 | 4.8 |
+| Both gifts (Lodge and Refectory in ink), nothing pinned | 80% | 4% | 7.9 | 17.9 | 6.3 |
+| Furnace Room and Crossing pinned | 87% | 4% | 5.9 | 18.7 | 7.5 |
+| Furnace Room and Dynamo Room pinned, with both gifts | 94% | 6% | 3.5 | 17.9 | 13.7 |
+
 ## An idea: hold one plate over to the next expedition
 
 Not in the game. The example expedition suggested it, because the last points

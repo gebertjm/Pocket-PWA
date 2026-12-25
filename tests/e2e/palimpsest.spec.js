@@ -371,6 +371,65 @@ test("the journal says so when a note can't be saved", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("couldn't be saved");
 });
 
+const WORLD = "pocket-palimpsest-world-v1";
+const seedWorld = (page, world) => page.addInitScript(([key, save]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(save)); }, [WORLD, world]);
+
+test("a true lay goes over to ink, lasts, and can be pinned for the next expedition", async ({ page }) => {
+  // After three dry expeditions the first tray is sure to hold a Passage.
+  await preview(page);
+  await seedWorld(page, { v: 1, attested: [], pins: [], dry: 3 });
+  await page.goto("./#/palimpsest");
+  await expect(page.locator(".pal-stays")).toHaveCount(0); // no word of it yet
+  await page.getByRole("button", { name: "Set out" }).click();
+  // Choosing it and tapping Lay is enough. Nothing beforehand sets it apart.
+  await game(page).getByRole("button", { name: /^Passage, plate II/ }).first().click();
+  await expect(game(page).locator(".pal-room.is-ghost.is-ink")).toHaveCount(0);
+  await expect(game(page).locator(".pal-say")).not.toContainText("ink");
+  await lay(page).click();
+  await expect(game(page).locator('[data-room="1"].is-ink')).toHaveAttribute("aria-label", /^Passage, C2–C3.* Drawn in ink\.$/);
+  await expect(game(page).locator(".pal-say .visually-hidden")).toHaveText("Its lines are drawn in ink.");
+  expect((await saved(page)).coherence).toBe(18);
+  await settle(page);
+
+  await game(page).getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Leave" }).click();
+  await page.getByRole("button", { name: "Tap again to leave" }).click();
+  await game(page).getByRole("button", { name: "Passage, C2–C3" }).click();
+  await expect(game(page).getByRole("button", { name: /Passage, C2–C3/ })).toHaveAttribute("aria-pressed", "true");
+  await game(page).getByRole("button", { name: "Set out again" }).click();
+  await expect(game(page).getByRole("heading", { name: "Expedition 2" })).toBeVisible();
+  await expect(game(page).locator('[data-room="1"].is-ink')).toHaveCount(1);
+  const next = await saved(page);
+  expect(next.coherence).toBe(20);
+  expect([...next.tray, ...next.cabinet].filter((p) => p === "passage")).toHaveLength(3);
+  // The game's page has it too, with the plan of what stays.
+  await game(page).getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("img", { name: "What stays in ink" })).toBeVisible();
+  await page.getByRole("button", { name: /Passage, C2–C3/ }).click();
+  expect((await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), WORLD)).pins).toEqual([]);
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  test(`the end of an expedition fits at ${size.width}×${size.height} with everything in ink`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await preview(page, example());
+    await seedWorld(page, { v: 1, attested: Object.keys(CONTENT.truth[1941]).map((id) => ({ id, number: 1 })), pins: ["records", "lodge"], dry: 0 });
+    await page.goto("./#/palimpsest/plan");
+    await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
+    await game(page).getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "Leave" }).click();
+    await page.getByRole("button", { name: "Tap again to leave" }).click();
+    // The way on is in reach without scrolling, and the last pin can be scrolled to.
+    await expect(game(page).getByRole("button", { name: "Set out again" })).toBeInViewport({ ratio: 1 });
+    await expect(game(page).locator("[data-pin]:disabled")).toHaveCount(9);
+    const across = () => page.evaluate(() => { const n = document.querySelector(".pal-summary"); return [n.scrollWidth - n.clientWidth, [...document.querySelectorAll("#palimpsest button")].filter((b) => b.getBoundingClientRect().height < 43.5).length]; });
+    expect(await across()).toEqual([0, 0]);
+    await game(page).locator("[data-pin]").last().scrollIntoViewIfNeeded();
+    await game(page).getByRole("button", { name: "Done" }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
+
 for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
   test(`the journal fits at ${size.width}×${size.height}, and is big enough to tap`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -415,8 +474,12 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
         const root = document.querySelector("#palimpsest");
         const box = (n) => n.getBoundingClientRect();
         const things = [...root.querySelectorAll("[data-touch]")];
+        // On most phones no room's name is broken in the middle of a word.
+        const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.y))).size; };
+        const broken = innerWidth < 390 ? [] : [...root.querySelectorAll(".pal-exits span")].filter((n) => lines(n) > n.textContent.split(" ").length).map((n) => n.textContent);
         root.style.fontFamily = wide;
         return {
+          broken,
           across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
           small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
           // A tap on a thing's mark must reach that thing and not its neighbour.
@@ -424,7 +487,7 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
           reach: things.filter((n) => !n.querySelector(".pal-touch__mark")).length,
         };
       }, WIDE);
-      expect(shape, name).toEqual({ across: 0, down: 0, small: [], wrong: [], reach });
+      expect(shape, name).toEqual({ broken: [], across: 0, down: 0, small: [], wrong: [], reach });
     }
   });
 }

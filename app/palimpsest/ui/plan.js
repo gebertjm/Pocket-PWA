@@ -81,14 +81,15 @@ function marksOf(content, plan, room) {
 }
 
 // `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
-// doorway chosen; `wall` a wall being considered for a cut.
-export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true } = {}) {
+// doorway chosen; `wall` a wall being considered for a cut. `ink` has the
+// places in the sheet of rooms in ink, and `wet` the one that just became so.
+export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null } = {}) {
   const { columns, rows } = content.footprint;
   const x = ([cx]) => PAD + cx * U;
   const y = ([, cy]) => PAD + (rows - 1 - cy) * U;
   const w = columns * U + PAD * 2;
   const h = rows * U + PAD * 2;
-  const svg = draw("svg", { class: "pal-plan", viewBox: `0 0 ${w} ${h}`, role: live ? "group" : "img", "aria-label": live ? "The plan" : "A finished plan" });
+  const svg = draw("svg", { class: "pal-plan", viewBox: `0 0 ${w} ${h}`, role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
   let grid = "";
   for (let i = 0; i <= columns; i++) grid += `M${PAD + i * U} ${PAD}V${h - PAD}`;
   for (let i = 0; i <= rows; i++) grid += `M${PAD} ${PAD + i * U}H${w - PAD}`;
@@ -103,15 +104,15 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
       : draw("path", { class: "pal-plan__relic", d: `M${sx + 13} ${sy + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z` }));
   }
 
-  for (const room of plan.rooms) {
+  for (const [i, room] of plan.rooms.entries()) {
     const p = content.plates[room.plate];
     const cut = !live || plan.reach.has(room) ? "" : " is-cut-off";
-    const g = drawRoom(room, { x, y, cls: `${room.plate === content.start.plate ? "is-ink" : ""}${cut}${chosen === room ? " is-chosen" : ""}`, label: p.short || p.name });
-    marksOf(content, plan, room).forEach(([kind, on], i) => {
+    const g = drawRoom(room, { x, y, cls: `${i === 0 || ink.has(i) ? "is-ink" : ""}${wet === i ? " is-wet" : ""}${cut}${chosen === room ? " is-chosen" : ""}`, label: p.short || p.name });
+    marksOf(content, plan, room).forEach(([kind, on], k) => {
       const c = [...room.cells].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-      g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + i * 14} ${y(c) + 13})` }));
+      g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + k * 14} ${y(c) + 13})` }));
     });
-    if (live) press(g, { room: plan.rooms.indexOf(room) }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}`);
+    if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? " Drawn in ink." : ""}`);
     svg.append(g);
   }
 
@@ -163,4 +164,4 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
 }
 
 // A finished plan, as a picture.
-export const planPicture = (content, plan) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: { lit: new Map(), warm: new Map(), powered: new Map(), dark: new Map() } }, { live: false });
+export const planPicture = (content, plan, label = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: { lit: new Map(), warm: new Map(), powered: new Map(), dark: new Map() } }, { live: false, label, ink: new Set(plan.ink) });

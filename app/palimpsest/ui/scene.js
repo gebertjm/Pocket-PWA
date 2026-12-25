@@ -1,7 +1,8 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
-import { look } from "../engine/expedition.js";
+import { look, sheetOf } from "../engine/expedition.js";
 import { behind, beyond, through } from "../engine/grid.js";
+import { trueRooms } from "../engine/ink.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
 import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
@@ -56,7 +57,7 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
 
   const title = html("h2", { class: "pal-top__title", tabindex: "-1", text: plate.name });
   const say = html("div", { class: "pal-say pal-say--scene", "aria-live": "polite" });
-  const svg = draw("svg", { class: `pal-scene${room.plate === content.start.plate ? " is-ink" : ""}`, viewBox: `0 0 ${WIDE} ${HIGH}`, role: "group", "aria-label": `Inside the ${plate.name}` });
+  const svg = draw("svg", { class: `pal-scene${index === 0 || trueRooms(content, sheetOf(content, run)).has(index) ? " is-ink" : ""}`, viewBox: `0 0 ${WIDE} ${HIGH}`, role: "group", "aria-label": `Inside the ${plate.name}` });
   const art = draw("g", { "aria-hidden": "true" }, drawing(state));
   if (!state.lit && !state.powered && !scene.glows) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));
   const hits = draw("g");

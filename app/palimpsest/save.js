@@ -1,13 +1,16 @@
-// The Palimpsest's saves, all in localStorage: the expedition under way, and
-// what lasts (past plans, documents found, and the journal's notes and links).
+// The Palimpsest's saves, all in localStorage: the expedition under way; the
+// notes (past plans, documents found, and what the player wrote); and the world
+// (rooms in ink, and pins).
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
 import { checkRun, checkSheet, goals, sheetOf } from "./engine/expedition.js";
+import { attest, cleanWorld, endOn, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
 
 export const RUN_KEY = "pocket-palimpsest-run-v1";
 export const NOTES_KEY = "pocket-palimpsest-notes-v1";
+export const WORLD_KEY = "pocket-palimpsest-world-v1";
 export const PLANS_KEPT = 40;
 
 function read(key) {
@@ -37,7 +40,7 @@ function cleanPlan(content, raw) {
   if (!sheet || !whole(raw.number)) return null;
   const c = raw.cut;
   const cut = Array.isArray(c?.at) && c.at.length === 2 && c.at.every(Number.isInteger) && ["N", "E", "S", "W"].includes(c.side) ? { at: [...c.at], side: c.side } : null;
-  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut, coherence: whole(raw.coherence, 999), met: content.goals.map((g) => g.id).filter((id) => Array.isArray(raw.met) && raw.met.includes(id)) };
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut, coherence: whole(raw.coherence, 999), met: content.goals.map((g) => g.id).filter((id) => Array.isArray(raw.met) && raw.met.includes(id)), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
 }
 
 export function cleanNotes(content, raw) {
@@ -67,7 +70,18 @@ export const planOf = (content, run) => ({
   cut: run.used.cut,
   coherence: run.coherence,
   met: goals(content, run).filter((g) => g.met).map((g) => g.id),
+  ink: [...trueRooms(content, sheetOf(content, run)).keys()], // which rooms were in ink
 });
+
+export const loadWorld = (content) => cleanWorld(content, read(WORLD_KEY));
+export const saveWorld = (world) => write(WORLD_KEY, world);
+
+// Keeps what a run has put in ink. Called before the run itself is saved.
+export function keepInk(content, run) {
+  const world = loadWorld(content);
+  const next = attest(content, world, sheetOf(content, run), run.number);
+  return next === world || saveWorld(next);
+}
 
 // ---------- The expedition under way ----------
 
@@ -106,7 +120,11 @@ export function loadRun(content) {
 
 export function endRun(content, run) {
   const plan = planOf(content, run);
-  const kept = saveNotes(record(loadNotes(content), plan));
+  keepInk(content, run);
+  const notes = loadNotes(content);
+  // Counted once, even if the app closed before the run was cleared.
+  if (!notes.plans.some((p) => p.number === plan.number)) saveWorld(endOn(loadWorld(content)));
+  const kept = saveNotes(record(notes, plan));
   if (kept) clearRun();
   return { plan, kept };
 }
@@ -115,6 +133,7 @@ export function clearPalimpsest() {
   clearRun();
   try {
     localStorage.removeItem(NOTES_KEY);
+    localStorage.removeItem(WORLD_KEY);
   } catch {
     // As above.
   }
