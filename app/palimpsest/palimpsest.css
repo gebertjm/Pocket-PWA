@@ -348,6 +348,21 @@
   fill: var(--pal-ink);
 }
 
+/* Lines, not shapes: they would close up if they were filled. */
+.pal-mark--aired,
+.pal-mark--still,
+.pal-mark--dry {
+  fill: none;
+  stroke: var(--pal-ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.pal-mark--wet {
+  stroke: var(--pal-ink);
+  fill: var(--pal-ink);
+}
+
 .pal-mark.is-off {
   fill: none;
   stroke: var(--pal-soft);

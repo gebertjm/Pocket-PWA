@@ -29,7 +29,7 @@ export function sceneState(content, run, room) {
   });
   const windows = Object.fromEntries(room.windows.map((w, i) => [`window-${i}`, plan.on(beyond(w.at, w.side)) ? "wall" : "day"]));
   const puzzles = Object.fromEntries(Object.keys(content.puzzles).map((id) => [id, stateOf(content, run, id)]));
-  return { doors, windows, spill, puzzles, pockets: [...run.pockets, ...run.tools], warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room) };
+  return { doors, windows, spill, puzzles, pockets: [...run.pockets, ...run.tools], warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room), wet: plan.now.wet.has(room), aired: plan.now.aired.has(room) };
 }
 
 export function doorWords(content, plan, door) {
@@ -51,6 +51,11 @@ function showDocument(content, host, id, onNote, take = null) {
   ]);
   dialog.classList.add("pal-dialog--doc");
 }
+
+// Words that depend on how the room is: { warm, cold }, { powered, dead },
+// { wet, dry } or { aired, still }.
+const OTHER = { warm: "cold", powered: "dead", wet: "dry", aired: "still" };
+const ofRoom = (say, state) => { const kind = Object.keys(OTHER).find((k) => k in say); return say[state[kind] ? kind : OTHER[kind]]; };
 
 // A part as it is now: the first of its cases that holds, laid over it.
 export const partOf = (content, run, part, lasting) => ({ ...part, ...part.cases?.find((c) => so(content, run, c.when, lasting)) });
@@ -155,7 +160,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
       read(part.document, part.take ? () => { act({ type: "take", item: part.take }); focusOn(key); } : null);
       return;
     }
-    const words = typeof part.say === "string" ? part.say : "warm" in part.say ? part.say[state.warm ? "warm" : "cold"] : part.say[state.powered ? "powered" : "dead"];
+    const words = typeof part.say === "string" ? part.say : ofRoom(part.say, state);
     tell(words);
     const choices = part.choose ? content.puzzles[part.choose].choices : [];
     offer(key, [

@@ -7,11 +7,15 @@
 //   tools     tools found: [{ id, number }]
 //   tool      the one to carry on the next expedition, or null
 //   letters   whether the Trustees may write when nothing new turns up
+//   ground    the ground to set out on, if it isn't the first
+// It is one world for every ground (engine/grounds.js): names of true rooms,
+// puzzles and tools are never used twice. Pins are counted on each ground.
 //
 // Some rooms have no plate (`lost`). Such a room comes back by itself when what
 // is left of its ground is closed in on every side by true rooms or the edge.
 // Everything here can be done twice with the same result.
 import { SIDES, beyond, inside, signature, stand } from "./grid.js";
+import { groundsOf, homeOf, tagOf } from "./grounds.js";
 
 export const emptyWorld = () => ({ v: 1, attested: [], pins: [], dry: 0, solved: [], tools: [], tool: null, letters: false });
 
@@ -67,16 +71,21 @@ export function attest(content, world, sheet, number) {
 // An expedition ended.
 export const endOn = (world) => (world.attested.length ? world : { ...world, dry: world.dry + 1 });
 
+// Of a list of true rooms, those on this ground.
+const here = (content, ids) => ids.filter((id) => Object.hasOwn(content.truth[content.sheet], id));
+export const inkOn = (content, world) => here(content, world.attested.map((a) => a.id));
+export const pinsOn = (content, world) => here(content, world.pins);
+
 export function togglePin(content, world, id) {
   if (world.pins.includes(id)) return { ...world, pins: world.pins.filter((p) => p !== id) };
-  if (!canPin(content, id) || !world.attested.some((a) => a.id === id) || world.pins.length >= content.rules.pins) return world;
+  if (!canPin(content, id) || !world.attested.some((a) => a.id === id) || pinsOn(content, world).length >= content.rules.pins) return world;
   return { ...world, pins: [...world.pins, id] };
 }
 
 // What the next expedition begins with, because of what lasts. It is saved
 // with the expedition, so that a seed and a log can still replay it.
 export const beginning = (content, world) => ({
-  pins: [...world.pins],
+  pins: pinsOn(content, world),
   gifts: Object.keys(content.gifts).filter((id) => world.attested.some((a) => a.id === id)),
   // After a long dry spell the first tray always holds this plate.
   sure: !world.attested.length && world.dry >= content.rules.dry ? content.rules.sure : null,
@@ -90,6 +99,8 @@ export const solve = (world, id, number) => (world.solved.some((s) => s.id === i
 
 // The world with a tool found, and in hand if no other was.
 export const gain = (world, id, number) => (world.tools.some((t) => t.id === id) ? world : { ...world, tools: [...world.tools, { id, number }], tool: world.tool || id });
+// Which ground to set out on.
+export const chooseGround = ({ ground: _, ...world }, content) => ({ ...world, ...tagOf(content) });
 export const askLetters = (world, on) => ({ ...world, letters: on });
 export const carry = (world, id) => (id === null || world.tools.some((t) => t.id === id) ? { ...world, tool: id } : world);
 
@@ -112,11 +123,14 @@ export function cleanBeginning(content, raw) {
 export function cleanWorld(content, raw) {
   // [{ id, number }], each known id once.
   const dated = (list, all) => [...new Map((Array.isArray(list) ? list : []).filter((a) => typeof a?.id === "string" && Object.hasOwn(all, a.id)).map((a) => [a.id, { id: a.id, number: Number.isInteger(a.number) && a.number >= 0 ? a.number : 0 }])).values()];
-  const attested = dated(raw?.attested, content.truth[content.sheet]);
-  const pins = [...new Set(Array.isArray(raw?.pins) ? raw.pins : [])].filter((id) => attested.some((a) => a.id === id) && canPin(content, id)).slice(0, content.rules.pins);
-  const tools = dated(raw?.tools, toolsOf(content));
-  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, lasting(content)), tools, tool: tools.some((t) => t.id === raw?.tool) ? raw.tool : null, letters: raw?.letters === true };
+  const every = (of) => Object.assign({}, ...groundsOf(content).map(of));
+  const attested = dated(raw?.attested, every((g) => g.truth[g.sheet]));
+  const wanted = [...new Set(Array.isArray(raw?.pins) ? raw.pins : [])].filter((id) => attested.some((a) => a.id === id) && canPin(homeOf(content, id), id));
+  const pins = groundsOf(content).flatMap((g) => here(g, wanted).slice(0, g.rules.pins));
+  const tools = dated(raw?.tools, every(toolsOf));
+  const ground = groundsOf(content).find((g) => g.id && g.id === raw?.ground);
+  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, every(lasting)), tools, tool: tools.some((t) => t.id === raw?.tool) ? raw.tool : null, letters: raw?.letters === true, ...(ground ? tagOf(ground) : {}) };
 }
 
 // The sheet with only what lasts on it.
-export const lastingSheet = (content, world) => [content.start, ...world.attested.map((a) => entryOf(content, a.id))];
+export const lastingSheet = (content, world) => [content.start, ...inkOn(content, world).map((id) => entryOf(content, id))];

@@ -6,6 +6,7 @@ import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
 import { planPicture } from "./plan.js";
 import { trestlePage } from "./trestle.js";
+import { trestleOf, withTrestle } from "../trestle.js";
 
 const WAIT = 500; // typing is saved this long after it stops
 const NEAR = 10; // say so when this few notes are left
@@ -15,14 +16,17 @@ export const journalButton = (onclick) => html("button", { type: "button", class
 const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "room" : "rooms"}`;
 const short = (text, n = 90) => { const t = text.trim().replace(/\s+/g, " "); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 
+// `content` is { documents, grounds }: every paper, and of each ground the
+// player knows of what it takes to draw it. `on` is the ground they are on.
 // `get` and `set` read and write the saved notes. `number` is the expedition a
 // new note belongs to. `at` is a thing to open first, and `write` starts a
 // note on it.
-export function openJournal(content, host, { get, set, number, at = null, write = false }) {
+export function openJournal(content, host, { on, get, set, number, at = null, write = false }) {
   let show = "all";
   let asked = "";
   let trail = []; // the screens behind this one
   let here = null;
+  let sheetOn = content.grounds.find((g) => g.id === on); // whose Trestle
   let pending = null; // typing not yet saved
   let timer = 0;
 
@@ -75,6 +79,7 @@ export function openJournal(content, host, { get, set, number, at = null, write 
 
   // ---------- Things ----------
 
+  const groundOf = (plan) => content.grounds.find((g) => g.id === plan.ground) || content.grounds[0];
   const planOf = (notes, key) => notes.plans.find((p) => `plan:${p.number}` === key);
   function nameOf(notes, key) {
     if (key.startsWith("doc:")) return content.documents[key.slice(4)].title;
@@ -85,14 +90,14 @@ export function openJournal(content, host, { get, set, number, at = null, write 
   function wordsOf(notes, key) {
     const links = linksOf(notes, key).map((l) => l.name);
     if (key.startsWith("doc:")) { const d = content.documents[key.slice(4)]; return [d.title, d.kind, ...d.lines, ...links].join(" "); }
-    if (key.startsWith("plan:")) { const p = planOf(notes, key); return [nameOf(notes, key), ...p.sheet.map((r) => content.plates[r.plate].name), ...links].join(" "); }
+    if (key.startsWith("plan:")) { const p = planOf(notes, key); return [nameOf(notes, key), ...p.sheet.map((r) => groundOf(p).plates[r.plate].name), ...links].join(" "); }
     return [noteOf(notes, key).text, ...links].join(" ");
   }
 
   function row(notes, key, onclick = () => open({ key })) {
     if (key.startsWith("plan:")) {
       const plan = planOf(notes, key);
-      return html("button", { type: "button", class: "pal-archive__item", "data-key": key, onclick, "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.` }, [planPicture(content, plan), html("span", { text: `No. ${plan.number}` })]);
+      return html("button", { type: "button", class: "pal-archive__item", "data-key": key, onclick, "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.` }, [planPicture(groundOf(plan), plan), html("span", { text: `No. ${plan.number}` })]);
     }
     const note = noteOf(notes, key);
     const small = note ? [note.about && note.about !== here.key ? `On: ${nameOf(notes, note.about)}` : null, linksOf(notes, key).length ? "linked" : null].filter(Boolean).join(", ")
@@ -157,7 +162,11 @@ export function openJournal(content, host, { get, set, number, at = null, write 
     return [html("div", { class: "pal-row pal-row--plain" }, [...writeButton(notes, "New note", null), button("The Trestle", () => open({ trestle: true }))]), searchBox(asked, (v) => { asked = v; fill(); }), chips, found];
   }
 
-  const trestle = () => trestlePage(content, { get: () => get().trestle, change: (fn) => change((n) => ({ ...n, trestle: fn(n.trestle) })) });
+  // A sheet for each ground, and which of them it is.
+  const trestle = () => [
+    ...(content.grounds.length > 1 ? [html("div", { class: "pal-chips", role: "group", "aria-label": "Which ground" }, content.grounds.map((g) => button(g.name, () => { sheetOn = g; open(here, { keep: false }); body.querySelector(`[data-ground="${g.id}"]`).focus({ preventScroll: true }); }, { "data-ground": g.id, "aria-pressed": String(g === sheetOn) })))] : []),
+    ...trestlePage(sheetOn, { get: () => trestleOf(get(), sheetOn), change: (fn) => change((n) => withTrestle(n, sheetOn, fn(trestleOf(n, sheetOn)))) }),
+  ];
 
   function connections(notes, key) {
     const links = linksOf(notes, key);
@@ -178,8 +187,8 @@ export function openJournal(content, host, { get, set, number, at = null, write 
     const found = notes.found.find((f) => `doc:${f.id}` === key);
     return [
       ...(plan ? [
-        html("div", { class: "pal-print" }, planPicture(content, plan)),
-        html("p", { text: `${rooms(plan)}, ◇ ${plan.coherence} left.` }),
+        html("div", { class: "pal-print" }, planPicture(groundOf(plan), plan)),
+        html("p", { text: `${content.grounds.length > 1 ? `${groundOf(plan).name}: ` : ""}${rooms(plan)}, ◇ ${plan.coherence} left.` }),
         html("p", { class: "pal-note", text: `Seed ${plan.seed}` }),
       ] : [documentBody(content, found.id), html("p", { class: "pal-note", text: found.number ? `Found on expedition ${found.number}.` : "" })]),
       html("div", { class: "pal-row pal-row--plain" }, [...writeButton(notes, "Write a note", key), linkButton(notes, key)]),

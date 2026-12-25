@@ -111,14 +111,17 @@ test("any plate can be given a first drawing, with nothing wrong with it", async
 test("the journal can't know anything the player doesn't", () => {
   const imports = (file) => [...read(`palimpsest/${file}`).matchAll(/(?:from|import\() ?"([^"]+)"/g)].map((m) => m[1].split("/").at(-1)).sort();
   assert.deepEqual(imports("journal.js"), []);
-  assert.deepEqual(imports("ui/journal.js"), ["document.js", "dom.js", "journal.js", "plan.js", "trestle.js"]);
+  assert.deepEqual(imports("ui/journal.js"), ["document.js", "dom.js", "journal.js", "plan.js", "trestle.js", "trestle.js"]);
   assert.deepEqual(imports("ui/document.js"), ["dom.js", "pictures.js"]);
-  assert.deepEqual(imports("trestle.js"), ["grid.js"]);
+  assert.deepEqual(imports("trestle.js"), ["grid.js", "grounds.js"]);
   assert.deepEqual(imports("ui/trestle.js"), ["dom.js", "grid.js", "plan.js", "trestle.js", "words.js"]);
   for (const file of ["trestle.js", "ui/trestle.js", "ui/journal.js", "ui/document.js", "ui/plan.js", "journal.js"]) assert.doesNotMatch(read(`palimpsest/${file}`), /truth/i, file);
-  // It is handed a few parts of the content, by name.
-  const given = read("palimpsest/main.js").match(/openJournal\(\{ ([^}]+) \}/)[1].split(", ").sort();
-  assert.deepEqual(given, ["documents", "footprint", "plates", "start", "survivals"]);
+  // It is handed the papers and, of each ground, a few parts of it by name.
+  const main = read("palimpsest/main.js");
+  assert.match(main, /openJournal\(\{ documents, grounds: .+\.map\(seen\) \}/);
+  const [, taken, given] = main.match(/const seen = \(\{ ([^}]+) \}\) => \(\{ ([^}]+) \}\);/);
+  assert.equal(taken, given);
+  assert.deepEqual(given.split(", ").sort(), ["footprint", "id", "name", "plates", "start", "survivals"]);
 });
 
 test("its colours are readable in light and dark", () => {

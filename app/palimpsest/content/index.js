@@ -1,4 +1,7 @@
-// Everything the engine is given to play with.
+// Everything the engine is given to play with: one object for each piece of
+// ground (engine/grounds.js). Documents and tools are the same on all of them;
+// the rest is each ground's own.
+import { ANNEXE_DEPARTMENTS, ANNEXE_PLATES, ANNEXE_PUZZLES } from "./annexe.js";
 import { DOCUMENTS } from "./documents.js";
 import { DEPARTMENTS, OLDER, PLATES } from "./plates.js";
 import { ITEMS, PUZZLES } from "./puzzles.js";
@@ -6,6 +9,8 @@ import { SCENES } from "./scenes.js";
 import { TRUTH } from "./truth.js";
 
 export const CONTENT = {
+  id: "institute",
+  name: "The Institute",
   // Goes up when a plate changes in a way that could disturb an expedition.
   version: 1,
   sheet: "1941",
@@ -13,6 +18,8 @@ export const CONTENT = {
   start: { plate: "vestibule", at: [2, 0], turn: 0 },
   plates: PLATES,
   departments: DEPARTMENTS,
+  // What Passages and Crossings carry here.
+  carries: ["warm", "powered"],
   older: OLDER,
   scenes: SCENES,
   documents: DOCUMENTS,
@@ -20,6 +27,12 @@ export const CONTENT = {
   items: ITEMS,
   // What "How it works" explains, so no document has to.
   taught: ["warmth", "power", "dark"],
+  // What "How it works" says about this ground's rooms.
+  how: [
+    "Pipes and wires go through walls; light and people go through doors.",
+    "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm and running. Passages and Crossings carry both on.",
+    "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
+  ],
   // How an expedition stands that was begun before there were puzzles.
   before: { machines: { dynamo: "running" } },
   rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2, pins: 2, dry: 3, sure: "passage", pockets: 4 },
@@ -34,8 +47,8 @@ export const CONTENT = {
   gifts: { lodge: { slips: 1 }, refectory: { coherence: 2 } },
   // What still stands in the grass.
   survivals: [
-    { id: "chimney", at: [0, 2], name: "a brick chimney", say: "Broad at the foot, for a boiler, and black inside. It has no house to belong to." },
-    { id: "drain", at: [4, 5], name: "a stone drain", say: "One slab of stone with a hole cut in it, worn as smooth as soap. Bits of floor tile are still stuck round its edge." },
+    { id: "chimney", look: "stack", at: [0, 2], name: "a brick chimney", say: "Broad at the foot, for a boiler, and black inside. It has no house to belong to." },
+    { id: "drain", look: "drain", at: [4, 5], name: "a stone drain", say: "One slab of stone with a hole cut in it, worn as smooth as soap. Bits of floor tile are still stuck round its edge." },
     { id: "standing-door", at: [2, 4], side: "N", between: "between C5 and C6", name: "the Standing Door", say: "A door in its frame, locked, with nothing on either side. A small enamel plate on its south face numbers the room it belonged to: II." },
   ],
   // The very first expedition is the same for everyone: a tray to start with,
@@ -65,3 +78,46 @@ export const CONTENT = {
     { document: "photo-dated", until: { solved: "entry" } },
   ],
 };
+
+// Behind the first. `opens` is when it's found (not yet: its rooms are still
+// to be drawn).
+export const ANNEXE = {
+  ...CONTENT,
+  id: "annexe",
+  name: "The Annexe",
+  version: 1,
+  sheet: "1941-annexe",
+  footprint: { columns: 5, rows: 6 },
+  start: { plate: "gatehouse", at: [0, 1], turn: 0 },
+  opens: null,
+  plates: ANNEXE_PLATES,
+  departments: ANNEXE_DEPARTMENTS,
+  carries: ["wet", "aired"],
+  scenes: {},
+  puzzles: ANNEXE_PUZZLES,
+  taught: ["water", "air"],
+  how: [
+    "Water goes through walls; air, light and people go through doors.",
+    "The Pump Room, once it is running, wets the rooms it shares a wall with. The Fan Room sends air to the rooms its doors open on. Passages and Crossings carry both on.",
+    "Some rooms need water, or air. Some need to be dry, or still.",
+  ],
+  before: { machines: {} },
+  rules: { ...CONTENT.rules, sure: null },
+  answers: {
+    XIV: "The Gatehouse never leaves the ground.",
+    XXIV: "The slip comes back wet through, and you can't read it.",
+  },
+  gifts: { rags: { slips: 1 }, infirmary: { coherence: 2 } },
+  survivals: [
+    { id: "well", look: "ring", at: [0, 3], name: "a stone ring", say: "Knee high, with an iron grating over it. A long way down, water is moving." },
+    { id: "cowl", look: "cowl", at: [4, 0], name: "an iron cowl", say: "A bent iron hood on a pipe, as tall as you are. It turns to face you, and there's no wind." },
+    { id: "tap", look: "tap", at: [2, 0], name: "a copper tap", say: "On a bit of pipe that sticks up out of the grass. It's dry, and polished with use." },
+  ],
+  first: "3CN7DG",
+  stays: {},
+  notices: [],
+  reread: [],
+};
+
+// Shown in this order. The first is where the story starts.
+CONTENT.grounds = ANNEXE.grounds = { institute: CONTENT, annexe: ANNEXE };

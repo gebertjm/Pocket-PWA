@@ -6,7 +6,8 @@ import { trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
 import { drawPlan, drawPlate } from "./plan.js";
-import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, the, where } from "./words.js";
+import { needsOf } from "../engine/conditions.js";
+import { STUFF, doorsOf, doorwayWords, layWords, list, roomWords, sideName, the, where } from "./words.js";
 
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
@@ -308,11 +309,10 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   function about(id) {
     const p = content.plates[id];
     const out = [`${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}, ${p.doors.length} ${p.doors.length > 1 ? "doors" : "door"}.`];
-    if (p.emits === "warm") out.push("Warms its neighbours.");
-    if (p.needs === "warm") out.push("Makes power when warm.");
-    if (p.needs === "powered") out.push("Needs power.");
-    if (p.needs === "dark") out.push("Needs dark.");
-    if (p.conducts) out.push("Carries warmth and power.");
+    if (p.emits && p.emits !== "powered") out.push({ warm: "Warms its neighbours.", wet: "Wets its neighbours.", aired: "Sends air through its doors." }[p.emits]);
+    if (p.emits === "powered") out.push("Makes power when warm.");
+    else if (p.needs) out.push(`Needs ${list(needsOf(p).map((k) => ({ powered: "power", dark: "dark", wet: "water", aired: "air", dry: "to be dry", still: "to be still" })[k]))}.`);
+    if (p.conducts) out.push(`Carries ${list(content.carries.map((k) => STUFF[k]))}.`);
     if (p.onLay?.coherence) out.push(`Gives ◇${p.onLay.coherence}.`);
     if (p.onLay?.slips) out.push("Gives a slip.");
     if (p.moreTray) out.push("One more tray plate by daylight.");
@@ -353,10 +353,8 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       "Lay plates from any open doorway of any room you can reach. The rooms stand until you leave.",
       "A lay costs ◇1 for each cell, and ◇1 for each misfit: a door that meets a wall or the edge, or a window that gets covered.",
       "After a lay, the leftmost plate left in the tray goes back to the cabinet and new ones come in on the right.",
-      "Pipes and wires go through walls; light and people go through doors.",
+      ...content.how,
       "What you pick up stays with you until you leave, and trying it on something never uses it up.",
-      "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm and running. Passages and Crossings carry both on.",
-      "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
       "A slip adds a plate to the tray, by department or by number.",
       "If nothing in the tray fits, a new tray is free. Once an expedition you can cut a doorway in a plain wall.",
       "Tools you find are yours for good. One goes with you on each expedition.",

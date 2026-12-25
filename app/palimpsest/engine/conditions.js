@@ -1,15 +1,18 @@
-// What is true of the rooms as they stand: warm, powered, daylit, dark. Always
-// worked out, never saved. Pipes and wires go through walls; light goes through
-// doors. Worked out in order (light and warmth, then power, then darkness), and
-// each step reads only the ones before it, so there is one answer.
+// What is true of the rooms as they stand: warm, powered, daylit, dark, wet,
+// aired. Always worked out, never saved. Pipes and wires go through walls;
+// light and air go through doors. Worked out in order (light and warmth, then
+// power, then darkness), and each step reads only the ones before it, so there
+// is one answer.
 import { beside, beyond, through } from "./grid.js";
 
-// From each source to the rooms beside it, and on through those that conduct.
-function spread(content, plan, sources) {
+// From each source to the rooms next to it, and on through those that conduct.
+// Next to it means sharing a wall, or (for air) a pair of doors that meet.
+const byDoors = (plan, room) => room.doors.map((door) => through(plan, door)).filter(Boolean);
+function spread(content, plan, sources, near = beside) {
   const from = new Map(sources.map((room) => [room, null]));
   for (const room of from.keys()) {
     if (from.get(room) && !content.plates[room.plate].conducts) continue;
-    for (const next of beside(plan, room)) if (!from.has(next)) from.set(next, room);
+    for (const next of near(plan, room)) if (!from.has(next)) from.set(next, room);
   }
   return from;
 }
@@ -30,12 +33,15 @@ export function conditions(content, plan, running = () => true) {
     const next = through(plan, door);
     if (next && !lit.has(next)) lit.set(next, room);
   }
-  const dark = new Map(plan.rooms.filter((r) => !lit.has(r)).map((r) => [r, null]));
-  return { warm, powered, lit, dark, idle };
+  for (const kind of ["wet", "aired"]) for (const r of emits(kind)) if (!running(r.plate)) idle.add(r);
+  const wet = spread(content, plan, emits("wet").filter((r) => !idle.has(r)));
+  const aired = spread(content, plan, emits("aired").filter((r) => !idle.has(r)), byDoors);
+  const without = (has) => new Map(plan.rooms.filter((r) => !has.has(r)).map((r) => [r, null]));
+  return { warm, powered, lit, dark: without(lit), idle, wet, aired, dry: without(wet), still: without(aired) };
 }
 
+// What a plate needs, as a list: nothing, one condition or several.
+export const needsOf = (plate) => [].concat(plate.needs || []);
+
 // Whether a room has what it needs. Rooms that need nothing always work.
-export function works(content, now, room) {
-  const { needs } = content.plates[room.plate];
-  return !needs || now[needs].has(room);
-}
+export const works = (content, now, room) => needsOf(content.plates[room.plate]).every((kind) => now[kind].has(room));

@@ -3,10 +3,15 @@
 // see why each room is as it is.
 import { newExpedition, look, options, replay } from "../engine/expedition.js";
 import { cleanSeed } from "../engine/rng.js";
+import { groundOfRun, groundsOf } from "../engine/grounds.js";
 import { html } from "./dom.js";
 import { roomWords, where } from "./words.js";
 
-export function renderInspector(content, view, { run, number, onUse }) {
+export function renderInspector(all, view, { run, number, onUse }) {
+  const content = groundOfRun(all, run); // of the expedition under way
+  const ground = html("select", { class: "input", "aria-label": "Ground" }, groundsOf(all).map((g) => html("option", { value: g.id, text: g.name })));
+  ground.value = content.id;
+  const chosen = () => groundsOf(all).find((g) => g.id === ground.value);
   const seed = html("input", { class: "input", id: "pal-i-seed", "aria-label": "Seed", value: run?.seed || "" });
   const log = html("textarea", { class: "input pal-inspect__log", rows: "8", "aria-label": "Log" });
   log.value = run ? run.log.join("\n") : "";
@@ -20,10 +25,10 @@ export function renderInspector(content, view, { run, number, onUse }) {
     html("p", { class: "view__back" }, html("a", { href: "#/palimpsest", text: "‹ The Palimpsest" })),
     html("h2", { class: "view__title", id: "palimpsest-title", text: "Inspector" }),
     html("div", { class: "card pal-inspect" }, [
-      html("h3", { class: "card__title", text: "Seed and log" }), seed, log, upTo,
+      html("h3", { class: "card__title", text: "Seed and log" }), ground, seed, log, upTo,
       html("div", { class: "button-row" }, [
-        go("Start from seed", () => onUse(newExpedition(content, given()))),
-        go("Replay log", () => { const lines = log.value.split("\n").map((l) => l.trim()).filter(Boolean); onUse(replay(content, given(), upTo.value === "" ? lines : lines.slice(0, Number(upTo.value)))); }),
+        go("Start from seed", () => onUse(newExpedition(chosen(), given()))),
+        go("Replay log", () => { const lines = log.value.split("\n").map((l) => l.trim()).filter(Boolean); onUse(replay(chosen(), given(), upTo.value === "" ? lines : lines.slice(0, Number(upTo.value)))); }),
         go("Copy", () => navigator.clipboard.writeText(`${seed.value}\n${log.value}`).then(() => { out.textContent = "Copied."; }, () => { out.textContent = "Couldn't copy."; })),
       ]),
       out,
