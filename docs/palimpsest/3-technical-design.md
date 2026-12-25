@@ -71,8 +71,8 @@ const { run, grants } = apply(content, world, run, action);
 ```
 
 **As built (1.32.0):** ink needs no grant. The engine works out which rooms
-stand true from the layout, and records any that are new. Grants are still the
-plan for puzzles, whose results a layout can't show.
+stand true from the layout, and records any that are new. Puzzles do return
+grants, from `outcome()` (1.33.0), because a layout can't show their results.
 
 So there is a single, testable place where temporary turns into permanent.
 Grants are safe to apply twice, which matters if the app closes between two
@@ -150,8 +150,10 @@ and no loops.
 }
 ```
 
-The negative isn't used up by a failed attempt. `needs`, `gives` and `teaches`
-exist for the validator; a test checks that they match the steps.
+The negative isn't used up by a failed attempt. **As built (1.33.0):** what a puzzle
+needs and gives is read from its steps, so it can't disagree with them. Only
+`uses` (what the player must have learned) is written down, and documents say
+what they `teach`. Puzzles about order are `{ order: { begin, answer } }`.
 
 Puzzles with a board of their own, such as the porter's keys, use a small
 view module and the same state machine for "solved".

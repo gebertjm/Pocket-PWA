@@ -1,11 +1,11 @@
 // The Palimpsest's saves, all in localStorage: the expedition under way; the
 // notes (past plans, documents found, and what the player wrote); and the world
-// (rooms in ink, and pins).
+// (rooms in ink, pins, and puzzles solved for good).
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
 import { checkRun, checkSheet, goals, sheetOf } from "./engine/expedition.js";
-import { attest, cleanWorld, endOn, trueRooms } from "./engine/ink.js";
+import { attest, cleanWorld, endOn, solve, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
 
 export const RUN_KEY = "pocket-palimpsest-run-v1";
@@ -81,6 +81,18 @@ export function keepInk(content, run) {
   const world = loadWorld(content);
   const next = attest(content, world, sheetOf(content, run), run.number);
   return next === world || saveWorld(next);
+}
+
+// Keeps what lasts from something done in a room (see outcome() in
+// engine/expedition.js). Called before the run itself is saved.
+export function keepGrants(content, grants, number) {
+  const notes = loadNotes(content);
+  const world = loadWorld(content);
+  const found = grants.filter((g) => g.type === "evidence").reduce((n, g) => find(n, g.id, number), notes);
+  const solved = grants.filter((g) => g.type === "solve").reduce((w, g) => solve(w, g.id, number), world);
+  const a = found === notes || saveNotes(found);
+  const b = solved === world || saveWorld(solved);
+  return a && b;
 }
 
 // ---------- The expedition under way ----------

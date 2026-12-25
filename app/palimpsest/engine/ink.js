@@ -3,10 +3,11 @@
 //   attested  true rooms ever laid: [{ id, number }], number the expedition
 //   pins      up to rules.pins of them, standing at the start of the next
 //   dry       expeditions ended before the first ink
+//   solved    puzzles that stay solved: [{ id, number }]
 // Everything here can be done twice with the same result.
 import { signature, stand } from "./grid.js";
 
-export const emptyWorld = () => ({ v: 1, attested: [], pins: [], dry: 0 });
+export const emptyWorld = () => ({ v: 1, attested: [], pins: [], dry: 0, solved: [] });
 
 const truths = new WeakMap();
 function truthOf(content) {
@@ -50,7 +51,13 @@ export const beginning = (content, world) => ({
   gifts: Object.keys(content.gifts).filter((id) => world.attested.some((a) => a.id === id)),
   // After a long dry spell the first tray always holds this plate.
   sure: !world.attested.length && world.dry >= content.rules.dry ? content.rules.sure : null,
+  solved: world.solved.map((s) => s.id),
 });
+
+// The world with a puzzle solved for good. The same world if it already was.
+export const solve = (world, id, number) => (world.solved.some((s) => s.id === id) ? world : { ...world, solved: [...world.solved, { id, number }] });
+
+const lasting = (content) => Object.fromEntries(Object.entries(content.puzzles).filter(([, p]) => p.scope === "forever"));
 
 export function cleanBeginning(content, raw) {
   const known = (list, all) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => Object.hasOwn(all, id));
@@ -58,14 +65,16 @@ export function cleanBeginning(content, raw) {
     pins: known(raw?.pins, content.truth[content.sheet]).slice(0, content.rules.pins),
     gifts: known(raw?.gifts, content.gifts),
     sure: raw?.sure === content.rules.sure ? raw.sure : null,
+    solved: known(raw?.solved, lasting(content)),
   };
 }
 
 export function cleanWorld(content, raw) {
-  const all = content.truth[content.sheet];
-  const attested = [...new Map((Array.isArray(raw?.attested) ? raw.attested : []).filter((a) => typeof a?.id === "string" && Object.hasOwn(all, a.id)).map((a) => [a.id, { id: a.id, number: Number.isInteger(a.number) && a.number >= 0 ? a.number : 0 }])).values()];
+  // [{ id, number }], each known id once.
+  const dated = (list, all) => [...new Map((Array.isArray(list) ? list : []).filter((a) => typeof a?.id === "string" && Object.hasOwn(all, a.id)).map((a) => [a.id, { id: a.id, number: Number.isInteger(a.number) && a.number >= 0 ? a.number : 0 }])).values()];
+  const attested = dated(raw?.attested, content.truth[content.sheet]);
   const pins = [...new Set(Array.isArray(raw?.pins) ? raw.pins : [])].filter((id) => attested.some((a) => a.id === id)).slice(0, content.rules.pins);
-  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0 };
+  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, lasting(content)) };
 }
 
 // The sheet with only what lasts on it.

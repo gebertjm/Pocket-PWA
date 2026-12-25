@@ -8,7 +8,7 @@ export const PLATES = {
   passage: { number: "II", name: "Passage", department: "circulation", copies: 4, cells: TALL, doors: [[0, "S"], [1, "N"], [1, "E"]], windows: [], conducts: true },
   crossing: { number: "III", name: "Crossing", department: "circulation", copies: 3, cells: [[0, 0]], doors: [[0, "N"], [0, "E"], [0, "S"], [0, "W"]], windows: [], conducts: true },
   furnace: { number: "IV", name: "Furnace Room", short: "Furnace", department: "works", copies: 1, cells: TALL, doors: [[0, "E"], [1, "E"]], windows: [], emits: "warm" },
-  dynamo: { number: "V", name: "Dynamo Room", short: "Dynamo", department: "works", copies: 1, cells: TALL, doors: [[0, "S"], [1, "N"], [1, "W"]], windows: [], needs: "warm", emits: "powered" },
+  dynamo: { number: "V", name: "Dynamo Room", short: "Dynamo", department: "works", copies: 1, cells: TALL, doors: [[0, "S"], [1, "N"], [1, "W"]], windows: [], needs: "warm", emits: "powered", starter: "dynamo" },
   lodge: { number: "VI", name: "Porter's Lodge", short: "Lodge", department: "house", copies: 1, cells: [[0, 0]], doors: [[0, "E"], [0, "N"]], windows: [], onLay: { slips: 1 } },
   refectory: { number: "VII", name: "Refectory", department: "house", copies: 1, cells: SQUARE, doors: [[2, "W"], [2, "N"], [1, "S"]], windows: [[1, "E"], [3, "E"]], onLay: { coherence: 5 } },
   records: { number: "VIII", name: "Records Room", short: "Records", department: "archive", copies: 1, cells: SQUARE, doors: [[1, "S"]], windows: [[2, "N"], [2, "W"]], onLay: { slips: 1 } },

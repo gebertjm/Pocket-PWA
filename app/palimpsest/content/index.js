@@ -1,6 +1,7 @@
 // Everything the engine is given to play with.
 import { DOCUMENTS } from "./documents.js";
 import { DEPARTMENTS, PLATES } from "./plates.js";
+import { ITEMS, PUZZLES } from "./puzzles.js";
 import { SCENES } from "./scenes.js";
 import { TRUTH } from "./truth.js";
 
@@ -14,7 +15,13 @@ export const CONTENT = {
   departments: DEPARTMENTS,
   scenes: SCENES,
   documents: DOCUMENTS,
-  rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2, pins: 2, dry: 3, sure: "passage" },
+  puzzles: PUZZLES,
+  items: ITEMS,
+  // What "How it works" explains, so no document has to.
+  taught: ["warmth", "power", "dark"],
+  // How an expedition stands that was begun before there were puzzles.
+  before: { machines: { dynamo: "running" } },
+  rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2, pins: 2, dry: 3, sure: "passage", pockets: 4 },
   truth: TRUTH,
   // What a room gives at every start, once it has been attested.
   gifts: { lodge: { slips: 1 }, refectory: { coherence: 2 } },

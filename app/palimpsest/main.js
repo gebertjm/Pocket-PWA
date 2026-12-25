@@ -5,10 +5,10 @@
 //   #/palimpsest/room       inside one of its rooms
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
-import { newExpedition } from "./engine/expedition.js";
+import { newExpedition, outcome } from "./engine/expedition.js";
 import { beginning } from "./engine/ink.js";
 import { seedFrom } from "./engine/rng.js";
-import { clearPalimpsest, endRun, find, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
+import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
 import { openJournal } from "./ui/journal.js";
@@ -22,6 +22,7 @@ const ROOM = "#/palimpsest/room";
 const DRAWINGS = {
   vestibule: () => import("./scenes/vestibule.js").then((m) => m.vestibule),
   furnace: () => import("./scenes/furnace.js").then((m) => m.furnace),
+  dynamo: () => import("./scenes/dynamo.js").then((m) => m.dynamo),
   lodge: () => import("./scenes/lodge.js").then((m) => m.lodge),
   refectory: () => import("./scenes/refectory.js").then((m) => m.refectory),
   records: () => import("./scenes/records.js").then((m) => m.records),
@@ -62,6 +63,17 @@ function leave(last) {
   enter("plan");
 }
 
+// What the player has learned for good, for conditions that ask.
+const lasting = () => ({ known: new Set(loadNotes(CONTENT).found.map((f) => f.id)), attested: new Set(loadWorld(CONTENT).attested.map((a) => a.id)) });
+
+// Something done in a room. What lasts is written first, as when leaving.
+function act(action) {
+  const done = outcome(CONTENT, run, action, lasting());
+  const kept = keepGrants(CONTENT, done.grants, run.number);
+  run = done.run;
+  return { ...done, kept: saveRun(run, true, inside) && kept };
+}
+
 async function showRoom() {
   const index = inside;
   screen = null; // the plan is built again on the way out
@@ -77,8 +89,8 @@ async function showRoom() {
   // They may have walked on, or out, while it loaded.
   if (inside !== index || root.hidden) return;
   sceneScreen(CONTENT, root, {
-    run, index, drawing,
-    seen: new Set(loadNotes(CONTENT).found.map((f) => f.id)),
+    run, index, drawing, lasting,
+    onAct: act,
     onWalk: (next) => { inside = next; showRoom(); },
     onPlan: () => { location.hash = PLAN; },
     onRead: (id) => { const notes = loadNotes(CONTENT); const next = find(notes, id, run.number); if (next !== notes) saveNotes(next); },

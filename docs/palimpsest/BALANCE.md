@@ -20,6 +20,18 @@ expeditions for each line, the same seeds every time.
 | Careless, for the Laboratory | 1% | 0% | 9.3 | 19.0 | 0.3 |
 | **Skilled, for the Laboratory** | 76% | 2% | 7.8 | 17.9 | 4.8 |
 
+## The dynamo
+
+The Dynamo Room has to be started by hand, once; from then on it starts by
+itself. The bots know how. It costs them nothing, because a room that was laid
+can always be walked to: what the puzzle asks for is knowledge.
+
+| | Goal met | Stuck | Rooms laid | Choices each lay | Coherence left |
+|---|---|---|---|---|---|
+| Starting the dynamo | 97% | 0% | 6.8 | 20.1 | 9.6 |
+| Powering the Laboratory, dynamo not yet started | 76% | 2% | 7.8 | 17.9 | 4.8 |
+| Powering the Laboratory, once it starts by itself | 76% | 2% | 7.8 | 17.9 | 4.8 |
+
 ## Starting coherence
 
 | | Goal met | Stuck | Rooms laid | Choices each lay | Coherence left |
@@ -68,7 +80,7 @@ choosing the Passage and tapping Lay is already the true lay.
 | Nothing pinned | 76% | 2% | 7.8 | 17.9 | 4.8 |
 | Both gifts (Lodge and Refectory in ink), nothing pinned | 80% | 4% | 7.9 | 17.9 | 6.3 |
 | Furnace Room and Crossing pinned | 87% | 4% | 5.9 | 18.7 | 7.5 |
-| Furnace Room and Dynamo Room pinned, with both gifts | 94% | 6% | 3.5 | 17.9 | 13.7 |
+| Furnace Room and Dynamo Room pinned, with both gifts | 97% | 3% | 4.0 | 17.2 | 13.0 |
 
 ## An idea: hold one plate over to the next expedition
 

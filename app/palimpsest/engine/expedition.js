@@ -7,11 +7,16 @@
 //   { type: "slip", department | number }  a requisition slip
 //   { type: "change" }                     a new tray
 //   { type: "cut", at, side }              a doorway cut in a plain wall
+//   { type: "take", item }                 something picked up
+//   { type: "use", puzzle, on }            something done to a puzzle; `on` is
+//                                          "with <item>" to use what you carry
 import { conditions, works } from "./conditions.js";
 import { fill, find, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, opposite, parseCell, reachable, stand } from "./grid.js";
 import { cleanBeginning, entryOf } from "./ink.js";
+import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
 import { cleanSeed, stream } from "./rng.js";
+import { holds } from "./rules.js";
 
 export const VERSION = 1;
 
@@ -32,6 +37,8 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
     slips: rules.slips + gift("slips"),
     ...newCabinet(content, stream(seed, "cabinet"), { standing: pinned.map((p) => p.plate), sure: from.sure }),
     used: { cut: null },
+    pockets: [],
+    machines: {},
     log: [],
   };
 }
@@ -40,14 +47,23 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
 
 export const sheetOf = (content, run) => run.sheets[content.sheet];
 
+// The conditions of a layout, given what this run has started.
+export const conditionsOf = (content, run, plan) => conditions(content, plan, (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); });
+
 const plans = new WeakMap();
 // Everything worked out from the layout, kept while the run is.
 export function look(content, run) {
   if (!plans.has(run)) {
     const plan = layout(content, sheetOf(content, run), run.used.cut);
-    plans.set(run, { ...plan, now: conditions(content, plan), reach: reachable(plan), doorways: doorways(content, plan) });
+    plans.set(run, { ...plan, now: conditionsOf(content, run, plan), reach: reachable(plan), doorways: doorways(content, plan) });
   }
   return plans.get(run);
+}
+
+// Whether a condition holds (engine/rules.js). `lasting` is what the run itself
+// doesn't know: { known, attested }, both sets of ids.
+export function so(content, run, when, { known = new Set(), attested = new Set() } = {}) {
+  return holds({ plan: look(content, run), pockets: run.pockets, solved: (id) => isSolved(content, run, id), known, attested }, when);
 }
 
 export const priceOf = (content, room, wrong) => room.cells.length + content.rules.misfit * wrong.length;
@@ -143,10 +159,59 @@ export function canCut(content, run, place = null) {
   return null;
 }
 
-const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut };
+const canReach = (content, run, plate) => [...look(content, run).reach].some((r) => r.plate === plate);
+
+export function canTake(content, run, { item }) {
+  if (!Object.hasOwn(content.items, item ?? "")) return "There is nothing like that here.";
+  if (run.pockets.includes(item)) return "You already have it.";
+  if (!canReach(content, run, content.items[item].room)) return "You can't reach it.";
+  if (run.pockets.length >= content.rules.pockets) return "Your pockets are full.";
+  return null;
+}
+
+export function canUse(content, run, { puzzle, on }) {
+  if (!Object.hasOwn(content.puzzles, puzzle ?? "") || typeof on !== "string") return "There is nothing like that here.";
+  if (!canReach(content, run, content.puzzles[puzzle].room)) return "You can't reach it.";
+  const item = /^with (\S+)$/.exec(on)?.[1];
+  if (item && !run.pockets.includes(item)) return "You don't have that.";
+  if (!step(content.puzzles[puzzle], stateOf(content, run, puzzle), on, () => true)) return "That does nothing.";
+  return null;
+}
+
+const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut, take: canTake, use: canUse };
 export const can = (content, run, action) => (CAN[action.type] ? CAN[action.type](content, run, action) : "Unknown action.");
 
+// A machine back where it began isn't kept, so the same state is saved alike.
+function withState(content, machines, id, state) {
+  const { [id]: _, ...rest } = machines;
+  return state === startOf(content.puzzles[id]) ? rest : { ...rest, [id]: state };
+}
+
+// Does something in a room, and says what came of it: { run, say, grants }.
+// Grants are what lasts, for save.js to keep:
+//   { type: "evidence", id }   { type: "solve", id }
+// Keeping one twice changes nothing.
+export function outcome(content, run, action, lasting) {
+  const no = can(content, run, action);
+  if (no) throw new Error(no);
+  const log = [...run.log, writeAction(run, action)];
+  if (action.type === "take") return { run: { ...run, pockets: [...run.pockets, action.item], log }, say: content.items[action.item].taken, grants: [] };
+  if (action.type !== "use") return { run: apply(content, run, action), say: "", grants: [] };
+  const id = action.puzzle;
+  const done = step(content.puzzles[id], stateOf(content, run, id), action.on, (when) => so(content, run, when, lasting));
+  const items = done.give.filter((g) => content.items[g] && !run.pockets.includes(g));
+  return {
+    run: { ...run, machines: withState(content, run.machines, id, done.to), pockets: [...run.pockets, ...items], log },
+    say: done.say,
+    grants: [
+      ...done.give.filter((g) => content.documents[g]).map((g) => ({ type: "evidence", id: g })),
+      ...(done.solved && content.puzzles[id].scope === "forever" ? [{ type: "solve", id }] : []),
+    ],
+  };
+}
+
 export function apply(content, run, action) {
+  if (action.type === "take" || action.type === "use") return outcome(content, run, action).run;
   const no = can(content, run, action);
   if (no) throw new Error(no);
   const log = [...run.log, writeAction(run, action)];
@@ -188,12 +253,15 @@ export function finished(content, run) {
 }
 
 // ---------- The log ----------
-// "lay 2 darkroom D1 2", "slip works", "slip #XIII", "change", "cut B3 N".
+// "lay 2 darkroom D1 2", "slip works", "slip #XIII", "change", "cut B3 N",
+// "take survey", "use dynamo field".
 // It replays an expedition from its seed.
 
 export function writeAction(run, a) {
   if (a.type === "lay") return `lay ${a.slot} ${run.tray[a.slot]} ${cellName(a.at)} ${a.turn}`;
   if (a.type === "slip") return `slip ${a.department || `#${a.number}`}`;
+  if (a.type === "take") return `take ${a.item}`;
+  if (a.type === "use") return `use ${a.puzzle} ${a.on}`;
   if (a.type === "cut") return `cut ${cellName(a.at)} ${a.side}`;
   return a.type;
 }
@@ -203,6 +271,8 @@ export function readAction(text) {
   if (type === "lay" && w.length === 4 && parseCell(w[2])) return { type, slot: Number(w[0]), at: parseCell(w[2]), turn: Number(w[3]) };
   if (type === "slip" && w.length === 1) return w[0][0] === "#" ? { type, number: w[0].slice(1) } : { type, department: w[0] };
   if (type === "cut" && w.length === 2 && parseCell(w[0])) return { type, at: parseCell(w[0]), side: w[1] };
+  if (type === "take" && w.length === 1) return { type, item: w[0] };
+  if (type === "use" && w.length >= 2) return { type, puzzle: w[0], on: w.slice(1).join(" ") };
   if (type === "change" && !w.length) return { type };
   return null;
 }
@@ -237,11 +307,19 @@ export function checkRun(content, raw) {
     return {
       v: VERSION, content: content.version, seed, number: raw.number, from: cleanBeginning(content, raw.from), sheets: { [content.sheet]: sheet },
       coherence: raw.coherence, slips: raw.slips, tray: [...raw.tray], cabinet: [...raw.cabinet], used: { cut },
-      log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 200) : [],
+      pockets: [...new Set(Array.isArray(raw.pockets) ? raw.pockets : [])].filter((id) => Object.hasOwn(content.items, id)).slice(0, content.rules.pockets),
+      machines: cleanMachines(content, raw.machines),
+      log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 400) : [],
     };
   } catch {
     return null;
   }
+}
+
+// An expedition from before there were puzzles goes on as it was.
+function cleanMachines(content, raw) {
+  if (raw === undefined) return { ...content.before.machines };
+  return Object.fromEntries(Object.entries(content.puzzles).filter(([id, p]) => isState(p, raw?.[id]) && raw[id] !== startOf(p)).map(([id]) => [id, raw[id]]));
 }
 
 // A clean list of rooms that stand without overlapping, or null.

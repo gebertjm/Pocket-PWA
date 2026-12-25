@@ -17,18 +17,21 @@ function spread(content, plan, sources) {
 // Lit by a window of its own, not by light spilling in.
 export const daylit = (plan, room) => room.windows.some((w) => !plan.on(beyond(w.at, w.side)));
 
-export function conditions(content, plan) {
+// `running(plate)` says whether a room that has to be started has been.
+export function conditions(content, plan, running = () => true) {
   const emits = (kind) => plan.rooms.filter((r) => content.plates[r.plate].emits === kind);
   // Each is a Map from a room to where it comes from (null: itself).
   const warm = spread(content, plan, emits("warm"));
-  const powered = spread(content, plan, emits("powered").filter((r) => warm.has(r)));
+  // Warm enough to make power, but standing idle.
+  const idle = new Set(emits("powered").filter((r) => warm.has(r) && !running(r.plate)));
+  const powered = spread(content, plan, emits("powered").filter((r) => warm.has(r) && !idle.has(r)));
   const lit = new Map(plan.rooms.filter((r) => daylit(plan, r)).map((r) => [r, null]));
   for (const room of [...lit.keys()]) for (const door of room.doors) {
     const next = through(plan, door);
     if (next && !lit.has(next)) lit.set(next, room);
   }
   const dark = new Map(plan.rooms.filter((r) => !lit.has(r)).map((r) => [r, null]));
-  return { warm, powered, lit, dark };
+  return { warm, powered, lit, dark, idle };
 }
 
 // Whether a room has what it needs. Rooms that need nothing always work.

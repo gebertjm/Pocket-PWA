@@ -1,9 +1,9 @@
 # The Palimpsest: planning documents
 
-**Status: stage 2 is under way.** Gate 1 passed on 2026-12-25. The
+**Status: stage 3 is under way.** Gates 1 and 2 passed on 2026-12-25. The
 owner approved the look and the names that day. 1.30.0 has the five rooms you
-can enter and 1.31.0 the journal, and 1.32.0 ink and pins. Gate 2 is next: someone
-who hasn't read these documents plays three expeditions.
+can enter and 1.31.0 the journal, and 1.32.0 ink and pins. 1.33.0 has the first
+puzzle and the way to make more.
 Turn the game on under Settings → Preview. [BALANCE.md](BALANCE.md) has what
 the bots found.
 

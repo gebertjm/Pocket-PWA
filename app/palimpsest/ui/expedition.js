@@ -310,7 +310,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       "A lay costs ◇1 for each cell, and ◇1 for each misfit: a door that meets a wall or the edge, or a window that gets covered.",
       "After a lay, the leftmost plate left in the tray goes back to the cabinet and new ones come in on the right.",
       "Pipes and wires go through walls; light and people go through doors.",
-      "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm. Passages and Crossings carry both on.",
+      "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm and running. Passages and Crossings carry both on.",
       "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
       "A slip adds a plate to the tray, by department or by number.",
       "If nothing in the tray fits, a new tray is free. Once an expedition you can cut a doorway in a plain wall.",

@@ -145,8 +145,9 @@ Fold: `npm run balance:fold` (`node scripts/fold-styles.mjs [--seeds N]
 Fold's rules, costs or generator.
 
 The Palimpsest: `npm run balance:palimpsest` rewrites
-`docs/palimpsest/BALANCE.md` in under a minute; rerun it after changing its
-rules or plates.
+`docs/palimpsest/BALANCE.md` in a minute or two; rerun it after changing its
+rules or plates. After changing its rooms, documents or puzzles, run
+`npm run check:palimpsest` (it prints answers).
 
 ## Deploy (Cloudflare, free)
 

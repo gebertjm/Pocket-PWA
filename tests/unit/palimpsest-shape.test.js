@@ -63,8 +63,8 @@ test("rooms and documents fit together", () => {
     assert.ok(drawing.length < 20_000, `${plate}: ${drawing.length} bytes`);
     for (const [key, part] of Object.entries(scene.parts)) {
       assert.ok(drawing.includes(`"data-part": "${key}"`), `${plate}: ${key} is drawn`);
-      assert.ok(part.name && Boolean(part.document) !== Boolean(part.say), `${plate}: ${key} has words or a document`);
-      if (part.document) opened.add(part.document);
+      assert.ok(part.name && [part.document, part.say, part.board].filter(Boolean).length === 1, `${plate}: ${key} has words, a document or a board`);
+      for (const p of [part, ...(part.cases || [])]) if (p.document) opened.add(p.document);
     }
     // A door or window the drawing leaves out must be one behind the player.
     const { doors, windows } = CONTENT.plates[plate];
@@ -73,6 +73,7 @@ test("rooms and documents fit together", () => {
     assert.equal(drawn("window", windows), windows.length, `${plate}: its windows are drawn`);
   }
   const pictures = read("palimpsest/scenes/pictures.js");
+  for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
   for (const [id, doc] of Object.entries(CONTENT.documents)) {
     assert.ok(opened.has(id), `${id} can be found`);
     assert.ok(doc.lines.join(" ").split(/\s+/).length <= 120, `${id} is short`);

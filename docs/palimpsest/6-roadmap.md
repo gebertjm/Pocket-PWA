@@ -123,7 +123,7 @@ owner approved its look (D2) and the names (D3) on 2026-12-25, and 1.30.0 has
 the other four rooms and nine documents in all. 2.2 is done in 1.31.0. Papers
 arrive by being read, so nothing needs an "unread" dot yet. 2.3 is done in 1.32.0,
 and its measurements are in [BALANCE.md](BALANCE.md).
-**Gate 2 is waiting for someone who hasn't read these documents.**
+**Gate 2 passed on 2026-12-25.**
 
 ### 2.1 Room scenes
 
@@ -166,6 +166,9 @@ and its measurements are in [BALANCE.md](BALANCE.md).
 ## Stage 3: puzzles
 
 **Goal:** a way of making puzzles that is safe and quick, proved on seven.
+
+**Under way.** 3.1 is done in 1.33.0. Its puzzle asks for knowledge and costs
+nothing else: the bots power the Laboratory as often as before.
 
 ### 3.1 Puzzle machines and the validator
 

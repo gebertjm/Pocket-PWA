@@ -135,6 +135,35 @@ test("the example expedition can be played on screen, and every step survives a 
     await expect(game(page).getByRole("img", { name: `${run.coherence} coherence` })).toBeVisible();
     expect(await saved(page), line).toEqual(now);
   }
+  // The dynamo is warm now, and waits for someone to start it.
+  await game(page).locator('[data-room="5"]').first().click();
+  await expect(game(page).locator(".pal-say")).toContainText("nobody has started it");
+  await game(page).getByRole("button", { name: "Go into the Dynamo Room" }).click();
+  const touch = (key) => game(page).locator(`[data-touch="${key}"]`);
+  await touch("lamp").click();
+  await expect(game(page).locator(".pal-say")).toContainText("Dead.");
+  await touch("board").press("Enter");
+  const board = page.getByRole("dialog", { name: "The switchboard" });
+  const flip = (name) => board.getByRole("button", { name: new RegExp(`^${name}`) });
+  await flip("Lamps").click();
+  await expect(board.locator(".pal-board__say")).toContainText("A blue flash");
+  await flip("Field").click();
+  await expect(flip("Field")).toHaveAttribute("aria-pressed", "true");
+  // Closing the app half way keeps the switches as they are.
+  await page.reload();
+  await expect(game(page).getByRole("heading", { name: "Dynamo Room" })).toBeVisible();
+  await touch("board").click();
+  await expect(flip("Field")).toHaveAttribute("aria-pressed", "true");
+  await flip("Main").click();
+  await expect(flip("Main")).toBeFocused();
+  await flip("Lamps").click();
+  await page.keyboard.press("Escape");
+  await expect(touch("board")).toBeFocused();
+  await expect(game(page).locator(".pal-say")).toContainText("Done: Power the Laboratory.");
+  await touch("lamp").click();
+  await expect(game(page).locator(".pal-say")).toContainText("Lit.");
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-palimpsest-world-v1")))).solved).toEqual([{ id: "dynamo", number: 1 }]);
+  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
   await game(page).getByRole("button", { name: "Menu" }).click();
   await expect(page.getByRole("dialog")).toContainText("✓ Power the Laboratory");
 });
@@ -512,5 +541,28 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 553 }, { 
     expect(shape).toMatchObject({ across: 0, down: 0, page: 0, small: [], cut: [] });
     // On its side the plan is as tall as the screen allows; the list view has full-size buttons.
     expect(shape.cell).toBeGreaterThanOrEqual(size.height > size.width ? 43.5 : 32);
+  });
+}
+
+// Boards of puzzles: [room, rooms standing, the thing to touch].
+const BOARDS = [["dynamo", [["furnace", [1, 0], 0], ["dynamo", [2, 1], 0]], "board"]];
+for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  test(`puzzle boards fit at ${size.width}×${size.height}, with room for a fingertip`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const [room, rooms, part] of BOARDS) {
+      const run = fresh();
+      const left = [...run.tray, ...run.cabinet];
+      for (const [plate] of rooms) left.splice(left.indexOf(plate), 1);
+      const save = { ...run, open: true, inside: 1 + rooms.findIndex(([plate]) => plate === room), sheets: { 1941: [...run.sheets[1941], ...rooms.map(([plate, at, turn]) => ({ plate, at, turn }))] }, tray: left.slice(0, 3), cabinet: left.slice(3) };
+      await page.goto("./");
+      await page.evaluate(([key, s]) => { localStorage.setItem("pocket-preview-v1", "on"); localStorage.setItem(key, JSON.stringify(s)); }, [RUN, save]);
+      await page.goto("./#/palimpsest");
+      await page.reload();
+      await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
+      await game(page).locator(`[data-touch="${part}"]`).press("Enter");
+      const board = page.locator(".pal-dialog--board");
+      await expect(board).toBeVisible();
+      expect(await board.evaluate((n) => [n.scrollWidth - n.clientWidth, [...n.querySelectorAll("button")].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).length]), room).toEqual([0, 0]);
+    }
   });
 }

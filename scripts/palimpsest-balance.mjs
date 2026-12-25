@@ -21,6 +21,11 @@ const base = [
   ["Careless, for the Laboratory", playMany(CONTENT, COUNT, "careless", "lab")],
   ["**Skilled, for the Laboratory**", playMany(CONTENT, COUNT, "skilled", "lab")],
 ];
+const first = [
+  ["Starting the dynamo", playMany(CONTENT, COUNT, "skilled", "start")],
+  ["Powering the Laboratory, dynamo not yet started", base[3][1]],
+  ["Powering the Laboratory, once it starts by itself", playMany(CONTENT, COUNT, "skilled", "lab", { from: { solved: ["dynamo"] } })],
+];
 const start = [16, 18, 20, 22, 24].map((coherence) => [`Start with ${coherence}`, playMany(withRules({ coherence }), COUNT, "skilled", "lab")]);
 const misfit = [0, 1, 2].map((n) => [`A misfit costs ${n}`, playMany(withRules({ misfit: n }), COUNT, "skilled", "lab")]);
 const know = [
@@ -58,6 +63,14 @@ expeditions for each line, the same seeds every time.
 ## The rules as they are
 
 ${table(base)}
+
+## The dynamo
+
+The Dynamo Room has to be started by hand, once; from then on it starts by
+itself. The bots know how. It costs them nothing, because a room that was laid
+can always be walked to: what the puzzle asks for is knowledge.
+
+${table(first)}
 
 ## Starting coherence
 
