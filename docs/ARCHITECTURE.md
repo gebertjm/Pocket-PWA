@@ -1727,6 +1727,10 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **Balance.** `npm run balance:palimpsest` rewrites
   [palimpsest/BALANCE.md](palimpsest/BALANCE.md) with bots, and a unit test
   runs a quick version.
+- **The epilogue is kept on paper first.** `scripts/epilogue/` has its plan, papers and
+  clues as data, outside `app/`, so none of it is deployed. It leans on released plans
+  and papers, so a unit test fails if a change to those breaks it. It moves into
+  `app/palimpsest/content/` when it's built (`docs/palimpsest/11-epilogue.md`).
 
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.
