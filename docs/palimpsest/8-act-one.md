@@ -15,7 +15,8 @@ cabinet would have made every tray worse and the finished story harder to
 finish. So the new rooms stand on ground of their own, **the Annexe**, found
 when the first story ends (decision D13).
 
-- Same size, 5 by 6, and the same rules, costs and tools.
+- Same size, 5 by 6, and the same rules, costs and tools. A tool found on one
+  works on both.
 - A cabinet of its own: 17 plates to lay, and one room with no plate.
 - You choose the ground before setting out. Each has its own plans, pins (two
   each) and Trestle. The journal is one.
@@ -59,6 +60,28 @@ ceiling. There are 24 rooms, 2 mysteries, and 16 puzzles with a board or a
 machine, plus the question on each ground of where its rooms stood. I stopped there: more would
 have repeated a kind already used. **How long it takes is a guess until people
 have played it.**
+
+## Control over the cabinet (6.3)
+
+Two more tools are found in the Annexe:
+
+| Tool | What it does |
+|---|---|
+| **The stamp** | Withdraws a tray plate for the rest of the expedition, twice, free. The next plate takes its place at once |
+| **The card index** | Shows the next three plates in the cabinet |
+
+Once the second story is told, **two tools go with you** and not one. A third
+taken up leaves the one held longest behind.
+
+- The stamp is a choice about what you *don't* need, which nothing else asked
+  for. It has a cost of its own: a withdrawn plate can't come back, by slip or
+  otherwise, until the next expedition.
+- The card index tells you whether to lay now or change the tray, and what a
+  new tray would hold.
+- Nothing needs either: every puzzle can be reached without a tool.
+- By the bots, the first ground's hardest goal is met 76% of the time with no
+  tool, 88% with the stamp, 89% with the card index and 96% with both. That is
+  a lot, and it is meant as a reward: both are only found after the first story.
 
 ## What was checked
 

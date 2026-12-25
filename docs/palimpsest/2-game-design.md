@@ -247,7 +247,7 @@ There are no levels, experience points or skill trees.
 |---|---|---|
 | **Knowledge** | How conditions work, plate numbers, true places | The main kind |
 | **Discovery** | Evidence in the journal; plates that join the cabinet | About 20 items |
-| **Tools** | Take one per expedition (two later) | **Paperweight:** hold one plate in the tray. **Chisel:** cut a doorway for 1, twice |
+| **Tools** | Take one per expedition (two later) | **Paperweight:** hold one plate in the tray. **Chisel:** cut a doorway for 1, twice. **Stamp:** withdraw a plate, twice. **Card index:** see the next three plates |
 | **Infrastructure** | Attested rooms can be **pinned**: they stand at the start, free | Two pins. An attested Lodge gives a starting slip; an attested Refectory gives 2 coherence |
 
 **Pins** are the main way to shape luck. *Tested:* a bot that knew the plan

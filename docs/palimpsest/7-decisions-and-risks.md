@@ -28,6 +28,7 @@ decided.
 | D12 | Sound | Gate 3 | Not in the slice |
 | D13 | Where do Act I's other rooms go? | 6.1 | A second ground, opened by the first story's end (1.42.0). The first is full, and its story depends on it |
 | D14 | How large may the game's files be? | 6.1 | 500 KB, up from the slice's 400 (1.42.0). Both grounds come to about 400 KB; an update downloads only what changed |
+| D15 | What gives control over the cabinet? | 6.3 | Two more tools, a stamp that withdraws two plates and a card index that shows the next three, and two tools at a time once the second story is told (1.43.0) |
 
 ## 3. Where I departed from the brief
 

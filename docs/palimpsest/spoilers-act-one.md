@@ -66,3 +66,6 @@ The form comes once the dried sheet has been read and the Vat Room is in ink.
   running. Wray was away, Fenn at the gate, Pell by her pot, and Ellery wrote the note.
 - **Why:** the cylinder; the ink test; no violet left in the lifted sheet.
 - **What it lacked:** the size book, found behind the jars.
+
+**The tools.** The stamp is on the table in the Rag Room, and the card index on the floor by the near
+bed in the Infirmary.

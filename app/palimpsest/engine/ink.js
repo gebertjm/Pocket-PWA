@@ -4,7 +4,8 @@
 //   pins      up to rules.pins of them, standing at the start of the next
 //   dry       expeditions ended before the first ink
 //   solved    puzzles that stay solved: [{ id, number }]
-//   tools     tools found: [{ id, number }]
+//   tools     tools found: [{ id, number }]; `tool` is the one that goes with
+//             you, and `second` another, once two can
 //   tool      the one to carry on the next expedition, or null
 //   letters   whether the Trustees may write when nothing new turns up
 //   ground    the ground to set out on, if it isn't the first
@@ -92,6 +93,7 @@ export const beginning = (content, world) => ({
   solved: world.solved.map((s) => s.id),
   tools: world.tools.map((t) => t.id),
   tool: world.tool,
+  ...(world.second ? { second: world.second } : {}),
 });
 
 // The world with a puzzle solved for good. The same world if it already was.
@@ -102,7 +104,19 @@ export const gain = (world, id, number) => (world.tools.some((t) => t.id === id)
 // Which ground to set out on.
 export const chooseGround = ({ ground: _, ...world }, content) => ({ ...world, ...tagOf(content) });
 export const askLetters = (world, on) => ({ ...world, letters: on });
-export const carry = (world, id) => (id === null || world.tools.some((t) => t.id === id) ? { ...world, tool: id } : world);
+
+// The tools in hand, of a world or an expedition.
+export const inHand = ({ tool, second }) => [tool, second].filter(Boolean);
+const holding = ({ second: _, ...rest }, [tool = null, second]) => ({ ...rest, tool, ...(second ? { second } : {}) });
+// One tool goes with you, or two once the story that `rules.two` names is told.
+export const canCarry = (content, world) => (world.solved.some((s) => s.id === content.rules.two) ? 2 : 1);
+// Takes a tool up, or puts it down again. With full hands, the one you have had
+// longest stays behind.
+export function carry(content, world, id) {
+  if (!world.tools.some((t) => t.id === id)) return world;
+  const now = inHand(world);
+  return holding(world, now.includes(id) ? now.filter((t) => t !== id) : [...now, id].slice(-canCarry(content, world)));
+}
 
 const toolsOf = (content) => Object.fromEntries(Object.entries(content.items).filter(([, item]) => item.tool));
 const lasting = (content) => Object.fromEntries(Object.entries(content.puzzles).filter(([, p]) => p.scope === "forever"));
@@ -117,6 +131,7 @@ export function cleanBeginning(content, raw) {
     solved: known(raw?.solved, lasting(content)),
     tools,
     tool: tools.includes(raw?.tool) ? raw.tool : null,
+    ...(tools.includes(raw?.tool) && tools.includes(raw?.second) && raw.second !== raw.tool ? { second: raw.second } : {}),
   };
 }
 
@@ -129,7 +144,9 @@ export function cleanWorld(content, raw) {
   const pins = groundsOf(content).flatMap((g) => here(g, wanted).slice(0, g.rules.pins));
   const tools = dated(raw?.tools, every(toolsOf));
   const ground = groundsOf(content).find((g) => g.id && g.id === raw?.ground);
-  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, every(lasting)), tools, tool: tools.some((t) => t.id === raw?.tool) ? raw.tool : null, letters: raw?.letters === true, ...(ground ? tagOf(ground) : {}) };
+  const world = { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, every(lasting)), tools, tool: null, letters: raw?.letters === true, ...(ground ? tagOf(ground) : {}) };
+  const hands = [...new Set([raw?.tool, raw?.second])].filter((id) => tools.some((t) => t.id === id));
+  return holding(world, hands.slice(0, canCarry(content, world)));
 }
 
 // The sheet with only what lasts on it.

@@ -1,7 +1,7 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
 import { groundNamed } from "../engine/grounds.js";
-import { askLetters, canPin, carry, chooseGround, entryOf, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
+import { askLetters, canCarry, canPin, carry, chooseGround, entryOf, inHand, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture } from "./plan.js";
 import { where } from "./words.js";
@@ -42,13 +42,13 @@ function toolPanel(content, world, change) {
   if (!world.tools.length) return null;
   const box = html("div", { class: "pal-stays pal-stays--list" });
   const fill = (failed) => box.replaceChildren(html("div", { class: "pal-stays__pins" }, [
-    html("p", { text: "One tool goes with you when you set out." }),
+    html("p", { text: canCarry(content, world) > 1 ? "Two tools go with you when you set out." : "One tool goes with you when you set out." }),
     ...world.tools.map(({ id }) => {
-      const on = world.tool === id;
+      const on = inHand(world).includes(id);
       const item = content.items[id];
       return html("button", {
         type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-tool": id,
-        onclick: () => { const done = change((w) => carry(w, w.tool === id ? null : id)); world = done.world; fill(!done.saved); box.querySelector(`[data-tool="${id}"]`).focus({ preventScroll: true }); },
+        onclick: () => { const done = change((w) => carry(content, w, id)); world = done.world; fill(!done.saved); box.querySelector(`[data-tool="${id}"]`).focus({ preventScroll: true }); },
       }, [html("span", { text: item.name[4].toUpperCase() + item.name.slice(5) }), html("small", { text: `${on ? "with you: " : ""}${item.about}` })]);
     }),
     failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,

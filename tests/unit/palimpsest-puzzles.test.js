@@ -244,9 +244,9 @@ test("a tool is found once, works at once, and is kept for good", () => {
   assert.equal(second.run.tool, "chisel");
   assert.match(second.said[0], /another day/);
   const both = gain(world, "paperweight", 2);
-  assert.equal(beginning(CONTENT, carry(both, "paperweight")).tool, "paperweight");
-  assert.equal(beginning(CONTENT, carry(both, null)).tool, null);
-  assert.equal(carry(world, "paperweight"), world, "not one you haven't found");
+  assert.equal(beginning(CONTENT, carry(CONTENT, both, "paperweight")).tool, "paperweight");
+  assert.equal(beginning(CONTENT, carry(CONTENT, both, "chisel")).tool, null);
+  assert.equal(carry(CONTENT, world, "paperweight"), world, "not one you haven't found");
   // Damaged: a tool nobody has, or something that is no tool.
   assert.deepEqual(cleanWorld(CONTENT, { tools: [{ id: "survey", number: 1 }, { id: "chisel", number: 1 }], tool: "paperweight" }).tool, null);
   const odd = E.checkRun(CONTENT, { ...run, tools: ["survey", "chisel"], tool: "survey", held: 1 });
@@ -299,6 +299,73 @@ test("the paperweight holds one plate while the others go back", () => {
   assert.equal(E.apply(CONTENT, run, { type: "hold", slot: run.held }).held, null);
   const o = E.options(CONTENT, run).find((q) => q.slot === run.held);
   if (o) assert.equal(E.apply(CONTENT, run, { type: "lay", slot: o.slot, at: o.at, turn: o.turn }).held, null);
+});
+
+test("the stamp withdraws two plates, and they are back next time", () => {
+  assert.match(E.can(CONTENT, standing([]), { type: "withdraw", slot: 0 }), /nothing to stamp/);
+  const from = beginning(CONTENT, gain(emptyWorld(), "stamp", 1));
+  let run = E.newExpedition(CONTENT, { seed: "K7M2QX", from });
+  const everything = (r) => [...r.tray, ...r.cabinet, ...E.withdrawnOf(r)].sort();
+  const before = everything(run);
+  assert.equal(run.used.withdrawn, undefined, "a save without it is as it was");
+  const [a, b, c] = run.tray;
+  const [next] = run.cabinet;
+  run = E.apply(CONTENT, run, E.readAction(`withdraw 1 ${b}`));
+  assert.deepEqual([run.tray, run.coherence, E.withdrawnOf(run)], [[a, c, next], 20, [b]], "the next comes at once, and it costs nothing");
+  run = E.apply(CONTENT, run, { type: "withdraw", slot: 0 });
+  assert.match(E.can(CONTENT, run, { type: "withdraw", slot: 0 }), /dry/);
+  assert.match(E.can(CONTENT, run, { type: "withdraw", slot: 9 }), /dry/);
+  // It never comes round again, however many trays go by.
+  for (let i = 0; i < 12; i++) run = E.apply(CONTENT, run, { type: "change" });
+  assert.deepEqual(everything(run), before);
+  assert.deepEqual(E.checkRun(CONTENT, JSON.parse(JSON.stringify(run))), run);
+  assert.deepEqual(E.replay(CONTENT, run, run.log), run);
+  // A plate that is nowhere, or there twice, is still damage.
+  assert.equal(E.checkRun(CONTENT, { ...run, used: { cut: [] } }), null);
+  assert.equal(E.checkRun(CONTENT, { ...run, used: { cut: [], withdrawn: ["ballroom", "lodge"] } }), null);
+  assert.equal(everything(E.newExpedition(CONTENT, { seed: "K7M2QX", number: 2, from })).length, before.length);
+});
+
+test("withdrawing the last plates of the cabinet leaves a shorter tray, and the plate held stays held", () => {
+  const from = { tools: ["paperweight", "stamp"], tool: "paperweight", second: "stamp" };
+  const start = E.newExpedition(CONTENT, { seed: "K7M2QX", from });
+  let run = E.apply(CONTENT, start, { type: "hold", slot: 2 });
+  const kept = run.tray[2];
+  run = E.apply(CONTENT, run, { type: "withdraw", slot: 0 });
+  assert.equal(run.tray[run.held], kept);
+  assert.equal(E.apply(CONTENT, run, { type: "withdraw", slot: run.held }).held, null);
+  const bare = E.apply(CONTENT, { ...start, cabinet: [] }, { type: "withdraw", slot: 0 });
+  assert.equal(bare.tray.length, 2);
+});
+
+test("the card index shows what comes next, and is right", () => {
+  const plain = E.newExpedition(CONTENT, { seed: "K7M2QX" });
+  assert.deepEqual(E.ahead(CONTENT, plain), []);
+  const run = E.newExpedition(CONTENT, { seed: "K7M2QX", from: beginning(CONTENT, gain(emptyWorld(), "index", 1)) });
+  const next = E.ahead(CONTENT, run);
+  assert.equal(next.length, 3);
+  assert.deepEqual(E.apply(CONTENT, run, { type: "change" }).tray, next);
+});
+
+test("two tools go along once the second story is told, and not before", () => {
+  const found = ["chisel", "paperweight", "stamp"].reduce((w, id) => gain(w, id, 1), emptyWorld());
+  const one = carry(CONTENT, found, "stamp");
+  assert.deepEqual([one.tool, one.second], ["stamp", undefined], "with one hand, it takes the other's place");
+  assert.deepEqual(cleanWorld(CONTENT, { ...one, second: "chisel" }), one, "and a save can't say otherwise");
+  const told = { ...found, solved: [{ id: "rest", number: 5 }] };
+  const two = carry(CONTENT, told, "stamp");
+  assert.deepEqual([two.tool, two.second], ["chisel", "stamp"]);
+  const third = carry(CONTENT, two, "paperweight");
+  assert.deepEqual([third.tool, third.second], ["stamp", "paperweight"], "the one held longest is left");
+  const down = carry(CONTENT, third, "stamp");
+  assert.deepEqual([down.tool, down.second], ["paperweight", undefined]);
+  for (const w of [one, two, third, down]) assert.deepEqual(cleanWorld(CONTENT, JSON.parse(JSON.stringify(w))), w);
+  // Both work, on either ground, and the expedition remembers.
+  for (const ground of Object.values(CONTENT.grounds)) {
+    const run = E.newExpedition(ground, { seed: "K7M2QX", from: beginning(ground, two) });
+    assert.deepEqual([E.cutting(ground, run), E.stampsLeft(ground, run)], [{ cost: 1, cuts: 2 }, 2]);
+    assert.deepEqual(E.checkRun(ground, JSON.parse(JSON.stringify(run))), run);
+  }
 });
 
 test("without the paperweight, trays go as they always did", () => {
