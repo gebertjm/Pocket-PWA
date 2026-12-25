@@ -165,7 +165,7 @@ export function sketch({ w = 4, d = 4, h = 3.4, seed = 1 }) {
     // Open: the thickness of the wall, the next room's floor and far wall, and
     // the door itself, swung away.
     const deep = wall === "back" ? 2.2 : 1.3;
-    const id = `pal-door-${wall}`;
+    const id = `pal-door-${wall}-${Math.round(s * 10)}`;
     const beyond = draw("g", { "clip-path": `url(#${id})` }, [
       api.fill(pane(0), `beyond is-${state.light}`),
       api.fill([api.on(wall, a - 2, 0), api.on(wall, b + 2, 0), api.on(wall, b + 2, 0, deep), api.on(wall, a - 2, 0, deep)], `beyond-floor is-${state.light}`),
@@ -181,14 +181,62 @@ export function sketch({ w = 4, d = 4, h = 3.4, seed = 1 }) {
     return g;
   };
 
-  // Light from a door, lying across the floor.
-  api.spill = (wall, s, wide = 1.1) => {
-    const into = wall === "back" ? 2.6 : 2.1;
+  // Light from a door or a window, lying across the floor.
+  api.spill = (wall, s, wide = 1.1, into = wall === "back" ? 2.6 : 2.1) => {
+    const id = `pal-spill-${wall}-${Math.round(s * 10)}`;
     const [from, to] = [P(api.on(wall, s + wide / 2, 0)), P(api.on(wall, s + wide / 2, 0, -into))];
-    const fade = draw("linearGradient", { id: "pal-spill", gradientUnits: "userSpaceOnUse", x1: t(from[0]), y1: t(from[1]), x2: t(to[0]), y2: t(to[1]) }, stops([0.75, 0.4, 0]));
-    const patch = draw("path", { fill: "url(#pal-spill)", d: area([api.on(wall, s, 0.01), api.on(wall, s + wide, 0.01), api.on(wall, s + wide + 0.6, 0.01, -into), api.on(wall, s - 0.4, 0.01, -into)]) });
+    const fade = draw("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: t(from[0]), y1: t(from[1]), x2: t(to[0]), y2: t(to[1]) }, stops([0.75, 0.4, 0]));
+    const patch = draw("path", { fill: `url(#${id})`, d: area([api.on(wall, s, 0.01), api.on(wall, s + wide, 0.01), api.on(wall, s + wide + 0.6, 0.01, -into), api.on(wall, s - 0.4, 0.01, -into)]) });
     return draw("g", {}, [fade, patch]);
   };
+
+  // Bricks here and there, as a drafter hints at them.
+  api.bricks = (wall, s0, s1, y0, y1, count = 26) => {
+    let out = "";
+    for (let i = 0; i < count; i++) {
+      const s = s0 + (0.5 + wob(0.5)) * (s1 - s0 - 0.36);
+      const y = y0 + Math.round((0.5 + wob(0.5)) * ((y1 - y0) / 0.14)) * 0.14;
+      out += outline(api.pane(wall, s, s + 0.34, y, y + 0.13));
+    }
+    return api.lines(out, "faint");
+  };
+
+  // A window: "day" looks out on open ground, "wall" on another room's bricks.
+  api.window = (wall, s, wide, y0, y1, state) => {
+    const at = (a, b, c, e) => api.pane(wall, s + wide * a, s + wide * b, y0 + (y1 - y0) * c, y0 + (y1 - y0) * e);
+    const g = draw("g", {});
+    const trim = api.face(api.pane(wall, s - 0.12, s + wide + 0.12, y0 - 0.14, y1 + 0.12), "trim", 2);
+    trim.classList.add("pal-s-hit");
+    g.append(trim, api.fill(at(0, 1, 0, 1), state === "day" ? "sky" : "brick"));
+    if (state === "day") g.append(api.fill(at(0, 1, 0, 0.2), "grass"), api.lines(stroke(api.on(wall, s, y0 + (y1 - y0) * 0.2), api.on(wall, s + wide, y0 + (y1 - y0) * 0.2)), "fine"));
+    else {
+      let courses = "";
+      for (let i = 1; i < 9; i++) courses += stroke(api.on(wall, s, y0 + ((y1 - y0) * i) / 9), api.on(wall, s + wide, y0 + ((y1 - y0) * i) / 9));
+      for (let i = 0; i < 9; i++) for (let k = i % 2 ? 0.17 : 0.33; k < 1; k += 0.33) courses += stroke(api.on(wall, s + wide * k, y0 + ((y1 - y0) * i) / 9), api.on(wall, s + wide * k, y0 + ((y1 - y0) * (i + 1)) / 9));
+      g.append(api.lines(courses, "fine"));
+    }
+    const mid = (k) => stroke(api.on(wall, s + wide * k, y0), api.on(wall, s + wide * k, y1));
+    g.append(api.lines([outline(at(0, 1, 0, 1)), mid(1 / 3), mid(2 / 3), stroke(api.on(wall, s, y0 + (y1 - y0) * 0.62), api.on(wall, s + wide, y0 + (y1 - y0) * 0.62))]));
+    return g;
+  };
+
+  // A table: four legs and a top.
+  api.table = (x0, x1, z0, z1, y, cls = "wood") => draw("g", {}, [
+    ...[[x0 + 0.05, z1 - 0.15], [x1 - 0.15, z1 - 0.15], [x0 + 0.05, z0 + 0.05], [x1 - 0.15, z0 + 0.05]].map(([x, z]) => api.box(x, x + 0.1, 0, y - 0.1, z, z + 0.1, cls)),
+    api.box(x0, x1, y - 0.12, y, z0, z1, cls),
+  ]);
+
+  // Something flat lying at a height: corners x0..x1, z0..z1, a little askew.
+  api.flat = (x0, x1, z0, z1, y, cls = "paper", skew = 0) => api.face([[x0 + skew, y, z0], [x1 + skew, y, z0], [x1, y, z1], [x0, y, z1]], cls, 0, "fine");
+
+  // Lines of writing on something flat.
+  api.writing = (x0, x1, z0, z1, y, rows) => api.lines(Array.from({ length: rows }, (_, i) => { const z = z1 - ((i + 0.7) * (z1 - z0)) / rows; return stroke([x0, y, z], [x0 + (x1 - x0) * (0.75 + wob(0.2)), y, z]); }), "fine");
+
+  // A sheet pinned to a wall, with writing.
+  api.notice = (wall, s, wide, y0, y1, rows = 5) => draw("g", {}, [
+    api.face(api.pane(wall, s, s + wide, y0, y1, -0.02), "paper"),
+    api.lines(Array.from({ length: rows }, (_, i) => { const y = y1 - ((i + 0.8) * (y1 - y0)) / (rows + 0.6); return stroke(api.on(wall, s + wide * 0.14, y, -0.02), api.on(wall, s + wide * (0.72 + wob(0.14)), y, -0.02)); }), "fine"),
+  ]);
 
   // Things every room may have.
   api.radiator = (wall, s, wide, warm) => {
@@ -207,7 +255,7 @@ export function sketch({ w = 4, d = 4, h = 3.4, seed = 1 }) {
   api.pendant = (x, z, drop, on) => {
     const [cx, cy] = P([x, h - drop, z]);
     const [tx, ty] = P([x, h, z]);
-    const r = F / (z - EYE[2]) * 0.24;
+    const r = (F / (z - EYE[2])) * 0.24;
     const g = draw("g", {});
     if (on) g.append(draw("radialGradient", { id: "pal-glow" }, stops([0.7, 0.24, 0])), draw("circle", { fill: "url(#pal-glow)", cx: t(cx), cy: t(cy + r * 0.3), r: t(r * 8) }));
     g.append(

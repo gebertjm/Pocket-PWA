@@ -118,9 +118,9 @@ default, so ordinary use of the app doesn't change (decision D6).
 
 **Goal:** find out whether noticing things is enjoyable.
 
-**Under way.** 1.29.0 has the scene view, the exits strip, documents and one
-finished room, the Vestibule. The other four rooms wait for the owner to
-approve its look (D2) and the names (D3).
+**Under way.** 2.1 is done: 1.29.0 had the scene view and the Vestibule, the
+owner approved its look (D2) and the names (D3) on 2026-12-25, and 1.30.0 has
+the other four rooms and nine documents in all. 2.2 is next.
 
 ### 2.1 Room scenes
 

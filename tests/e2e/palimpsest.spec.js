@@ -30,6 +30,8 @@ const saved = (page) => page.evaluate((key) => { const s = JSON.parse(localStora
 const game = (page) => page.locator("#palimpsest");
 const card = (page, slot) => game(page).locator(`[data-slot="${slot}"]`);
 const lay = (page) => game(page).getByRole("button", { name: /^Lay/ });
+// Phones' fonts differ in width; this one is wider than most.
+const WIDE = "'DejaVu Sans', sans-serif";
 const settle = (page) => page.waitForTimeout(380); // see SETTLE in ui/expedition.js
 
 const fresh = (over = {}) => ({ ...newExpedition(CONTENT, { seed: "K7M2QX" }), ...over });
@@ -276,15 +278,22 @@ test("go into the Vestibule, look, read, and come back to the same room after cl
   await expect(say).toContainText("Dead.");
   await touch("door-0").click();
   await expect(say).toContainText("The north door is shut. Nothing stands behind it yet.");
-  await game(page).getByRole("button", { name: /open on the Furnace Room/ }).last().click();
+  await game(page).getByRole("button", { name: /open on the Drawing Office/ }).last().click();
   await expect(say).toContainText("hasn't been drawn yet");
+  await game(page).getByRole("button", { name: /open on the Furnace Room/ }).last().click();
+  await expect(game(page).getByRole("heading", { name: "Furnace Room" })).toBeFocused();
+  await touch("card").click();
+  await expect(page.getByRole("dialog")).toContainText("To whoever has the shovel.");
+  await page.keyboard.press("Escape");
+  await game(page).getByRole("button", { name: /open on the Vestibule/ }).last().click();
+  await expect(game(page).getByRole("heading", { name: "Vestibule" })).toBeVisible();
   await touch("letter").press("Enter");
   await expect(page.getByRole("dialog")).toContainText("To the Surveyor.");
   await page.keyboard.press("Escape");
   await touch("survey").click();
   await expect(page.getByRole("dialog").getByRole("img", { name: /a line struck out, Darkroom/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-palimpsest-notes-v1")).found)).toEqual([{ id: "commission", number: 1 }, { id: "survey-1941", number: 1 }]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-palimpsest-notes-v1")).found)).toEqual([{ id: "stoker-card", number: 1 }, { id: "commission", number: 1 }, { id: "survey-1941", number: 1 }]);
   await page.reload();
   await expect(game(page).getByRole("heading", { name: "Vestibule" })).toBeVisible();
   await expect(touch("letter").locator(".is-seen")).toHaveCount(1);
@@ -296,24 +305,35 @@ test("go into the Vestibule, look, read, and come back to the same room after cl
 });
 
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
-  test(`inside a room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
+  test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
     await page.setViewportSize(size);
-    await preview(page, { ...example(), inside: 0 });
+    const run = example();
+    const laid = [["furnace", 1, 0], ["crossing", 2, 1], ["refectory", 3, 0], ["records", 2, 2], ["lodge", 1, 3]].map(([plate, x, y]) => ({ plate, at: [x, y], turn: 0 }));
+    const rest = [...run.tray, ...run.cabinet];
+    for (const { plate } of laid) rest.splice(rest.indexOf(plate), 1);
+    const full = { ...run, tray: rest.slice(0, 3), cabinet: rest.slice(3), sheets: { 1941: [...run.sheets[1941], ...laid] } };
+    await preview(page, { ...full, inside: 0 });
     await page.goto("./#/palimpsest");
-    await expect(game(page).locator(".pal-scene")).toBeVisible();
-    const shape = await page.evaluate(() => {
-      const root = document.querySelector("#palimpsest");
-      const box = (n) => n.getBoundingClientRect();
-      const things = [...root.querySelectorAll("[data-touch]")];
-      return {
-        across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
-        small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
-        // A tap on a thing's mark must reach that thing and not its neighbour.
-        wrong: things.filter((n) => n.querySelector(".pal-touch__mark")).filter((n) => { const b = box(n.querySelector(".pal-touch__mark")); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-touch]") !== n; }).map((n) => n.dataset.touch),
-        reach: things.filter((n) => !n.querySelector(".pal-touch__mark")).length,
-      };
-    });
-    expect(shape).toEqual({ across: 0, down: 0, small: [], wrong: [], reach: 3 });
+    // Every room, with the doors in sight from where the player stands.
+    for (const [inside, name, reach] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2]]) {
+      await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, { ...full, open: true, inside }]);
+      await page.reload();
+      await expect(game(page).getByRole("heading", { name })).toBeVisible();
+      const shape = await page.evaluate((wide) => {
+        const root = document.querySelector("#palimpsest");
+        const box = (n) => n.getBoundingClientRect();
+        const things = [...root.querySelectorAll("[data-touch]")];
+        root.style.fontFamily = wide;
+        return {
+          across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
+          small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
+          // A tap on a thing's mark must reach that thing and not its neighbour.
+          wrong: things.filter((n) => n.querySelector(".pal-touch__mark")).filter((n) => { const b = box(n.querySelector(".pal-touch__mark")); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-touch]") !== n; }).map((n) => n.dataset.touch),
+          reach: things.filter((n) => !n.querySelector(".pal-touch__mark")).length,
+        };
+      }, WIDE);
+      expect(shape, name).toEqual({ across: 0, down: 0, small: [], wrong: [], reach });
+    }
   });
 }
 

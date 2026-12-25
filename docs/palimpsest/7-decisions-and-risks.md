@@ -18,8 +18,8 @@ decided.
 
 | # | Question | Needed by | Recommended |
 |---|---|---|---|
-| D2 | Art direction: pencil and ink, blueprint in the dark theme, drawn as SVG | 2.1 | Yes; approve one finished room before the rest |
-| D3 | The title, the Institute's name and the draft names | 2.1 | Keep *The Palimpsest*. The names are in the spoiler file |
+| D2 | Art direction: pencil and ink, blueprint in the dark theme, drawn as SVG | 2.1 | **Decided 2026-12-25: yes.** The owner approved the Vestibule in 1.29.0 |
+| D3 | The title, the Institute's name and the draft names | 2.1 | **Decided 2026-12-25: keep them all.** The names are in the spoiler file |
 | D7 | Can you test without spoiling it for yourself? | 2.3 | Leave the spoiler file closed, and ask one other person to play at gate 2 |
 | D8 | Three sheets, or stop at two? | Gate 3 | Decide after the slice |
 | D9 | Floors | Stage 8 | Leave out unless Act III needs them |
