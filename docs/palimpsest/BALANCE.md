@@ -59,7 +59,7 @@ can always be walked to: what the puzzle asks for is knowledge.
 
 ## Tools
 
-One goes with you at a time. The bot cuts only when nothing else is left to it,
+One goes with you at a time, or two once the second story is told. The bot cuts only when nothing else is left to it,
 so it makes little of the Chisel; a player can cut to save a lay or two.
 
 | | Goal met | Stuck | Rooms laid | Choices each lay | Coherence left |
@@ -67,6 +67,10 @@ so it makes little of the Chisel; a player can cut to save a lay or two.
 | No tool | 76% | 2% | 7.8 | 17.9 | 4.8 |
 | The Paperweight | 74% | 2% | 7.7 | 18.4 | 4.6 |
 | The Chisel | 76% | 2% | 7.8 | 17.9 | 4.8 |
+| The Stamp | 88% | 1% | 6.6 | 19.6 | 6.1 |
+| The Card Index | 89% | 1% | 7.3 | 18.2 | 5.7 |
+| The Paperweight and the Stamp | 92% | 2% | 6.6 | 20.8 | 6.1 |
+| The Stamp and the Card Index | 96% | 0% | 6.2 | 19.7 | 6.9 |
 | The Paperweight, and knows plate numbers | 96% | 0% | 5.7 | 17.9 | 7.4 |
 
 ## Ink by accident

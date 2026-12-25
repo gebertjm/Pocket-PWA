@@ -79,6 +79,9 @@ taken up leaves the one held longest behind.
 - The card index tells you whether to lay now or change the tray, and what a
   new tray would hold.
 - Nothing needs either: every puzzle can be reached without a tool.
+- By the bots, the first ground's hardest goal is met 76% of the time with no
+  tool, 88% with the stamp, 89% with the card index and 96% with both. That is
+  a lot, and it is meant as a reward: both are only found after the first story.
 
 ## What was checked
 
