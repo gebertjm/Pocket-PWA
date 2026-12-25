@@ -1675,7 +1675,7 @@ needs no server rewrites and works offline from the cached `index.html`.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
 - Backup file: `{ format: "pocket-backup", version: 27, exportedAt, data: {
-  preferences, game, lattice, loom, fold } }`. Imports reject other formats and newer versions. Exports use
+  preferences, game, lattice, loom, fold, palimpsest } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates
@@ -1683,6 +1683,20 @@ needs no server rewrites and works offline from the cached `index.html`.
 - `install` precaches every shell file into `pocket-shell-<VERSION>`, bypassing
   the HTTP cache. It does **not** call `skipWaiting`, except to replace a
   known-broken version (below).
+- **An update downloads only what changed (1.40.0).** `PRECACHE` gives each file
+  the start of its SHA-256. While installing, the worker copies each file that
+  is the very same from a version already on the phone, and fetches the rest. It
+  reads the old files themselves, so it works from any past version. Every
+  version still has one whole cache of its own. The plan had been a second
+  cache for The Palimpsest's art; this does the same for every file, and code
+  can never run with another version's art, since a room is code too. A small fix
+  went from about 600 KB to about 12 KB. The page is always fetched, because its
+  headers (the CSP) can change when it doesn't.
+- **What is fetched must match its fingerprint**, or the install fails, the
+  version in use stays, and the browser tries again on a later visit. A host
+  that is halfway through publishing would otherwise leave two versions mixed
+  until the next release. So the host must serve `app/` byte for byte: a setting
+  that rewrites HTML or scripts on the way would stop updates.
 - The page is cached as `./`, never `index.html`: Cloudflare redirects
   `/index.html` to `/`, and browsers refuse a redirected response for a
   navigation. Any redirected response is stored as a clean copy as a second
@@ -1696,7 +1710,8 @@ needs no server rewrites and works offline from the cached `index.html`.
 - The page asks the active worker for `{ version, ready }` to show the version
   and **Offline access: Ready**.
 
-Releasing means bumping `VERSION` in `sw.js` (and `package.json`). Without it
+Releasing means `npm run stamp -- <version>`, which sets `VERSION` in `sw.js` (and
+`package.json`) and refreshes the fingerprints; a unit test fails if they are stale. Without it
 the bytes of `sw.js` don't change and installed copies never update.
 
 ## Security

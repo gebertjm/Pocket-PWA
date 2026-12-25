@@ -53,7 +53,7 @@ decided.
 
 | Risk | Response |
 |---|---|
-| Updates grow heavy with art | A 400 KB cap; a separate art cache in stage 5 |
+| Updates grow heavy with art | A 400 KB cap; since 1.40.0 an update downloads only the files that changed |
 | CI passes its time limit | Split the browser tests in stage 1.0 |
 | A content change breaks an expedition in progress | Bring it up to date or close it kindly; evidence is always kept |
 | The rules grow special cases | One registry of special functions; review it at each gate |

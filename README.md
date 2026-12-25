@@ -162,6 +162,12 @@ the same way: Workers & Pages → Create → Pages → **Connect to Git**:
 | Build output directory | `app` |
 | Production branch | `main` |
 
+For a release, run `npm run stamp -- 1.40.0` (the new version) once `app/` is
+final: it sets the version and refreshes the list of files in `app/sw.js`, so
+phones download only what changed. After a later change to `app/`, run
+`npm run stamp`. The host must serve the files exactly as they are: leave off
+any setting that rewrites HTML or scripts, or updates will stop.
+
 Check after a merge that the new version is live. The Worker may not build by
 itself: start a build of `main` from its Builds page (Claude does this after
 each release). `app/_headers` sets the

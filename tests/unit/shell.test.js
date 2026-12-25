@@ -2,36 +2,31 @@
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { fingerprints, listFiles } from "../../scripts/stamp.mjs";
 
 const app = fileURLToPath(new URL("../../app/", import.meta.url));
 const read = (path) => readFile(app + path, "utf8");
 
-async function listFiles(dir = "") {
-  const out = [];
-  for (const entry of await readdir(app + dir, { withFileTypes: true })) {
-    const rel = dir + entry.name;
-    if (entry.isDirectory()) out.push(...(await listFiles(rel + "/")));
-    else out.push(rel);
-  }
-  return out;
-}
-
 async function precache() {
   const sw = await read("sw.js");
-  const block = sw.match(/const PRECACHE = \[([\s\S]*?)\];/);
+  const block = sw.match(/const PRECACHE = (\{[^}]*\});/);
   assert.ok(block, "sw.js defines PRECACHE");
-  return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  return JSON.parse(block[1].replace(/,\s*\}$/, "}"));
 }
 
 test("every app file except sw.js and host config (_*) is precached, and every precached path exists", async () => {
-  const files = (await listFiles()).filter((f) => f !== "sw.js" && !f.startsWith("_") && !f.endsWith(".DS_Store"));
-  const list = await precache();
+  const files = await listFiles(app);
+  const list = Object.keys(await precache());
   assert.ok(list.includes("./"), "the page is cached as ./");
   assert.ok(!list.includes("index.html"), "cache the page as ./ only: hosts redirect /index.html");
   const cached = list.map((p) => (p === "./" ? "index.html" : p));
   assert.deepEqual([...cached].sort(), [...files].sort());
+});
+
+test("the fingerprints in sw.js are those of the files, so an update fetches what changed", async () => {
+  assert.deepEqual(await precache(), await fingerprints(app), "run `npm run stamp` after changing anything under app/");
 });
 
 test("service worker version is semver and matches package.json", async () => {

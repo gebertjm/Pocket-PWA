@@ -42,6 +42,7 @@ const headersFor = (pathname) =>
 const server = createServer(async (req, res) => {
   try {
     const { pathname } = new URL(req.url, "http://localhost");
+    if (process.env.POCKET_LOG) console.log(`GET ${pathname}`); // tests count downloads
     // Like Cloudflare (Pages and Workers assets), redirect /x/index.html to /x/.
     if (pathname.endsWith("/index.html")) {
       res.writeHead(307, { Location: pathname.slice(0, -"index.html".length) }).end();
