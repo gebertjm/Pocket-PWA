@@ -289,7 +289,7 @@ Room early, and the Standing Door is within three lays.
 | Stage | Objective | Main parts | Tests and acceptance | Not included |
 |---|---|---|---|---|
 | **5. Room to grow** | Updates that don't re-download art | 5.1 updates that download only what changed (done in 1.40.0; planned as a separate art cache); 5.2 faster scene making (done in 1.41.0: `npm run room`) | Upgrade tests from three past versions; a code fix downloads no art | New content |
-| **6. Act I complete** | 1941 in full | 6.1 eleven more rooms, wet and ventilated; 6.2 a second mystery; 6.3 more tools and archive control | Validator and bots for all content; new testers finish the act | 1937 |
+| **6. Act I complete** | 1941 in full | 6.1 eleven more rooms, wet and ventilated, on a second ground (done in 1.42.0); 6.2 a second mystery (done in 1.42.0); 6.3 more tools and archive control | Validator and bots for all content; new testers finish the act | 1937 |
 | **7. The 1937 sheet** | Draft on two sheets | 7.1 a paper prototype first; 7.2 the switch and carried things; 7.3 rooms and puzzles | Older sheets never read newer ones; testers can predict what will carry | 1924, floors |
 | **8. 1924 and the end** | The last layer and the last mystery | 8.1 decide on floors; 8.2 rooms and puzzles; 8.3 the final chain; 8.4 the end | A replay of the full game; no permanent dead ends | Endless modes |
 

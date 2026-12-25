@@ -442,13 +442,13 @@ test("a backup carries the game to another phone, and one from before leaves it 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const file = JSON.parse(text);
-  expect([file.version, file.data.palimpsest]).toEqual([27, before]);
+  expect([file.version, file.data.palimpsest]).toEqual([28, before]);
   // Reset, and put it back: with the game already loaded, it goes on from there.
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
   await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
   expect(await stored(page)).toEqual({ run: null, notes: null, world: null });
-  await importing(page, 27, text);
+  await importing(page, 28, text);
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   const after = await stored(page);
   expect(after.run).toEqual({ ...before.run, open: false });
@@ -459,7 +459,7 @@ test("a backup carries the game to another phone, and one from before leaves it 
   await expect(game(page).locator(".pal-plan")).toContainText("Crossing");
   // One from before 1.39.0, and one from a phone that never played.
   await page.goto("./#/settings");
-  for (const [version, data] of [[26, { preferences: {}, fold: {} }], [27, { preferences: {}, palimpsest: null }]]) {
+  for (const [version, data] of [[26, { preferences: {}, fold: {} }], [28, { preferences: {}, palimpsest: null }]]) {
     await page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
     await importing(page, version, data);
     await expect(page.locator("#toast")).toHaveText("Backup imported.");

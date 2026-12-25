@@ -133,6 +133,39 @@ test("saves from before there was a second ground are read as they were", () => 
   assert.deepEqual(I.cleanWorld(CONTENT, world), world);
 });
 
+test("a room with the same doors either way round is priced as it's laid, not as it could be", () => {
+  // The Pump Room's window is on the west one way and on the east the other.
+  // Against the Gatehouse's side of the ground, one of them looks into a wall.
+  let seen = 0;
+  for (let i = 1; i <= 60; i++) {
+    let run = fresh({ seed: `K7M2Q${"23456789ABCDEFGH"[i % 16]}`, number: i });
+    for (let step = 0; step < 8; step++) {
+      const all = E.options(ANNEXE, run);
+      if (!all.length) break;
+      for (const o of all) {
+        const action = { type: "lay", slot: o.slot, at: o.at, turn: o.turn };
+        for (const coherence of [o.cost, o.cost - 1]) {
+          const no = E.canLay(ANNEXE, { ...run, coherence }, action);
+          assert.equal(!no, coherence >= o.cost, `${o.plate} turned ${o.turn}, cost ${o.cost}, with ${coherence}: ${no}`);
+          seen++;
+        }
+      }
+      const o = all[(i * 7 + step * 3) % all.length];
+      run = E.apply(ANNEXE, run, { type: "lay", slot: o.slot, at: o.at, turn: o.turn });
+    }
+  }
+  assert.ok(seen > 1000);
+});
+
+test("a part of a ground is still known for the ground it is", () => {
+  // The journal is given only this much of each.
+  const part = ({ id, name, after, plates, start, footprint, survivals }) => ({ id, name, after, plates, start, footprint, survivals });
+  const blank = S.cleanNotes(CONTENT, null);
+  const notes = T.withTrestle(blank, part(ANNEXE), T.pencil(part(ANNEXE), T.trestleOf(blank, part(ANNEXE)), "pump"));
+  assert.deepEqual([notes.trestle.rooms.length, notes.trestles?.annexe.rooms.length], [0, 1]);
+  assert.equal(T.trestleOf(T.withTrestle(notes, part(CONTENT), T.emptyTrestle()), ANNEXE).rooms.length, 1);
+});
+
 test("each ground has a Trestle of its own, and it lasts", () => {
   const blank = S.cleanNotes(CONTENT, null);
   const pencilled = T.pencil(ANNEXE, T.trestleOf(blank, ANNEXE), "pump");

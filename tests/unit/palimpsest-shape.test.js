@@ -124,7 +124,7 @@ test("the journal can't know anything the player doesn't", () => {
   assert.match(main, /openJournal\(\{ documents, grounds: .+\.map\(seen\) \}/);
   const [, taken, given] = main.match(/const seen = \(\{ ([^}]+) \}\) => \(\{ ([^}]+) \}\);/);
   assert.equal(taken, given);
-  assert.deepEqual(given.split(", ").sort(), ["footprint", "id", "name", "plates", "start", "survivals"]);
+  assert.deepEqual(given.split(", ").sort(), ["after", "footprint", "id", "name", "plates", "start", "survivals"]);
 });
 
 test("its colours are readable in light and dark", () => {

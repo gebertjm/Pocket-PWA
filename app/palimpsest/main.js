@@ -39,7 +39,7 @@ const go = (hash) => { if (location.hash === hash) enter("plan"); else location.
 // The journal opens over any screen, and that screen waits underneath. It is
 // given what the player can already see, and nothing else.
 const { documents } = CONTENT;
-const seen = ({ id, name, plates, start, footprint, survivals }) => ({ id, name, plates, start, footprint, survivals });
+const seen = ({ id, name, after, plates, start, footprint, survivals }) => ({ id, name, after, plates, start, footprint, survivals });
 // The ground under way, or the one to set out on.
 const found = () => groundsFound(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT));
 const here = () => (run ? groundOfRun(CONTENT, run) : found().find((g) => g.id === loadWorld(CONTENT).ground) || CONTENT);

@@ -11,7 +11,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 27;
+  const BACKUP_VERSION = 28;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -437,7 +437,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // version 13 run has no plan and is read as the tutorial. 26 adds Fold's
   // campaign (`fold.campaign`: stars, the job under way, scenes seen); an
   // older backup's Fold gets an empty campaign. 27 adds The Palimpsest
-  // (`palimpsest`: the expedition under way, the notes and the world, or null).
+  // (`palimpsest`: the expedition under way, the notes and the world, or null),
+  // and 28 its second ground, which any of the three may name.
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {

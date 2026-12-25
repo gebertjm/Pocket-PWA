@@ -26,6 +26,8 @@ decided.
 | D10 | Help for stuck players | 4.3 | An optional letter, off by default (done in 1.38.0) |
 | D11 | An easier setting (more coherence) | Gate 3 | Not in the slice; the budget matters less than knowledge |
 | D12 | Sound | Gate 3 | Not in the slice |
+| D13 | Where do Act I's other rooms go? | 6.1 | A second ground, opened by the first story's end (1.42.0). The first is full, and its story depends on it |
+| D14 | How large may the game's files be? | 6.1 | 500 KB, up from the slice's 400 (1.42.0). Both grounds come to about 400 KB; an update downloads only what changed |
 
 ## 3. Where I departed from the brief
 
@@ -53,7 +55,7 @@ decided.
 
 | Risk | Response |
 |---|---|
-| Updates grow heavy with art | A 400 KB cap; since 1.40.0 an update downloads only the files that changed |
+| Updates grow heavy with art | A cap, 400 KB for the slice and 500 KB since 1.42.0; since 1.40.0 an update downloads only the files that changed |
 | CI passes its time limit | Split the browser tests in stage 1.0 |
 | A content change breaks an expedition in progress | Bring it up to date or close it kindly; evidence is always kept |
 | The rules grow special cases | One registry of special functions; review it at each gate |

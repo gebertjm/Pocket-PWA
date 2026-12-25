@@ -1511,7 +1511,8 @@ drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
 (the Vestibule in 1.29.0, four more in 1.30.0), a journal (1.31.0), and ink and pins (1.32.0); its
 gate was passed too. Stage 3 added puzzles (1.33.0 to 1.35.0), and stage 4 ends
 the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and an ending in
-1.38.0, and its release in 1.39.0.
+1.38.0, and its release in 1.39.0. Stage 6 adds a second ground, the Annexe
+(1.42.0).
 
 - **Released in 1.39.0.** Until then it sat behind Settings → Preview, off by
   default (`pocket-preview-v1`, now ignored, and removed by a reset).
@@ -1530,6 +1531,24 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   and a new room costs a few kilobytes. The plan's own door order names the
   doors, so a drawing is right whichever way its plate was turned. Drawings are
   loaded on first entry.
+- **More than one ground (1.42.0).** Each has a content object of its own:
+  plates, scenes, puzzles, truth, footprint, start. Everything in `engine/` is
+  handed one and knows no other, so the second needed no new rules but water
+  and air. `engine/grounds.js` has the few questions that are about all of them:
+  which there are, which an expedition is on (by its sheet's name) and how a
+  save names one. The first is saved without a name, so older saves are read as
+  they were. Documents are shared, as the journal is one. Pins are counted on
+  each ground, and each has a Trestle.
+- **A ground opens by a condition** (`content.opens`), looked up in what is
+  saved, so nothing records that it has been found. Until then nothing on
+  screen mentions it.
+- **Water goes through walls and air through doors.** `spread()` in
+  `engine/conditions.js` takes what counts as next to a room, so the two are one
+  rule. A room can need several things, and can need a thing to be absent.
+- **A lay is recognised by the whole room**, cells, doors and windows. Until
+  1.42.0 doors alone were compared, and a room with the same doors either way
+  round could be checked against the cost of the other way. No plate on the first
+  ground could show it.
 - **Making a room (1.41.0).** `npm run room` writes a first drawing from a plate
   and makes a sheet of pictures of a room in every state (how to:
   `palimpsest/3-technical-design.md`, section 8). The drawings are plain calls
@@ -1646,8 +1665,9 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   suggested under Storage below: full to every limit they are under 300 KB,
   and writing at once is what lets the app close at any moment. An
   expedition that can't be read is closed and its plan kept. Backup
-  version 27 carries all three in one `palimpsest` entry, or null if the game
-  was never played; an older backup, or a null, leaves the game as it is.
+  version 27 and later carry all three in one `palimpsest` entry, or null if the game
+  was never played (28 marks saves that may name a second ground, so an older
+  app refuses them and doesn't drop that part); an older backup, or a null, leaves the game as it is.
   `app.js` copies the saves as they are, so exporting doesn't load the game;
   importing loads `restore.js`, before anything is written, to clean them. It
   is all or nothing: if the phone is full, what was there is put back. The
@@ -1684,7 +1704,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 27, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 28, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

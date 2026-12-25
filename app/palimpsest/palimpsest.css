@@ -1331,6 +1331,10 @@
   margin-top: 8px;
 }
 
+.pal-chips + .button-row {
+  margin-top: 12px;
+}
+
 .pal-chips .pal-button {
   flex: 1;
   padding: 0 4px;

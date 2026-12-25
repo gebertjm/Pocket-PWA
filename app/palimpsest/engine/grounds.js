@@ -10,7 +10,8 @@ export const firstGround = (content) => groundsOf(content)[0];
 export const groundNamed = (content, id) => groundsOf(content).find((g) => g.id === id) || firstGround(content);
 // The ground a saved expedition is on, by its sheets.
 export const groundOfRun = (content, run) => groundsOf(content).find((g) => run?.sheets && Object.hasOwn(run.sheets, g.sheet)) || firstGround(content);
-// How a save names a ground: the first goes without, as it did when it was the only one.
-export const tagOf = (content) => (content === firstGround(content) || !content.grounds ? {} : { ground: content.id });
+// How a save names a ground: the first goes without, as it did when it was the
+// only one. Any other comes `after` one. This works on a part of a ground too.
+export const tagOf = ({ id, after }) => (after ? { ground: id } : {});
 // The ground where a true room stood.
 export const homeOf = (content, id) => groundsOf(content).find((g) => Object.hasOwn(g.truth[g.sheet], id)) || null;
