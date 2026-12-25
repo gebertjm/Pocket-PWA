@@ -17,7 +17,8 @@ ground with eleven rooms and a second story in 1.42.0, and two more tools in 1.4
 ([8-act-one.md](8-act-one.md)). Stage 7 is the sheet of 1937, drafted under that
 of 1941 (1.44.0; [9-act-two.md](9-act-two.md)). Stage 8 is the sheet of 1924 and the
 end (1.45.0; [10-act-three.md](10-act-three.md)). The
-epilogue came out in 1.48.0 ([11-epilogue.md](11-epilogue.md)). [BALANCE.md](BALANCE.md) has what
+epilogue came out in 1.48.0 ([11-epilogue.md](11-epilogue.md)). A second way through is
+on paper only ([12-bare-ground.md](12-bare-ground.md)). [BALANCE.md](BALANCE.md) has what
 the bots found.
 
 On 2026-12-25 the owner accepted
@@ -45,12 +46,14 @@ what is open.
 | [9-act-two.md](9-act-two.md) | Stage 7: two sheets, the paper test, what comes up | Light |
 | [10-act-three.md](10-act-three.md) | Stage 8: the sheet of 1924, and the last one | Light |
 | [11-epilogue.md](11-epilogue.md) | An epilogue: the plan, and how far it is | None |
+| [12-bare-ground.md](12-bare-ground.md) | A second way through, the other way round: the plan, and the paper test | None |
 | [BALANCE.md](BALANCE.md) | Generated: how the bots fare under the drafting rules | Hidden rules, marked |
 | [spoilers-slice.md](spoilers-slice.md) | The true plan, the proof and the ending | **Everything** |
 | [spoilers-act-one.md](spoilers-act-one.md) | The same for the second story | **Everything** |
 | [spoilers-act-two.md](spoilers-act-two.md) | The same for the third | **Everything** |
 | [spoilers-act-three.md](spoilers-act-three.md) | The same for the fourth, and the end | **Everything** |
 | [spoilers-epilogue.md](spoilers-epilogue.md) | The epilogue's workings | **Everything** |
+| [spoilers-bare-ground.md](spoilers-bare-ground.md) | The answers to the paper test | **Everything** |
 
 ## Summary
 

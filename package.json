@@ -19,6 +19,7 @@
     "balance:fold": "node scripts/fold-styles.mjs --write",
     "check:palimpsest": "node scripts/palimpsest-check.mjs",
     "check:epilogue": "node scripts/epilogue/check.mjs",
+    "check:bareground": "node scripts/bareground/check.mjs",
     "balance:palimpsest": "node scripts/palimpsest-balance.mjs --write"
   },
   "devDependencies": {
