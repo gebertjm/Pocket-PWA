@@ -160,4 +160,6 @@ Cloudflare Access (free tier) using an email allowlist.
 Any static host works (GitHub Pages, Netlify): serve the `app/` folder over
 HTTPS.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works. A fourth
+game, The Palimpsest, is planned but not built: see
+[docs/palimpsest/](docs/palimpsest/README.md) (its spoilers are marked).

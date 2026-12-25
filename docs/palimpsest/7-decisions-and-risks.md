@@ -1,0 +1,84 @@
+# G. Decisions and risks
+
+*Recommended* means I would do it unless told otherwise. Only section 1 is
+decided.
+
+## 1. Decisions needed before stage 1
+
+**Decided 2026-12-25:** the owner accepted the recommended answer to all four.
+
+| # | Question | Recommended (accepted) | Alternative | Cost of changing later |
+|---|---|---|---|---|
+| **D1** | Is the drafting system right: shaped plates, a tray of three, any open doorway? | Yes; test it in stage 1 | One-cell rooms, which are simpler and look more alike | High after stage 2 |
+| **D4** | Where are saves kept? | `localStorage`, as in the other games, within 300 KB | IndexedDB, as `ARCHITECTURE.md` says: more room, more code, less certain when the app is suspended | Medium |
+| **D5** | How do you get into a fourth game? | Make the Play tab a list of games | A strip that scrolls sideways, which hides games | Low |
+| **D6** | Where does unfinished work live? | Merged to `main` behind a Preview switch, off by default | One long branch until the slice is done; no effect on the app, but hard merges and no testing on your phone | Medium |
+
+## 2. Decisions that can wait
+
+| # | Question | Needed by | Recommended |
+|---|---|---|---|
+| D2 | Art direction: pencil and ink, blueprint in the dark theme, drawn as SVG | 2.1 | Yes; approve one finished room before the rest |
+| D3 | The title, the Institute's name and the draft names | 2.1 | Keep *The Palimpsest*. The names are in the spoiler file |
+| D7 | Can you test without spoiling it for yourself? | 2.3 | Leave the spoiler file closed, and ask one other person to play at gate 2 |
+| D8 | Three sheets, or stop at two? | Gate 3 | Decide after the slice |
+| D9 | Floors | Stage 8 | Leave out unless Act III needs them |
+| D10 | Help for stuck players | 4.3 | An optional letter, off by default |
+| D11 | An easier setting (more coherence) | Gate 3 | Not in the slice; the budget matters less than knowledge |
+| D12 | Sound | Gate 3 | Not in the slice |
+
+## 3. Where I departed from the brief
+
+| The brief suggested | I recommend | Why |
+|---|---|---|
+| Four interacting periods | Three drafted sheets, two at a time; the Present is the hub | Four plans don't fit a phone or a player's head |
+| Weighing stamina, stability, power and tokens | Two currencies: coherence and slips | Steps tax thinking; power works better as a condition |
+| Multiple floors | Left out for now | They use the same screen space as periods |
+| 50 to 70 rooms, 20 to 40 hours | A ceiling, not a goal | Content is the main cost, and filler would show |
+| Rarity | One copy of each special room, and tools to find it | Rarity alone is only bad luck |
+
+## 4. Gameplay risks
+
+| Risk | Likelihood | Sign | Response |
+|---|---|---|---|
+| Drafting is a chore, not a pleasure | **Unknown; the biggest risk** | The owner doesn't start a sixth expedition | Gate 1 exists for this. Change the rules or stop |
+| New players find conditions confusing | Medium | Rooms laid that never work | Say why in words before each lay; add one condition at a time |
+| Nobody notices ink | Medium | Testers never mention it | The guarantee; stronger contrast; a document that comments on it |
+| Once the plan is known, there's nothing left | Medium | Expeditions become a formula | Accept it in the slice, which has an ending. Later acts have new sheets |
+| Repeated rooms grow dull | High in a long game | Testers skip scenes | Mark read rooms; vary small contents; keep walking instant |
+| Clues seem arbitrary | Medium | "How was I meant to know?" | Two sources for each; watch a new player |
+| Too much like Blue Prince | Low to medium | Testers say so | No door-by-door choice of three, no steps, no day; a different setting, look and long goal |
+
+## 5. Technical risks
+
+| Risk | Response |
+|---|---|
+| Updates grow heavy with art | A 400 KB cap; a separate art cache in stage 5 |
+| CI passes its time limit | Split the browser tests in stage 1.0 |
+| A content change breaks an expedition in progress | Bring it up to date or close it kindly; evidence is always kept |
+| The rules grow special cases | One registry of special functions; review it at each gate |
+| The answer is readable in the source | Accept it, with a warning in the file |
+
+## 6. How far to trust the numbers
+
+The paper model was a throwaway script. It covered drafting, conditions, the
+tray, slips, pins and true places. It had no documents, puzzles or people.
+
+- Each figure comes from 120 to 200 seeded expeditions (900 for the ink
+  figures). Treat differences under about 10 points as noise. That includes
+  the two best tray rules, and shaped against one-cell rooms.
+- The "skilled" bot looks two lays ahead. A good player will plan further, and
+  a new one much less.
+- The "careless" bot ignores conditions entirely, so real beginners should do
+  better than its 0 to 3%.
+- A result such as "72% powered the Laboratory" says the rules allow skill. It
+  doesn't say anyone will enjoy it.
+
+## 7. Assumptions
+
+1. One owner, who also plays. No accounts, no analytics.
+2. English only.
+3. Portrait phones first; a tablet or computer gets the same layout, centred.
+4. No new outside services or dependencies.
+5. All text and art are original and made for this game.
+6. The slice is worth finishing even if nothing follows it.
