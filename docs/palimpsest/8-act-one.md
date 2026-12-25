@@ -16,7 +16,7 @@ finish. So the new rooms stand on ground of their own, **the Annexe**, found
 when the first story ends (decision D13).
 
 - Same size, 5 by 6, and the same rules, costs and tools.
-- A cabinet of its own: 16 plates that are laid, and one room with no plate.
+- A cabinet of its own: 17 plates to lay, and one room with no plate.
 - You choose the ground before setting out. Each has its own plans, pins (two
   each) and Trestle. The journal is one.
 
