@@ -7,6 +7,7 @@
 import { checkRun, checkSheet, cleanCuts, goals, sheetOf } from "./engine/expedition.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
+import { cleanTrestle } from "./trestle.js";
 
 export const RUN_KEY = "pocket-palimpsest-run-v1";
 export const NOTES_KEY = "pocket-palimpsest-notes-v1";
@@ -44,7 +45,7 @@ function cleanPlan(content, raw) {
 export function cleanNotes(content, raw) {
   const plans = (Array.isArray(raw?.plans) ? raw.plans : []).map((p) => cleanPlan(content, p)).filter(Boolean).slice(-PLANS_KEPT);
   const found = [...new Map((Array.isArray(raw?.found) ? raw.found : []).filter((f) => Object.hasOwn(content.documents, f?.id)).map((f) => [f.id, { id: f.id, number: whole(f.number) }])).values()];
-  return cleanJournal({ v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found }, raw);
+  return cleanJournal({ v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found, trestle: cleanTrestle(content, raw?.trestle) }, raw);
 }
 
 export const loadNotes = (content) => cleanNotes(content, read(NOTES_KEY));

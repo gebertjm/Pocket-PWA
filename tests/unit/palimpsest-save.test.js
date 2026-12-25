@@ -197,3 +197,11 @@ test("reset clears every key the game uses", () => {
   assert.equal(store.size, 0);
   for (const key of [S.RUN_KEY, S.NOTES_KEY, S.WORLD_KEY]) assert.ok(key.startsWith("pocket-palimpsest-"), "app.js clears by this prefix");
 });
+
+test("the Trestle is kept with the notes, and notes from before it have an empty one", () => {
+  const rooms = [{ plate: "records", at: [0, 4], turn: 3 }];
+  S.saveNotes({ ...S.loadNotes(CONTENT), trestle: { rooms, under: true } });
+  assert.deepEqual(S.loadNotes(CONTENT).trestle, { rooms, under: true });
+  store.set(S.NOTES_KEY, JSON.stringify({ v: 1, expeditions: 2, plans: [], found: [], notes: [], links: [] }));
+  assert.deepEqual(S.loadNotes(CONTENT).trestle, { rooms: [], under: false });
+});

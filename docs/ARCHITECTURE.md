@@ -1507,7 +1507,8 @@ A fourth game in the making, about laying a lost building's rooms on its empty
 footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
 (the Vestibule in 1.29.0, four more in 1.30.0), a journal (1.31.0), and ink and pins (1.32.0); its
-gate was passed too. Stage 3 adds puzzles, beginning with 1.33.0.
+gate was passed too. Stage 3 added puzzles (1.33.0 to 1.35.0), and stage 4 ends
+the first story, beginning with the Trestle in 1.36.0.
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1567,6 +1568,17 @@ gate was passed too. Stage 3 adds puzzles, beginning with 1.33.0.
 - **A number the cabinet has no plate for may get an answer**
   (`content.answers`), and never costs a slip. Numbers work without having found
   the register: knowledge isn't locked behind a save.
+- **The Trestle never answers** (`trestle.js`, `ui/trestle.js`). Outlines may
+  overlap, nothing is refused or coloured, and it is given only what the journal
+  is given, so it can't know a true place. A unit test checks its imports. It is
+  kept with the notes; notes from before 1.36.0 get an empty one.
+- **What stands in the grass always has its words:** on the plan, in the list
+  and on the Trestle. Rooms and doorways are tapped in front of it, so a phone
+  never has to tell two small targets apart.
+- **Where rooms stood has one answer, by trying them all.** `WHERE` in
+  `scripts/palimpsest-clues.mjs` has each clue as a test, with the document or
+  thing it is learned from; `npm run check:palimpsest` fails if one can't be
+  read, or if they leave more than one arrangement.
 - **Pins and tools are changed from what is saved,** not from the page's copy, so
   two panels on one page can't undo each other.
 - **Puzzles about order are proved by trying every arrangement.** Their clues

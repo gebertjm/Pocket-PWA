@@ -33,9 +33,9 @@ export const CONTENT = {
   gifts: { lodge: { slips: 1 }, refectory: { coherence: 2 } },
   // What still stands in the grass.
   survivals: [
-    { id: "chimney", at: [0, 2], name: "a brick chimney" },
-    { id: "drain", at: [4, 5], name: "a stone drain" },
-    { id: "standing-door", at: [2, 4], side: "N", name: "the Standing Door" },
+    { id: "chimney", at: [0, 2], name: "a brick chimney", say: "Broad at the foot, for a boiler, and black inside. It has no house to belong to." },
+    { id: "drain", at: [4, 5], name: "a stone drain", say: "One slab of stone with a hole cut in it, worn as smooth as soap. Bits of floor tile are still stuck round its edge." },
+    { id: "standing-door", at: [2, 4], side: "N", between: "between C5 and C6", name: "the Standing Door", say: "A door in its frame, locked, with nothing on either side. A small enamel plate on its south face numbers the room it belonged to: II." },
   ],
   // Shown while testing stage 1 only.
   goals: [
