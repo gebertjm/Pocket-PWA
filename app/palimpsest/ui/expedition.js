@@ -1,7 +1,9 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { ahead, apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goesBack, look, placements, sheetOf, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
+import { ahead, apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goesBack, look, onSheet, placements, sheetOf, spent, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell, stand } from "../engine/grid.js";
+import { facesOf, facing } from "../engine/grounds.js";
+import { hollowsIn, pipesIn } from "../engine/history.js";
 import { inHand, trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
@@ -12,15 +14,18 @@ import { STUFF, doorsOf, doorwayWords, layWords, list, roomWords, sideName, the,
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
 
-export function expeditionScreen(content, root, { onChange, onLeave, onBack, onEnter, onJournal, under }) {
+// `ground` may be two sheets. `content` is then the one in view.
+export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEnter, onJournal, under }) {
   let run = null;
+  let content = ground;
   let ui = {};
   let settled = 0;
   const clear = (say = "") => { ui = { slot: null, cell: null, way: 0, room: null, relic: null, cutting: false, wall: 0, say, wet: null }; };
   clear();
 
   const el = {
-    title: html("h2", { class: "pal-top__title", tabindex: "-1" }),
+    title: html("h2", { class: `pal-top__title${ground.faces ? " visually-hidden" : ""}`, tabindex: "-1" }),
+    year: ground.faces ? button("", turnOver, { cls: "pal-top__year" }) : "",
     purse: html("p", { class: "pal-purse" }),
     plan: html("div", { class: "pal-stage" }),
     say: html("div", { class: "pal-say", "aria-live": "polite" }),
@@ -31,6 +36,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     html("header", { class: "pal-top" }, [
       button("‹", () => onBack(), { cls: "pal-button--icon", "aria-label": "Back" }),
       el.title,
+      el.year,
       el.purse,
       journalButton(() => onJournal()),
       button("≡", menu, { cls: "pal-button--icon", "aria-label": "Menu" }),
@@ -83,18 +89,34 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   // ---------- Doing ----------
 
   function act(action, say) {
-    if (performance.now() < settled) return;
+    // Turning to the other sheet spends nothing, so it never has to wait.
+    const turning = action.type === "turn";
+    if (!turning && performance.now() < settled) return;
     const no = can(content, run, action);
     if (no) { ui.say = no; return render(); }
     const stood = sheetOf(content, run).length;
     run = apply(content, run, action);
-    settled = performance.now() + SETTLE;
+    content = facing(ground, run);
+    if (!turning) settled = performance.now() + SETTLE;
     clear(say);
     // It goes unremarked, except to someone who can't see the lines darken.
-    const fresh = [...inInk().keys()].filter((i) => i >= stood);
+    const fresh = turning ? [] : [...inInk().keys()].filter((i) => i >= stood);
     if (fresh.length) ui.wet = new Set(fresh);
     if (!onChange(run)) ui.say += " This couldn't be saved. Storage may be full or blocked.";
     render();
+  }
+
+  // The other of two sheets, and what of it can be seen from this one.
+  const otherFace = () => facesOf(ground).find((face) => face.sheet !== content.sheet);
+  function turnOver() {
+    const to = otherFace();
+    act({ type: "turn" }, `The sheet of ${to.sheet}${to.beneath ? ", over the other" : ", under the other"}.`);
+  }
+  function otherSheet() {
+    if (!run.other) return null;
+    const [older, face] = [facesOf(ground)[0], otherFace()];
+    const laid = sheetOf(older, run);
+    return { rooms: sheetOf(face, run).map((entry) => stand(face, entry)), pipes: pipesIn(older, laid), hollows: hollowsIn(older, laid) };
   }
 
   const inInk = () => trueRooms(content, sheetOf(content, run));
@@ -125,7 +147,11 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     const way = current();
     const walls = ui.cutting ? cuttable(content, run) : null;
     const wall = walls ? walls[ui.wall] : null;
-    el.title.textContent = `Expedition ${run.number}`;
+    el.title.textContent = `Expedition ${run.number}${run.on ? `, ${run.on}` : ""}`;
+    if (run.other) {
+      el.year.replaceChildren(html("b", { text: run.on }), html("small", {}, ["⇄", html("span", { text: ` ${run.other.on}` })]));
+      el.year.setAttribute("aria-label", `The sheet of ${run.on}. Turn to ${run.other.on}`);
+    }
     el.purse.replaceChildren(
       html("span", { role: "img", "aria-label": `${run.coherence} coherence`, text: `◇ ${run.coherence}` }),
       html("span", { text: `${run.slips} ${run.slips === 1 ? "slip" : "slips"}` }),
@@ -133,7 +159,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     const room = ui.room === null ? null : plan.rooms[ui.room];
     const focused = document.activeElement?.closest?.(".pal-plan [data-cell], .pal-plan [data-room], .pal-plan [data-relic]");
     const key = focused && (focused.dataset.cell ? `[data-cell="${focused.dataset.cell}"]` : focused.dataset.relic ? `[data-relic="${focused.dataset.relic}"]` : `[data-room="${focused.dataset.room}"]`);
-    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room, ink: inInk(), wet: ui.wet, under: under() }));
+    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room, ink: inInk(), wet: ui.wet, under: under(content), other: otherSheet() }));
     if (key) el.plan.querySelector(key)?.focus({ preventScroll: true });
     renderSay(plan, way, room, wall);
     renderRow(way, walls, wall);
@@ -165,7 +191,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     if (ui.say) lines.push(html("p", { class: "pal-say__news", text: ui.say }));
     if (ui.wet !== null) lines.push(html("p", { class: "visually-hidden", text: wetWords() }));
     if (way) {
-      const w = layWords(content, run, way);
+      const w = layWords(content, run, way, run.other && !content.beneath ? otherFace() : null);
       const n = ways(ui.slot, ui.cell).length;
       // The very first time there is no room for both on a small phone.
       const first = run.number === 1 && !run.log.length;
@@ -180,12 +206,12 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       lines.push(html("p", {}, [html("b", { text: `${s.name[0].toUpperCase()}${s.name.slice(1)}, ${s.between || cellName(s.at)}. ` }), html("span", { text: s.say })]));
     } else if (ui.cell) {
       lines.push(html("p", { text: `${doorwayWords(content, plan, ui.cell)} Now choose a plate.` }));
-    } else if (next.length && !finished(content, run)) {
+    } else if (next.length && !finished(ground, run)) {
       // In place of the hint, and on one line with any news: a small phone has
       // room for no more.
       lines.push(html("span", { class: "pal-say__next", text: nextWords(next) }));
     } else if (!ui.say || run.log.length === 0) {
-      lines.push(html("p", { text: finished(content, run) ? "Nothing more can be laid. Leave from the menu." : guide() }));
+      lines.push(html("p", { text: finished(ground, run) ? "Nothing more can be laid. Leave from the menu." : guide() }));
     }
     el.say.replaceChildren(...lines);
   }
@@ -196,6 +222,8 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   // What to do next. On the very first expedition, the three things there are
   // to know: laying, going in, and leaving.
   function guide() {
+    if (run.other && spent(content, run)) return `Nothing more can be laid on this sheet. Turn to ${run.other.on}.`;
+    if (run.other && !run.log.includes("turn")) return `Choose a plate. The year at the top turns to ${run.other.on}.`;
     const laid = run.log.filter((l) => l.startsWith("lay ")).length;
     if (run.number > 1 || laid === 2) return "Choose a plate, then tap a doorway to move it.";
     if (!laid) return "Choose a plate below to see where it could stand.";
@@ -308,7 +336,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   }
 
   function cabinet() {
-    openDialog(root, "The cabinet", () => {
+    openDialog(root, `The cabinet${run.on ? ` of ${run.on}` : ""}`, () => {
       const count = {};
       for (const id of run.cabinet) count[id] = (count[id] || 0) + 1;
       const rows = Object.keys(content.plates).filter((id) => count[id]).map((id) => {
@@ -325,7 +353,8 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     if (p.emits && p.emits !== "powered") out.push({ warm: "Warms its neighbours.", wet: "Wets its neighbours.", aired: "Sends air through its doors." }[p.emits]);
     if (p.emits === "powered") out.push("Makes power when warm.");
     else if (p.needs) out.push(`Needs ${list(needsOf(p).map((k) => ({ powered: "power", dark: "dark", wet: "water", aired: "air", dry: "to be dry", still: "to be still" })[k]))}.`);
-    if (p.conducts) out.push(`Carries ${list(content.carries.map((k) => STUFF[k]))}.`);
+    if (p.conducts && run.other && !content.beneath) out.push("Leaves a pipe in the ground.");
+    if (p.conducts && content.carries.length) out.push(`Carries ${list(content.carries.map((k) => STUFF[k]))}.`);
     if (p.onLay?.coherence) out.push(`Gives ◇${p.onLay.coherence}.`);
     if (p.onLay?.slips) out.push("Gives a slip.");
     if (p.moreTray) out.push("One more tray plate by daylight.");
@@ -352,12 +381,19 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
         html("ul", { class: "pal-words" }, plan.rooms.map((r, i) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}${i === 0 || inInk().has(i) ? " Drawn in ink." : ""}` }))),
         html("h3", { text: "Open doorways" }),
         html("p", { text: list(doorwayCells().map((c) => doorwayWords(content, plan, c).replace(/\.$/, ""))) || "None." }),
+        ...(run.other ? [html("h3", { text: `On the sheet of ${run.other.on}` }), html("ul", { class: "pal-words" }, otherWords())] : []),
         html("h3", { text: "Still standing in the grass" }),
         html("ul", { class: "pal-words" }, content.survivals.filter((s) => s.side || !plan.on(s.at)).map((s) => html("li", { text: `${s.name}, ${s.between || cellName(s.at)}. ${s.say}` }))),
         html("h3", { text: "What could be laid" }),
         html("ul", { class: "pal-words" }, lays),
       ];
     });
+  }
+
+  function otherWords() {
+    const face = otherFace();
+    const over = onSheet(run, face.sheet);
+    return look(face, over).rooms.map((r) => html("li", { text: `${face.plates[r.plate].name}, ${where(r)}. ${roomWords(face, over, r)}` }));
   }
 
   function rules() {
@@ -367,9 +403,9 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       "A lay costs ◇1 for each cell, and ◇1 for each misfit: a door that meets a wall or the edge, or a window that gets covered.",
       "After a lay, the leftmost plate left in the tray goes back to the cabinet and new ones come in on the right.",
       ...content.how,
-      "What you pick up stays with you until you leave, and trying it on something never uses it up.",
+      run.other ? "What you pick up is yours until you leave, unless you find somewhere to leave it. Trying it on the wrong thing never uses it up." : "What you pick up stays with you until you leave, and trying it on something never uses it up.",
       "A slip adds a plate to the tray, by department or by number.",
-      "If nothing in the tray fits, a new tray is free. Once an expedition you can cut a doorway in a plain wall.",
+      "If nothing in the tray fits, a new tray is free. Once an expedition you can cut a doorway in a plain wall" + (run.other ? ", on each sheet." : "."),
       `Tools you find are yours for good. ${inHand(run).length > 1 ? "Two go" : "One goes"} with you on each expedition.`,
     ].map((text) => html("li", { text })))]);
   }
@@ -387,6 +423,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       return [
         ...inHand(run).map((id, i) => html("p", { text: `Your ${i ? "other " : ""}tool is ${content.items[id].name}: it ${content.items[id].about}.` })),
         run.pockets.length ? html("p", { text: `You are carrying ${list(run.pockets.map((item) => content.items[item].name))}.` }) : null,
+        run.other?.pockets.length ? html("p", { text: `On the sheet of ${run.other.on} you have ${list(run.other.pockets.map((item) => content.items[item].name))}.` }) : null,
         html("div", { class: "pal-menu" }, [button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),
         html("p", { class: "pal-note", text: `Leaving ends the expedition: the rooms are lost, and the plan is kept. You can close the app at any time instead and come back to it. Seed ${run.seed}.` }),
       ];
@@ -396,6 +433,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   return {
     show(next, { fresh = false, room = null } = {}) {
       run = next;
+      content = facing(ground, run);
       clear();
       ui.room = room;
       render();

@@ -9,7 +9,14 @@ export const firstGround = (content) => groundsOf(content)[0];
 // The ground with this name, or the first.
 export const groundNamed = (content, id) => groundsOf(content).find((g) => g.id === id) || firstGround(content);
 // The ground a saved expedition is on, by its sheets.
-export const groundOfRun = (content, run) => groundsOf(content).find((g) => run?.sheets && Object.hasOwn(run.sheets, g.sheet)) || firstGround(content);
+// The last that has it: a ground of two sheets shares its newer one with the
+// first ground, and is told by its older.
+export const groundOfRun = (content, run) => groundsOf(content).findLast((g) => run?.sheets && Object.hasOwn(run.sheets, g.sheet)) || firstGround(content);
+// A ground may be two sheets, one under the other. `faces` has the content of
+// each by its sheet's name, and `run.on` says which is in view. Everything in
+// engine/ is given the one in view.
+export const facing = (content, run) => (content.faces ? content.faces[run.on] : content);
+export const facesOf = (content) => (content.faces ? Object.values(content.faces) : [content]);
 // How a save names a ground: the first goes without, as it did when it was the
 // only one. Any other comes `after` one. This works on a part of a ground too.
 export const tagOf = ({ id, after }) => (after ? { ground: id } : {});

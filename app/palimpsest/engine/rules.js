@@ -7,6 +7,7 @@
 //   known       documents ever read
 //   attested    true rooms ever laid
 //   hiding      hiding places an older sheet has left (engine/history.js)
+//   hollow(r)   whether a room has a hollow in one of its walls
 import { daylit } from "./conditions.js";
 import { beside, through } from "./grid.js";
 import { hides } from "./history.js";
@@ -25,11 +26,13 @@ export const WORDS = {
   wet: (facts, plate) => some(facts, plate, (r) => facts.plan.now.wet.has(r)),
   dry: (facts, plate) => some(facts, plate, (r) => facts.plan.now.dry.has(r)),
   aired: (facts, plate) => some(facts, plate, (r) => facts.plan.now.aired.has(r)),
+  steady: (facts, plate) => some(facts, plate, (r) => facts.plan.now.steady.has(r)),
   still: (facts, plate) => some(facts, plate, (r) => facts.plan.now.still.has(r)),
   daylit: (facts, plate) => some(facts, plate, (r) => daylit(facts.plan, r)),
   beside: (facts, [a, b]) => some(facts, a, (r) => [...beside(facts.plan, r)].some((o) => o.plate === b)),
   throughDoor: (facts, [a, b]) => some(facts, a, (r) => r.doors.some((d) => through(facts.plan, d)?.plate === b)),
   hides: (facts, [plate, cell, side]) => some(facts, plate, (r) => hides(facts.hiding, r, cell, side)),
+  hollow: (facts, plate) => some(facts, plate, (r) => facts.hollow(r)),
   has: (facts, item) => facts.pockets.includes(item),
   knows: (facts, doc) => facts.known.has(doc),
   attested: (facts, id) => facts.attested.has(id),

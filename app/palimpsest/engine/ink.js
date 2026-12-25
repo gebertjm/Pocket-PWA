@@ -16,7 +16,7 @@
 // is left of its ground is closed in on every side by true rooms or the edge.
 // Everything here can be done twice with the same result.
 import { SIDES, beyond, inside, signature, stand } from "./grid.js";
-import { groundsOf, homeOf, tagOf } from "./grounds.js";
+import { facesOf, groundsOf, homeOf, tagOf } from "./grounds.js";
 
 export const emptyWorld = () => ({ v: 1, attested: [], pins: [], dry: 0, solved: [], tools: [], tool: null, letters: false });
 
@@ -86,8 +86,8 @@ export function togglePin(content, world, id) {
 // What the next expedition begins with, because of what lasts. It is saved
 // with the expedition, so that a seed and a log can still replay it.
 export const beginning = (content, world) => ({
-  pins: pinsOn(content, world),
-  gifts: Object.keys(content.gifts).filter((id) => world.attested.some((a) => a.id === id)),
+  pins: facesOf(content).flatMap((face) => pinsOn(face, world)),
+  gifts: facesOf(content).flatMap((face) => Object.keys(face.gifts)).filter((id) => world.attested.some((a) => a.id === id)),
   // After a long dry spell the first tray always holds this plate.
   sure: !world.attested.length && world.dry >= content.rules.dry ? content.rules.sure : null,
   solved: world.solved.map((s) => s.id),

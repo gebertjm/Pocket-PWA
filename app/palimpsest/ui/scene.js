@@ -1,6 +1,6 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
-import { can, look, sheetOf, so } from "../engine/expedition.js";
+import { can, hollowOf, look, sheetOf, so } from "../engine/expedition.js";
 import { behind, beyond, opposite, through } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { stateOf } from "../engine/puzzles.js";
@@ -29,7 +29,7 @@ export function sceneState(content, run, room) {
   });
   const windows = Object.fromEntries(room.windows.map((w, i) => [`window-${i}`, plan.on(beyond(w.at, w.side)) ? "wall" : "day"]));
   const puzzles = Object.fromEntries(Object.keys(content.puzzles).map((id) => [id, stateOf(content, run, id)]));
-  return { doors, windows, spill, puzzles, pockets: [...run.pockets, ...run.tools], warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room), wet: plan.now.wet.has(room), aired: plan.now.aired.has(room) };
+  return { doors, windows, spill, puzzles, pockets: [...run.pockets, ...run.tools], warm: plan.now.warm.has(room), powered: plan.now.powered.has(room), lit: plan.now.lit.has(room), wet: plan.now.wet.has(room), aired: plan.now.aired.has(room), hollow: hollowOf(content, run, room).length > 0 };
 }
 
 export function doorWords(content, plan, door) {
@@ -71,7 +71,10 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
   const scene = content.scenes[room.plate];
   let state;
   const { known } = lasting();
-  const now = (key) => partOf(content, run, scene.parts[key], lasting());
+  // Any room of the newer of two sheets may have a hollow in its wall. Where the
+  // drawing doesn't show it, it has a button among the ways out.
+  const parts = content.hollow ? { ...scene.parts, hollow: content.hollow } : scene.parts;
+  const now = (key) => partOf(content, run, parts[key], lasting());
   const looked = new Set(Object.keys(scene.parts).filter((k) => known.has(now(k).document)));
 
   const title = html("h2", { class: "pal-top__title", tabindex: "-1", text: plate.name });
@@ -81,6 +84,9 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
   const hits = draw("g");
   svg.append(art, hits);
 
+  const [side] = content.hollow && !(scene.parts.cupboard && !now("cupboard").gone) ? hollowOf(content, run, room) : [];
+  const hollow = side ? html("button", { type: "button", class: "pal-button pal-button--hollow", "data-hollow": side, "aria-label": `A hollow in the ${sideName(side)} wall`, onclick: () => touch("hollow") }, [html("small", { text: `${sideName(side)} wall` }), html("span", { text: "a hollow" })]) : null;
+
   // The ways out, or what can be done with the thing just touched.
   const exits = html("div", { class: "pal-row pal-exits" }, [
     ...room.doors.map((door, i) => ({ door, i })).sort((a, b) => "WNES".indexOf(a.door.side) - "WNES".indexOf(b.door.side)).map(({ door, i }) => {
@@ -88,6 +94,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
       const p = to && content.plates[to.plate];
       return html("button", { type: "button", class: `pal-button${to ? "" : " is-shut"}`, "data-door": i, onclick: () => walk(door), "aria-label": doorWords(content, plan, door) }, [html("small", { text: sideName(door.side) }), html("span", { text: p ? p.short || p.name : behind(content, plan, door).kind === "wall" ? "bricks" : "shut" })]);
     }),
+    hollow,
     html("button", { type: "button", class: "pal-button pal-button--go", onclick: onPlan }, [html("small", { text: "back to" }), html("span", { text: "The plan" })]),
   ]);
   const choices = html("div", { class: "pal-row pal-offer", hidden: true });
@@ -96,7 +103,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     html("header", { class: "pal-top" }, [
       button("‹", onPlan, { cls: "pal-button--icon", "aria-label": "Back to the plan" }),
       title,
-      html("p", { class: "pal-purse pal-purse--quiet", text: where(room) }),
+      html("p", { class: "pal-purse pal-purse--quiet", text: run.on ? `${run.on}, ${where(room)}` : where(room) }),
       journalButton(() => onJournal()),
     ]),
     html("div", { class: "pal-stage" }, svg),
@@ -119,7 +126,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     fill();
   }
 
-  const focusOn = (key) => (hits.querySelector(`[data-touch="${key}"]`) || title).focus({ preventScroll: true });
+  const focusOn = (key) => (hits.querySelector(`[data-touch="${key}"]`) || (key === "hollow" && hollow) || title).focus({ preventScroll: true });
   // `list` is [words, what it does]; leaving is always one of them.
   function offer(key, list) {
     exits.hidden = list.length > 0;

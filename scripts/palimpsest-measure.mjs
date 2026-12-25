@@ -24,15 +24,18 @@ export function measure(wide) {
 }
 
 // Shows a room by itself, posed (see poses() in palimpsest-paper.mjs). `extra`
-// is a plate and scene that the game doesn't have, for trying one out.
-export async function stand({ plate, pose, extra = null, ground = "institute" }) {
+// is a plate and scene that the game doesn't have, for trying one out. `sheet`
+// is for a ground of two sheets: the one to stand on.
+export async function stand({ plate, pose, extra = null, ground = "institute", sheet = null }) {
   const from = (path) => import(new URL(`palimpsest/${path}`, document.baseURI).href);
-  const [{ CONTENT }, { newExpedition }, { sceneScreen }, drawings] = await Promise.all([from("content/index.js"), from("engine/expedition.js"), from("ui/scene.js"), from(`scenes/${plate}.js`)]);
-  const here = CONTENT.grounds[ground];
+  const [{ CONTENT }, { newExpedition, turned }, { sceneScreen }, drawings] = await Promise.all([from("content/index.js"), from("engine/expedition.js"), from("ui/scene.js"), from(`scenes/${plate}.js`)]);
+  const all = CONTENT.grounds[ground];
+  const here = all.faces?.[sheet] || all;
   const content = extra ? { ...here, plates: { ...here.plates, [plate]: extra.plate }, scenes: { ...here.scenes, [plate]: extra.scene } } : here;
-  const run = newExpedition(content, { seed: "K7M2QX" });
+  let run = newExpedition(extra ? content : all, { seed: "K7M2QX" });
+  if (run.other?.on === here.sheet) run = turned(run);
   if (pose.done) Object.assign(run, { pockets: pose.pockets, from: { ...run.from, solved: Object.keys(content.puzzles) } });
-  run.sheets = { [content.sheet]: [{ plate, at: [1, 1], turn: 0 }] };
+  run.sheets = { ...run.sheets, [content.sheet]: [{ plate, at: [1, 1], turn: 0 }] };
   const nothing = () => {};
   const root = document.querySelector("#palimpsest");
   root.style.fontFamily = "";

@@ -4,15 +4,19 @@
 // power, then darkness), and each step reads only the ones before it, so there
 // is one answer.
 import { beside, beyond, through } from "./grid.js";
+import { overPipe } from "./history.js";
 
 // From each source to the rooms next to it, and on through those that conduct.
 // Next to it means sharing a wall, or (for air) a pair of doors that meet.
 const byDoors = (plan, room) => room.doors.map((door) => through(plan, door)).filter(Boolean);
-function spread(content, plan, sources, near = beside) {
+// `carries`: whether Passages and Crossings carry it on here. Old pipes always
+// do (engine/history.js): if one room over a run of them has it, all do, however
+// that one came by it.
+function spread(content, plan, sources, { near = beside, carries = true, pipes = [] } = {}) {
   const from = new Map(sources.map((room) => [room, null]));
   for (const room of from.keys()) {
-    if (from.get(room) && !content.plates[room.plate].conducts) continue;
-    for (const next of near(plan, room)) if (!from.has(next)) from.set(next, room);
+    const on = !from.get(room) || (carries && content.plates[room.plate].conducts);
+    for (const next of [...(on ? near(plan, room) : []), ...overPipe(plan, pipes, room)]) if (!from.has(next)) from.set(next, room);
   }
   return from;
 }
@@ -21,23 +25,26 @@ function spread(content, plan, sources, near = beside) {
 export const daylit = (plan, room) => room.windows.some((w) => !plan.on(beyond(w.at, w.side)));
 
 // `running(plate)` says whether a room that has to be started has been.
-export function conditions(content, plan, running = () => true) {
+export function conditions(content, plan, running = () => true, pipes = []) {
   const emits = (kind) => plan.rooms.filter((r) => content.plates[r.plate].emits === kind);
   // Each is a Map from a room to where it comes from (null: itself).
-  const warm = spread(content, plan, emits("warm"));
+  const joins = (kind) => ({ carries: content.carries.includes(kind), pipes });
+  const warm = spread(content, plan, emits("warm"), joins("warm"));
   // Warm enough to make power, but standing idle.
   const idle = new Set(emits("powered").filter((r) => warm.has(r) && !running(r.plate)));
-  const powered = spread(content, plan, emits("powered").filter((r) => warm.has(r) && !idle.has(r)));
+  const powered = spread(content, plan, emits("powered").filter((r) => warm.has(r) && !idle.has(r)), joins("powered"));
   const lit = new Map(plan.rooms.filter((r) => daylit(plan, r)).map((r) => [r, null]));
   for (const room of [...lit.keys()]) for (const door of room.doors) {
     const next = through(plan, door);
     if (next && !lit.has(next)) lit.set(next, room);
   }
   for (const kind of ["wet", "aired"]) for (const r of emits(kind)) if (!running(r.plate)) idle.add(r);
-  const wet = spread(content, plan, emits("wet").filter((r) => !idle.has(r)));
-  const aired = spread(content, plan, emits("aired").filter((r) => !idle.has(r)), byDoors);
+  const wet = spread(content, plan, emits("wet").filter((r) => !idle.has(r)), joins("wet"));
+  const aired = spread(content, plan, emits("aired").filter((r) => !idle.has(r)), { near: byDoors, carries: content.carries.includes("aired") });
   const without = (has) => new Map(plan.rooms.filter((r) => !has.has(r)).map((r) => [r, null]));
-  return { warm, powered, lit, dark: without(lit), idle, wet, aired, dry: without(wet), still: without(aired) };
+  // A dynamo that is running shakes the walls it shares.
+  const shaken = new Map(emits("powered").filter((r) => powered.has(r)).flatMap((r) => [[r, null], ...[...beside(plan, r)].map((o) => [o, r])]));
+  return { warm, powered, lit, dark: without(lit), idle, wet, aired, dry: without(wet), still: without(aired), shaken, steady: without(shaken) };
 }
 
 // What a plate needs, as a list: nothing, one condition or several.

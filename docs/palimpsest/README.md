@@ -1,6 +1,6 @@
 # The Palimpsest: planning documents
 
-**Status: stage 6 is done.** Gates 1 to 3 passed, and the slice is released.
+**Status: stage 7 is done.** Gates 1 to 3 passed, and the slice is released.
 What is left is the owner's: the five questions in the
 [slice document](5-vertical-slice.md#10-how-well-know). The
 owner approved the look and the names that day. 1.30.0 has the five rooms you
@@ -13,7 +13,8 @@ out of Preview and into backups. It is in the Play tab. Stage 5 makes room
 to grow: updates that download only what changed (1.40.0), and
 `npm run room` for making rooms (1.41.0). Stage 6 is new content: a second
 ground with eleven rooms and a second story in 1.42.0, and two more tools in 1.43.0
-([8-act-one.md](8-act-one.md)). Stage 7 waits for the owner. [BALANCE.md](BALANCE.md) has what
+([8-act-one.md](8-act-one.md)). Stage 7 is the sheet of 1937, drafted under that
+of 1941 (1.44.0; [9-act-two.md](9-act-two.md)). Stage 8 waits for the owner. [BALANCE.md](BALANCE.md) has what
 the bots found.
 
 On 2026-12-25 the owner accepted
@@ -39,9 +40,11 @@ what is open.
 | [6-roadmap.md](6-roadmap.md) | Stages, tests, acceptance criteria | None |
 | [7-decisions-and-risks.md](7-decisions-and-risks.md) | Open decisions, risks, assumptions | Light |
 | [8-act-one.md](8-act-one.md) | Stage 6: the second ground, water and air | Light |
-| [BALANCE.md](BALANCE.md) | Generated: how the bots fare under the drafting rules | None |
+| [9-act-two.md](9-act-two.md) | Stage 7: two sheets, the paper test, what comes up | Light |
+| [BALANCE.md](BALANCE.md) | Generated: how the bots fare under the drafting rules | Hidden rules, marked |
 | [spoilers-slice.md](spoilers-slice.md) | The true plan, the proof and the ending | **Everything** |
 | [spoilers-act-one.md](spoilers-act-one.md) | The same for the second story | **Everything** |
+| [spoilers-act-two.md](spoilers-act-two.md) | The same for the third | **Everything** |
 
 ## Summary
 

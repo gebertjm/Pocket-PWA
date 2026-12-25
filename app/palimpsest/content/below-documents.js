@@ -1,0 +1,191 @@
+// Everything there is to read on the third ground, as in documents.js.
+export const BELOW_DOCUMENTS = {
+  "below-letter": {
+    title: "A third letter from the Trustees",
+    kind: "Letter, smudged along every line",
+    teaches: ["smudge"],
+    lines: [
+      "To the Surveyor.",
+      "We have the cabinet open. There's a second front behind the first, with the plates of 1937 in it. Lay them under those of 1941. They are ruled alike, a square to a bay.",
+      "We are told that one or two people may be down there. We should like to know how they are.",
+      "Please excuse the smudging. I have never found a way round it.",
+      "The Trustees",
+    ],
+  },
+  "main-card": {
+    title: "The fitter's card",
+    kind: "Card, wired to a pipe",
+    teaches: ["pipes"],
+    lines: [
+      "Mains for heat and current, laid 1937. They go in the ground under every Passage and Crossing, and where two of those share a wall the pipes are joined.",
+      "Nothing in them yet. There's no furnace on this sheet. They're for whoever builds on top.",
+      "Whatever stands over a run gets what comes into it at any other place, near or far.",
+      "They can rip out the passages above. They'll never have these up.",
+    ],
+  },
+  "main-run": {
+    title: "The builder's book",
+    kind: "Book",
+    lines: [
+      "The run as laid. Six joints, all tight.",
+      "Three Crossings in a row. The middle one is what you see from the front door.",
+      "Then two Passages, end to end, up the east wall. Side doors to the west, both of them.",
+      "The Library is hard on the west end of it, three bays along the wall with one door, at the south. They want quiet, and they've got the plumbing.",
+      "No rain in, no smoke down. Paid in full.",
+    ],
+  },
+  "bell-card": {
+    title: "The bells, for whoever is new",
+    kind: "Card, floury",
+    teaches: ["bells"],
+    lines: [
+      "Five bells in a row, and no names on them. Learn the order.",
+      "The Waiting Room is first on the left. They won't wait.",
+      "The Library is last on the right, and has never rung.",
+      "The Director's hangs to the right of the Music Room's. She says that's rank.",
+      "When the Board rings, the Library's shakes. They hang side by side.",
+      "My doors are north for the crossing and east for the front hall. Trays go that way, but the hoist is quicker.",
+      "N. Pell",
+    ],
+  },
+  "plate-label": {
+    title: "A label tied to a box",
+    kind: "In Dr Ellery's hand",
+    lines: [
+      "20. By lamplight, on the ten-minute timer, so that I could be in it.",
+      "Developed in a pudding basin. I can't print it: there's no current on this sheet and never will be.",
+      "Somebody up there may have a bench and a lamp. Things don't go up by themselves. But what's left in a hollow of the wall is in the wall for good.",
+      "Try Ottoline's cupboard.",
+      "M.E.",
+    ],
+  },
+  directory: {
+    title: "The house telephones",
+    kind: "Printed card",
+    teaches: ["lines"],
+    lines: [
+      "Turn the handle once and ask for a room by name.",
+      "Old Kitchen. Library. Study. Boardroom. Tracing Room.",
+      "And under that, in pencil: The Board has no telephone of its own now. Its calls go wherever its post goes.",
+      "To reach the Boardroom on foot, come in from the crossing and go straight on, by this room's north door. There is no other way in.",
+    ],
+  },
+  "post-book": {
+    title: "The post book",
+    kind: "Book",
+    teaches: ["post"],
+    lines: [
+      "Post and callers, 1937.",
+      "June. For the Library, one parcel, heavy. For Miss Pell, seeds.",
+      "2 July. For the Trustees, five letters. The Boardroom is locked and the table bare. Asked, and was told: leave them in the tray in the Tracing Room.",
+      "And every day since.",
+      "Callers: in by the front hall, and kindly wait. The two north doors are for staff.",
+    ],
+  },
+  programme: {
+    title: "A programme",
+    kind: "Printed, folded once",
+    lines: [
+      "A Musical Evening, 1937. Mr Wray at the piano, with the left hand only.",
+      "The Director begs to remind performers that the piano stands against her south wall.",
+      "Please leave by either door. Both are on the south, and both will bring you to a crossing.",
+      "In pencil: he only knows the one tune. L.H.",
+    ],
+  },
+  "study-diary": {
+    title: "A page of Dr Sarr's diary",
+    kind: "Diary, 1937",
+    teaches: ["hollow"],
+    lines: [
+      "They've put my study back to back with the Board. My cupboard goes clean through the wall, and there's a panel on their side of it. They think I don't know. The sherry goes down on Thursdays.",
+      "My one door is on the east passage, so at least I can leave without meeting them.",
+      "Casimir says a hollow in a wall is the most lasting thing in a house. You can paper it, build on it and forget it, and it's still there.",
+    ],
+  },
+  minutes: {
+    title: "The last minutes",
+    kind: "Minute book, 30 June 1937",
+    teaches: ["trustees"],
+    lines: [
+      "Present: all five. In the chair: nobody would.",
+      "Resolved, that the Trustees are tired, and cease from today.",
+      "Resolved, that somebody must go on answering the letters.",
+      "Resolved, that the seal and the notepaper go to whoever draws the next survey, who may say “we” for as long as he can stand it.",
+      "Carried. The five of us are going to the sea.",
+    ],
+  },
+  "tracing-card": {
+    title: "How to compare two hands",
+    kind: "Card on the glass",
+    teaches: ["tracing"],
+    lines: [
+      "Lay one sheet over another on the glass, with the day behind it. No day, no good.",
+      "Don't look at what is written. Look at how: which way it leans, and what the sleeve has done to it.",
+      "Light from the west and the north, and the door in the south wall, at the end of the long passage. Nobody comes up here but the post.",
+    ],
+  },
+  "same-hand": {
+    title: "Two sheets on the glass",
+    kind: "What you saw",
+    lines: [
+      "The Trustees' letter, and under it a line of Mr Wray's lettering from the register.",
+      "They lie one on the other like a hand in its own glove. The same W, crossed in the middle. The same lean. The same smear, where a left sleeve has followed the pen.",
+      "There's a chair at the table. Its cushion has been sat on every day for years, by one person.",
+    ],
+  },
+  call: {
+    title: "A telephone call",
+    kind: "Heard once, and written down",
+    lines: [
+      "It rings a long way off, and up.",
+      "A man's voice: “Drawing office.” Then a cough, and the same voice, lower: “I beg your pardon. The Trustees.”",
+      "You say who you are.",
+      "“Oh. Are you ringing from down there? How do they— no. Put it in the report. We shall read it together. All of us.”",
+      "Behind the voice, one clock is ticking. Nobody else breathes.",
+    ],
+  },
+  "sarr-letter": {
+    title: "A letter, steamed open",
+    kind: "In Dr Sarr's hand",
+    lines: [
+      "To whoever has the cabinet.",
+      "We came down with the paper, all of us that were in the house. Nobody is hurt. It is always about supper time here. We hear you moving the rooms about, and we try to keep out of your way.",
+      "We can't come up. Only what lasts comes up, and it turns out that people don't.",
+      "There is one of us still to come. His place is laid. I won't have it cleared.",
+      "O.S.",
+    ],
+  },
+  "enlarger-card": {
+    title: "The enlarger",
+    kind: "Card",
+    teaches: ["steady"],
+    lines: [
+      "It throws a glass plate on the wall as large as life, and it needs two things.",
+      "Current, for the lamp.",
+      "And a bench that keeps still. When the dynamo runs it shakes every room it shares a wall with. Take your current from further off.",
+      "M.E.",
+    ],
+  },
+  "photo-supper": {
+    title: "Number 20",
+    kind: "A photograph, large as life",
+    picture: "supper",
+    lines: [
+      "Five people at a long table, by lamplight. Dr Sarr, Mr Hale with a napkin at his neck, Fenn, Miss Pell, and Dr Ellery, a little blurred, because she has only just sat down.",
+      "Behind them are two windows side by side, and another in the wall to their left.",
+      "Six places are laid. Nobody is at the sixth. Its knife is on the left and its fork is on the right.",
+    ],
+  },
+  "below-reply": {
+    title: "A reply",
+    kind: "Letter, smudged",
+    lines: [
+      "To the Surveyor.",
+      "Accepted. I have entered it myself. There was never anyone else to do it.",
+      "I was away until the 4th. I came home to a field and a front door. I had the notepaper, and I thought that if we wrote to somebody, we might be told what I had done.",
+      "They have laid my place. I don't know how a man goes down a sheet. I am going to look for the drawing of it.",
+      "Do keep the cabinet. It is deeper than I thought.",
+      "Casimir Wray",
+    ],
+  },
+};

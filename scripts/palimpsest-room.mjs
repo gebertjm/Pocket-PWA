@@ -8,20 +8,23 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { CONTENT } from "../app/palimpsest/content/index.js";
 import { newExpedition } from "../app/palimpsest/engine/expedition.js";
-import { groundsOf } from "../app/palimpsest/engine/grounds.js";
+import { facesOf, groundsOf } from "../app/palimpsest/engine/grounds.js";
 import { measure, stand, WIDE } from "./palimpsest-measure.mjs";
 import { faults, poses, starter, usePaper } from "./palimpsest-paper.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fileOf = (plate) => `${root}app/palimpsest/scenes/${plate}.js`;
 // Passages and Crossings are on every ground, with words of their own on each.
-const groundsWith = (plate) => groundsOf(CONTENT).filter((g) => g.scenes[plate]);
+// One ground is two sheets; its newer one is worth a look where its rooms have
+// something the first ground's don't.
+const every = groundsOf(CONTENT).flatMap((g) => facesOf(g).map((face) => ({ ...face, ground: g.id, key: g === CONTENT ? "" : g.faces ? `-${face.sheet}` : `-${g.id}` })));
+const groundsWith = (plate) => every.filter((g) => g.scenes[plate] && (g.key !== "-1941" || g.scenes[plate] !== CONTENT.scenes[plate]));
 const PORT = 4187;
 const PHONE = { width: 393, height: 659 };
 const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 553 }, PHONE, { width: 844, height: 390 }];
 
 function begin(plate) {
-  const ground = groundsOf(CONTENT).find((g) => g.plates[plate]);
+  const ground = every.find((g) => g.plates[plate]);
   if (!ground) return `There is no plate called "${plate}". Add it to content/plates.js first.`;
   if (!ground.scenes[plate]) return `List what is in the room first, in content/scenes.js:\n\n  ${plate}: {\n    about: "",\n    parts: {\n      lamp,\n    },\n  },`;
   if (existsSync(fileOf(plate))) return `${fileOf(plate)} is there already. Nothing was changed.`;
@@ -56,14 +59,14 @@ async function look(plates) {
     for (const [plate, ground] of plates.flatMap((p) => groundsWith(p).map((g) => [p, g]))) {
       const drawing = (await import(fileOf(plate)))[plate];
       const list = faults(ground, plate, drawing, css);
-      const file = `${out}/${plate}${ground === CONTENT || groundsWith(plate).length < 2 ? "" : `-${ground.id}`}.png`;
+      const file = `${out}/${plate}${groundsWith(plate).length < 2 ? "" : ground.key}.png`;
       const pictures = [];
       for (const [name, state] of Object.entries(poses(ground, plate))) {
         const { there, ...pose } = state;
         for (const [theme, page] of Object.entries(phones)) {
           for (const size of SIZES) {
             await page.setViewportSize(size);
-            await page.evaluate(stand, { plate, pose, ground: ground.id });
+            await page.evaluate(stand, { plate, pose, ground: ground.ground, sheet: ground.sheet });
             if (size === PHONE || (name === "alive" && theme === "light")) pictures.push([`${name}, ${theme}, ${size.width}×${size.height}`, (await page.screenshot()).toString("base64")]);
             const { reach, ...shape } = await page.evaluate(measure, WIDE);
             for (const [what, value] of Object.entries(shape)) if (Array.isArray(value) ? value.length : value > 0) list.push(`${name}, ${size.width}×${size.height}: ${what} ${value}`);
@@ -74,7 +77,7 @@ async function look(plates) {
       await sheet.screenshot({ path: file, fullPage: true });
       const problems = [...new Set(list)];
       wrong += problems.length;
-      console.log(`${plate}: ${problems.length ? `\n  ${problems.join("\n  ")}\n ` : "nothing wrong."} ${file}`);
+      console.log(`${plate}${ground.key}: ${problems.length ? `\n  ${problems.join("\n  ")}\n ` : "nothing wrong."} ${file}`);
     }
   } finally {
     await browser.close();

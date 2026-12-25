@@ -8,6 +8,7 @@
 //   { type: "change" }                     a new tray
 //   { type: "cut", at, side }              a doorway cut in a plain wall
 //   { type: "hold", slot }                 keep one tray plate back (or let it go)
+//   { type: "turn" }                       the other sheet, where there are two
 //   { type: "withdraw", slot }             a tray plate out of the expedition
 //   { type: "take", item }                 something picked up
 //   { type: "use", puzzle, on }            something done to a puzzle; `on` is
@@ -15,7 +16,8 @@
 import { conditions } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, signature, stand } from "./grid.js";
-import { hidingPlaces } from "./history.js";
+import { facesOf, facing } from "./grounds.js";
+import { hidingPlaces, hollowSides, hollowsIn, pipesIn } from "./history.js";
 import { cleanBeginning, entryOf, inHand, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
 import { cleanSeed, stream } from "./rng.js";
@@ -25,31 +27,59 @@ export const VERSION = 1;
 
 // `from` is what lasts from earlier expeditions: see beginning() in ink.js.
 export function newExpedition(content, { seed, number = 1, from: given = null }) {
-  const { rules, start, sheet } = content;
-  const from = cleanBeginning(content, given);
-  const pinned = from.pins.map((id) => entryOf(content, id));
-  // Rooms that stand for good once something is solved.
-  const staying = from.solved.flatMap((id) => content.stays[id] || []).map((id) => entryOf(content, id));
-  const gift = (what) => from.gifts.reduce((n, id) => n + (content.gifts[id][what] || 0), 0);
-  return {
+  const { rules } = content;
+  const from = cleanFrom(content, given);
+  const gifts = Object.assign({}, ...facesOf(content).map((face) => face.gifts));
+  const gift = (what) => from.gifts.reduce((n, id) => n + (gifts[id][what] || 0), 0);
+  const [face, under] = facesOf(content);
+  const hand = handOf(face, seed, from);
+  const run = {
     v: VERSION,
     content: content.version,
     seed,
     number,
     from,
-    sheets: { [sheet]: restore(content, [start, ...pinned, ...staying].map(({ plate, at, turn }) => ({ plate, at: [...at], turn }))) },
+    sheets: { [face.sheet]: standingAt(face, from) },
     coherence: rules.coherence + gift("coherence"),
     slips: rules.slips + gift("slips"),
-    ...newCabinet(content, stream(seed, "cabinet"), { standing: pinned.map((p) => p.plate), sure: from.sure }),
-    held: null,
-    used: { cut: [] },
-    pockets: [],
+    ...hand,
     tools: [...from.tools],
     tool: from.tool,
     ...(from.second ? { second: from.second } : {}),
     machines: {},
     log: [],
   };
+  return under ? { ...run, on: face.sheet, sheets: { ...run.sheets, [under.sheet]: standingAt(under, from) }, other: { on: under.sheet, ...handOf(under, seed, from) } } : run;
+}
+
+// What stands on a sheet at the start: its first room, what is pinned, and what
+// stays for good once something is solved.
+const pinnedOn = (content, from) => cleanBeginning(content, from).pins.map((id) => entryOf(content, id));
+const stayingOn = (content, from) => from.solved.flatMap((id) => content.stays[id] || []).filter((id) => !from.pins.includes(id)).map((id) => entryOf(content, id));
+const standingAt = (content, from) => restore(content, [content.start, ...pinnedOn(content, from), ...stayingOn(content, from)].map(({ plate, at, turn }) => ({ plate, at: [...at], turn })));
+
+// What belongs to one sheet: its cabinet and tray, what was cut or withdrawn,
+// and what was picked up there. With two sheets, the run has the hand of the one
+// in view, and `other` that of the other.
+const handOf = (content, seed, from) => ({
+  ...newCabinet(content, stream(seed, content.beneath ? `cabinet ${content.sheet}` : "cabinet"), { standing: [...pinnedOn(content, from), ...stayingOn(content, from)].map((p) => p.plate), sure: from.sure }),
+  held: null,
+  used: { cut: [] },
+  pockets: [],
+});
+const HAND = ["on", "tray", "cabinet", "held", "used", "pockets"];
+const partOf = (run) => Object.fromEntries(HAND.map((k) => [k, run[k]]));
+// The same expedition with the other sheet in view.
+export const turned = (run) => ({ ...run, ...run.other, other: partOf(run) });
+
+// The same expedition with this sheet in view.
+export const onSheet = (run, sheet) => (run.other?.on === sheet ? turned(run) : run);
+
+// What an expedition began with, of every sheet it is on.
+function cleanFrom(content, raw) {
+  const all = facesOf(content).map((face) => cleanBeginning(face, raw));
+  const both = (key) => [...new Set(all.flatMap((f) => f[key]))];
+  return all.length > 1 ? { ...all[0], pins: both("pins"), gifts: both("gifts"), solved: both("solved") } : all[0];
 }
 
 // ---------- What can be worked out ----------
@@ -57,7 +87,9 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
 export const sheetOf = (content, run) => run.sheets[content.sheet];
 
 // The conditions of a layout, given what this run has started.
-export const conditionsOf = (content, run, plan) => conditions(content, plan, (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); });
+export const conditionsOf = (content, run, plan) => conditions(content, plan, (plate) => { const { starter } = content.plates[plate]; return !starter || isSolved(content, run, starter); }, pipesOf(content, run));
+// Old pipes under this sheet, if there is one beneath it (engine/history.js).
+export const pipesOf = (content, run) => (content.beneath ? pipesIn(content.beneath, sheetOf(content.beneath, run)) : []);
 
 // What the tools you carry do: { hold }, { cut, cuts }, { withdraw } or
 // { ahead }, or two of them together.
@@ -82,19 +114,23 @@ export function goesBack(run, slot) {
 const plans = new WeakMap();
 // Everything worked out from the layout, kept while the run is.
 export function look(content, run) {
-  if (!plans.has(run)) {
+  if (plans.get(run)?.content !== content) {
     const plan = layout(content, sheetOf(content, run), run.used.cut);
-    plans.set(run, { ...plan, now: conditionsOf(content, run, plan), reach: reachable(plan), doorways: doorways(content, plan) });
+    plans.set(run, { ...plan, content, now: conditionsOf(content, run, plan), reach: reachable(plan), doorways: doorways(content, plan) });
   }
   return plans.get(run);
 }
 
-export const hidingOf = (content, run) => hidingPlaces(content, (id) => isSolved(content, run, id));
+export const hidingOf = (content, run) => (content.beneath ? hollowsIn(content.beneath, sheetOf(content.beneath, run)) : content.older ? hidingPlaces(content, (id) => isSolved(content, run, id)) : []);
+
+// The sides on which a room has a hollow in its wall, from what stands on the
+// older of two sheets now.
+export const hollowOf = (content, run, room) => (run.other ? hollowSides(content.beneath ? hidingOf(content, run) : hollowsIn(content, sheetOf(content, run)), room) : []);
 
 // Whether a condition holds (engine/rules.js). `lasting` is what the run itself
 // doesn't know: { known, attested }, both sets of ids.
 export function so(content, run, when, { known = new Set(), attested = new Set() } = {}) {
-  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, hiding: hidingOf(content, run) }, when);
+  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, hiding: hidingOf(content, run), hollow: (room) => hollowOf(content, run, room).length > 0 }, when);
 }
 
 export const priceOf = (content, room, wrong) => room.cells.length + content.rules.misfit * wrong.length;
@@ -194,7 +230,9 @@ const canReach = (content, run, plate) => [...look(content, run).reach].some((r)
 export function canTake(content, run, { item }) {
   if (!Object.hasOwn(content.items, item ?? "")) return "There is nothing like that here.";
   if (run.pockets.includes(item) || run.tools.includes(item)) return "You already have it.";
-  if (!canReach(content, run, content.items[item].room)) return "You can't reach it.";
+  // On the newer of two sheets, some things are in a hollow, in whatever room.
+  const hollow = content.hollow?.cases.some((c) => c.take === item) && [...look(content, run).reach].some((r) => hollowOf(content, run, r).length);
+  if (!hollow && !canReach(content, run, content.items[item].room)) return "You can't reach it.";
   if (!content.items[item].tool && run.pockets.length >= content.rules.pockets) return "Your pockets are full.";
   return null;
 }
@@ -208,7 +246,9 @@ export function canUse(content, run, { puzzle, on }) {
   return null;
 }
 
-const CAN = { lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, withdraw: canWithdraw, take: canTake, use: canUse };
+const canTurn = (content, run) => (run.other ? null : "There is only the one sheet.");
+
+const CAN = { turn: canTurn, lay: canLay, slip: canSlip, change: canChange, cut: canCut, hold: canHold, withdraw: canWithdraw, take: canTake, use: canUse };
 export const can = (content, run, action) => (CAN[action.type] ? CAN[action.type](content, run, action) : "Unknown action.");
 
 // A machine back where it began isn't kept, so the same state is saved alike.
@@ -235,7 +275,7 @@ export function outcome(content, run, action, lasting) {
   const done = step(content.puzzles[id], stateOf(content, run, id), action.on, (when) => so(content, run, when, lasting));
   const items = done.give.filter((g) => content.items[g] && !run.pockets.includes(g));
   return {
-    run: { ...run, machines: withState(content, run.machines, id, done.to), pockets: [...run.pockets, ...items], log },
+    run: { ...run, machines: withState(content, run.machines, id, done.to), pockets: [...run.pockets.filter((item) => item !== done.leave), ...items], log },
     say: done.say,
     grants: [
       ...done.give.filter((g) => content.documents[g]).map((g) => ({ type: "evidence", id: g })),
@@ -272,6 +312,7 @@ export function apply(content, run, action) {
   if (action.type === "change") {
     return { ...run, coherence: run.coherence - changeCost(content, run), ...fill(traySize(content, look(content, run)), sendBack(run)), log };
   }
+  if (action.type === "turn") return { ...turned(run), log };
   if (action.type === "hold") return { ...run, held: run.held === action.slot ? null : action.slot, log };
   // Out of the tray, and not back to the cabinet: the next one comes at once.
   if (action.type === "withdraw") {
@@ -283,8 +324,10 @@ export function apply(content, run, action) {
   return { ...run, coherence: run.coherence - cutting(content, run).cost, used: { ...run.used, cut: [...run.used.cut, { at: [...action.at], side: action.side }] }, log };
 }
 
-// Nothing more can be done but look around and leave.
-export function finished(content, run) {
+// Nothing more can be done but look around and leave, on any sheet. This one is
+// given the ground, not the sheet in view.
+export const finished = (content, run) => spent(facing(content, run), run) && (!run.other || spent(facing(content, turned(run)), turned(run)));
+export function spent(content, run) {
   if (options(content, run).length) return false;
   const slips = run.slips > 0 && run.cabinet.some((plate) => placements(content, run, plate).some((p) => p.cost <= run.coherence));
   if (slips) return false;
@@ -297,7 +340,7 @@ export function finished(content, run) {
 
 // ---------- The log ----------
 // "lay 2 darkroom D1 2", "slip works", "slip #XIII", "change", "cut B3 N",
-// "hold 1", "withdraw 0 lodge", "take survey", "use dynamo field".
+// "turn", "hold 1", "withdraw 0 lodge", "take survey", "use dynamo field".
 // It replays an expedition from its seed.
 
 export function writeAction(run, a) {
@@ -320,7 +363,7 @@ export function readAction(text) {
   if (type === "withdraw" && w.length === 2) return { type, slot: Number(w[0]) };
   if (type === "take" && w.length === 1) return { type, item: w[0] };
   if (type === "use" && w.length >= 2) return { type, puzzle: w[0], on: w.slice(1).join(" ") };
-  if (type === "change" && !w.length) return { type };
+  if ((type === "change" || type === "turn") && !w.length) return { type };
   return null;
 }
 
@@ -330,7 +373,7 @@ export function replay(content, { seed, number, from }, log) {
   return log.reduce((run, line) => {
     const action = readAction(line);
     if (!action) throw new Error(`Can't read "${line}".`);
-    const done = outcome(content, run, action, { known });
+    const done = outcome(facing(content, run), run, action, { known });
     for (const g of done.grants) if (g.type === "evidence") known.add(g.id);
     return done.run;
   }, newExpedition(content, { seed, number, from }));
@@ -343,33 +386,51 @@ export function replay(content, { seed, number, from }, log) {
 export function checkRun(content, raw) {
   try {
     const seed = cleanSeed(raw.seed);
-    const whole = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
     if (raw.v !== VERSION || !seed || !whole(raw.number, 1e6) || !whole(raw.coherence, 999) || !whole(raw.slips, 99)) return null;
-    const known = (list) => list.every((id) => content.plates[id]);
-    if (!known(raw.tray) || !known(raw.cabinet)) return null;
-    const sheet = checkSheet(content, raw.sheets[content.sheet]);
-    if (!sheet) return null;
-    const withdrawn = Array.isArray(raw.used?.withdrawn) ? raw.used.withdrawn : [];
-    if (!known(withdrawn)) return null;
-    const have = [...raw.tray, ...raw.cabinet, ...withdrawn, ...sheet.slice(1).map((r) => r.plate).filter((id) => !content.plates[id].lost)].sort().join();
-    const want = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id)).sort().join();
-    if (have !== want) return null;
-    const plan = layout(content, sheet);
-    const items = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => Object.hasOwn(content.items, id));
-    const tools = items(raw.tools).filter((id) => content.items[id].tool);
+    const face = facing(content, raw);
+    const tools = itemsIn(content, raw.tools).filter((id) => content.items[id].tool);
     const tool = tools.includes(raw.tool) ? raw.tool : null;
     const second = tool && tool !== raw.second && tools.includes(raw.second) ? { second: raw.second } : {};
+    const inHand = { tool, ...second };
+    const hand = checkHand(face, raw, raw.sheets, inHand);
+    if (!hand) return null;
+    const two = content.faces ? { on: raw.on, other: { on: raw.other.on, ...checkHand(content.faces[raw.other.on], raw.other, raw.sheets, inHand) } } : {};
+    if (content.faces && (raw.on === raw.other.on || !two.other.tray)) return null;
+    const { sheet, ...mine } = hand;
+    const sheets = { [face.sheet]: sheet };
+    if (two.other) { sheets[raw.other.on] = two.other.sheet; delete two.other.sheet; }
     return {
-      v: VERSION, content: content.version, seed, number: raw.number, from: cleanBeginning(content, raw.from), sheets: { [content.sheet]: sheet },
-      coherence: raw.coherence, slips: raw.slips, tray: [...raw.tray], cabinet: [...raw.cabinet],
-      held: toolOf(content, { tool, ...second }).hold && Number.isInteger(raw.held) && raw.tray[raw.held] ? raw.held : null, used: { cut: cleanCuts(raw.used?.cut).filter((c) => plan.on(c.at)), ...(withdrawn.length ? { withdrawn: [...withdrawn] } : {}) },
-      pockets: items(raw.pockets).filter((id) => !content.items[id].tool).slice(0, content.rules.pockets), tools, tool, ...second,
+      v: VERSION, content: content.version, seed, number: raw.number, from: cleanFrom(content, raw.from), sheets,
+      coherence: raw.coherence, slips: raw.slips, ...mine, ...two, tools, tool, ...second,
       machines: cleanMachines(content, raw.machines),
       log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 400) : [],
     };
   } catch {
     return null;
   }
+}
+
+const whole = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+const itemsIn = (content, list) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => Object.hasOwn(content.items, id));
+
+// One sheet's part of a saved run, with the sheet itself; or null.
+function checkHand(content, raw, sheets, inHand) {
+  const known = (list) => list.every((id) => content.plates[id]);
+  if (!known(raw.tray) || !known(raw.cabinet)) return null;
+  const sheet = checkSheet(content, sheets[content.sheet]);
+  if (!sheet) return null;
+  const withdrawn = Array.isArray(raw.used?.withdrawn) ? raw.used.withdrawn : [];
+  if (!known(withdrawn)) return null;
+  const have = [...raw.tray, ...raw.cabinet, ...withdrawn, ...sheet.slice(1).map((r) => r.plate).filter((id) => !content.plates[id].lost)].sort().join();
+  const want = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id)).sort().join();
+  if (have !== want) return null;
+  const plan = layout(content, sheet);
+  return {
+    sheet, tray: [...raw.tray], cabinet: [...raw.cabinet],
+    held: toolOf(content, inHand).hold && Number.isInteger(raw.held) && raw.tray[raw.held] ? raw.held : null,
+    used: { cut: cleanCuts(raw.used?.cut).filter((c) => plan.on(c.at)), ...(withdrawn.length ? { withdrawn: [...withdrawn] } : {}) },
+    pockets: itemsIn(content, raw.pockets).filter((id) => !content.items[id].tool).slice(0, content.rules.pockets),
+  };
 }
 
 // Doorways cut, as saved: a list, or before 1.35.0 one or none.

@@ -84,7 +84,8 @@ folder is the whole site. Four games, listed in the Play tab:
 - **The Palimpsest**: a building is gone, and only its plans are left. Draw
   rooms from a cabinet of old plans and lay them on a lost building's empty
   footprint, then go into them, look around, solve what was left behind and
-  keep a journal. Two stories are complete, the second on ground of its own. See [docs/palimpsest/](docs/palimpsest/README.md).
+  keep a journal. Three stories are complete, the second on ground of its
+  own and the third on two sheets, one under the other. See [docs/palimpsest/](docs/palimpsest/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -145,7 +146,7 @@ Fold: `npm run balance:fold` (`node scripts/fold-styles.mjs [--seeds N]
 Fold's rules, costs or generator.
 
 The Palimpsest: `npm run balance:palimpsest` rewrites
-`docs/palimpsest/BALANCE.md` in under a minute; rerun it after changing its
+`docs/palimpsest/BALANCE.md` in about a minute; rerun it after changing its
 rules or plates. After changing its rooms, documents or puzzles, run
 `npm run check:palimpsest` (it prints answers). `npm run room -- <plate>` makes a
 sheet of pictures of a room in `test-results/rooms/` and lists what's wrong with

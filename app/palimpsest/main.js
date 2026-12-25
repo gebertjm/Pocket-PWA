@@ -6,7 +6,7 @@
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
 import { newExpedition, outcome } from "./engine/expedition.js";
-import { groundNamed, groundOfRun } from "./engine/grounds.js";
+import { facing, groundNamed, groundOfRun } from "./engine/grounds.js";
 import { beginning } from "./engine/ink.js";
 import { groundsFound, letterFor, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
@@ -39,10 +39,12 @@ const go = (hash) => { if (location.hash === hash) enter("plan"); else location.
 // The journal opens over any screen, and that screen waits underneath. It is
 // given what the player can already see, and nothing else.
 const { documents } = CONTENT;
-const seen = ({ id, name, after, carries, plates, start, footprint, survivals }) => ({ id, name, after, carries, plates, start, footprint, survivals });
+const seen = ({ id, name, after, sheet, carries, plates, start, footprint, survivals }) => ({ id, name, after, sheet, carries, plates, start, footprint, survivals });
 // The ground under way, or the one to set out on.
 const found = () => groundsFound(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT));
 const here = () => (run ? groundOfRun(CONTENT, run) : found().find((g) => g.id === loadWorld(CONTENT).ground) || CONTENT);
+// The sheet in view, where the ground under way has two.
+const face = () => facing(here(), run);
 const journal = (host, at = null, write = false) => {
   const ground = here();
   const dialog = openJournal({ documents, grounds: [...new Set([...found(), ground])].map(seen) }, host, {
@@ -90,7 +92,7 @@ const lasting = () => ({ known: new Set(loadNotes(CONTENT).found.map((f) => f.id
 
 // Something done in a room. What lasts is written first, as when leaving.
 function act(action) {
-  const done = outcome(here(), run, action, lasting());
+  const done = outcome(face(), run, action, lasting());
   const kept = keepGrants(here(), done.grants, run.number);
   run = done.run;
   return { ...done, kept: saveRun(run, true, inside) && kept };
@@ -106,7 +108,7 @@ async function showRoom() {
   const index = inside;
   screen = null; // the plan is built again on the way out
   saveRun(run, true, index);
-  const content = here();
+  const content = face();
   const { plate } = run.sheets[content.sheet][index];
   let drawing;
   try {
@@ -161,14 +163,14 @@ export function enter(sub, { fresh = false } = {}) {
     const room = inside; // just walked out of, by a button or the phone's back
     inside = null;
     if (!screen) {
-      const content = here();
-      screen = expeditionScreen(content, root, {
-        onChange: (next) => { run = next; const kept = keepInk(content, run); return saveRun(run) && kept; },
+      const ground = here();
+      screen = expeditionScreen(ground, root, {
+        onChange: (next) => { run = next; const kept = keepInk(ground, run); return saveRun(run) && kept; },
         onLeave: leave,
         onBack: () => { location.hash = HUB; },
         onEnter: (index) => { inside = index; location.hash = ROOM; },
         onJournal: () => journal(root),
-        under: () => { const trestle = trestleOf(loadNotes(CONTENT), content); return trestle.under ? trestle.rooms : []; },
+        under: (content) => { const trestle = trestleOf(loadNotes(CONTENT), content); return trestle.under ? trestle.rooms : []; },
       });
     }
     saveRun(run);
@@ -187,7 +189,7 @@ export function enter(sub, { fresh = false } = {}) {
   const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
   renderHub(here(), view, {
     grounds: found(), again: (id) => { enter(); view.querySelector(`[data-ground="${id}"]`)?.focus({ preventScroll: true }); },
-    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: world.solved.some((s) => s.id === "rest"),
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: world.solved.some((s) => s.id === "supper"),
     onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
   });
 }

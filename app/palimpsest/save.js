@@ -4,8 +4,8 @@
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
-import { checkRun, checkSheet, cleanCuts, sheetOf } from "./engine/expedition.js";
-import { groundNamed, groundOfRun, groundsOf, tagOf } from "./engine/grounds.js";
+import { checkRun, checkSheet, cleanCuts, onSheet, sheetOf } from "./engine/expedition.js";
+import { facesOf, facing, groundNamed, groundOfRun, groundsOf, tagOf } from "./engine/grounds.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
 import { cleanTrestle } from "./trestle.js";
@@ -37,11 +37,21 @@ function write(key, value) {
 
 const whole = (n, max = 1e6) => (Number.isInteger(n) && n >= 0 && n <= max ? n : 0);
 
+// A sheet as it's kept in a plan: { sheet, cut, ink }, or null.
+function cleanSheet(content, raw) {
+  const sheet = checkSheet(content, raw?.sheet);
+  return sheet && { sheet, cut: cleanCuts(raw.cut), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
+}
+
+// The plan of a ground of two sheets is that of the older, with the newer one
+// as `over`.
 function cleanPlan(all, raw) {
   const content = groundNamed(all, raw?.ground);
-  const sheet = checkSheet(content, raw?.sheet);
-  if (!sheet || !whole(raw.number)) return null;
-  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut: cleanCuts(raw.cut), coherence: whole(raw.coherence, 999), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length), ...tagOf(content) };
+  const own = cleanSheet(content, raw);
+  if (!own || !whole(raw.number)) return null;
+  const newer = facesOf(content)[1];
+  const over = newer && cleanSheet(newer, raw.over);
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), ...own, coherence: whole(raw.coherence, 999), ...(over ? { over } : {}), ...tagOf(content) };
 }
 
 export function cleanNotes(content, raw) {
@@ -66,15 +76,15 @@ export function record(notes, plan) {
 // Notes a document as found on an expedition. Doing it twice adds it once.
 export const find = (notes, id, number) => (notes.found.some((f) => f.id === id) ? notes : { ...notes, found: [...notes.found, { id, number }] });
 
-export const planOf = (content, run) => ({
-  number: run.number,
-  seed: run.seed,
+const sheetIn = (content, run) => ({
   sheet: sheetOf(content, run),
-  cut: run.used.cut,
-  coherence: run.coherence,
+  cut: onSheet(run, content.sheet).used.cut,
   ink: [...trueRooms(content, sheetOf(content, run)).keys()], // which rooms were in ink
-  ...tagOf(content),
 });
+export function planOf(content, run) {
+  const [older, newer] = facesOf(content);
+  return { number: run.number, seed: run.seed, ...sheetIn(older, run), coherence: run.coherence, ...(newer ? { over: sheetIn(newer, run) } : {}), ...tagOf(content) };
+}
 
 export const loadWorld = (content) => cleanWorld(content, read(WORLD_KEY));
 export const saveWorld = (world) => write(WORLD_KEY, world);
@@ -82,7 +92,7 @@ export const saveWorld = (world) => write(WORLD_KEY, world);
 // Keeps what a run has put in ink. Called before the run itself is saved.
 export function keepInk(content, run) {
   const world = loadWorld(content);
-  const next = attest(content, world, sheetOf(content, run), run.number);
+  const next = facesOf(content).reduce((w, face) => attest(face, w, sheetOf(face, run), run.number), world);
   return next === world || saveWorld(next);
 }
 
@@ -120,12 +130,14 @@ export function loadRun(all) {
   if (!raw) return { run: null, open: false, inside: null, closed: 0 };
   const run = checkRun(content, raw);
   if (run) {
-    const place = sheetOf(content, run)[raw.inside];
-    return { run, open: raw.open === true, inside: place && content.scenes[place.plate] ? raw.inside : null, closed: 0 };
+    const face = facing(content, run);
+    const place = sheetOf(face, run)[raw.inside];
+    return { run, open: raw.open === true, inside: place && face.scenes[place.plate] ? raw.inside : null, closed: 0 };
   }
   let plan = null;
   try {
-    plan = cleanPlan(content, { ...raw, sheet: raw.sheets?.[content.sheet], cut: raw.used?.cut, ...tagOf(content) });
+    const [own, over] = facesOf(content).map((face) => ({ sheet: raw.sheets?.[face.sheet], cut: onSheet(raw, face.sheet).used?.cut }));
+    plan = cleanPlan(content, { ...raw, ...own, over, ...tagOf(content) });
   } catch {
     // Too damaged to draw.
   }

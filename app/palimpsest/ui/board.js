@@ -95,6 +95,15 @@ const LOOKS = {
     ],
     extra: () => [],
   },
+  bells: {
+    place: (i) => `Bell ${i + 1}`,
+    words: (puzzle, id) => `labelled ${puzzle.names[id]}`,
+    draw: (puzzle, id) => [
+      draw("svg", { class: "pal-bell", viewBox: "0 0 44 56", "aria-hidden": "true" }, [draw("path", { class: "pal-bell__spring", d: "M22 2q12 0 12 9t-10 8q-8 -1 -6 -7t8 -3" }), draw("path", { class: "pal-bell__cup", d: "M6 48q6 -5 7 -15q1 -11 9 -11t9 11q1 10 7 15z" }), draw("circle", { class: "pal-lever__knob", cx: 22, cy: 50, r: 4 })]),
+      html("small", { class: "pal-swap__name", text: puzzle.names[id] }),
+    ],
+    extra: () => [],
+  },
   figures: {
     place: (i) => ["The Gatehouse", "The Infirmary", "The Size Kitchen", "The room with no number", "Beyond the gate"][i],
     words: (puzzle, id) => puzzle.names[id],
