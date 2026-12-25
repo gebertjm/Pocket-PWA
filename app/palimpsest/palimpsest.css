@@ -1019,20 +1019,20 @@
 
 .pal-exits {
   display: flex;
+  flex-wrap: wrap;
   padding-bottom: calc(var(--safe-bottom) + 10px);
 }
 
-/* Longer names get more room. They wrap, and never push the row off the screen:
-   fonts differ in width. */
+/* Names wrap between words, never inside one. Fonts differ in width, so if the
+   longest words don't fit side by side, the row takes a second line. */
 .pal-exits .pal-button {
-  flex: 1 1 auto;
+  flex: 1 1 min-content;
   align-content: center;
   min-width: 44px;
   min-height: 52px;
   padding: 0 2px;
   font-size: 14px;
   line-height: 1.15;
-  overflow-wrap: anywhere;
   white-space: normal;
 }
 
@@ -1057,7 +1057,6 @@
 .pal-exits .pal-button--go {
   min-width: max-content;
   padding: 0 8px;
-  overflow-wrap: normal;
 }
 
 @media (max-width: 350px) {

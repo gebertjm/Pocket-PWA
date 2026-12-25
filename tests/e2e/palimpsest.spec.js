@@ -504,12 +504,13 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
         const root = document.querySelector("#palimpsest");
         const box = (n) => n.getBoundingClientRect();
         const things = [...root.querySelectorAll("[data-touch]")];
-        // On most phones no room's name is broken in the middle of a word.
+        // No room's name is broken in the middle of a word, whatever the font.
         const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.y))).size; };
-        const broken = innerWidth < 390 ? [] : [...root.querySelectorAll(".pal-exits span")].filter((n) => lines(n) > n.textContent.split(" ").length).map((n) => n.textContent);
+        const broken = () => [...root.querySelectorAll(".pal-exits span")].filter((n) => lines(n) > n.textContent.split(" ").length).map((n) => n.textContent);
+        const narrow = broken();
         root.style.fontFamily = wide;
         return {
-          broken,
+          broken: [...narrow, ...broken()],
           across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
           small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
           // A tap on a thing's mark must reach that thing and not its neighbour.
@@ -698,14 +699,20 @@ for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
   });
 }
 
-test("in a Crossing between four rooms with long names, no name is broken on most phones", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 664 });
-  await preview(page, inside([["laboratory", [3, 0], 1], ["refectory", [0, 0], 1], ["darkroom", [2, 2], 0], ["crossing", [2, 1], 0]]));
-  await page.goto("./#/palimpsest");
-  const names = game(page).locator(".pal-exits [data-door] span");
-  await expect(names).toHaveCount(4);
-  expect(await names.evaluateAll((list) => list.filter((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.y))).size > 1; }).map((n) => n.textContent))).toEqual([]);
-});
+for (const [width, height] of [[390, 664], [320, 568]]) {
+  test(`in a Crossing between four long names at ${width}px, no name is broken in any font`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await preview(page, inside([["laboratory", [3, 0], 1], ["refectory", [0, 0], 1], ["darkroom", [2, 2], 0], ["crossing", [2, 1], 0]]));
+    await page.goto("./#/palimpsest");
+    const names = game(page).locator(".pal-exits [data-door] span");
+    await expect(names).toHaveCount(4);
+    const broken = () => names.evaluateAll((list) => list.filter((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.y))).size > 1; }).map((n) => n.textContent));
+    expect(await broken()).toEqual([]);
+    await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
+    expect(await broken()).toEqual([]);
+    expect(await page.evaluate(() => { const n = document.querySelector("#palimpsest"); return [n.scrollWidth - innerWidth, n.scrollHeight - innerHeight]; })).toEqual([0, 0]);
+  });
+}
 
 test("a tool is found, kept, and chosen before setting out", async ({ page }) => {
   const errors = [];
