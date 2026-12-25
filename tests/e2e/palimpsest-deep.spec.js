@@ -244,7 +244,9 @@ for (const colorScheme of ["light", "dark"]) {
     await game(page).getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("heading", { name: "The house" })).toBeVisible();
     await expect(page.getByText("Drawn and signed by you, on expedition 12.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(0);
+    // Letters can still be asked for, as before: nothing says why.
+    await expect(page.getByRole("button", { name: /^Let them write/ })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".pal-letter")).toHaveCount(0);
     // It's there for good, and can be drawn again.
     await page.reload();
     await expect(page.locator(".pal-house svg")).toBeVisible();

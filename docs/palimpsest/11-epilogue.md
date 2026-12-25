@@ -5,10 +5,10 @@
 > [spoilers-epilogue.md](spoilers-epilogue.md), which gives away the ending of
 > the game as well as the epilogue.
 
-**All five layers are built** (1 to 3 in 1.46.0, 4 and 5 in 1.47.0), behind a switch in
-Settings, under Preview, which starts off. It can be played from its first sign to its
-last. What is left is the release (E4; decision D24). Unit tests and `npm run
-check:epilogue` check what is said below. **That command prints answers.**
+**It is released, all five layers of it** (1.48.0; decision D24). It was built behind a
+switch in Settings, in 1.46.0 and 1.47.0, and the switch is gone. It's there for anybody
+who has signed the last sheet. Unit tests and `npm run check:epilogue` check what is said
+below. **That command prints answers.**
 
 ## What it's for
 
@@ -63,12 +63,12 @@ What this can't say is whether it's any fun, or whether people will notice layer
 
 With layers 1 to 3 built, these are tested as well:
 
-- **With the switch off, the game is as it was,** even with a save that has reached
-  the epilogue. With it on, nothing shows before the last sheet is signed.
+- **Nothing shows before the last sheet is signed,** even with a save that knows
+  everything else there is to know.
 - In layer 2, what isn't right is never accepted, and the game doesn't say what was wrong.
 - Everything in every new room can be tapped, in every state, on three screen sizes. The
   rooms open offline. Layer 2 is played through in both themes.
-- A backup carries it to another phone (but not the switch), and older ones still open.
+- A backup carries it to another phone, and older ones still open.
 
 And with layers 4 and 5:
 
@@ -80,11 +80,20 @@ And with layers 4 and 5:
   layout, not of coherence: going from 34 to 36 made no difference to it. Of the three ways to
   choose the tenth room, one is clearly the hardest. A player can change that choice, or
   sign another first house, whenever they like.
-- Switched off part of the way through, an expedition can be finished, the next one is as
-  it was before the epilogue, and nothing chosen or signed is lost.
+- An expedition keeps the sheet that it set out on, whatever is chosen since, and nothing
+  signed is lost.
 - **The two endings were read together.** The second answers the first and takes nothing
   back from it, so it stays. That is one reading, by whoever wrote both; the owner's counts
   for more.
+
+And for the release:
+
+- **One player goes through all of it on one save,** on screen, on both phone sizes: from
+  the first signature to the last page. Only the laying of rooms is skipped, which the
+  unit tests cover. Until then each part had been tested from a save made for it.
+- Straight after the signature, the game's first page says nothing of there being more.
+- Every room in the game was drawn and measured again, in both themes: nothing wrong. The
+  text on the new screens has enough contrast in both.
 
 ## Risks
 
@@ -104,18 +113,19 @@ And with layers 4 and 5:
 | **E1. Paper** (done) | All clues and papers in words; the one answer, with every clue proved needed and doubled | A check that tries every arrangement |
 | **E2. Layers 1 to 3** (done, 1.46.0) | The new way of drafting; nine rooms | Playable behind a Preview switch, off by default |
 | **E3. Layers 4 and 5** (done, 1.47.0) | The last sheet, the tenth room, the second ending | The whole epilogue played by a test, for all 51 cases |
-| **E4. Release** | Every room in every state, three screen sizes, both themes, offline; backups; documents | One release. Half a mystery is worse than none |
+| **E4. Release** (done, 1.48.0) | Every room in every state, three screen sizes, both themes, offline; backups; documents | One release. Half a mystery is worse than none |
 
 **Size:** E2 added 78 KB, more than the 60 to 70 expected for the whole epilogue: ten
 drawings are 31, the words and the plan 22, the new screen and its rules 13, and changes
 to files that were there 11. E3 added 32. **The files now come to just under the limit of
-700 KB,** so anything more than a few words in E4 has to make room for itself, or needs
-the limit raised.
+700 KB,** so anything more than a few words has to make room for itself, or needs the
+limit raised.
 
-## To decide
+## Decided
 
-1. **When to release it.** The owner asked for E1, E2 and E3 on 25 December 2026. E4 is
-   recommended after they have played to the end, first with the switch off: if layer 1
-   is noticed without help once it's on, that is the best sign there could be.
+1. **When to release it.** The owner asked for all four stages on 25 December 2026. Waiting
+   until they had played to the end was recommended at first. It was the wrong way round: a
+   switch tells you that there's something to look for, so whether layer 1 is noticed
+   without help can only be seen without one.
 2. **How hidden layer 5 is.** Built as recommended: completely. No help letter, no mark, no
    count of what is left.

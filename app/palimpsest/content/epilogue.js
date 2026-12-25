@@ -1,8 +1,7 @@
 // SPOILERS. What there is once the last sheet is signed: papers, and what things
 // in rooms you know say as well. None of it takes anything away: what a thing
 // said, it goes on saying first (ui/scene.js). docs/palimpsest/spoilers-epilogue.md
-// has how it goes together. It is a preview for now, so it's there only for a
-// player who has turned it on in Settings.
+// has how it goes together.
 import { YOURS } from "./fair.js";
 import { MIDDLE_TRUTH } from "./middle.js";
 

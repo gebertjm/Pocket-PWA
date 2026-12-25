@@ -1,5 +1,5 @@
-// What comes after the end of The Palimpsest, on screen, and that it isn't there
-// unless it's asked for. What needs no screen is in
+// What comes after the end of The Palimpsest, on screen, and that none of it is
+// there before. What needs no screen is in
 // tests/unit/palimpsest-middle.test.js. Spoilers.
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
@@ -34,12 +34,11 @@ const GAME = Object.keys(CONTENT.documents).filter((id) => !EPILOGUE_DOCUMENTS[i
 const notes = (...more) => ({ v: 1, expeditions: 11, plans: [], found: at([...GAME, ...more]), notes: [], links: [] });
 const signed = { number: 11, sheet: layAll(FAIR, FAIR_WHERE.plan).sheets.new, cut: [] };
 const world = (more = {}) => ({ v: 1, attested: [], pins: [], dry: 0, solved: at(["dynamo", "entry", "rest", "supper", "first"]), tools: [], tool: null, letters: false, ground: "deep", signed, ...more });
-const seed = (page, save, { on = true } = {}) => page.addInitScript(([parts, preview]) => {
+const seed = (page, save) => page.addInitScript((parts) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
-  if (preview) localStorage.setItem("pocket-palimpsest-preview-v1", "on");
   for (const [key, part] of Object.entries(parts)) if (part) localStorage.setItem(`pocket-palimpsest-${key}-v1`, JSON.stringify(part));
-}, [save, on]);
+}, save);
 const saved = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(`pocket-palimpsest-${k}-v1`)), key);
 const sheetOf = (face, ids) => [face.start, ...ids.map((id) => face.truth[face.sheet][id])];
 const every = (face) => Object.keys(face.truth[face.sheet]);
@@ -56,9 +55,11 @@ const leave = async (page) => {
   await game(page).getByRole("button", { name: "Done" }).click();
 };
 
-test("it's off until it's turned on in Settings, and then the game is as it was", async ({ page }) => {
-  // Everything there is to know is known, so that whatever could show would.
-  await seed(page, { run: run(["early-crossing", "early-stair"], ["old-kitchen"], { inside: 2 }), notes: notes(...Object.keys(EPILOGUE_DOCUMENTS)), world: world({ pencil: [TRUE["mid-motor"]] }) }, { on: false });
+test("before the end there's nothing of it, whatever else is known", async ({ page }) => {
+  const { signed: _, ...before } = world();
+  // Everything there is to know but the last letter, so that whatever could show would.
+  const all = notes(...Object.keys(EPILOGUE_DOCUMENTS));
+  await seed(page, { run: run(["early-crossing", "early-stair"], ["old-kitchen"], { inside: 2 }), notes: { ...all, found: all.found.filter((f) => f.id !== "last-letter") }, world: { ...before, pencil: [TRUE["mid-motor"]] } });
   await page.goto("./#/palimpsest");
   await touch(page, "stairs").press("Enter");
   await expect(says(page)).not.toContainText("fourteen");
@@ -68,44 +69,27 @@ test("it's off until it's turned on in Settings, and then the game is as it was"
   await year(page).click();
   await expect(year(page)).toHaveAccessibleName("The sheet of 1937. Turn to 1924");
   await game(page).getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "The house" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(0);
+  await expect(page.locator(".pal-house")).toHaveCount(0);
   await expect(page.getByText("1931", { exact: true })).toHaveCount(0);
-  await page.goto("./#/settings");
-  const preview = page.getByRole("checkbox", { name: "After The Palimpsest" });
-  await expect(preview).not.toBeChecked();
-  await preview.check();
-  await page.reload();
-  await expect(preview).toBeChecked();
-  await page.goto("./#/palimpsest");
-  await expect(page.getByText("1931", { exact: true })).toBeVisible();
-  // Off again, from the sheet itself, and nothing is lost by it.
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await year(page).click();
-  await year(page).click();
-  await expect(year(page)).toHaveAccessibleName("The sheet of 1931. Turn to 1937");
-  await page.goto("./#/settings");
-  await preview.uncheck();
-  await page.goto("./#/palimpsest");
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await expect(year(page)).toHaveAccessibleName("The sheet of 1924. Turn to 1937");
-  expect((await saved(page, "world")).pencil).toEqual([TRUE["mid-motor"]]);
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.goto("./#/settings");
-  await preview.check();
-  await page.getByRole("button", { name: "Reset app" }).click();
-  await expect(preview).not.toBeChecked();
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pocket-palimpsest-")))).toEqual([]);
 });
 
-test("turned on before the end, it shows nothing", async ({ page }) => {
-  const { signed: _, ...before } = world();
-  await seed(page, { run: run(["early-crossing", "early-stair"], ["old-kitchen"], { inside: 2 }), notes: { ...notes(), found: at(GAME.filter((id) => id !== "last-letter")) }, world: before });
+test("the switch it had until 1.48.0 is gone, and what was left of it does nothing", async ({ page }) => {
+  await seed(page, { run: run(["early-crossing", "early-stair"], ["old-kitchen"], { inside: 2 }), notes: notes(), world: world() });
+  await page.addInitScript(() => { if (!sessionStorage.getItem("was")) { sessionStorage.setItem("was", "1"); localStorage.setItem("pocket-palimpsest-preview-v1", "on"); } });
+  await page.goto("./#/settings");
+  await expect(page.getByRole("heading", { name: "Preview" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "After The Palimpsest" })).toHaveCount(0);
+  // Whoever had never turned it on has it all the same.
+  await page.evaluate(() => localStorage.removeItem("pocket-palimpsest-preview-v1"));
   await page.goto("./#/palimpsest");
   await touch(page, "stairs").press("Enter");
-  await expect(game(page).getByRole("button", { name: "Read it" })).toHaveCount(0);
-  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
-  await expect(year(page)).toHaveAccessibleName("The sheet of 1924. Turn to 1937");
+  await expect(says(page)).toContainText("there are fourteen");
+  await page.goto("./#/settings");
+  await page.evaluate(() => localStorage.setItem("pocket-palimpsest-preview-v1", "on"));
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Reset app" }).click();
+  await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pocket-palimpsest-")))).toEqual([]);
 });
 
 test("a number on a slip is answered with a paper, and no slip is spent", async ({ page }) => {
@@ -266,7 +250,7 @@ test("every room up there can be tapped in every state", async ({ page }) => {
 });
 
 for (const size of SIZES) {
-  test(`the sheet, its pencil and what's in Settings fit at ${size.width}×${size.height}`, async ({ page }) => {
+  test(`the sheet and its pencil fit at ${size.width}×${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await seed(page, { run: run([], []), notes: notes("key-1931"), world: world({ letters: true, attested: [...at([...every(OLDER), ...every(NEWER)]), ...at(["mid-motor", "mid-crossing", "mid-crossing-west", "mid-reading"], 11)], pencil: [TRUE["mid-smoking"]] }) });
     await page.goto("./#/palimpsest");
@@ -296,10 +280,6 @@ for (const size of SIZES) {
     }
     await game(page).getByRole("button", { name: "Back", exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.goto("./#/settings");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    const box = await page.locator("label", { hasText: "After The Palimpsest" }).boundingBox();
-    expect(box.height).toBeGreaterThanOrEqual(43.5);
   });
 }
 
@@ -329,7 +309,7 @@ test("it's all there offline, and a letter comes for whoever has asked for lette
   await context.setOffline(false);
 });
 
-test("a backup carries it to another phone but for the switch, and an older one still opens", async ({ page }) => {
+test("a backup carries it to another phone, and an older one still opens", async ({ page }) => {
   await seed(page, { run: run([], [], { up: true }), notes: notes("key-1931"), world: world({ attested: at(["mid-motor"]), pencil: [TRUE["mid-smoking"]] }) });
   await page.goto("./#/palimpsest");
   await expect(year(page)).toHaveAccessibleName("The sheet of 1931. Turn to 1937");
@@ -337,7 +317,6 @@ test("a backup carries it to another phone but for the switch, and an older one 
   const before = { run: await saved(page, "run"), world: await saved(page, "world") };
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const buffer = await readFile(await download.path());
-  expect(buffer.toString()).not.toContain("preview");
   const bring = async (body) => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Reset app" }).click();
@@ -348,11 +327,9 @@ test("a backup carries it to another phone but for the switch, and an older one 
   await bring(buffer);
   expect(await saved(page, "world")).toEqual(before.world);
   expect(await saved(page, "run")).toEqual({ ...before.run, open: false });
-  await expect(page.getByRole("checkbox", { name: "After The Palimpsest" })).not.toBeChecked();
-  // Without the switch, that expedition is as any other.
   await page.goto("./#/palimpsest");
   await page.getByRole("button", { name: /^Resume/ }).click();
-  await expect(year(page)).toHaveAccessibleName("The sheet of 1924. Turn to 1937");
+  await expect(year(page)).toHaveAccessibleName("The sheet of 1931. Turn to 1937");
   // From before there was any of this.
   await page.goto("./#/settings");
   const old = JSON.parse(buffer.toString());
