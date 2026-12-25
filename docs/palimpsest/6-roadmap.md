@@ -308,4 +308,4 @@ two questions to ask a player are in that document.
 floors. Tests replay each of the four stories from its letter to its end, and the
 last sheet to its signature; nothing the player carries can be lost for good.
 That was the last stage of this plan. An epilogue has a plan of its own
-([11-epilogue.md](11-epilogue.md)), and waits for the owner.
+([11-epilogue.md](11-epilogue.md)). Its first stage, on paper, is done.
