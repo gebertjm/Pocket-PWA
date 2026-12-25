@@ -10,21 +10,27 @@
 import { conditions, works } from "./conditions.js";
 import { fill, find, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, opposite, parseCell, reachable, stand } from "./grid.js";
+import { cleanBeginning, entryOf } from "./ink.js";
 import { cleanSeed, stream } from "./rng.js";
 
 export const VERSION = 1;
 
-export function newExpedition(content, { seed, number = 1 }) {
+// `from` is what lasts from earlier expeditions: see beginning() in ink.js.
+export function newExpedition(content, { seed, number = 1, from: given = null }) {
   const { rules, start, sheet } = content;
+  const from = cleanBeginning(content, given);
+  const pinned = from.pins.map((id) => entryOf(content, id));
+  const gift = (what) => from.gifts.reduce((n, id) => n + (content.gifts[id][what] || 0), 0);
   return {
     v: VERSION,
     content: content.version,
     seed,
     number,
-    sheets: { [sheet]: [{ plate: start.plate, at: [...start.at], turn: start.turn }] },
-    coherence: rules.coherence,
-    slips: rules.slips,
-    ...newCabinet(content, stream(seed, "cabinet")),
+    from,
+    sheets: { [sheet]: [start, ...pinned].map(({ plate, at, turn }) => ({ plate, at: [...at], turn })) },
+    coherence: rules.coherence + gift("coherence"),
+    slips: rules.slips + gift("slips"),
+    ...newCabinet(content, stream(seed, "cabinet"), { standing: pinned.map((p) => p.plate), sure: from.sure }),
     used: { cut: null },
     log: [],
   };
@@ -201,12 +207,12 @@ export function readAction(text) {
   return null;
 }
 
-export function replay(content, { seed, number }, log) {
+export function replay(content, { seed, number, from }, log) {
   return log.reduce((run, line) => {
     const action = readAction(line);
     if (!action) throw new Error(`Can't read "${line}".`);
     return apply(content, run, action);
-  }, newExpedition(content, { seed, number }));
+  }, newExpedition(content, { seed, number, from }));
 }
 
 // ---------- Reading a saved run ----------
@@ -229,7 +235,7 @@ export function checkRun(content, raw) {
     const c = raw.used?.cut;
     const cut = c && isCell(c.at) && SIDES.includes(c.side) && plan.on(c.at) ? { at: [...c.at], side: c.side } : null;
     return {
-      v: VERSION, content: content.version, seed, number: raw.number, sheets: { [content.sheet]: sheet },
+      v: VERSION, content: content.version, seed, number: raw.number, from: cleanBeginning(content, raw.from), sheets: { [content.sheet]: sheet },
       coherence: raw.coherence, slips: raw.slips, tray: [...raw.tray], cabinet: [...raw.cabinet], used: { cut },
       log: Array.isArray(raw.log) ? raw.log.filter((l) => typeof l === "string" && l.length < 60).slice(0, 200) : [],
     };

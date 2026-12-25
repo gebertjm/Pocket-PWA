@@ -70,6 +70,10 @@ const { run, grants } = apply(content, world, run, action);
 // grants: [{ type: "evidence", id: "rounds-log" }, { type: "attest", id: "crossing", at: "B4", turn: 0 }]
 ```
 
+**As built (1.32.0):** ink needs no grant. The engine works out which rooms
+stand true from the layout, and records any that are new. Grants are still the
+plan for puzzles, whose results a layout can't show.
+
 So there is a single, testable place where temporary turns into permanent.
 Grants are safe to apply twice, which matters if the app closes between two
 writes.

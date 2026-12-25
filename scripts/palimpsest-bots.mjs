@@ -7,6 +7,7 @@
 import { canChange, canCut, canSlip, changeCost, cuttable, goals, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
 import { works } from "../app/palimpsest/engine/conditions.js";
 import { SIDES, beyond, inside } from "../app/palimpsest/engine/grid.js";
+import { trueRooms } from "../app/palimpsest/engine/ink.js";
 import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
 
 // How good a layout is for one purpose: "door" or "lab".
@@ -71,8 +72,8 @@ const met = (content, run, goal) => goals(content, run).find((g) => g.id === goa
 
 // Plays one expedition. `numbers`: whether it knows plate numbers for its slips.
 // `held`: a plate carried over from the last expedition, added to the tray.
-export function play(content, n, bot, goal, { numbers = false, held = null } = {}) {
-  let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), number: 1 });
+export function play(content, n, bot, goal, { numbers = false, held = null, from = null } = {}) {
+  let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), number: 1, from });
   if (held && run.cabinet.includes(held)) {
     const k = run.cabinet.indexOf(held);
     run = { ...run, tray: [...run.tray, held], cabinet: run.cabinet.filter((_, i) => i !== k) };
@@ -108,11 +109,11 @@ export function play(content, n, bot, goal, { numbers = false, held = null } = {
     tally.choices += all.length;
     run = apply(content, run, layAct(pick));
   }
-  return { ...tally, won: met(content, run, goal), door: met(content, run, "door"), left: run.coherence };
+  return { ...tally, won: met(content, run, goal), door: met(content, run, "door"), left: run.coherence, ink: trueRooms(content, sheetOf(content, run)).size - (from?.pins?.length || 0) };
 }
 
 export function playMany(content, count, bot, goal, how) {
   const all = Array.from({ length: count }, (_, i) => play(content, i + 1, bot, goal, how));
   const mean = (f) => all.reduce((n, r) => n + Number(f(r)), 0) / count;
-  return { count, won: mean((r) => r.won), door: mean((r) => r.door), stuck: mean((r) => r.stuck), laid: mean((r) => r.laid), choices: all.reduce((n, r) => n + r.choices, 0) / Math.max(1, all.reduce((n, r) => n + r.laid, 0)), left: mean((r) => r.left) };
+  return { count, won: mean((r) => r.won), door: mean((r) => r.door), stuck: mean((r) => r.stuck), laid: mean((r) => r.laid), choices: all.reduce((n, r) => n + r.choices, 0) / Math.max(1, all.reduce((n, r) => n + r.laid, 0)), left: mean((r) => r.left), ink: mean((r) => r.ink > 0), inks: mean((r) => r.ink) };
 }

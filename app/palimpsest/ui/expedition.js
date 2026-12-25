@@ -1,7 +1,8 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, finished, goals, look, placements } from "../engine/expedition.js";
+import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, finished, goals, look, placements, sheetOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell } from "../engine/grid.js";
+import { trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
 import { drawPlan, drawPlate } from "./plan.js";
@@ -14,7 +15,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   let run = null;
   let ui = {};
   let settled = 0;
-  const clear = (say = "") => { ui = { slot: null, cell: null, way: 0, room: null, cutting: false, wall: 0, say }; };
+  const clear = (say = "") => { ui = { slot: null, cell: null, way: 0, room: null, cutting: false, wall: 0, say, wet: null }; };
   clear();
 
   const el = {
@@ -89,9 +90,14 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     settled = performance.now() + SETTLE;
     const met = goals(content, run).filter((g, i) => g.met && !before[i].met).map((g) => `Done: ${g.text}.`);
     clear([say, ...met].filter(Boolean).join(" "));
+    // It goes unremarked, except to someone who can't see the lines darken.
+    const last = sheetOf(content, run).length - 1;
+    if (action.type === "lay" && inInk().has(last)) ui.wet = last;
     if (!onChange(run)) ui.say += " This couldn't be saved. Storage may be full or blocked.";
     render();
   }
+
+  const inInk = () => trueRooms(content, sheetOf(content, run));
 
   function lay() {
     const way = current();
@@ -115,7 +121,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     const room = ui.room === null ? null : plan.rooms[ui.room];
     const focused = document.activeElement?.closest?.(".pal-plan [data-cell], .pal-plan [data-room]");
     const key = focused && (focused.dataset.cell ? `[data-cell="${focused.dataset.cell}"]` : `[data-room="${focused.dataset.room}"]`);
-    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room }));
+    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room, ink: inInk(), wet: ui.wet }));
     if (key) el.plan.querySelector(key)?.focus({ preventScroll: true });
     renderSay(plan, way, room, wall);
     renderRow(way, walls, wall);
@@ -133,6 +139,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   function renderSay(plan, way, room, wall) {
     const lines = [];
     if (ui.say) lines.push(html("p", { class: "pal-say__news", text: ui.say }));
+    if (ui.wet !== null) lines.push(html("p", { class: "visually-hidden", text: "Its lines are drawn in ink." }));
     if (way) {
       const w = layWords(content, run, way);
       const n = ways(ui.slot, ui.cell).length;
@@ -141,7 +148,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     } else if (ui.cutting) {
       lines.push(html("p", { text: wall ? `Cut the ${sideName(wall.side)} wall at ${cellName(wall.at)}, onto ${cellName(beyond(wall.at, wall.side))}. Tap other ground to move it.` : "" }));
     } else if (room) {
-      lines.push(html("p", {}, [html("b", { text: `${content.plates[room.plate].name}, ${where(room)}` }), html("span", { text: `, ${doorsOf(room)}. ${roomWords(content, run, room)}` })]));
+      lines.push(html("p", {}, [html("b", { text: `${content.plates[room.plate].name}, ${where(room)}` }), html("span", { text: `, ${doorsOf(room)}. ${roomWords(content, run, room)}${ui.room === 0 || inInk().has(ui.room) ? " Drawn in ink." : ""}` })]));
     } else if (ui.cell) {
       lines.push(html("p", { text: `${doorwayWords(content, plan, ui.cell)} Now choose a plate.` }));
     } else if (!ui.say || run.log.length === 0) {
@@ -287,7 +294,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       });
       return [
         html("h3", { text: "Standing" }),
-        html("ul", { class: "pal-words" }, plan.rooms.map((r) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}` }))),
+        html("ul", { class: "pal-words" }, plan.rooms.map((r, i) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}${i === 0 || inInk().has(i) ? " Drawn in ink." : ""}` }))),
         html("h3", { text: "Open doorways" }),
         html("p", { text: list(doorwayCells().map((c) => doorwayWords(content, plan, c).replace(/\.$/, ""))) || "None." }),
         html("h3", { text: "What could be laid" }),

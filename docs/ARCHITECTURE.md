@@ -1506,7 +1506,7 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
 A fourth game in the making, about laying a lost building's rooms on its empty
 footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
-(the Vestibule in 1.29.0, four more in 1.30.0) and a journal (1.31.0).
+(the Vestibule in 1.29.0, four more in 1.30.0) a journal (1.31.0), and ink and pins (1.32.0).
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1540,9 +1540,23 @@ drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
   save reads the stored notes first, so two writers can't undo each other.
 - **Limits:** 200 notes of 1,000 characters, 200 links, 40 plans. Past 40, the
   oldest plan without a note or a link goes first.
+- **What lasts is worked out, not reported.** The design had each action
+  return "grants". Instead `engine/ink.js` compares the layout with
+  `content/truth.js` after every action, and whatever is true is added to
+  `pocket-palimpsest-world-v1` if it isn't there. Doing that twice changes
+  nothing, and a write that was missed is made good by the next one.
+- **Rules never mention a true place.** Costs, misfits and lays are the same
+  with the truth emptied out; a test plays both side by side. The only sign is
+  the drawing, after the lay, and the words "Drawn in ink" for a screen reader
+  or a tap.
+- **How an expedition began is saved in it** (`from`: pins, gifts, and whether
+  a Passage was sure), so a seed and a log still replay it exactly.
+- **`content/truth.js` holds the solution** and opens with a warning. Anyone
+  can read it in a browser; hiding it would take a server.
 - **Nothing random after the shuffle.** Plates go back to the bottom of the
   cabinet, so a seed and a log replay an expedition exactly.
-- **Saves** are `pocket-palimpsest-run-v1` (written after every action) and
+- **Saves** are `pocket-palimpsest-run-v1` (written after every action), the
+  world (above), and
   `pocket-palimpsest-notes-v1` (the last 40 plans, the documents found, and the
   journal's notes and links). They use `localStorage`, not the IndexedDB
   suggested under Storage below: full to every limit they are under 300 KB,

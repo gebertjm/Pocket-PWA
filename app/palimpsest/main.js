@@ -6,8 +6,9 @@
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
 import { newExpedition } from "./engine/expedition.js";
+import { beginning } from "./engine/ink.js";
 import { seedFrom } from "./engine/rng.js";
-import { clearPalimpsest, endRun, find, loadNotes, loadRun, saveNotes, saveRun } from "./save.js";
+import { clearPalimpsest, endRun, find, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
 import { openJournal } from "./ui/journal.js";
@@ -44,7 +45,7 @@ const journal = (host, at = null, write = false) => openJournal({ documents, pla
 
 function setOut() {
   const n = crypto.getRandomValues(new Uint32Array(1))[0];
-  run = newExpedition(CONTENT, { seed: seedFrom(n), number: loadNotes(CONTENT).expeditions + 1 });
+  run = newExpedition(CONTENT, { seed: seedFrom(n), number: loadNotes(CONTENT).expeditions + 1, from: beginning(CONTENT, loadWorld(CONTENT)) });
   ended = null;
   closed = 0;
   screen = null;
@@ -57,7 +58,7 @@ function leave(last) {
   const { plan, kept } = endRun(CONTENT, last);
   run = null;
   screen = null;
-  ended = { plan, kept };
+  ended = { plan, kept, laid: last.log.filter((l) => l.startsWith("lay ")).length };
   enter("plan");
 }
 
@@ -103,7 +104,7 @@ export function enter(sub, { fresh = false } = {}) {
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
   if (full && ended) {
-    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, onAgain: setOut, onJournal: () => journal(root), onDone: () => { ended = null; location.hash = HUB; } });
+    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), onWorld: saveWorld, onAgain: setOut, onJournal: () => journal(root), onDone: () => { ended = null; location.hash = HUB; } });
     return;
   }
   if (sub === "room") {
@@ -115,7 +116,7 @@ export function enter(sub, { fresh = false } = {}) {
     inside = null;
     if (!screen) {
       screen = expeditionScreen(CONTENT, root, {
-        onChange: (next) => { run = next; return saveRun(run); },
+        onChange: (next) => { run = next; const kept = keepInk(CONTENT, run); return saveRun(run) && kept; },
         onLeave: leave,
         onBack: () => { location.hash = HUB; },
         onEnter: (index) => { inside = index; location.hash = ROOM; },
@@ -134,7 +135,7 @@ export function enter(sub, { fresh = false } = {}) {
     }));
     return;
   }
-  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), closed, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at) });
+  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), world: loadWorld(CONTENT), onWorld: saveWorld, closed, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at) });
 }
 
 // Another part of the app is on screen now.

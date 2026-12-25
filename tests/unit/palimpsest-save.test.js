@@ -94,6 +94,24 @@ test("documents found are kept once, and unknown ones dropped", () => {
   assert.equal(S.loadNotes(CONTENT).plans.length, 1);
 });
 
+test("ink outlasts the expedition, and closing the app at a bad moment changes nothing", () => {
+  const start = E.newExpedition(CONTENT, { seed: "K7M2QX" });
+  const truth = CONTENT.truth[CONTENT.sheet].lodge;
+  const run = { ...start, sheets: { [CONTENT.sheet]: [...start.sheets[CONTENT.sheet], truth] }, ...(() => { const left = [...start.tray, ...start.cabinet]; left.splice(left.indexOf("lodge"), 1); return { tray: left.slice(0, 3), cabinet: left.slice(3) }; })() };
+  assert.equal(S.keepInk(CONTENT, run), true);
+  S.keepInk(CONTENT, run);
+  assert.deepEqual(S.loadWorld(CONTENT).attested, [{ id: "lodge", number: 1 }]);
+  S.saveRun(run);
+  assert.deepEqual(S.endRun(CONTENT, S.loadRun(CONTENT).run).plan.ink, [1]);
+  assert.deepEqual(S.loadNotes(CONTENT).plans[0].ink, [1]);
+  assert.deepEqual([S.loadWorld(CONTENT).attested.length, S.loadWorld(CONTENT).dry], [1, 0]);
+  // Ended, but closed before the run was cleared: the dry spell counts it once.
+  store.clear();
+  const dry = E.newExpedition(CONTENT, { seed: "K7M2QX" });
+  for (let i = 0; i < 2; i++) { S.saveRun(dry); S.endRun(CONTENT, S.loadRun(CONTENT).run); }
+  assert.equal(S.loadWorld(CONTENT).dry, 1);
+});
+
 test("leaving writes the plan before it clears the run, and twice is once", () => {
   const run = played(3);
   S.saveRun(run);
@@ -172,7 +190,8 @@ test("a journal saved by 1.30.0 opens, and damage to it costs only what is damag
 test("reset clears every key the game uses", () => {
   S.saveRun(played());
   S.saveNotes(S.loadNotes(CONTENT));
+  S.saveWorld(S.loadWorld(CONTENT));
   S.clearPalimpsest();
   assert.equal(store.size, 0);
-  for (const key of [S.RUN_KEY, S.NOTES_KEY]) assert.ok(key.startsWith("pocket-palimpsest-"), "app.js clears by this prefix");
+  for (const key of [S.RUN_KEY, S.NOTES_KEY, S.WORLD_KEY]) assert.ok(key.startsWith("pocket-palimpsest-"), "app.js clears by this prefix");
 });
