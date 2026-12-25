@@ -604,6 +604,22 @@ for (const [name, rooms, part, places, found] of [
   });
 }
 
+test("closing a board never takes focus from something chosen since", async ({ page }) => {
+  await preview(page, inside([["lodge", [1, 0], 0]]));
+  await page.goto("./#/palimpsest");
+  await game(page).locator('[data-touch="keys"]').press("Enter");
+  await page.locator('.pal-dialog--board [data-on="at-0"]').click();
+  await page.locator('.pal-dialog--board [data-on="at-1"]').click();
+  // The dialog says it closed a moment after it has, so choose at once.
+  await page.evaluate(async () => {
+    const closed = new Promise((done) => document.querySelector(".pal-dialog--board").addEventListener("close", () => setTimeout(done)));
+    document.querySelector(".pal-dialog--board").close();
+    document.querySelector('[data-touch="card"]').focus();
+    await closed;
+  });
+  await expect(game(page).locator('[data-touch="card"]')).toBeFocused();
+});
+
 test("things can be carried from room to room, and tried where they might help", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

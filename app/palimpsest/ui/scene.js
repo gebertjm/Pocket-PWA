@@ -142,7 +142,8 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
       openBoard(content, root, {
         id: part.board, title: part.name, intro: part.intro, get: () => run, onAct,
         onDone: (done) => { tell(`${done.say || `${part.name}.`}${did(done)}`); found = done.grants.find((g) => g.type === "evidence") || found; },
-        onClose: () => { focusOn(key); if (found) read(found.id); },
+        // Told a moment late: by now they may have gone on to something else.
+        onClose: () => { if (!hits.contains(document.activeElement)) focusOn(key); if (found) read(found.id); },
       });
       return;
     }
