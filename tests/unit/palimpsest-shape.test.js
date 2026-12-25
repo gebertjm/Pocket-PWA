@@ -120,11 +120,12 @@ test("the journal can't know anything the player doesn't", () => {
   assert.deepEqual(imports("ui/trestle.js"), ["dom.js", "grid.js", "plan.js", "trestle.js", "words.js"]);
   for (const file of ["trestle.js", "ui/trestle.js", "ui/journal.js", "ui/document.js", "ui/plan.js", "journal.js"]) assert.doesNotMatch(read(`palimpsest/${file}`), /truth/i, file);
   // It is handed the papers and, of each ground, a few parts of it by name.
+  // (What Passages carry there is one: "How it works" says it, and a plan draws it.)
   const main = read("palimpsest/main.js");
   assert.match(main, /openJournal\(\{ documents, grounds: .+\.map\(seen\) \}/);
   const [, taken, given] = main.match(/const seen = \(\{ ([^}]+) \}\) => \(\{ ([^}]+) \}\);/);
   assert.equal(taken, given);
-  assert.deepEqual(given.split(", ").sort(), ["after", "footprint", "id", "name", "plates", "start", "survivals"]);
+  assert.deepEqual(given.split(", ").sort(), ["after", "carries", "footprint", "id", "name", "plates", "start", "survivals"]);
 });
 
 test("its colours are readable in light and dark", () => {
