@@ -1727,12 +1727,11 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **Balance.** `npm run balance:palimpsest` rewrites
   [palimpsest/BALANCE.md](palimpsest/BALANCE.md) with bots, and a unit test
   runs a quick version.
-- **What comes after the end is behind a Preview switch** (1.46.0;
-  `docs/palimpsest/11-epilogue.md`). It is `pocket-palimpsest-preview-v1`, off unless it
-  says `on`, cleared by a reset, and left out of backups, because it's about this device
-  and not about the game. `main.js` asks one question, `after()`: is the switch on, and has
-  the last sheet been signed? With it off nothing reads the new content, and what a save
-  holds of it is kept.
+- **What comes after the end was released in 1.48.0** (`docs/palimpsest/11-epilogue.md`).
+  In 1.46.0 and 1.47.0 it sat behind Settings → Preview, off by default
+  (`pocket-palimpsest-preview-v1`, now ignored, and removed by a reset). `main.js` asks one
+  question, `after()`: does the player have the letter that comes with the last signature?
+  Before that nothing reads the new content.
 - **New words are added, never changed.** What a thing says as well is in `ALSO`
   (`content/epilogue.js`), hung on the scenes as `also`, and said after what it says now.
 - **A third sheet with rules of its own** (spoiler: which) is `DEEP.middle`, with its rules

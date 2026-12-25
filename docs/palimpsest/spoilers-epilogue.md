@@ -3,7 +3,7 @@
 > **Stop here if you want to play this.** It gives away the end of the game and all
 > of the epilogue. The plan without spoilers is [11-epilogue.md](11-epilogue.md).
 
-**All five parts are built** (1.46.0 and 1.47.0), behind the Preview switch: the words are in
+**All five parts are released** (1.48.0; built in 1.46.0 and 1.47.0): the words are in
 [`content/epilogue.js`](../../app/palimpsest/content/epilogue.js) and
 [`content/middle-scenes.js`](../../app/palimpsest/content/middle-scenes.js), the plan in
 [`content/middle.js`](../../app/palimpsest/content/middle.js), and the second house at the

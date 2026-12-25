@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.47.0";
+const VERSION = "1.48.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "954508bfcfe39159",
-  "app.js": "cfb7f25ecd19b074",
+  "./": "908bec3d3f93fd9c",
+  "app.js": "f03101600898d334",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -78,7 +78,7 @@ const PRECACHE = {
   "palimpsest/content/deep-scenes.js": "1599c932b3d9dffd",
   "palimpsest/content/deep.js": "c2031caeedb27bb7",
   "palimpsest/content/documents.js": "6f3c26cefb04c962",
-  "palimpsest/content/epilogue.js": "04f51d9e054020d6",
+  "palimpsest/content/epilogue.js": "2beb2629e3511b59",
   "palimpsest/content/fair-documents.js": "c355fadf35df3833",
   "palimpsest/content/fair-puzzles.js": "a9f8b5b84cc77613",
   "palimpsest/content/fair-scenes.js": "3ef3ec8258e27077",
@@ -103,10 +103,10 @@ const PRECACHE = {
   "palimpsest/engine/rules.js": "94af9576ffff52e3",
   "palimpsest/journal.js": "9f1ce95a04beb454",
   "palimpsest/letters.js": "2c1d1e65e4617f2a",
-  "palimpsest/main.js": "dc92f7f0d54918b2",
+  "palimpsest/main.js": "b88fa900014569ce",
   "palimpsest/palimpsest.css": "7b13bb2aad0754fc",
   "palimpsest/restore.js": "902547a965b353b3",
-  "palimpsest/save.js": "42d9b4d2d8ade177",
+  "palimpsest/save.js": "37cb9b85fa8b96ac",
   "palimpsest/scenes/apparatus.js": "3ae1cb28554bd2a2",
   "palimpsest/scenes/boardroom.js": "01ae14b3c03f6424",
   "palimpsest/scenes/cartshed.js": "3cc29ac4bfdbbceb",
@@ -167,7 +167,7 @@ const PRECACHE = {
   "palimpsest/ui/document.js": "525aff675ab3a951",
   "palimpsest/ui/dom.js": "bb4a2089b0808e98",
   "palimpsest/ui/expedition.js": "f6840bfddaf47b96",
-  "palimpsest/ui/hub.js": "e90d17c52bf10a35",
+  "palimpsest/ui/hub.js": "701b42c28d193b6d",
   "palimpsest/ui/inspector.js": "5041f4390e98c81f",
   "palimpsest/ui/journal.js": "385518fb01b0e699",
   "palimpsest/ui/keep.js": "afd0639f3424ae50",

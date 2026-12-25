@@ -3,9 +3,10 @@
 // screen is in tests/unit/palimpsest-second.test.js. Spoilers.
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { THINGS } from "../../app/palimpsest/content/epilogue.js";
+import { EPILOGUE_DOCUMENTS, THINGS } from "../../app/palimpsest/content/epilogue.js";
 import { CONTENT, DEEP, FAIR } from "../../app/palimpsest/content/index.js";
 import { newExpedition } from "../../app/palimpsest/engine/expedition.js";
+import { facesOf } from "../../app/palimpsest/engine/grounds.js";
 import { firstHouse, parseHouse } from "../../scripts/epilogue/check.mjs";
 import { HOUSES } from "../../scripts/epilogue/houses.mjs";
 import { layAll } from "../../scripts/palimpsest-checks.mjs";
@@ -35,12 +36,11 @@ const LAST = ["second-letter", "pencil-label", "field-1-later"];
 const notes = (...more) => ({ v: 1, expeditions: 11, plans: [], found: at([...Object.keys(CONTENT.documents).filter((id) => !LAST.includes(id)), ...more]), notes: [], links: [] });
 const SOLVED = ["dynamo", "entry", "rest", "supper", "first", ...Object.values(THINGS).map((t) => t.when.solved)];
 const world = (more = {}) => ({ v: 1, attested: at(Object.keys(TRUE)), pins: [], dry: 0, solved: at([...new Set(SOLVED)]), tools: [], tool: null, letters: true, ground: "fair", signed: { number: 11, sheet: FIRST, cut: [] }, ...more });
-const seed = (page, save, { on = true } = {}) => page.addInitScript(([parts, preview]) => {
+const seed = (page, save) => page.addInitScript((parts) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
-  if (preview) localStorage.setItem("pocket-palimpsest-preview-v1", "on");
   for (const [key, part] of Object.entries(parts)) if (part) localStorage.setItem(`pocket-palimpsest-${key}-v1`, JSON.stringify(part));
-}, [save, on]);
+}, save);
 const saved = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(`pocket-palimpsest-${k}-v1`)), key);
 // The second house, in the order it can be laid.
 const whole = (kind) => layAll(FAIR.over[kind], parseHouse(HOUSES[kind][PLACE]), { under: FIRST }).sheets.new;
@@ -63,6 +63,18 @@ const field = (solved) => {
   return { ...start, sheets: { ...start.sheets, [DEEP.sheet]: [DEEP.start, ...stood] }, tray: rest.slice(0, 3), cabinet: rest.slice(3), open: true, inside: 1 };
 };
 const goIn = async (page, name) => { await game(page).locator(".pal-plan [data-room]").and(page.getByRole("button", { name })).press("Enter"); await game(page).getByRole("button", { name: /^Go in/ }).click(); };
+// Everything that ever stood on 1924 and 1937, where it stood.
+const everything = (solved) => {
+  const start = newExpedition(DEEP, { seed: "K7M2QX", number: 13, from: { solved } });
+  const [older, newer] = facesOf(DEEP).map((f) => {
+    const stood = Object.values(f.truth[f.sheet]).filter((e) => !f.plates[e.plate].lost);
+    const rest = Object.entries(f.plates).flatMap(([id, p]) => new Array(p.copies).fill(id));
+    for (const { plate } of stood) rest.splice(rest.indexOf(plate), 1);
+    return { sheet: [f.start, ...stood], tray: rest.slice(0, 3), cabinet: rest.slice(3) };
+  });
+  const [a, b] = facesOf(DEEP).map((f) => f.sheet);
+  return { ...start, sheets: { ...start.sheets, [a]: older.sheet, [b]: newer.sheet }, tray: older.tray, cabinet: older.cabinet, other: { ...start.other, tray: newer.tray, cabinet: newer.cabinet }, open: true, inside: older.sheet.findIndex((e) => e.plate === "stair") };
+};
 const above = (inside) => ({ ...newExpedition(DEEP, { seed: "K7M2QX", number: 12 }), open: true, up: true, inside });
 const SPACE = [MIDDLE.start.plate, ...Object.values(TRUE).map((e) => e.plate)].indexOf("space");
 
@@ -205,8 +217,8 @@ test("things are put out in the player's own room, no more than there's room for
   expect((await saved(page, "world")).things).toEqual(["model", "cress", "key", "seat", "twenty"]);
 });
 
-test("turned off part of the way through, the expedition goes on, and the next is as it was before", async ({ page }) => {
-  await seed(page, { run: house("bay"), notes: notes("second-letter"), world: world({ yours: "bay", over: over("bay") }) }, { on: false });
+test("an expedition keeps the sheet that it set out on, and with the plate put back the next is as it was before", async ({ page }) => {
+  await seed(page, { run: house("bay"), notes: notes("second-letter"), world: world({ over: over("bay") }) });
   await page.goto("./#/palimpsest");
   await expect(says(page)).toContainText("Everybody has what they asked for");
   // The journal has one new sheet, the one that is under way.
@@ -221,16 +233,14 @@ test("turned off part of the way through, the expedition goes on, and the next i
   await page.getByRole("button", { name: "Leave" }).click();
   await page.getByRole("button", { name: "Tap again to leave" }).click();
   await game(page).getByRole("button", { name: "Done" }).click();
-  // The first house, and nothing of another.
-  await expect(page.getByRole("heading", { name: "The house", exact: true })).toBeVisible();
-  await expect(page.getByText("on expedition 11")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Both houses" })).toBeVisible();
   await page.getByRole("button", { name: "Set out", exact: true }).click();
   await expect(game(page).locator(".pal-plan__place, .pal-plan .is-other")).toHaveCount(0);
   const run = await saved(page, "run");
   expect([run.yours, run.sheets.first, run.coherence]).toEqual([undefined, undefined, FAIR.rules.coherence]);
-  // Nothing that was chosen or signed has gone.
+  // Nothing that was signed has gone.
   const kept = await saved(page, "world");
-  expect([kept.yours, kept.over.number, kept.signed.number]).toEqual(["bay", 12, 11]);
+  expect([kept.over.number, kept.signed.number]).toEqual([12, 11]);
 });
 
 test("the list says what the plan shows, and what stands in the house below", async ({ page }) => {
@@ -268,6 +278,131 @@ test("a backup carries both houses and what was chosen, and one from before stil
   await bring(Buffer.from(JSON.stringify(old)));
   const after = await saved(page, "world");
   expect([after.yours, after.over, after.things, after.signed]).toEqual([undefined, undefined, undefined, before.world.signed]);
+});
+
+// The laying of rooms is skipped, by putting a sheet that can be laid in place of
+// the one just begun. Everything else is done on screen, and what lasts is only
+// ever written by the game.
+test("one player, from the first signature to the last page", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { signed: _, attested: __, ...before } = world();
+  const start = notes();
+  const first = layAll(FAIR, FIRST);
+  await seed(page, {
+    run: { ...first, number: 12, tray: [...first.tray, ...first.cabinet].slice(0, 4), cabinet: [...first.tray, ...first.cabinet].slice(4), open: true, inside: 0 },
+    notes: { ...start, found: start.found.filter((f) => f.id !== "last-letter" && !EPILOGUE_DOCUMENTS[f.id]) }, world: { ...before, attested: [], letters: false },
+  });
+  await page.goto("./#/palimpsest");
+  const year = game(page).locator(".pal-top__year");
+  const close = async () => { await page.keyboard.press("Escape"); await expect(dialog(page)).toHaveCount(0); };
+  const leave = async () => {
+    // The menu is on the sheets that rooms are laid on.
+    const [between, menu] = [game(page).locator(".pal-stage--pencil"), game(page).getByRole("button", { name: "Menu" })];
+    await expect(between.or(menu)).toBeVisible();
+    if (await between.count()) await year.click();
+    await menu.click();
+    await page.getByRole("button", { name: "Leave" }).click();
+    await page.getByRole("button", { name: "Tap again to leave" }).click();
+    await game(page).getByRole("button", { name: "Done" }).click();
+  };
+  const setOut = async (ground) => { await page.getByRole("button", { name: ground, exact: true }).click(); await page.getByRole("button", { name: "Set out", exact: true }).click(); };
+  const lay = async (run) => {
+    const { number, from } = await saved(page, "run");
+    await page.goto("./#/settings");
+    await page.evaluate((r) => localStorage.setItem("pocket-palimpsest-run-v1", JSON.stringify(r)), { ...run, number, from });
+    await page.reload();
+    await page.goto("./#/palimpsest");
+  };
+  const readIt = async (key, title) => {
+    await touch(page, key).press("Enter");
+    if (!(await dialog(page).count())) await game(page).getByRole("button", { name: "Read it" }).click();
+    await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+    await close();
+  };
+
+  // The end, as it always was; and the page says nothing of any more.
+  await touch(page, "survey").press("Enter");
+  await dialog(page).getByRole("button", { name: "Sign it" }).click();
+  await expect(page.getByRole("dialog", { name: "A letter from everybody" })).toBeVisible();
+  await close();
+  const { signed } = await saved(page, "world");
+  expect(signed.sheet).toEqual(FIRST);
+  await back(page).click();
+  await leave();
+  await expect(page.getByRole("heading", { name: "The house", exact: true })).toBeVisible();
+  await expect(page.locator('[data-view="palimpsest"]')).not.toContainText(/1931|XLII|after the end|second/i);
+
+  // Between two sheets.
+  await setOut("1924");
+  await game(page).getByRole("button", { name: "Use a slip" }).click();
+  await dialog(page).locator("input").fill("XLII");
+  await dialog(page).getByRole("button", { name: /^Send|^Ask/ }).click();
+  await expect(page.getByRole("dialog", { name: "A slip, sent back" })).toBeVisible();
+  await close();
+  const solved = (await saved(page, "world")).solved.map((s) => s.id);
+  await lay(everything(solved));
+  await readIt("stairs", "The key to the sheet of 1931");
+  await readIt("banister", "A note on the banister");
+  await back(page).click();
+  await year.click();
+  for (const { plate, at: [x, y], turn } of Object.values(TRUE).filter((e) => MIDDLE.plates[e.plate].copies)) {
+    await game(page).locator(`[data-pencil="${plate}"]`).click();
+    const want = JSON.stringify({ plate, at: [x, y], turn });
+    const there = async () => { const o = (await saved(page, "world")).pencil.at(-1); return JSON.stringify({ plate: o.plate, at: o.at, turn: o.turn }) === want; };
+    for (let i = 0; i < 6 && !(await there()); i++) await game(page).locator(`.pal-stage--pencil [data-cell="${"ABCDE"[x]}${y + 1}"]`).click();
+    expect(await there(), want).toBe(true);
+    await game(page).getByRole("button", { name: "Put down" }).click();
+  }
+  await leave();
+  expect((await saved(page, "world")).attested.filter((a) => a.id.startsWith("mid-")).length).toBeGreaterThanOrEqual(12);
+
+  // The room nobody pencilled, and what is in it.
+  await setOut("1924");
+  await year.click();
+  await expect(says(page)).toContainText("In ink since you were last here: 14 rooms.");
+  await game(page).locator('.pal-stage--pencil [data-cell="C1"]').click();
+  await game(page).getByRole("button", { name: /^Go in/ }).click();
+  for (const name of ["Crossing", "Space"]) {
+    await game(page).locator(".pal-exits [data-door]").filter({ hasText: "north" }).click();
+    await expect(game(page).getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await readIt("chair", "A card on a chair");
+  await touch(page, "chair").press("Enter");
+  await game(page).getByRole("button", { name: "Look at the plate" }).click();
+  await dialog(page).locator('[data-keep="ends"]').click();
+  await back(page).click();
+  await leave();
+
+  // The second house.
+  await expect(page.getByText(/Plate XLII is in the cabinet of the new sheet/)).toBeVisible();
+  await setOut("The new sheet");
+  await expect(says(page)).toContainText("Miss Lorne's was at C3–C4.");
+  await lay(house("ends", { inside: 0 }));
+  await touch(page, "survey").press("Enter");
+  await dialog(page).getByRole("button", { name: "Sign it" }).click();
+  await expect(page.getByRole("dialog", { name: "Another letter from everybody" })).toBeVisible();
+  await close();
+  await back(page).click();
+  await goIn(page, /^Miss Lorne/);
+  await readIt("line", "A label on a pencil");
+  await touch(page, "line").press("Enter");
+  await game(page).getByRole("button", { name: "Take it" }).click();
+  await back(page).click();
+  await goIn(page, /^Vestibule/);
+  await touch(page, "flap").press("Enter");
+  await game(page).getByRole("button", { name: "Use the pencil" }).click();
+  await back(page).click();
+  await leave();
+  await expect(page.getByRole("heading", { name: "Both houses" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "The front door, standing open" })).toBeVisible();
+
+  // And back to where it began.
+  await setOut("1924");
+  await lay(field((await saved(page, "world")).solved.map((s) => s.id)));
+  await touch(page, "book").press("Enter");
+  await game(page).getByRole("button", { name: "The page after" }).click();
+  await expect(page.getByRole("dialog", { name: "The field book, the same evening" })).toBeVisible();
+  expect((await saved(page, "world")).signed).toEqual(signed);
 });
 
 const SIZES = [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }];

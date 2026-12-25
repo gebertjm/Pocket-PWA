@@ -100,7 +100,7 @@ const frontDoor = (open) => draw("svg", { class: "pal-door", viewBox: "0 0 60 72
   draw("path", { class: "pal-door__line", d: "M2 68.5H58" }),
 ]);
 // How it all ended: the last sheet that was signed, and the one signed on top of it.
-function houseCard(house, { signed, solved }, over) {
+function houseCard(house, { signed, solved, over }) {
   const picture = (plan, label, under = null) => planPicture(house, { ...plan, ink: plan.sheet.map((_, i) => i), over: under }, label, house);
   if (!over) return html("div", { class: "card pal-house" }, [
     html("h3", { class: "card__title", text: "The house" }),
@@ -118,7 +118,7 @@ function houseCard(house, { signed, solved }, over) {
 
 // `content` is the ground chosen, and `grounds` those that have been found.
 // `again(id)` shows the page for another of them.
-export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, middle, over, closed, onSetOut, onResume, onJournal, onWorld }) {
+export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, middle, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
   const ink = [...inkPanels(content, world, onWorld), ...(middle ? middlePanel(middle, world) : [])];
   const tools = toolPanel(content, world, onWorld);
@@ -138,10 +138,10 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
         html("button", { type: "button", class: "button button--ghost", text: "Journal", onclick: () => onJournal() }),
       ]),
     ]),
-    ...(house ? [houseCard(house, world, over)] : []),
+    ...(house ? [houseCard(house, world)] : []),
     ...(ink.length ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ...ink])] : []),
     ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
-    ...(notes.expeditions && !ended ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),
+    ...(notes.expeditions && !world.over ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: "Past plans" }),
       plans.length ? html("div", { class: "pal-archive" }, plans.map((plan) => html("button", {

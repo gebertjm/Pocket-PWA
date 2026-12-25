@@ -37,7 +37,7 @@ decided.
 | D21 | What is the last ground? | 8.3 | One sheet where nothing ever stood: no wrong places, and a list of what seven people would like (1.45.0). See [10-act-three.md](10-act-three.md) |
 | D22 | Can a lay be undone? | 8.3 | On the last ground only, for ◇1. Elsewhere what was learned makes up for a bad expedition; there, only luck would |
 | D23 | What happens after the end? | 8.4 | Everything stays open, and the last sheet can be drawn and signed again. No endless modes |
-| D24 | An epilogue? | E1, on paper, now. The rest after the owner has played | **E1, E2 and E3 asked for and done** (25 December 2026; 1.46.0 and 1.47.0, behind a Preview switch that starts off). E4, the release, is open. The size limit went to 700 KB, and the files come to just under it. See [11-epilogue.md](11-epilogue.md), which has no spoilers |
+| D24 | An epilogue? | E1, on paper, now. The rest after the owner has played | **All of it asked for and done** (25 December 2026; built in 1.46.0 and 1.47.0 behind a Preview switch, released in 1.48.0 without one). The size limit went to 700 KB, and the files come to just under it. See [11-epilogue.md](11-epilogue.md), which has no spoilers |
 
 ## 3. Where I departed from the brief
 

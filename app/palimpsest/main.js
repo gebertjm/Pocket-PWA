@@ -13,7 +13,7 @@ import { beginning, keptOf, lastingSheet } from "./engine/ink.js";
 import { inkIn, upThere } from "./engine/middle.js";
 import { begun, factsOf, groundsFound, letterFor, middleFound, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
-import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, previewOn, saveNotes, saveRun, saveWorld } from "./save.js";
+import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
 import { documentBody } from "./ui/document.js";
@@ -49,13 +49,12 @@ const seen = ({ id, name, after, sheet, blank, place, carries, plates, start, fo
 // With where that room was in the house beneath, if there is one.
 const ringed = (g) => (g.yours ? { ...g, place: placeIn(g.beneath, run?.yours ? run.sheets[g.beneath.sheet] : loadWorld(CONTENT).signed.sheet, "middle") } : g);
 // The ground under way, or the one to set out on.
-const found = () => { const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)]; return groundsFound(CONTENT, notes, world).map((g) => (world.signed && previewOn() && begun(CONTENT, notes, world) ? over(g, world.yours) : g)); };
+const found = () => { const world = loadWorld(CONTENT); return groundsFound(CONTENT, loadNotes(CONTENT), world).map((g) => (world.signed ? over(g, world.yours) : g)); };
 const here = () => (run ? groundOfRun(CONTENT, run) : found().find((g) => g.id === loadWorld(CONTENT).ground) || CONTENT);
 // The sheet in view, where the ground under way has two.
 const face = () => facing(here(), run);
-// Whether what comes after the end has begun. It isn't finished yet, so it's only
-// for whoever has turned it on in Settings.
-const after = () => previewOn() && begun(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT));
+// Whether what comes after the end has begun.
+const after = () => begun(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT));
 // The sheet between a ground's two, once it is known of. `up` is whether it's the
 // one in view.
 const between = (ground = here()) => (after() ? middleFound(ground, loadNotes(CONTENT), loadWorld(CONTENT)) : null);
@@ -238,7 +237,7 @@ export function enter(sub, { fresh = false } = {}) {
   const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
   renderHub(here(), view, {
     grounds: found(), again: (id) => { enter(); view.querySelector(`[data-ground="${id}"]`)?.focus({ preventScroll: true }); },
-    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world, after()), letter: letterFor(CONTENT, notes, { ...world, letters: true }, after()), ended: Boolean(world.signed) && (!after() || Boolean(world.over)), middle: between(), over: after() ? world.over : null,
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world, after()), letter: letterFor(CONTENT, notes, { ...world, letters: true }, after()), middle: between(),
     onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
   });
 }

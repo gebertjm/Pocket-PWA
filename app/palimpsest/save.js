@@ -16,8 +16,6 @@ export const RUN_KEY = "pocket-palimpsest-run-v1";
 export const NOTES_KEY = "pocket-palimpsest-notes-v1";
 export const WORLD_KEY = "pocket-palimpsest-world-v1";
 export const PLANS_KEPT = 40;
-// Settings has a switch for what isn't finished yet (app.js writes it).
-export const PREVIEW_KEY = "pocket-palimpsest-preview-v1";
 
 function read(key) {
   try {
@@ -32,14 +30,6 @@ function write(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
-  } catch {
-    return false;
-  }
-}
-
-export function previewOn() {
-  try {
-    return localStorage.getItem(PREVIEW_KEY) === "on";
   } catch {
     return false;
   }
