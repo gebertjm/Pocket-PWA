@@ -2,11 +2,15 @@
 // and engine/rules.js which conditions there are.
 //   room     where it is
 //   panel    for steps: the switches of its board, each down in some states
+//   place    for one plate on an older sheet: where it goes, and where it could
 //   look     for order: how its board is drawn (ui/board.js)
 //   choices  actions offered in the room, as [action, words]
 //   dial     a needle, from 0 to 1 by state, that moves only when `when` holds
 //   uses     what the player has to have learned; a document `teaches` it
 // Nothing here can be used up or spoiled: a wrong move only goes back a step.
+// Everywhere a plate two cells long can lie, whichever way it's turned.
+const SPOTS = [0, 1, 2, 3].flatMap((turn) => Array.from({ length: turn % 2 ? 24 : 25 }, (_, i) => { const w = turn % 2 ? 4 : 5; return `${"ABCDE"[i % w]}${Math.floor(i / w) + 1} ${turn}`; }));
+
 export const PUZZLES = {
   dynamo: {
     room: "dynamo",
@@ -93,6 +97,18 @@ export const PUZZLES = {
       { on: "entry 17", say: "You hold the photograph to the entry. They don't agree." },
       { on: "entry 18", say: "You hold the photograph to the entry. They don't agree." },
     ],
+  },
+  // One plate of an older sheet, to lay where it stood.
+  study: {
+    room: "twelfth",
+    scope: "forever",
+    uses: ["cupboard"],
+    place: { answer: { plate: "study", at: [3, 3], turn: 0 }, spots: SPOTS },
+    say: {
+      solved: "You press it flat, and the lines go over to ink. Behind the south wall, a latch clicks.",
+      wrong: "You lay it down. The lines stay pencil.",
+      after: "It lies where it lay.",
+    },
   },
   develop: {
     room: "darkroom",

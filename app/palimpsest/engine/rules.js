@@ -6,8 +6,10 @@
 //   solved(id)  whether a puzzle is solved
 //   known       documents ever read
 //   attested    true rooms ever laid
+//   hiding      hiding places an older sheet has left (engine/history.js)
 import { daylit } from "./conditions.js";
 import { beside, through } from "./grid.js";
+import { hides } from "./history.js";
 
 const some = (facts, plate, test = () => true) => facts.plan.rooms.some((r) => r.plate === plate && test(r));
 
@@ -23,6 +25,7 @@ export const WORDS = {
   daylit: (facts, plate) => some(facts, plate, (r) => daylit(facts.plan, r)),
   beside: (facts, [a, b]) => some(facts, a, (r) => [...beside(facts.plan, r)].some((o) => o.plate === b)),
   throughDoor: (facts, [a, b]) => some(facts, a, (r) => r.doors.some((d) => through(facts.plan, d)?.plate === b)),
+  hides: (facts, [plate, cell, side]) => some(facts, plate, (r) => hides(facts.hiding, r, cell, side)),
   has: (facts, item) => facts.pockets.includes(item),
   knows: (facts, doc) => facts.known.has(doc),
   attested: (facts, id) => facts.attested.has(id),

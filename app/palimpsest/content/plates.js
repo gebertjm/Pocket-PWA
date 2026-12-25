@@ -14,6 +14,9 @@ export const PLATES = {
   records: { number: "VIII", name: "Records Room", short: "Records", department: "archive", copies: 1, cells: SQUARE, doors: [[1, "S"]], windows: [[2, "N"], [2, "W"]], onLay: { slips: 1 } },
   drawing: { number: "IX", name: "Drawing Office", department: "archive", copies: 1, cells: [[0, 0], [1, 0]], doors: [[0, "W"], [1, "N"]], windows: [[0, "S"], [1, "S"]], moreTray: 1 },
   laboratory: { number: "X", name: "Laboratory", department: "research", copies: 1, cells: SQUARE, doors: [[0, "S"], [3, "N"]], windows: [], needs: "powered" },
+  // No plate of these is left. They can only come back by themselves.
+  twelfth: { number: "XII", name: "Room XII", short: "XII", bare: true, department: null, copies: 0, lost: true, cells: [[0, 0], [1, 0]], doors: [[0, "S"]], windows: [[0, "N"]] },
+  yard: { number: null, name: "Yard", department: null, copies: 0, lost: true, cells: TALL, doors: [], windows: [], about: "Open to the sky. A coal cart stands there, resting on its shafts, with snow in it. No door leads out to it." },
   darkroom: { number: "XIII", name: "Darkroom", department: "research", copies: 1, cells: [[0, 0]], doors: [[0, "S"]], windows: [], needs: "dark" },
 };
 
@@ -23,4 +26,14 @@ export const DEPARTMENTS = {
   research: "Research",
   archive: "Archive",
   circulation: "Circulation",
+};
+
+// The older sheet lies under the newer, cell for cell. One of its plates is
+// left. `hiding` are hollows in its walls, which last (engine/history.js).
+export const OLDER = {
+  sheet: "1937",
+  footprint: { columns: 5, rows: 6 },
+  plates: {
+    study: { number: "XI", name: "Director's Study", short: "Study", cells: TALL, doors: [[0, "E"]], windows: [], hiding: [[1, "W"]] },
+  },
 };

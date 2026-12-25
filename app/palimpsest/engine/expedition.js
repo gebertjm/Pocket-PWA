@@ -14,7 +14,8 @@
 import { conditions, works } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
 import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, opposite, parseCell, reachable, stand } from "./grid.js";
-import { cleanBeginning, entryOf } from "./ink.js";
+import { hidingPlaces } from "./history.js";
+import { cleanBeginning, entryOf, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
 import { cleanSeed, stream } from "./rng.js";
 import { holds } from "./rules.js";
@@ -33,7 +34,7 @@ export function newExpedition(content, { seed, number = 1, from: given = null })
     seed,
     number,
     from,
-    sheets: { [sheet]: [start, ...pinned].map(({ plate, at, turn }) => ({ plate, at: [...at], turn })) },
+    sheets: { [sheet]: restore(content, [start, ...pinned].map(({ plate, at, turn }) => ({ plate, at: [...at], turn }))) },
     coherence: rules.coherence + gift("coherence"),
     slips: rules.slips + gift("slips"),
     ...newCabinet(content, stream(seed, "cabinet"), { standing: pinned.map((p) => p.plate), sure: from.sure }),
@@ -78,10 +79,12 @@ export function look(content, run) {
   return plans.get(run);
 }
 
+export const hidingOf = (content, run) => hidingPlaces(content, (id) => isSolved(content, run, id));
+
 // Whether a condition holds (engine/rules.js). `lasting` is what the run itself
 // doesn't know: { known, attested }, both sets of ids.
 export function so(content, run, when, { known = new Set(), attested = new Set() } = {}) {
-  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested }, when);
+  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, hiding: hidingOf(content, run) }, when);
 }
 
 export const priceOf = (content, room, wrong) => room.cells.length + content.rules.misfit * wrong.length;
@@ -251,7 +254,7 @@ export function apply(content, run, action) {
     const gain = content.plates[plate].onLay || {};
     const next = {
       ...run,
-      sheets: { ...run.sheets, [content.sheet]: [...sheetOf(content, run), { plate, at: [...at], turn }] },
+      sheets: { ...run.sheets, [content.sheet]: restore(content, [...sheetOf(content, run), { plate, at: [...at], turn }]) },
       coherence: run.coherence - cost + (gain.coherence || 0),
       slips: run.slips + (gain.slips || 0),
       log,
@@ -310,10 +313,14 @@ export function readAction(text) {
 }
 
 export function replay(content, { seed, number, from }, log) {
+  // What was found on the way counts later on; reading isn't in the log.
+  const known = new Set();
   return log.reduce((run, line) => {
     const action = readAction(line);
     if (!action) throw new Error(`Can't read "${line}".`);
-    return apply(content, run, action);
+    const done = outcome(content, run, action, { known });
+    for (const g of done.grants) if (g.type === "evidence") known.add(g.id);
+    return done.run;
   }, newExpedition(content, { seed, number, from }));
 }
 
@@ -330,7 +337,7 @@ export function checkRun(content, raw) {
     if (!known(raw.tray) || !known(raw.cabinet)) return null;
     const sheet = checkSheet(content, raw.sheets[content.sheet]);
     if (!sheet) return null;
-    const have = [...raw.tray, ...raw.cabinet, ...sheet.slice(1).map((r) => r.plate)].sort().join();
+    const have = [...raw.tray, ...raw.cabinet, ...sheet.slice(1).map((r) => r.plate).filter((id) => !content.plates[id].lost)].sort().join();
     const want = Object.entries(content.plates).flatMap(([id, p]) => new Array(p.copies).fill(id)).sort().join();
     if (have !== want) return null;
     const plan = layout(content, sheet);

@@ -3,7 +3,7 @@
 import { draw } from "../ui/dom.js";
 import { sketch } from "./sketch.js";
 
-export function laboratory({ doors, powered, puzzles, pockets, spill }) {
+export function laboratory({ doors, powered, puzzles, pockets, spill, there }) {
   const s = sketch({ w: 7, d: 6.6, h: 3.9, seed: 83 });
   const t = (v) => v.toFixed(1);
   const svg = [s.shell({ tiles: 10, dado: 1.3 })];
@@ -31,6 +31,13 @@ export function laboratory({ doors, powered, puzzles, pockets, spill }) {
     );
   });
   svg.push(jars);
+  // Another room's cupboard, come through the wall below the shelf.
+  if (there.has("cupboard")) {
+    const hole = draw("g", { "data-part": "cupboard" }, [s.face(s.pane("left", 4.75, 6.1, 0.98, 1.66, -0.02), "trim", 2), s.fill(s.pane("left", 4.85, 6.0, 1.04, 1.6, -0.03), "coal")]);
+    hole.append(s.face([s.on("left", 6.0, 1.04, -0.03), s.on("left", 6.0, 1.6, -0.03), s.on("left", 6.2, 1.6, -0.75), s.on("left", 6.2, 1.04, -0.75)], "leaf"));
+    hole.append(s.face(s.pane("left", 5.1, 5.6, 1.08, 1.38, -0.05), "paper", 0, "fine"));
+    svg.push(hole);
+  }
   svg.push(draw("g", { "data-part": "lamp" }, s.pendant(-0.4, 3.4, 0.8, powered)));
 
   // The bench across the room.

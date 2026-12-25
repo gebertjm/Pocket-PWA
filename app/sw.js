@@ -2,7 +2,7 @@
 
 // Bump VERSION on every release that changes any file in PRECACHE.
 // A changed sw.js is what tells installed copies an update exists.
-const VERSION = "1.36.0";
+const VERSION = "1.37.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only.
@@ -83,7 +83,9 @@ const PRECACHE = [
   "palimpsest/save.js",
   "palimpsest/trestle.js",
   "palimpsest/ui/trestle.js",
+  "palimpsest/engine/history.js",
   "palimpsest/scenes/crossing.js",
+  "palimpsest/scenes/twelfth.js",
   "palimpsest/scenes/darkroom.js",
   "palimpsest/scenes/drawing.js",
   "palimpsest/scenes/furnace.js",

@@ -1543,3 +1543,45 @@
   border-style: dashed;
   color: var(--pal-soft);
 }
+
+/* ---------- What comes back by itself ---------- */
+.pal-room__hollow {
+  fill: var(--pal-paper);
+  stroke: var(--pal-pencil);
+  stroke-width: 1.8;
+}
+
+.is-ghost .pal-room__hollow {
+  stroke: var(--pal-gold);
+}
+
+.is-ink .pal-room__hollow {
+  stroke: var(--pal-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The rooms round it go to ink first; then these lines draw themselves. */
+  .is-back .pal-room__wall,
+  .is-back .pal-room__pane {
+    stroke-dasharray: 420;
+    animation: pal-back 2.6s ease-in-out 1.6s backwards;
+  }
+
+  .is-back .pal-room__floor,
+  .is-back .pal-room__name,
+  .is-back .pal-room__swing {
+    animation: pal-fade 1.6s ease-in 3s backwards;
+  }
+}
+
+@keyframes pal-back {
+  from {
+    stroke-dashoffset: 420;
+  }
+}
+
+@keyframes pal-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -58,6 +58,32 @@ export function drawRoom(room, { x, y, u = U, cls = "", swing = true, label = nu
   return g;
 }
 
+// A hollow in a wall: a small box just inside it.
+function hollow([cell, side], x, y) {
+  const [l, t] = [x(cell), y(cell)];
+  const [bx, by, w, h] = { N: [l + 18, t, 28, 9], S: [l + 18, t + U - 9, 28, 9], E: [l + U - 9, t + 18, 9, 28], W: [l, t + 18, 9, 28] }[side];
+  return draw("rect", { class: "pal-room__hollow", x: bx, y: by, width: w, height: h });
+}
+
+// An older sheet over the newer one: `rooms` show faintly through it, and one
+// plate lies on it. Every cell can be tapped.
+export function drawOlder(content, rooms, entry, done) {
+  const { older } = content;
+  const { svg, x, y } = ground(older, { role: "group", "aria-label": `The sheet of ${older.sheet}` });
+  const label = (from, plate) => from.plates[plate].short || from.plates[plate].name;
+  for (const r of rooms) svg.append(drawRoom(r, { x, y, cls: "is-under", swing: false, label: label(content, r.plate) }));
+  const room = stand(older, entry);
+  const g = drawRoom(room, { x, y, cls: done ? "is-ink is-wet" : "is-ghost", label: label(older, entry.plate) });
+  for (const [cell, side] of older.plates[entry.plate].hiding) g.append(hollow([room.cells[cell], SIDES[(SIDES.indexOf(side) + entry.turn) % 4]], x, y));
+  svg.append(g);
+  for (let cy = older.footprint.rows - 1; cy >= 0; cy--) for (let cx = 0; cx < older.footprint.columns; cx++) {
+    const key = cellName([cx, cy]);
+    const under = rooms.find((r) => r.cells.some((c) => cellName(c) === key));
+    press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x([cx, cy]), y: y([cx, cy]), width: U, height: U })), { cell: key }, `${key}${room.cells.some((c) => cellName(c) === key) ? `, the ${older.plates[entry.plate].name}` : ""}${under ? `, over the ${content.plates[under.plate].name}` : ""}`);
+  }
+  return svg;
+}
+
 // A plate alone, for its card.
 export function drawPlate(content, plate, turn = 0) {
   const room = stand(content, { plate, at: [0, 0], turn });
@@ -101,7 +127,7 @@ function relic(s, x, y) {
 
 // `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
 // doorway chosen; `wall` a wall being considered for a cut. `ink` has the
-// places in the sheet of rooms in ink, and `wet` the one that just became so.
+// places in the sheet of rooms in ink, and `wet` those that just became so.
 export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [] } = {}) {
   const { svg, x, y } = ground(content, { role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
   for (const o of under) svg.append(drawRoom(stand(content, o), { x, y, cls: "is-under", swing: false }));
@@ -116,8 +142,9 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
 
   for (const [i, room] of plan.rooms.entries()) {
     const p = content.plates[room.plate];
-    const cut = !live || plan.reach.has(room) ? "" : " is-cut-off";
-    const g = drawRoom(room, { x, y, cls: `${i === 0 || ink.has(i) ? "is-ink" : ""}${wet === i ? " is-wet" : ""}${cut}${chosen === room ? " is-chosen" : ""}`, label: p.short || p.name });
+    const fresh = wet?.has(i) ? (p.lost ? " is-back" : " is-wet") : "";
+    const cut = !live || plan.reach.has(room) || !room.doors.length ? "" : " is-cut-off";
+    const g = drawRoom(room, { x, y, cls: `${i === 0 || ink.has(i) ? "is-ink" : ""}${fresh}${cut}${chosen === room ? " is-chosen" : ""}`, label: p.short || p.name });
     marksOf(content, plan, room).forEach(([kind, on], k) => {
       const c = [...room.cells].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
       g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + k * 14} ${y(c) + 13})` }));

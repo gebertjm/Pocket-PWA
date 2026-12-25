@@ -25,5 +25,7 @@ export const TRUTH = {
     laboratory: { plate: "laboratory", at: [3, 3], turn: 0 },
     darkroom: { plate: "darkroom", at: [4, 5], turn: 0 },
     records: { plate: "records", at: [0, 4], turn: 0 },
+    twelfth: { plate: "twelfth", at: [2, 5], turn: 0 },
+    yard: { plate: "yard", at: [0, 0], turn: 0 },
   },
 };

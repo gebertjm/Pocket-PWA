@@ -1,12 +1,12 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
 import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goals, goesBack, look, placements, sheetOf, toolOf } from "../engine/expedition.js";
-import { beyond, cellName, parseCell } from "../engine/grid.js";
+import { beyond, cellName, parseCell, stand } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
 import { drawPlan, drawPlate } from "./plan.js";
-import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, where } from "./words.js";
+import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, the, where } from "./words.js";
 
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
@@ -86,13 +86,14 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     const no = can(content, run, action);
     if (no) { ui.say = no; return render(); }
     const before = goals(content, run);
+    const stood = sheetOf(content, run).length;
     run = apply(content, run, action);
     settled = performance.now() + SETTLE;
     const met = goals(content, run).filter((g, i) => g.met && !before[i].met).map((g) => `Done: ${g.text}.`);
     clear([say, ...met].filter(Boolean).join(" "));
     // It goes unremarked, except to someone who can't see the lines darken.
-    const last = sheetOf(content, run).length - 1;
-    if (action.type === "lay" && inInk().has(last)) ui.wet = last;
+    const fresh = [...inInk().keys()].filter((i) => i >= stood);
+    if (fresh.length) ui.wet = new Set(fresh);
     if (!onChange(run)) ui.say += " This couldn't be saved. Storage may be full or blocked.";
     render();
   }
@@ -137,11 +138,17 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     }));
   }
 
+  // What came back by itself is said too: nobody laid it.
+  function wetWords() {
+    const sheet = sheetOf(content, run);
+    return [...ui.wet].map((i) => { const p = content.plates[sheet[i].plate]; return p.lost ? `${p.name} is standing at ${where(stand(content, sheet[i]))}, drawn in ink.` : "Its lines are drawn in ink."; }).join(" ");
+  }
+
   function renderSay(plan, way, room, wall) {
     el.say.classList.toggle("pal-say--scene", ui.relic !== null); // room for a description
     const lines = [];
     if (ui.say) lines.push(html("p", { class: "pal-say__news", text: ui.say }));
-    if (ui.wet !== null) lines.push(html("p", { class: "visually-hidden", text: "Its lines are drawn in ink." }));
+    if (ui.wet !== null) lines.push(html("p", { class: "visually-hidden", text: wetWords() }));
     if (way) {
       const w = layWords(content, run, way);
       const n = ways(ui.slot, ui.cell).length;
@@ -191,7 +198,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     if (here && content.scenes[here.plate] && look(content, run).reach.has(here)) {
       el.row.replaceChildren(
         button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
-        button("Go in", () => onEnter(ui.room), { cls: "pal-button--go", "aria-label": `Go into the ${content.plates[here.plate].name}` }),
+        button("Go in", () => onEnter(ui.room), { cls: "pal-button--go", "aria-label": `Go into ${the(content, here.plate)}` }),
       );
       return;
     }

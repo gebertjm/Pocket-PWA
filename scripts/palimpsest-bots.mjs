@@ -3,10 +3,11 @@
 // from them; a unit test runs a few quickly.
 //
 //   careless   sees the board but not what rooms do: likes going north, dislikes cost
+//   builder    knows where every room stood, and the plate numbers
 //   skilled    looks two lays ahead, using only plates it has already seen
 import { can, canChange, canCut, canSlip, changeCost, cuttable, goals, goesBack, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
 import { works } from "../app/palimpsest/engine/conditions.js";
-import { SIDES, beyond, inside } from "../app/palimpsest/engine/grid.js";
+import { SIDES, beyond, inside, stand } from "../app/palimpsest/engine/grid.js";
 import { trueRooms } from "../app/palimpsest/engine/ink.js";
 import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
 
@@ -131,4 +132,32 @@ export function playMany(content, count, bot, goal, how) {
   const all = Array.from({ length: count }, (_, i) => play(content, i + 1, bot, goal, how));
   const mean = (f) => all.reduce((n, r) => n + Number(f(r)), 0) / count;
   return { count, won: mean((r) => r.won), door: mean((r) => r.door), stuck: mean((r) => r.stuck), laid: mean((r) => r.laid), choices: all.reduce((n, r) => n + r.choices, 0) / Math.max(1, all.reduce((n, r) => n + r.laid, 0)), left: mean((r) => r.left), ink: mean((r) => r.ink > 0), inks: mean((r) => r.ink) };
+}
+
+// Builds the true plan as someone would who had worked it out: only true lays,
+// what is wanted first, slips by number, a new tray when nothing helps, and a
+// room anywhere it does no harm when that would lead on. `want` names true
+// places; those of them already pinned stand at the start.
+export function build(content, n, want, from = null) {
+  const truth = content.truth[content.sheet];
+  let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), number: 1, from });
+  const stands = () => new Set(trueRooms(content, sheetOf(content, run)).values());
+  // Everything that could help: what is wanted, and what else is true.
+  for (let step = 0; step < 60; step++) {
+    const has = stands();
+    const need = want.filter((id) => !has.has(id));
+    if (!need.length) return { run, won: true };
+    const lays = (ids) => ids.flatMap((id) => run.tray.map((plate, slot) => ({ id, type: "lay", slot, at: truth[id].at, turn: truth[id].turn, plate }))).filter((a) => truth[a.id].plate === a.plate && !can(content, run, a));
+    const [lay] = lays(need);
+    if (lay) { run = apply(content, run, lay); continue; }
+    // A slip for a plate that could go down now.
+    const slip = need.map((id) => ({ id, type: "slip", number: content.plates[truth[id].plate].number })).find((a) => !run.tray.includes(truth[a.id].plate) && !can(content, run, a) && look(content, run).doorways.some((d) => stand(content, truth[a.id]).doors.some((o) => o.side === d.side && String(o.at) === String(d.at))));
+    if (slip) { run = apply(content, run, slip); continue; }
+    // The Lodge gives a slip, the Refectory coherence; both are true places.
+    const [gift] = lays(["lodge", "refectory", "records"].filter((id) => !has.has(id)));
+    if (gift) { run = apply(content, run, gift); continue; }
+    if (can(content, run, { type: "change" })) break;
+    run = apply(content, run, { type: "change" });
+  }
+  return { run, won: false };
 }

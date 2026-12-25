@@ -36,12 +36,13 @@ test("the game stays within its 400 KB", () => {
 
 test("plates are sound: joined-up cells, openings on outside walls, one number each", () => {
   const all = Object.entries(CONTENT.plates);
-  assert.equal(all.length, 11);
+  assert.equal(all.filter(([, p]) => !p.lost).length, 11);
   assert.equal(all.reduce((n, [, p]) => n + p.copies, 0), 15);
-  assert.equal(new Set(all.map(([, p]) => p.number)).size, 11);
+  assert.equal(new Set(all.map(([, p]) => p.number)).size, all.length);
+  for (const [id, p] of all) if (p.lost) assert.equal(p.copies, 0, id);
   const step = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
   for (const [id, p] of all) {
-    assert.ok(p.doors.length, id);
+    assert.ok(p.doors.length || p.lost, id);
     if (p.department) assert.ok(CONTENT.departments[p.department], id);
     const cells = new Set(p.cells.map(String));
     const openings = [...p.doors, ...p.windows];
@@ -74,7 +75,7 @@ test("rooms and documents fit together", () => {
     assert.equal(drawn("window", windows), windows.filter(([, side]) => side !== "S").length, `${plate}: its windows are drawn`);
   }
   const pictures = read("palimpsest/scenes/pictures.js");
-  for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
+  for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order || p.place ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
   for (const [id, doc] of Object.entries(CONTENT.documents)) {
     assert.ok(opened.has(id), `${id} can be found`);
     assert.ok(doc.lines.join(" ").split(/\s+/).length <= 120, `${id} is short`);

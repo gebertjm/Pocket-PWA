@@ -60,6 +60,11 @@ The rule has to hold there too, or it is arbitrary. So when those three stand
 true, the yard comes back: a small open space with a coal cart. It is optional,
 and a player who finds it first has learned the rule before needing it.
 
+**Only rooms without a plate come back.** A gap whose plate is still in the
+cabinet stays bare, or players would get rooms free. The draughtsman's sixth
+rule says as much: "If I have no plate for a gap, and everything round it is so,
+then so is the gap."
+
 **The numbers.** The register lists I to X and XIII. XI was the Director's
 Study, taken down in 1940; asking for it returns "Withdrawn, 1940". XII
 returns a blank slip on which the number itself has faded. The Darkroom is
@@ -86,7 +91,10 @@ northern cell. Sarr wrote: *"They built the Laboratory over my study. I used to
 hear Casimir in the passage through the back of the cupboard."* So the study
 lay within D4–E5 with the cupboard against the Passage. Only D4–D5 fits. The
 cupboard comes up through the paper as a hiding place in the Laboratory's west
-wall. In it is the last document.
+wall. In it is the last document. The board shows the study's plate over the
+rooms of 1941 standing on this expedition, and says only that it "stays pencil"
+when it's wrong. Once laid it stays, and the cupboard is there in any later
+expedition whose Laboratory stands true.
 
 ## 5. The entry
 
