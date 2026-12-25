@@ -893,7 +893,9 @@ test("the last question: one answer an expedition, and what changes when it's ri
   // From now on the room is there when they set out.
   await page.goto("./#/palimpsest");
   await expect(page.getByText("The Trustees have accepted your entry.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(0);
+  // There is a second story to write about. The letters end with that one
+  // (palimpsest-annexe.spec.js).
+  await expect(page.getByRole("heading", { name: "Letters" })).toBeVisible();
   await page.getByRole("button", { name: "Resume" }).click();
   await game(page).getByRole("button", { name: "Menu" }).click();
   await page.getByRole("button", { name: "Leave" }).click();

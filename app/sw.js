@@ -87,7 +87,7 @@ const PRECACHE = {
   "palimpsest/engine/rules.js": "a204508ed62eafde",
   "palimpsest/journal.js": "9f1ce95a04beb454",
   "palimpsest/letters.js": "5bbca22bd5bedf68",
-  "palimpsest/main.js": "4b231fc8d9836ad4",
+  "palimpsest/main.js": "568bf6419323b3b2",
   "palimpsest/palimpsest.css": "bfd4a3701cea51ba",
   "palimpsest/restore.js": "902547a965b353b3",
   "palimpsest/save.js": "597dbe043827e1c5",

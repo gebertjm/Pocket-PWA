@@ -146,13 +146,22 @@ test("the second form is sent from the Gatehouse, once an expedition", async ({ 
   await page.getByRole("button", { name: "Tap again to leave" }).click();
   await game(page).getByRole("button", { name: "Set out again" }).click();
   await expect(game(page).locator(".pal-plan")).toContainText("Vat");
+  // With both stories told, the Trustees have nothing left to write about.
+  await page.goto("./#/palimpsest");
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(0);
 });
 
 test("the journal and the Trestle keep a page for each ground", async ({ page }) => {
-  await seed(page, { notes: READ, world: { ...TOLD, ground: "annexe" } });
+  const plan = { number: 9, seed: "K7M2QX", ground: "annexe", sheet: inside(NEAR).sheets[ANNEXE.sheet], cut: [], coherence: 1, ink: [] };
+  await seed(page, { notes: { ...READ, plans: [plan] }, world: { ...TOLD, ground: "annexe" } });
   await page.goto("./#/palimpsest");
-  await page.getByRole("button", { name: "Journal" }).click();
+  // A plan with a Passage and a Crossing in it, which carry water and air there.
+  await page.getByRole("button", { name: /^Expedition 9, 4 rooms/ }).click();
   const journal = page.getByRole("dialog", { name: "Journal" });
+  await expect(journal.locator(".pal-plan, svg").first()).toBeVisible();
+  await journal.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Journal" }).click();
   await journal.locator('[data-key="doc:blotter"]').click();
   await expect(journal.getByRole("img", { name: /Stains on a sheet/ })).toBeVisible();
   await journal.getByRole("button", { name: "Back" }).click();
