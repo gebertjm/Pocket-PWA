@@ -1,8 +1,9 @@
 // The sentences the screen shows. Everything is worked out from the rules, so
 // the words can't disagree with them.
 import { needsOf, works } from "../engine/conditions.js";
-import { cellName, layout, reachable, through } from "../engine/grid.js";
-import { conditionsOf, look, sheetOf } from "../engine/expedition.js";
+import { beside, cellName, layout, reachable, through } from "../engine/grid.js";
+import { conditionsOf, hollowOf, look, onSheet, pipesOf, sheetOf } from "../engine/expedition.js";
+import { overPipe, pipesIn } from "../engine/history.js";
 
 const SIDE = { N: "north", E: "east", S: "south", W: "west" };
 export const sideName = (side) => SIDE[side];
@@ -46,15 +47,18 @@ const giver = (content, kind) => { const p = Object.keys(content.plates).find((i
 
 function needWord(content, plan, now, room, needs) {
   const ok = now[needs].has(room);
+  // How warmth and power get about. Over an older sheet, it's by its pipes.
+  const way = content.beneath ? "a shared wall or a run of old pipe" : "a shared wall or a Passage or Crossing";
+  const from = (kind) => { const source = now[kind].get(room); return `${the(content, source.plate)}${content.beneath && !beside(plan, room).has(source) ? ", by old pipe" : ""}`; };
   if (needs === "wet") return ok ? `Water comes in from ${the(content, now.wet.get(room).plate)}.` : `No water. It needs ${giver(content, "wet")} running, through a shared wall or a Passage or Crossing.`;
   if (needs === "aired") return ok ? `Air comes in from ${the(content, now.aired.get(room).plate)}.` : `No air. It needs a way by open doors from ${giver(content, "aired")}; Passages and Crossings send it on.`;
   if (needs === "dry") return ok ? "Dry." : `Not dry: water comes in from ${the(content, now.wet.get(room).plate)}.`;
   if (needs === "still") return ok ? "Still." : `Not still: air comes in from ${the(content, now.aired.get(room).plate)}.`;
-  if (needs === "warm") return now.idle.has(room) ? `Warm, from ${the(content, now.warm.get(room).plate)}, but nobody has started it.` : ok ? `Warm, from ${the(content, now.warm.get(room).plate)}: it makes power.` : "Cold. It needs warmth from the Furnace Room, through a shared wall or a Passage or Crossing.";
-  if (needs === "powered") return ok ? `It has power, from ${the(content, now.powered.get(room).plate)}.` : "No power. It needs a working Dynamo Room, through a shared wall or a Passage or Crossing.";
+  if (needs === "warm") return now.idle.has(room) ? `Warm, from ${from("warm")}, but nobody has started it.` : ok ? `Warm, from ${from("warm")}: it makes power.` : `Cold. It needs warmth from the Furnace Room, through ${way}.`;
+  if (needs === "powered") return ok ? `It has power, from ${from("powered")}.` : `No power. It needs a working Dynamo Room, through ${way}.`;
   if (!ok) {
-    const from = now.lit.get(room);
-    return from ? `Not dark: light comes in from ${the(content, from.plate)}.` : "Not dark: daylight comes in.";
+    const lamp = now.lit.get(room);
+    return lamp ? `Not dark: light comes in from ${the(content, lamp.plate)}.` : "Not dark: daylight comes in.";
   }
   const next = room.doors.map((d) => through(plan, d)).filter(Boolean);
   return next.length ? `Dark: ${list([...new Set(next.map((r) => the(content, r.plate)))])} lets no light in.` : "Dark.";
@@ -75,17 +79,54 @@ export function roomWords(content, run, room) {
   if (plate.needs) out.push(needWords(content, plan, now, room));
   else if (plate.emits && now.idle.has(room)) out.push("Nobody has started it.");
   else if (plate.emits) out.push(GIVES[plate.emits]);
-  if (plate.conducts) {
+  if (plate.conducts && content.carries.length) {
     const carries = content.carries.filter((kind) => now[kind].has(room)).map((kind) => STUFF[kind]);
     out.push(carries.length ? `Carries ${list(carries)} on.` : `Carries ${list(content.carries.map((kind) => STUFF[kind]))} on, once it has them.`);
   }
+  if (run.other) out.push(...oldWords(content, plan, pipesOf(content, run), hollowOf(content, run, room), room));
   if (plate.moreTray) out.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight, so no extra plate.");
   else if (!needsOf(plate).includes("dark") && now.lit.has(room)) out.push(now.lit.get(room) ? `Light comes in from ${the(content, now.lit.get(room).plate)}.` : "Daylit.");
   return out.join(" ");
 }
 
-// What a lay would do: { title, notes, wrong }.
-export function layWords(content, run, way) {
+// What one of two sheets has to do with the other, for a room on it.
+function oldWords(content, plan, pipes, hollows, room) {
+  const out = [];
+  if (content.plates[room.plate].conducts) out.push(content.beneath ? "It carries nothing on." : "There's a pipe in the ground under it.");
+  if (pipes.some((run) => room.cells.some((c) => run.has(String(c))))) {
+    // Passages have nothing to gain by it.
+    const others = [...new Set(overPipe(plan, pipes, room).filter((r) => !content.plates[r.plate].conducts).map((r) => the(content, r.plate)))];
+    const brought = ["warm", "powered"].filter((kind) => overPipe(plan, pipes, room).includes(plan.now[kind].get(room))).map((kind) => STUFF[kind]);
+    out.push(others.length ? `Old pipe joins it to ${list(others)}${brought.length ? `, and brings it ${list(brought)}` : ""}.` : "Old pipe runs under it.");
+  }
+  if (hollows.length) out.push(`There's a hollow in its ${sideName(hollows[0])} wall.`);
+  if (plan.now.shaken.get(room)) out.push(`${cap(the(content, plan.now.shaken.get(room).plate))} shakes it.`);
+  return out;
+}
+
+// What a lay on the older of two sheets changes on the newer, `above`.
+function aboveWords(content, run, sheet, above) {
+  const after = { ...run, sheets: { ...run.sheets, [content.sheet]: sheet } };
+  const [was, is] = [run, after].map((r) => { const over = onSheet(r, above.sheet); return { run: over, plan: look(above, over) }; });
+  const out = [];
+  was.plan.rooms.forEach((old, i) => {
+    const room = is.plan.rooms[i];
+    const [before, now] = [works(above, was.plan.now, old), works(above, is.plan.now, room)];
+    if (above.plates[old.plate].needs && before !== now) out.push(`Above, ${the(above, old.plate)} ${now ? "starts working" : "stops working"}.`);
+    if (!hollowOf(above, was.run, old).length && hollowOf(above, is.run, room).length) out.push(`Above, ${the(above, old.plate)} gets a hollow in its ${sideName(hollowOf(above, is.run, room)[0])} wall.`);
+  });
+  if (content.plates[sheet.at(-1).plate].conducts) {
+    const cells = layout(content, sheet).rooms.at(-1).cells.map(String);
+    const pipe = pipesIn(content, sheet).find((p) => cells.some((c) => p.has(c)));
+    const over = [...new Set(is.plan.rooms.filter((r) => r.cells.some((c) => pipe.has(String(c)))).map((r) => the(above, r.plate)))];
+    out.push(over.length ? `Above, its pipe runs under ${list(over)}.` : "It leaves a pipe in the ground.");
+  }
+  return out;
+}
+
+// What a lay would do: { title, notes, wrong }. `above` is the newer of two
+// sheets, when it's the older one that is in view.
+export function layWords(content, run, way, above = null) {
   const before = look(content, run);
   const sheet = [...sheetOf(content, run), { plate: way.plate, at: way.at, turn: way.turn }];
   const plan = layout(content, sheet, run.used.cut);
@@ -99,6 +140,7 @@ export function layWords(content, run, way) {
     const next = [...now[plate.emits]].filter(([r, from]) => from === room && !needsOf(content.plates[r.plate]).includes("dark")).map(([r]) => the(content, r.plate));
     if (next.length) notes.push(`${DOES[plate.emits]} ${list([...new Set(next)])}.`);
   }
+  if (content.beneath) notes.push(...oldWords(content, { ...plan, now }, pipesOf(content, run), hollowOf(content, run, room), room));
   if (plate.moreTray) notes.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight here, so no extra plate.");
   if (plate.onLay?.coherence) notes.push(`Gives ◇${plate.onLay.coherence}.`);
   if (plate.onLay?.slips) notes.push(`Gives ${plate.onLay.slips === 1 ? "a slip" : `${plate.onLay.slips} slips`}.`);
@@ -113,6 +155,7 @@ export function layWords(content, run, way) {
     }
     if (before.reach.has(old) && !reach.has(then)) notes.push(`Cuts off ${the(content, old.plate)}.`);
   });
+  if (above) notes.push(...aboveWords(content, run, sheet, above));
   return { title: `${plate.name}, ${where(way)}`, doors: doorsOf(way), notes, wrong: way.misfits.map((m) => misfitWords(content, m)) };
 }
 

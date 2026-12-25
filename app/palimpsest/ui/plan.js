@@ -2,7 +2,7 @@
 // the plates say they are. One SVG, redrawn after every action.
 import { SIDES, beyond, cellName, layout, stand } from "../engine/grid.js";
 import { needsOf, works } from "../engine/conditions.js";
-import { draw } from "./dom.js";
+import { draw, html } from "./dom.js";
 import { doorwayWords, list, roomWords, where } from "./words.js";
 
 const U = 64;
@@ -67,6 +67,13 @@ function hollow([cell, side], x, y) {
   const [l, t] = [x(cell), y(cell)];
   const [bx, by, w, h] = { N: [l + 18, t, 28, 9], S: [l + 18, t + U - 9, 28, 9], E: [l + U - 9, t + 18, 9, 28], W: [l, t + 18, 9, 28] }[side];
   return draw("rect", { class: "pal-room__hollow", x: bx, y: by, width: w, height: h });
+}
+
+// A run of old pipe: from the corner of one cell to that of the next.
+function pipe(run, x, y) {
+  const at = (cell) => [x(cell) + U - 11, y(cell) + U - 11];
+  const cells = [...run].map((c) => c.split(",").map(Number));
+  return cells.flatMap((cell) => { const [cx, cy] = at(cell); return [`M${cx - 4} ${cy}a4 4 0 1 0 8 0a4 4 0 1 0 -8 0`, ...["N", "E"].map((s) => beyond(cell, s)).filter((c) => run.has(String(c))).map((c) => `M${cx} ${cy}L${at(c).join(" ")}`)]; }).join("");
 }
 
 // An older sheet over the newer one: `rooms` show faintly through it, and one
@@ -141,8 +148,11 @@ function relic(s, x, y) {
 // `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
 // doorway chosen; `wall` a wall being considered for a cut. `ink` has the
 // places in the sheet of rooms in ink, and `wet` those that just became so.
-export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [] } = {}) {
+// `other` is what there is to see of the other of two sheets: { rooms, pipes,
+// hollows }.
+export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null } = {}) {
   const { svg, x, y } = ground(content, { role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
+  for (const r of other?.rooms || []) svg.append(drawRoom(r, { x, y, cls: "is-other", swing: false }));
   for (const o of under) svg.append(drawRoom(stand(content, o), { x, y, cls: "is-under", swing: false }));
 
   // What still stands in the grass. Rooms and doorways go over it, and are
@@ -165,6 +175,11 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
     if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? " Drawn in ink." : ""}`);
     svg.append(g);
   }
+
+  // What lasts from one sheet to the other: it lies under these rooms, and is
+  // drawn over them to be seen.
+  for (const run of other?.pipes || []) svg.append(draw("path", { class: "pal-plan__pipe", d: pipe(run, x, y) }));
+  for (const { at, side } of other?.hollows || []) svg.append(hollow([at, side], x, y));
 
   // The Standing Door, over whatever has been laid across it.
   for (const s of content.survivals.filter((q) => q.side)) svg.append(relic(s, x, y));
@@ -229,5 +244,14 @@ export function drawTrestle(content, outlines, on = null) {
   return svg;
 }
 
-// A finished plan, as a picture.
-export const planPicture = (content, plan, label = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: Object.fromEntries(["lit", "warm", "powered", "dark", "wet", "aired", "dry", "still"].map((kind) => [kind, new Map()])) }, { live: false, label, ink: new Set(plan.ink) });
+// How many rooms were laid or came back, on all the sheets of a plan.
+export const roomCount = (plan) => { const n = plan.sheet.length - 1 + (plan.over ? plan.over.sheet.length - 1 : 0); return `${n} ${n === 1 ? "room" : "rooms"}`; };
+
+// A finished plan, as a picture. `over` is the content of its newer sheet, if it
+// has one, which then shows faintly.
+export const planPicture = (content, plan, label = null, over = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: Object.fromEntries(["lit", "warm", "powered", "dark", "wet", "aired", "dry", "still"].map((kind) => [kind, new Map()])) }, { live: false, label, ink: new Set(plan.ink), other: over && plan.over ? { rooms: plan.over.sheet.map((entry) => stand(over, entry)) } : null });
+
+// The same, large: one picture for each sheet, with its year where there are two.
+export const planPrints = (content, plan, over) => (plan.over
+  ? [html("div", { class: "pal-prints" }, [[content, plan], [over, plan.over]].map(([c, p]) => html("figure", { class: "pal-print" }, [planPicture(c, p, `The sheet of ${c.sheet}`), html("figcaption", { text: c.sheet })])))]
+  : [html("div", { class: "pal-print" }, planPicture(content, plan))]);

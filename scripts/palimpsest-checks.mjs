@@ -2,7 +2,8 @@
 // playing them on screen. check(content, clues) gives a list of what is wrong,
 // in words. scripts/palimpsest-check.mjs prints it; a unit test runs it on the
 // real content and on content broken on purpose.
-import { apply, can, newExpedition, options, sheetOf, so } from "../app/palimpsest/engine/expedition.js";
+import { apply, can, hollowOf, look, newExpedition, onSheet, options, sheetOf, so } from "../app/palimpsest/engine/expedition.js";
+import { facesOf } from "../app/palimpsest/engine/grounds.js";
 import { inside, parseCell, signature, stand } from "../app/palimpsest/engine/grid.js";
 import { endOf, isState, startOf, statesOf } from "../app/palimpsest/engine/puzzles.js";
 import { WORDS } from "../app/palimpsest/engine/rules.js";
@@ -21,15 +22,23 @@ function* wordsIn(when) {
   }
 }
 
+// Every room of a ground, as [plate, scene], on all its sheets. A hollow in a
+// wall is no one room's, and has no plate.
+const roomsOf = (content) => facesOf(content).flatMap((face) => [...Object.entries(face.scenes), ...(face.hollow ? [[null, { parts: { hollow: face.hollow } }]] : [])]);
+const scenesOf = (content) => roomsOf(content).map(([, scene]) => scene);
+
 // Tools are the same on every ground, and are found on one of them.
 const foundHere = (content, id) => !content.items[id].tool || Object.hasOwn(content.plates, content.items[id].room);
 
 // What each word of a condition is about.
 const ABOUT = { hides: "plates", knows: "documents", has: "items", solved: "puzzles", attested: "truth" };
 
+// The sheet of a ground that a plate can be laid under, for the puzzle that does.
+const olderFace = (content) => facesOf(content).find((face) => face.older) || content;
+
 function references(content) {
   const out = [];
-  const has = (kind, id) => Object.hasOwn(kind === "truth" ? content.truth[content.sheet] : content[kind], id);
+  const has = (kind, id) => facesOf(content).some((face) => Object.hasOwn(kind === "truth" ? face.truth[face.sheet] : face[kind], id));
   const need = (where, kind, id) => { if (!has(kind, id)) out.push(`${where}: there is no "${id}" in ${kind}.`); };
   const cond = (where, when) => {
     for (const [word, about] of wordsIn(when)) {
@@ -37,10 +46,10 @@ function references(content) {
       for (const id of word === "hides" ? about.slice(0, 1) : [].concat(about)) need(where, ABOUT[word] || "plates", id);
     }
   };
-  for (const [plate, scene] of Object.entries(content.scenes)) {
-    need(plate, "plates", plate);
+  for (const [plate, scene] of roomsOf(content)) {
+    if (plate) need(plate, "plates", plate);
     for (const [key, base] of Object.entries(scene.parts)) for (const part of [base, ...(base.cases || [])]) {
-      const where = `${plate}, ${key}`;
+      const where = `${plate || "any room"}, ${key}`;
       for (const id of [part.document, part.reads].filter(Boolean)) need(where, "documents", id);
       if (part.take) need(where, "items", part.take);
       for (const id of [part.board, part.accepts, part.choose].filter(Boolean)) {
@@ -60,7 +69,8 @@ function references(content) {
       continue;
     }
     if (p.place) {
-      if (!Object.hasOwn(content.older.plates, p.place.answer.plate)) out.push(`${id}: the older sheet has no "${p.place.answer.plate}".`);
+      const { older } = olderFace(content);
+      if (!Object.hasOwn(older.plates, p.place.answer.plate)) out.push(`${id}: the older sheet has no "${p.place.answer.plate}".`);
       else if (!p.place.spots.includes(endOf(p))) out.push(`${id}: its plate can't be laid where it belongs.`);
       continue;
     }
@@ -78,7 +88,7 @@ function references(content) {
     for (const b of p.panel || []) for (const s of b.down) if (!states.has(s)) out.push(`${id}: its ${b.name} switch is down in "${s}", which is no state of it.`);
     if (p.dial) for (const s of states) if (!Object.hasOwn(p.dial.at, s)) out.push(`${id}: its dial has no reading for "${s}".`);
   }
-  for (const [id, item] of Object.entries(content.items)) if (foundHere(content, id)) need(id, "plates", item.room);
+  for (const [id, item] of Object.entries(content.items)) if (item.room !== null && foundHere(content, id)) need(id, "plates", item.room);
   for (const id of Object.keys(content.items)) if (has("documents", id)) out.push(`"${id}" is both an item and a document.`);
   return out;
 }
@@ -95,16 +105,18 @@ function could(content, when, got) {
   });
 }
 
+const earlier = (content) => (content.after ? [...earlier(content.grounds[content.after]), ...content.grounds[content.after].papers] : []);
+
 // Starts with nothing and keeps adding what can be reached until nothing
 // changes. `without` leaves one puzzle unsolved. `order` is puzzles as solved.
 function gather(content, without = null) {
-  // On a later ground, everything from the one before has been read.
-  const got = { documents: new Set(content.after ? content.grounds[content.after].papers : []), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
+  // On a later ground, everything from the ones before has been read.
+  const got = { documents: new Set(earlier(content)), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
   const size = () => got.documents.size + got.items.size + got.puzzles.size + got.met.size;
   const give = (list) => { for (const g of list || []) (content.documents[g] ? got.documents : got.items).add(g); };
   for (let before = -1; before !== size();) {
     before = size();
-    for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) {
+    for (const scene of scenesOf(content)) for (const base of Object.values(scene.parts)) {
       for (const part of [base, ...(base.cases || []).map((c) => ({ ...base, ...c }))]) {
         if (part.gone || !could(content, part.when, got)) continue;
         for (const id of [part.document, part.reads].filter(Boolean)) got.documents.add(id);
@@ -160,7 +172,7 @@ function waitsFor(content, id) {
   const givers = (g) => Object.entries(content.puzzles).filter(([, q]) => (whole(q) ? q.give || [] : q.steps.flatMap((s) => s.give || [])).includes(g)).map(([k]) => k);
   const add = (when) => { for (const [word, about] of wordsIn(when)) { if (word === "solved") out.add(about); if (word === "knows" || word === "has") givers(about).forEach((k) => out.add(k)); } };
   for (const s of p.steps || []) { add(s.when); if (itemOf(s.on)) givers(itemOf(s.on)).forEach((k) => out.add(k)); }
-  for (const scene of Object.values(content.scenes)) for (const base of Object.values(scene.parts)) for (const part of [base, ...(base.cases || [])]) if ([part.board, part.accepts, part.choose].includes(id)) add(part.when);
+  for (const scene of scenesOf(content)) for (const base of Object.values(scene.parts)) for (const part of [base, ...(base.cases || [])]) if ([part.board, part.accepts, part.choose].includes(id)) add(part.when);
   return out;
 }
 
@@ -202,9 +214,8 @@ function taught(content) {
 
 // What has to hold on the ground, all at once, to solve a puzzle: its room and
 // its items' rooms within reach, and the conditions along its shortest way.
-export function groundFor(content, id) {
+export function groundFor(content, id, items = new Set()) {
   const p = content.puzzles[id];
-  const items = new Set();
   const whens = [{ reachable: p.room }];
   if (!whole(p)) {
     const from = new Map([[p.start, null]]);
@@ -214,7 +225,7 @@ export function groundFor(content, id) {
       if (itemOf(at.s.on)) items.add(itemOf(at.s.on));
     }
   }
-  for (const item of items) if (content.items[item]) whens.push({ reachable: content.items[item].room });
+  for (const item of items) if (content.items[item]?.room) whens.push({ reachable: content.items[item].room });
   // Only what is about the ground: the rest is checked by gathering.
   return { all: whens.filter((when) => ![...wordsIn(when)].some(([word]) => ABOUT[word])) };
 }
@@ -222,6 +233,7 @@ export function groundFor(content, id) {
 // Looks for rooms that could stand so, for the coherence there is and with
 // every plate to hand: first among true rooms, then by laying at random.
 export function findLayout(content, id, tries = 1500) {
+  if (content.faces) return findBoth(content, id);
   const when = groundFor(content, id);
   const others = Object.keys(content.puzzles).filter((q) => q !== id && content.puzzles[q].scope === "forever" && !content.stays?.[q]); // a room that stays would come too soon
   const base = newExpedition(content, { seed: "K7M2QX", from: { solved: others } });
@@ -259,6 +271,82 @@ export function findLayout(content, id, tries = 1500) {
   return null;
 }
 
+// The same on two sheets: everything as it really stood, on both, and then as
+// many rooms fewer as there can be. What is left has to be payable.
+function findBoth(content, id) {
+  const [older, newer] = facesOf(content);
+  const items = new Set();
+  const whens = groundFor(content, id, items).all;
+  const room = content.puzzles[id].room;
+  const plates = (when) => [...wordsIn(when)].flatMap(([, about]) => [].concat(about));
+  // Something of the older sheet's used on the newer has to be left for it.
+  const left = [...items].filter((i) => content.items[i]?.room && !Object.hasOwn(newer.plates, content.items[i].room) && Object.hasOwn(newer.plates, room));
+  for (const i of left) whens.push({ reachable: Object.values(content.puzzles).find((p) => p.steps?.some((s) => s.leave === i)).room });
+  const raised = left.length > 0 || [...items].some((i) => content.items[i]?.room === null);
+  const works = (run) => whens.every((when) => facesOf(content).some((face) => plates(when).every((plate) => Object.hasOwn(face.plates, plate)) && so(face, onSheet(run, face.sheet), when)))
+    && (!raised || [...look(newer, onSheet(run, newer.sheet)).reach].some((r) => hollowOf(newer, onSheet(run, newer.sheet), r).length));
+  const others = Object.keys(content.puzzles).filter((q) => q !== id && content.puzzles[q].scope === "forever" && !content.stays?.[q]);
+  const base = newExpedition(content, { seed: "K7M2QX", from: { solved: others } });
+  // Lays all of these that can be, in any order, with every plate to hand.
+  const lay = (rooms, coherence) => {
+    let run = { ...base, coherence };
+    let todo = rooms;
+    for (let before = -1; before !== todo.length;) {
+      before = todo.length;
+      todo = todo.filter(([face, entry]) => {
+        const on = onSheet(run, face.sheet);
+        const all = { ...on, tray: [...on.tray, ...on.cabinet], cabinet: [] };
+        const action = { type: "lay", slot: all.tray.indexOf(entry.plate), at: entry.at, turn: entry.turn };
+        if (action.slot < 0 || can(face, all, action)) return true;
+        const next = apply(face, all, action);
+        run = { ...next, tray: all.tray.filter((_, i) => i !== action.slot), cabinet: [] };
+        return false;
+      });
+    }
+    return todo.length ? null : run;
+  };
+  if (works(base)) return base;
+  let rooms = [older, newer].flatMap((face) => Object.values(face.truth[face.sheet]).filter((e) => !face.plates[e.plate].lost).map((e) => [face, e]));
+  const rich = lay(rooms, 999);
+  const next = stream(seedFrom(11), "both");
+  // Not as they really stood, then: laid at random, with only the plates that
+  // could have something to do with it.
+  if (!rich || !works(rich)) {
+    const wanted = new Set(whens.flatMap(plates));
+    const some = (face) => Object.entries(face.plates).filter(([plate, p]) => wanted.has(plate) || p.conducts || p.emits || p.hiding || p.starter).flatMap(([plate, p]) => new Array(p.copies).fill(plate));
+    const open = { ...base, tray: some(older), cabinet: [], other: { ...base.other, tray: some(newer), cabinet: [] } };
+    for (let n = 0; n < 4000; n++) {
+      let run = open;
+      for (let k = 0; k < 9; k++) {
+        const face = facesOf(content)[next() < 0.4 ? 0 : 1];
+        const on = onSheet(run, face.sheet);
+        const list = options(face, on).filter((o) => o.misfits.length < 2);
+        if (!list.length) continue;
+        const o = list[Math.floor(next() * list.length)];
+        run = { ...apply(face, on, { type: "lay", slot: o.slot, at: o.at, turn: o.turn }), tray: on.tray.filter((_, i) => i !== o.slot), cabinet: [] };
+        if (works(run)) return run;
+      }
+    }
+    return null;
+  }
+  for (let n = 0; n < 40; n++) {
+    let least = rooms;
+    const mixed = rooms.map((r) => [next(), r]).sort((a, b) => a[0] - b[0]).map(([, r]) => r);
+    // Again and again: a room can go once those beyond it have.
+    for (let before = null; before !== least;) {
+      before = least;
+      for (const one of mixed) {
+        const fewer = least.filter((r) => r !== one);
+        const run = fewer.length < least.length && lay(fewer, 999);
+        if (run && works(run)) least = fewer;
+      }
+    }
+    const run = lay(least, content.rules.coherence);
+    if (run && works(run)) return run;
+  }
+  return null;
+}
+
 // Puzzles that need more than their own room to stand.
 export const needsGround = (content, id) => groundFor(content, id).all.length > 1;
 
@@ -280,7 +368,7 @@ function deductions(content, clues) {
   for (const [id, p] of Object.entries(content.puzzles)) {
     if (!whole(p)) continue;
     if (!clues[id]) { out.push(`${id}: no clues are written down for it in scripts/palimpsest-clues.mjs.`); continue; }
-    const fit = answers(p, clues[id], content);
+    const fit = answers(p, clues[id], olderFace(content));
     if (fit.length !== 1) out.push(`${id}: ${fit.length} arrangements fit its clues.`);
     else if (fit[0].join(" ") !== endOf(p)) out.push(`${id}: the clues lead to ${fit[0].join(", ")}, not to its answer.`);
   }
@@ -298,7 +386,8 @@ export function standings(content, plate) {
   return [...out.values()];
 }
 
-// Every way some rooms can stand together that fits the clues. A clue is asked
+// Every way some rooms can stand together that fits the clues. `rooms` has a name
+// for each, and which true room it is: the plate is that one's. A clue is asked
 // as soon as the rooms it is about are down, which is what makes this quick.
 export function arrangements(content, { rooms, clues }) {
   const plates = Object.keys(rooms).sort((a, b) => clues.filter((c) => c.of.join() === b).length - clues.filter((c) => c.of.join() === a).length);
@@ -307,7 +396,7 @@ export function arrangements(content, { rooms, clues }) {
     const next = plates.find((p) => !all[p]);
     if (!next) { out.push(all); return; }
     const ready = clues.filter((c) => c.of.includes(next) && c.of.every((r) => r === next || all[r]));
-    for (const room of standings(content, next)) {
+    for (const room of standings(content, content.truth[content.sheet][rooms[next]].plate)) {
       if (room.cells.some((c) => taken.has(String(c)))) continue;
       const with_ = { ...all, [next]: room };
       if (ready.every((c) => c.holds(with_))) place(with_, new Set([...taken, ...room.cells.map(String)]));

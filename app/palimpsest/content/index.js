@@ -5,6 +5,10 @@ import { ANNEXE_DOCUMENTS } from "./annexe-documents.js";
 import { ANNEXE_ITEMS, ANNEXE_PUZZLES } from "./annexe-puzzles.js";
 import { ANNEXE_SCENES } from "./annexe-scenes.js";
 import { ANNEXE_DEPARTMENTS, ANNEXE_PLATES } from "./annexe.js";
+import { BELOW_DOCUMENTS } from "./below-documents.js";
+import { BELOW_ITEMS, BELOW_PUZZLES } from "./below-puzzles.js";
+import { ABOVE_SCENES, BELOW_SCENES, HOLLOW } from "./below-scenes.js";
+import { BELOW_DEPARTMENTS, BELOW_PLATES } from "./below.js";
 import { DOCUMENTS } from "./documents.js";
 import { DEPARTMENTS, OLDER, PLATES } from "./plates.js";
 import { ITEMS, PUZZLES } from "./puzzles.js";
@@ -26,7 +30,7 @@ export const CONTENT = {
   carries: ["warm", "powered"],
   older: OLDER,
   scenes: SCENES,
-  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS },
+  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS, ...BELOW_DOCUMENTS },
   papers: Object.keys(DOCUMENTS), // the ones found on this ground
   puzzles: PUZZLES,
   items: ITEMS,
@@ -143,5 +147,85 @@ export const ANNEXE = {
   ],
 };
 
+// Under the first: one ground of two sheets, found once the second story is
+// told. What the two share comes first, and then what each has of its own. The
+// ground itself is the older of them, with `faces` for both.
+const both = {
+  stands: "the front door",
+  papers: Object.keys(BELOW_DOCUMENTS),
+  puzzles: BELOW_PUZZLES,
+  items: BELOW_ITEMS,
+  taught: ["warmth", "power", "dark", "light"],
+  how: [
+    "This ground is two sheets, 1937 under 1941. Tap the year to turn from one to the other. Each has its own plates, and they share your coherence and slips.",
+    "What lasts comes up from 1937: pipes in the ground, and hollows in walls. Nothing ever goes down.",
+    "The Passages and Crossings of 1941 carry nothing here. Under those of 1937 there are pipes, joined where two of them share a wall. Rooms of 1941 that stand over one run share warmth and power, however far apart they are.",
+    "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm, and shakes the rooms it shares a wall with.",
+    "What you pick up on a sheet stays on that sheet.",
+  ],
+  before: { machines: {} },
+  rules: { ...CONTENT.rules, coherence: 24, sure: null },
+};
+
+const SHEET_1937 = {
+  ...CONTENT,
+  ...both,
+  id: "below",
+  name: "1937",
+  version: 1,
+  sheet: "1937",
+  opens: { solved: "rest" },
+  after: "annexe",
+  plates: BELOW_PLATES,
+  departments: BELOW_DEPARTMENTS,
+  carries: [],
+  older: null,
+  scenes: BELOW_SCENES,
+  answers: {
+    I: "The Vestibule never leaves the ground.",
+    ...Object.fromEntries(["IV", "V", "VI", "VII", "VIII", "IX", "X", "XIII"].map((n) => [n, "The slip comes back stamped: Not yet built."])),
+    XII: "The slip comes back with a pencil note: Ask again in four years.",
+  },
+  gifts: { "old-kitchen": { coherence: 2 }, "old-library": { slips: 1 } },
+  survivals: [
+    { id: "range", look: "stack", at: [0, 0], name: "a kitchen chimney", say: "Short and square, with soot in it, and a strong smell of gravy." },
+    { id: "stopcock", look: "tap", at: [1, 1], name: "a brass stopcock", say: "On a stub of pipe in the grass. It says MAIN, with an arrow to the east." },
+  ],
+  first: "26UPCQ",
+  stays: { supper: ["old-boardroom"] },
+  notices: [
+    { when: { solved: "supper" }, say: "Your third entry has been accepted, by the only person there is to accept it. There's a light on in the Boardroom." },
+    { when: { all: [{ knows: "photo-supper" }, { knows: "minutes" }, { knows: "same-hand" }] }, say: "Something has been pushed under the front door, on the sheet of 1937." },
+    { when: { all: [{ solved: "rest" }, { not: { knows: "below-letter" } }] }, say: "The Trustees have got the cabinet open. Behind its first front there's a second, and the ground is two sheets deep. There's a letter for you in the hall of 1937." },
+  ],
+  reread: [
+    { document: "bell-card", until: { solved: "bells" } },
+    { document: "sarr-note", until: { any: [{ not: { knows: "below-letter" } }, { attested: "old-study" }] } },
+    { document: "main-card", until: { any: [{ solved: "steam" }, { solved: "enlarge" }] } },
+    { document: "plate-label", until: { solved: "enlarge" } },
+    { document: "main-run", until: { solved: "enlarge" } },
+    { document: "enlarger-card", until: { solved: "enlarge" } },
+    { document: "study-diary", until: { knows: "minutes" } },
+    { document: "tracing-card", until: { solved: "hands" } },
+    { document: "post-book", until: { solved: "telephone" } },
+    { document: "photo-supper", until: { solved: "supper" } },
+  ],
+};
+
+// 1941 again, over it. It goes by the first ground's name, because it is the
+// same sheet: its ink, its pins and its Trestle are the ones you know.
+const { older: _, ...lower } = SHEET_1937;
+const SHEET_1941 = {
+  ...CONTENT,
+  ...both,
+  carries: [],
+  beneath: lower,
+  hollow: HOLLOW,
+  scenes: ABOVE_SCENES,
+  answers: { ...CONTENT.answers, ...Object.fromEntries(["XXV", "XXVI", "XXVII", "XXVIII", "XXIX", "XXX", "XXXI"].map((n) => [n, "The slip comes back stamped: Pulped."])) },
+};
+
+export const BELOW = { ...lower, faces: { 1937: lower, 1941: SHEET_1941 } };
+
 // Shown in this order. The first is where the story starts.
-CONTENT.grounds = ANNEXE.grounds = { institute: CONTENT, annexe: ANNEXE };
+CONTENT.grounds = ANNEXE.grounds = BELOW.grounds = { institute: CONTENT, annexe: ANNEXE, below: BELOW };

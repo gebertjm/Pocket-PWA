@@ -1,8 +1,9 @@
 // Puzzles, as small machines written in content/puzzles.js. There are four
 // kinds:
-//   steps  { start, end, steps: [{ from, on, when, to, say, give }] }
+//   steps  { start, end, steps: [{ from, on, when, to, say, give, leave }] }
 //          The first step that matches is taken. `from` may be left out (any
-//          state) or be a list; `to` may be left out (stay).
+//          state) or be a list; `to` may be left out (stay). `leave` names
+//          something you had with you that stays behind.
 //   order  { order: { begin, answer } }: put things in order by swapping two.
 //   place  { place: { answer: { plate, at, turn }, spots } }: lay one plate on an
 //          older sheet. A state is where it lies ("D4 0"), or "" if nowhere.
@@ -77,5 +78,5 @@ export function step(p, state, on, holds) {
   const s = p.steps.find((q) => q.on === on && (!q.from || [].concat(q.from).includes(state)) && holds(q.when));
   if (!s) return p.steps.some((q) => q.on === on) ? { to: state, say: p.otherwise || "Nothing happens.", give: [], solved: false } : null;
   const to = s.to ?? state;
-  return { to, say: s.say, give: s.give || [], solved: to === p.end && state !== p.end };
+  return { to, say: s.say, give: s.give || [], leave: s.leave || null, solved: to === p.end && state !== p.end };
 }

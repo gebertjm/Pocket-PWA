@@ -1512,7 +1512,7 @@ drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
 gate was passed too. Stage 3 added puzzles (1.33.0 to 1.35.0), and stage 4 ends
 the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and an ending in
 1.38.0, and its release in 1.39.0. Stage 6 adds a second ground, the Annexe
-(1.42.0).
+(1.42.0), and stage 7 a third of two sheets (1.44.0).
 
 - **Released in 1.39.0.** Until then it sat behind Settings → Preview, off by
   default (`pocket-preview-v1`, now ignored, and removed by a reset).
@@ -1539,6 +1539,24 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   save names one. The first is saved without a name, so older saves are read as
   they were. Documents are shared, as the journal is one. Pins are counted on
   each ground, and each has a Trestle.
+- **A ground of two sheets has two contents (1.44.0).** `faces` holds one for
+  each sheet, and `run.on` says which is in view. Everything in `engine/` is
+  given that one (`facing()`), so drafting on two sheets is the same code as on
+  one. The run has the tray, cabinet, cuts and pockets of the sheet in view, and
+  `other` has those of the other; turning swaps them. Only what is about both is
+  given the ground itself: beginning, ending, saving, replaying. A run or plan
+  without `on` or `over` is read as before.
+- **What comes up is worked out from the older sheet as it stands,** through the
+  same door as before, `engine/history.js`: pipes under Passages and Crossings,
+  and hollows in walls. The older content has no reference to the newer
+  (`beneath` points one way), so it can't read it, and a test plays both ways.
+- **The newer sheet goes by the first ground's name,** as it is the same house, so
+  a room put in ink on one is in ink on the other.
+- **A pipe doesn't ask how a room came by its warmth.** All rooms over one run
+  share it, which is what the rules say in the game. The draft let only the source
+  itself feed a pipe, and was wrong for a room warmed through a wall.
+- **A room that stands for good leaves the cabinet.** The two before had no plate
+  to leave; the third has.
 - **A ground opens by a condition** (`content.opens`), looked up in what is
   saved, so nothing records that it has been found. Until then nothing on
   screen mentions it.
@@ -1675,7 +1693,7 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   expedition that can't be read is closed and its plan kept. Backup
   version 27 and later carry all three in one `palimpsest` entry, or null if the game
   was never played (28 marks saves that may name a second ground, so an older
-  app refuses them and doesn't drop that part); an older backup, or a null, leaves the game as it is.
+  app refuses them and doesn't drop that part; 30 marks saves of two sheets); an older backup, or a null, leaves the game as it is.
   `app.js` copies the saves as they are, so exporting doesn't load the game;
   importing loads `restore.js`, before anything is written, to clean them. It
   is all or nothing: if the phone is full, what was there is put back. The

@@ -15,7 +15,7 @@ export function vestibule(state) {
   letters.textContent = "INSTITUTE FOR MATERIAL MEMORY";
 
   // Radiator under the brochures, left of the far door.
-  svg.push(s.part("radiator", s.radiator("back", 0.28, 0.85, warm)));
+  if (there.has("radiator")) svg.push(s.part("radiator", s.radiator("back", 0.28, 0.85, warm))); // there was none in 1937
   const rack = s.part("brochure", s.face(s.pane("back", 0.2, 1.12, 1.3, 2.2, -0.08), "wood", 1));
   for (let i = 0; i < 3; i++) for (const y of [1.36, 1.8]) {
     const x = 0.27 + i * 0.28;
@@ -83,7 +83,7 @@ export function vestibule(state) {
   survey.append(s.lines([s.outline(quad(0.58, 0.92, 0.18, 0.9)), s.stroke(slope(0.58, 0.72), slope(0.92, 0.72)), s.stroke(slope(0.62, 0.82), slope(0.88, 0.82)),
     ...[0.62, 0.54, 0.46, 0.3, 0.24].map((v) => s.stroke(slope(0.62, v), slope(0.76 + s.wob(0.08), v)))], "fine"));
   survey.append(there.has("coat") ? s.lines(s.stroke(slope(0.62, 0.38), slope(0.8, 0.38)), "fine") : s.lines(s.stroke(slope(0.61, 0.38), slope(0.88, 0.38)), "bold"));
-  svg.push(survey);
+  if (there.has("survey")) svg.push(survey);
   // The letter, on the ledge.
   const letter = quad(-0.01, 0.31, 0.02, 0.52).map(([x, y, z], i) => [x + [0, 0.02, -0.02, -0.05][i], y + 0.015, z]);
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);

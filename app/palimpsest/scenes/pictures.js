@@ -97,4 +97,24 @@ function blotter() {
   return svg;
 }
 
-export const PICTURES = { blotter, survey: () => survey(), restored, brochure, struck, north };
+// Five at supper, and a sixth place. Everyone faces us or sits side on; the
+// empty place is the nearest.
+function supper() {
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 260", role: "img", "aria-label": "A photograph of five people at a long table under a lamp. Two windows are side by side behind them, and there is a third in the wall to their left. Six places are laid. The nearest has an empty chair, with the knife on the left and the fork on the right." });
+  svg.append(draw("rect", { class: "pal-g-print", x: 4, y: 4, width: 292, height: 252, rx: 2 }), draw("rect", { class: "pal-g-wall", x: 16, y: 16, width: 268, height: 140 }), draw("path", { class: "pal-g-ground", d: "M16 156H284V244H16Z" }));
+  svg.append(draw("path", { class: "pal-g-line", d: "M62 16V136L16 176M62 136H284" }));
+  for (const x of [104, 178]) svg.append(draw("rect", { class: "pal-g-dark", x, y: 34, width: 42, height: 62 }), draw("path", { class: "pal-g-bar", d: `M${x + 14} 34v62M${x + 28} 34v62M${x} 58h42M${x - 3} 98h48` }));
+  svg.append(draw("path", { class: "pal-g-dark", d: "M28 34L50 40V104L28 116Z" }), draw("path", { class: "pal-g-bar", d: "M39 37V110M28 62L50 66" }));
+  svg.append(draw("path", { class: "pal-g-glow", d: "M150 40L84 176H232Z" }), draw("path", { class: "pal-g-bar", d: "M157 16V34M143 40q14 -14 28 0z" }));
+  const person = (x, y, k = 1, more = "") => draw("path", { class: "pal-g-dark", d: `M${x} ${y}m${-8 * k} 0a${8 * k} ${9.5 * k} 0 1 1 ${16 * k} 0a${8 * k} ${9.5 * k} 0 1 1 ${-16 * k} 0M${x - 17 * k} ${y + 44 * k}q0 ${-32 * k} ${17 * k} ${-33 * k}q${17 * k} ${k} ${17 * k} ${33 * k}z${more}` });
+  svg.append(person(156, 104, 0.9), person(96, 118), person(214, 118));
+  svg.append(draw("path", { class: "pal-g-lit", d: "M104 146H208L250 218H62Z" }), draw("path", { class: "pal-g-line", d: "M104 146H208L250 218H62ZM62 218v14M250 218v14" }));
+  svg.append(person(66, 142, 1.15), draw("g", { opacity: 0.6 }, [person(246, 142, 1.15), person(249, 142, 1.15)]));
+  svg.append(draw("path", { class: "pal-g-snow", d: "M209 129l10 0l-5 9z" })); // a napkin
+  const plate = (x, y, k) => draw("ellipse", { class: "pal-g-line", cx: x, cy: y, rx: 13 * k, ry: 5 * k });
+  svg.append(plate(156, 153, 0.8), plate(118, 164, 0.9), plate(196, 164, 0.9), plate(98, 184, 1), plate(214, 184, 1), plate(156, 204, 1.2));
+  svg.append(draw("path", { class: "pal-g-line", d: "M133 199v11M179 199v11M176 199v4h6v-4" }), draw("path", { class: "pal-g-dark", d: "M134 226h44v6h-44zM138 232h4v14h-4zM170 232h4v14h-4z" }));
+  return svg;
+}
+
+export const PICTURES = { supper, blotter, survey: () => survey(), restored, brochure, struck, north };

@@ -1,12 +1,13 @@
 // Checks The Palimpsest's content. Run after changing anything in
 // app/palimpsest/content/:  npm run check:palimpsest   (spoils the answers)
-import { ANNEXE, CONTENT } from "../app/palimpsest/content/index.js";
+import { ANNEXE, BELOW, CONTENT } from "../app/palimpsest/content/index.js";
 import { sheetOf } from "../app/palimpsest/engine/expedition.js";
 import { cellName } from "../app/palimpsest/engine/grid.js";
+import { facesOf } from "../app/palimpsest/engine/grounds.js";
 import { arrangements, check, findLayout, solvingOrder } from "./palimpsest-checks.mjs";
-import { ANNEXE_CLUES, ANNEXE_WHERE, CLUES, WHERE } from "./palimpsest-clues.mjs";
+import { ANNEXE_CLUES, ANNEXE_WHERE, BELOW_CLUES, BELOW_WHERE, CLUES, WHERE } from "./palimpsest-clues.mjs";
 
-for (const [content, clues, where] of [[CONTENT, CLUES, WHERE], [ANNEXE, ANNEXE_CLUES, ANNEXE_WHERE]]) {
+for (const [content, clues, where] of [[CONTENT, CLUES, WHERE], [ANNEXE, ANNEXE_CLUES, ANNEXE_WHERE], [BELOW, BELOW_CLUES, BELOW_WHERE]]) {
   console.log(`\n${content.name}`);
   const wrong = check(content, clues, where);
   if (wrong.length) {
@@ -16,7 +17,7 @@ for (const [content, clues, where] of [[CONTENT, CLUES, WHERE], [ANNEXE, ANNEXE_
   }
   for (const id of solvingOrder(content)) {
     const run = findLayout(content, id);
-    console.log(`✓ ${id}: ${sheetOf(content, run).slice(1).map((r) => `${r.plate} ${cellName(r.at)}`).join(", ")}, ◇${run.coherence} left`);
+    console.log(`✓ ${id}: ${facesOf(content).map((face) => sheetOf(face, run).slice(1).map((r) => `${r.plate} ${cellName(r.at)}`).join(", ")).join(" | ")}, ◇${run.coherence} left`);
   }
   console.log("✓ where rooms stood: one arrangement. Without one of the clues:");
   for (const c of where.clues) console.log(`    ${String(arrangements(content, { ...where, clues: where.clues.filter((o) => o !== c) }).length).padStart(3)}  ${c.text}`);

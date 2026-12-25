@@ -40,6 +40,24 @@ export function laboratory(state) {
   }
   svg.push(s.lamp(-0.4, 3.4, 0.8, powered));
 
+  // The enlarger, in the far right corner: a tin lantern on a post, pointed at
+  // the wall. Only where there is a plate for it (content/below-scenes.js).
+  if (there.has("enlarger")) {
+    const [ex, ey] = s.P([2.62, 0.95, 4.2]);
+    const k = s.size(4.2);
+    const seen = puzzles.enlarge === "seen";
+    const post = s.part("enlarger", [s.box(2.2, 3.2, 0, 0.95, 4.0, 4.8, "wood")]);
+    if (powered) post.append(s.fill(s.pane("right", 0.55, 1.6, 1.35, 2.5, -0.02), "white"));
+    if (powered && seen) post.append(s.lines(s.outline(s.pane("right", 0.7, 1.45, 1.5, 2.35, -0.03)), "fine"), s.fill(s.pane("right", 0.85, 1.05, 1.55, 2.0, -0.03), "coal"), s.fill(s.pane("right", 1.15, 1.32, 1.55, 1.9, -0.03), "coal"));
+    post.append(
+      draw("path", { class: "pal-s-bold", d: `M${t(ex - k * 0.2)} ${t(ey)}v${t(-k * 1.2)}M${t(ex - k * 0.34)} ${t(ey)}h${t(k * 0.3)}` }),
+      draw("path", { class: "pal-s-iron pal-s-edge", d: `M${t(ex - k * 0.2)} ${t(ey - k * 1.02)}v${t(-k * 0.42)}h${t(k * 0.07)}v${t(-k * 0.1)}h${t(k * 0.14)}v${t(k * 0.1)}h${t(k * 0.07)}v${t(k * 0.42)}z` }),
+      draw("path", { class: "pal-s-brass pal-s-edge", d: `M${t(ex + k * 0.08)} ${t(ey - k * 1.32)}l${t(k * 0.16)} ${t(k * 0.03)}v${t(k * 0.13)}l${t(-k * 0.16)} ${t(k * 0.03)}z` }),
+    );
+    svg.push(post);
+    svg.push(s.part("steady", s.notice("right", 2.3, 0.95, 1.2, 1.95, 5)));
+  }
+
   // The bench across the room.
   const [z0, z1, top] = [1.6, 2.75, 0.96];
   svg.push(s.box(-2.3, 2.5, 0, top - 0.1, z0 + 0.15, z1, "wood"), s.box(-2.45, 2.65, top - 0.1, top, z0, z1, "stone"));

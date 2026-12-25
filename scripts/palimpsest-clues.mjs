@@ -2,6 +2,8 @@
 // tests on an arrangement, so that scripts/palimpsest-checks.mjs can try every
 // arrangement and find that exactly one fits.
 import { SIDES, beyond, cellName, opposite, stand } from "../app/palimpsest/engine/grid.js";
+import { BELOW_PLATES } from "../app/palimpsest/content/below.js";
+import { PLATES } from "../app/palimpsest/content/plates.js";
 
 const at = (list, id) => list.indexOf(id);
 // Round the table: 0 the head, 1 and 2 the far pair (left, right), 3 and 4 the
@@ -135,5 +137,61 @@ export const ANNEXE_WHERE = {
     { text: "In at the south door, from the pump", source: ["document", "glasshouse-card"], of: ["glasshouse", "pump"], holds: ({ glasshouse, pump }) => glasshouse.doors.some((d) => d.side === "S" && door(pump, beyond(d.at, "S"), "N")) },
     { text: "The passage has doors south, east and north, and none on the west", source: ["document", "annexe-notice"], of: ["passage"], holds: ({ passage }) => ["S", "E", "N"].every((s) => passage.doors.some((d) => d.side === s)) },
     { text: "The blotter, read from the back: every room lies on an outline of its size", source: ["document", "blotter"], of: ["pump", "glasshouse", "passage"], holds: (all) => Object.values(all).every((room) => TAKEN.includes(named(room))) },
+  ],
+};
+
+// ---------- The third ground ----------
+
+const HERE = ["sarr", "hale", "fenn", "pell", "ellery"];
+
+export const BELOW_CLUES = {
+  ...CLUES,
+  bells: [
+    { text: "The Waiting Room is first on the left", holds: (l) => at(l, "waiting") === 0 },
+    { text: "The Library is last on the right", holds: (l) => at(l, "library") === l.length - 1 },
+    { text: "The Board and the Library hang side by side", holds: (l) => Math.abs(at(l, "boardroom") - at(l, "library")) === 1 },
+    { text: "The Director's is to the right of the Music Room's", holds: (l) => at(l, "study") > at(l, "music") },
+  ],
+  // Where they are, whose place it is, and who the Trustees have been.
+  supper: [
+    { text: "Two windows side by side, and another round the corner", holds: ([where]) => { const { windows } = BELOW_PLATES[where] || PLATES[where]; const sides = windows.map(([, s]) => s); return new Set(sides).size === 2 && sides.length === 3; } },
+    { text: "The other five are in the photograph", holds: ([, place]) => !HERE.includes(place) },
+    { text: "The sixth place is laid for the left hand, and Mr Wray plays with his", holds: ([, place]) => place === "wray" },
+    { text: "The five resolved to cease, and the notepaper went to whoever drew the next survey", holds: ([,, who]) => who === "wray" },
+    { text: "The Trustees' letter and Mr Wray's register are in one hand", holds: ([,, who]) => who === "wray" },
+  ],
+};
+
+const meets = (room, side, other) => room.doors.some((d) => d.side === side && door(other, beyond(d.at, side), opposite(side)));
+const touches = (a, b) => a.cells.some((c) => SIDES.some((s) => covers(b, beyond(c, s))));
+const low = (room) => Math.min(...room.cells.map(([, y]) => y));
+const hall = { cells: [[2, 0]], doors: ["N", "E", "W"].map((side) => ({ at: [2, 0], side })) };
+const doc = (id) => ["document", id];
+
+// Where all of 1937 stood. The three Crossings and two Passages are told apart
+// only by where they lie, so each has a name of its own.
+export const BELOW_WHERE = {
+  rooms: { west: "old-crossing-west", middle: "old-crossing-middle", east: "old-crossing-east", south: "old-passage-south", north: "old-passage-north", study: "old-study", boardroom: "old-boardroom", music: "old-music", telephone: "old-telephone", library: "old-library", kitchen: "old-kitchen", waiting: "old-waiting", tracing: "old-tracing" },
+  clues: [
+    { text: "The middle Crossing is what you see from the front door", source: doc("main-run"), of: ["middle"], holds: ({ middle }) => covers(middle, [2, 1]) },
+    { text: "Three Crossings in a row (its west)", source: doc("main-run"), of: ["west", "middle"], holds: ({ west, middle }) => covers(west, beyond(middle.at, "W")) },
+    { text: "Three Crossings in a row (its east)", source: doc("main-run"), of: ["east", "middle"], holds: ({ east, middle }) => covers(east, beyond(middle.at, "E")) },
+    { text: "Two Passages up the east wall, with side doors to the west", source: doc("main-run"), of: ["south"], holds: ({ south }) => south.cells.every(([x]) => x === 4) && south.doors.some((d) => d.side === "W") },
+    { text: "And so has the other", source: doc("main-run"), of: ["north"], holds: ({ north }) => north.cells.every(([x]) => x === 4) && north.doors.some((d) => d.side === "W") },
+    { text: "The first Passage comes straight after the third Crossing", source: doc("main-run"), of: ["south", "east"], holds: ({ south, east }) => touches(south, east) },
+    { text: "The two are end to end", source: doc("main-run"), of: ["south", "north"], holds: ({ south, north }) => low(north) === low(south) + 2 },
+    { text: "The Library is hard on the west end of the run", source: doc("main-run"), of: ["library", "west"], holds: ({ library, west }) => touches(library, west) },
+    { text: "Three bays along the wall, with one door, at the south", source: doc("main-run"), of: ["library"], holds: ({ library }) => library.cells.every(([x]) => x === 0) && library.doors.every((d) => d.at[1] === low(library)) },
+    { text: "The Kitchen's north door is for the crossing", source: doc("bell-card"), of: ["kitchen", "west"], holds: ({ kitchen, west }) => meets(kitchen, "N", west) },
+    { text: "And its east door is for the front hall", source: doc("bell-card"), of: ["kitchen"], holds: ({ kitchen }) => meets(kitchen, "E", hall) },
+    { text: "Callers come into the Waiting Room by the front hall. Its two other doors are north", source: doc("post-book"), of: ["waiting"], holds: ({ waiting }) => SIDES.some((s) => meets(waiting, s, hall)) && waiting.doors.filter((d) => d.side === "N").length === 2 },
+    { text: "The Study's door is on the east passage", source: doc("study-diary"), of: ["study", "north", "south"], holds: ({ study, north, south }) => [north, south].some((p) => SIDES.some((s) => meets(study, s, p))) },
+    { text: "The Study's cupboard goes through the wall to the Board", source: doc("study-diary"), of: ["study", "boardroom"], holds: ({ study, boardroom }) => covers(boardroom, beyond(study.cells[1], SIDES[(3 + study.turn) % 4])) },
+    { text: "The piano stands against the Director's south wall", source: doc("programme"), of: ["music", "study"], holds: ({ music, study }) => music.cells.some((c) => covers(study, beyond(c, "N"))) },
+    { text: "Both of the Music Room's doors are on the south, and come out on a crossing", source: doc("programme"), of: ["music", "west", "middle", "east"], holds: ({ music, ...all }) => music.doors.every((d) => d.side === "S" && [all.west, all.middle, all.east].some((c) => covers(c, beyond(d.at, "S")))) },
+    { text: "The only way into the Boardroom is the Telephone Room's north door", source: doc("directory"), of: ["telephone", "boardroom"], holds: ({ telephone, boardroom }) => meets(telephone, "N", boardroom) },
+    { text: "Come in to the Telephone Room from the crossing", source: doc("directory"), of: ["telephone", "west", "middle", "east"], holds: ({ telephone, ...all }) => [all.west, all.middle, all.east].some((c) => meets(telephone, "S", c)) },
+    { text: "The Tracing Room has light from the west and north", source: doc("tracing-card"), of: ["tracing"], holds: ({ tracing }) => tracing.windows.every((w) => ["W", "N"].includes(w.side)) },
+    { text: "And its south door is at the end of the long passage", source: doc("tracing-card"), of: ["tracing", "north"], holds: ({ tracing, north }) => meets(tracing, "S", north) },
   ],
 };

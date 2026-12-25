@@ -121,6 +121,33 @@ For someone who knows where rooms stood, in a single expedition:
 | The Listening Room, dry and still | 100% | 11.0 | 100% |
 | Every place round the lost room | 100% | 7.3 | 100% |
 
+## The third ground, on two sheets
+
+> This section gives away what the older sheet does for the newer.
+
+The bot wants the Laboratory of 1941 powered, with no dynamo next to it. It
+lays on either sheet and knows what pipes do, but not where rooms stood.
+"Pipes needed" is how many of its successes would fail with nothing under them.
+100 expeditions a line, so chance alone is about 10 points either way.
+
+| | Goal met | Pipes needed | Laid above | Laid below | Choices each lay | Coherence left |
+|---|---|---|---|---|---|---|
+| The newer sheet alone | 0% | 0% | 7.8 | 0.0 | 13.3 | 0.1 |
+| **Both sheets** | 44% | 100% | 6.2 | 6.0 | 26.8 | 2.4 |
+
+For someone who knows where rooms stood on both sheets and their plate numbers.
+"The long errand" is the most any puzzle asks for: the same Laboratory, and a
+way to get something to it from a room on the older sheet.
+
+| | Laboratory | Coherence left | The long errand | Coherence left |
+|---|---|---|---|---|
+| Nothing pinned | 65% | 2.1 | 15% | 1.0 |
+| With what the first two stories gave | 93% | 4.4 | 43% | 1.8 |
+| And two rooms pinned on the older sheet | 100% | 9.1 | 90% | 5.1 |
+| And two on the newer as well | 100% | 14.7 | 100% | 10.1 |
+
+Bots can't say whether two sheets are confusing. Only people can.
+
 ## An idea: hold one plate over to the next expedition
 
 Not in the game. The example expedition suggested it, because the last points

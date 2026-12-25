@@ -4,7 +4,7 @@
 import { LINKS_KEPT, LINK_LONG, NOTES_KEPT, NOTE_LONG, addLink, addNote, editNote, exists, linked, linksOf, matches, nameLink, noteOf, notesOn, removeLink, removeNote } from "../journal.js";
 import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
-import { planPicture } from "./plan.js";
+import { planPicture, planPrints, roomCount } from "./plan.js";
 import { trestlePage } from "./trestle.js";
 import { trestleOf, withTrestle } from "../trestle.js";
 
@@ -13,7 +13,6 @@ const NEAR = 10; // say so when this few notes are left
 
 export const journalButton = (onclick) => html("button", { type: "button", class: "pal-button pal-button--icon", "aria-label": "Journal", onclick }, draw("svg", { class: "pal-icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M6 3.5h11.5v17H6zM9 3.5v17M4 7h3.5M4 12h3.5M4 17h3.5M12 8h3M12 11.5h3" })));
 
-const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "room" : "rooms"}`;
 const short = (text, n = 90) => { const t = text.trim().replace(/\s+/g, " "); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 
 // `content` is { documents, grounds }: every paper, and of each ground the
@@ -80,6 +79,8 @@ export function openJournal(content, host, { on, get, set, number, at = null, wr
   // ---------- Things ----------
 
   const groundOf = (plan) => content.grounds.find((g) => g.id === plan.ground) || content.grounds[0];
+  // The newer sheet of two is the first ground's, laid again.
+  const newer = content.grounds[0];
   const planOf = (notes, key) => notes.plans.find((p) => `plan:${p.number}` === key);
   function nameOf(notes, key) {
     if (key.startsWith("doc:")) return content.documents[key.slice(4)].title;
@@ -90,14 +91,14 @@ export function openJournal(content, host, { on, get, set, number, at = null, wr
   function wordsOf(notes, key) {
     const links = linksOf(notes, key).map((l) => l.name);
     if (key.startsWith("doc:")) { const d = content.documents[key.slice(4)]; return [d.title, d.kind, ...d.lines, ...links].join(" "); }
-    if (key.startsWith("plan:")) { const p = planOf(notes, key); return [nameOf(notes, key), ...p.sheet.map((r) => groundOf(p).plates[r.plate].name), ...links].join(" "); }
+    if (key.startsWith("plan:")) { const p = planOf(notes, key); return [nameOf(notes, key), ...p.sheet.map((r) => groundOf(p).plates[r.plate].name), ...(p.over?.sheet || []).map((r) => newer.plates[r.plate].name), ...links].join(" "); }
     return [noteOf(notes, key).text, ...links].join(" ");
   }
 
   function row(notes, key, onclick = () => open({ key })) {
     if (key.startsWith("plan:")) {
       const plan = planOf(notes, key);
-      return html("button", { type: "button", class: "pal-archive__item", "data-key": key, onclick, "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.` }, [planPicture(groundOf(plan), plan), html("span", { text: `No. ${plan.number}` })]);
+      return html("button", { type: "button", class: "pal-archive__item", "data-key": key, onclick, "aria-label": `Expedition ${plan.number}, ${roomCount(plan)}.` }, [planPicture(groundOf(plan), plan, null, newer), html("span", { text: `No. ${plan.number}` })]);
     }
     const note = noteOf(notes, key);
     const small = note ? [note.about && note.about !== here.key ? `On: ${nameOf(notes, note.about)}` : null, linksOf(notes, key).length ? "linked" : null].filter(Boolean).join(", ")
@@ -187,8 +188,8 @@ export function openJournal(content, host, { on, get, set, number, at = null, wr
     const found = notes.found.find((f) => `doc:${f.id}` === key);
     return [
       ...(plan ? [
-        html("div", { class: "pal-print" }, planPicture(groundOf(plan), plan)),
-        html("p", { text: `${content.grounds.length > 1 ? `${groundOf(plan).name}: ` : ""}${rooms(plan)}, ◇ ${plan.coherence} left.` }),
+        ...planPrints(groundOf(plan), plan, newer),
+        html("p", { text: `${content.grounds.length > 1 ? `${groundOf(plan).name}: ` : ""}${roomCount(plan)}, ◇ ${plan.coherence} left.` }),
         html("p", { class: "pal-note", text: `Seed ${plan.seed}` }),
       ] : [documentBody(content, found.id), html("p", { class: "pal-note", text: found.number ? `Found on expedition ${found.number}.` : "" })]),
       html("div", { class: "pal-row pal-row--plain" }, [...writeButton(notes, "Write a note", key), linkButton(notes, key)]),

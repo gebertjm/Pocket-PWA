@@ -46,7 +46,8 @@ test("grounds share nothing by name but Passages, Crossings and papers", () => {
   assert.deepEqual(both(a.truth[a.sheet], b.truth[b.sheet]), []);
   assert.deepEqual(both(a.puzzles, b.puzzles), []);
   assert.notEqual(a.sheet, b.sheet);
-  assert.deepEqual(groundsOf(a), [a, b]);
+  // By name: the whole of one would take a lot of printing.
+  assert.deepEqual(groundsOf(a).map((g) => g.id), ["institute", "annexe", "below"]);
   assert.equal(new Set([...Object.values(a.plates), ...Object.values(b.plates)].map((p) => p.number)).size, 24);
 });
 
@@ -194,7 +195,10 @@ test("the second ground is found once the first story is told, and not before", 
   assert.doesNotMatch(noticeOf(CONTENT, heard, world("entry")), /second building/);
   const near = { ...world("entry"), attested: [{ id: "vat", number: 9 }] };
   assert.match(noticeOf(CONTENT, { ...heard, found: [...heard.found, { id: "lifted-sheet", number: 9 }] }, near), /under the gate/);
-  assert.match(noticeOf(CONTENT, heard, world("entry", "rest")), /second entry/);
+  // The third ground's letter comes first, once there is one.
+  const third = { ...heard, found: [...heard.found, { id: "below-letter", number: 9 }] };
+  assert.match(noticeOf(CONTENT, third, world("entry", "rest")), /second entry/);
+  assert.match(noticeOf(CONTENT, heard, world("entry", "rest")), /two sheets deep/);
 });
 
 test("its puzzles, papers and clues hold together, and each has one answer", () => {
@@ -246,7 +250,7 @@ test("the second story can be played through from its letter to its end", () => 
   assert.deepEqual(E.sheetOf(ANNEXE, run).map((r) => r.plate), ["gatehouse", "vat"]);
   assert.deepEqual(E.checkRun(ANNEXE, JSON.parse(JSON.stringify(run))), run);
   read();
-  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).sort(), "every paper on both grounds has been read");
+  assert.deepEqual([...known].sort(), [...CONTENT.papers, ...ANNEXE.papers].sort(), "every paper on both grounds has been read");
 });
 
 test("the pump can be started from anywhere it can stand, in three turns at most", () => {

@@ -29,6 +29,10 @@ decided.
 | D13 | Where do Act I's other rooms go? | 6.1 | A second ground, opened by the first story's end (1.42.0). The first is full, and its story depends on it |
 | D14 | How large may the game's files be? | 6.1 | 500 KB, up from the slice's 400 (1.42.0). Both grounds come to about 400 KB; an update downloads only what changed |
 | D15 | What gives control over the cabinet? | 6.3 | Two more tools, a stamp that withdraws two plates and a card index that shows the next three, and two tools at a time once the second story is told (1.43.0) |
+| D16 | How do two sheets work together? | 7.1 | Shared coherence and slips, a cabinet each, 24 to start; pipes and hollows come up, nothing goes down; 1941's Passages carry nothing there (1.44.0). The paper test is in [9-act-two.md](9-act-two.md) |
+| D17 | How is the 1937 sheet reached? | 7.2 | A third ground of two sheets, opened by the second story's end. The first two are as they were (1.44.0) |
+| D18 | Old doorways that show through | 7.1 | Left out: a third thing to look for on a small screen, and not needed |
+| D19 | The size limit, for stage 8 | 8.1 | **Open.** The game's files are at about 491 KB of 500. A sheet of 1924 can't fit without raising it, or loading a ground's files only when it is found |
 
 ## 3. Where I departed from the brief
 
@@ -49,6 +53,7 @@ decided.
 | Nobody notices ink | Medium | Testers never mention it | The guarantee; stronger contrast; a document that comments on it |
 | Once the plan is known, there's nothing left | Medium | Expeditions become a formula | Accept it in the slice, which has an ending. Later acts have new sheets |
 | Repeated rooms grow dull | High in a long game | Testers skip scenes | Mark read rooms; vary small contents; keep walking instant |
+| Two sheets confuse more than they deepen | **Unknown** | Players forget which sheet they are on, or can't say what will carry | The two questions in 9-act-two.md. If so, 1937 becomes a ground with one sheet |
 | Clues seem arbitrary | Medium | "How was I meant to know?" | Two sources for each; watch a new player |
 | Too much like Blue Prince | Low to medium | Testers say so | No door-by-door choice of three, no steps, no day; a different setting, look and long goal |
 

@@ -3,14 +3,15 @@
 // see why each room is as it is.
 import { newExpedition, look, options, replay } from "../engine/expedition.js";
 import { cleanSeed } from "../engine/rng.js";
-import { groundOfRun, groundsOf } from "../engine/grounds.js";
+import { facing, groundOfRun, groundsOf } from "../engine/grounds.js";
 import { html } from "./dom.js";
 import { roomWords, where } from "./words.js";
 
 export function renderInspector(all, view, { run, number, onUse }) {
-  const content = groundOfRun(all, run); // of the expedition under way
+  const under = groundOfRun(all, run); // of the expedition under way
+  const content = run ? facing(under, run) : under;
   const ground = html("select", { class: "input", "aria-label": "Ground" }, groundsOf(all).map((g) => html("option", { value: g.id, text: g.name })));
-  ground.value = content.id;
+  ground.value = under.id;
   const chosen = () => groundsOf(all).find((g) => g.id === ground.value);
   const seed = html("input", { class: "input", id: "pal-i-seed", "aria-label": "Seed", value: run?.seed || "" });
   const log = html("textarea", { class: "input pal-inspect__log", rows: "8", "aria-label": "Log" });

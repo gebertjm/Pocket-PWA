@@ -1061,6 +1061,7 @@
 }
 
 /* The Laboratory and the Darkroom. */
+.pal-s-white { fill: #fdf6df; opacity: 0.9; }
 .pal-s-slate { fill: #2f3b3a; }
 .pal-s-chalk { fill: none; stroke: #e9ebe2; stroke-width: 1.1; }
 .pal-s-chalk.is-rubbed { opacity: 0.3; }
@@ -1242,6 +1243,10 @@
   aspect-ratio: 300 / 372;
   margin: 0 auto 14px;
   max-width: 340px;
+}
+
+.pal-doc__picture--supper {
+  aspect-ratio: 300 / 260;
 }
 
 .pal-picture {
@@ -1687,5 +1692,124 @@
 @keyframes pal-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* ---------- Two sheets, one under the other ---------- */
+.is-other {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.is-other .pal-room__floor {
+  fill: transparent;
+}
+
+.is-other .pal-room__wall {
+  stroke: var(--pal-pencil);
+  stroke-width: 1.6;
+}
+
+.pal-plan__pipe {
+  fill: none;
+  stroke: #b8713c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.pal-plan > .pal-room__hollow {
+  stroke: #b8713c;
+  pointer-events: none;
+}
+
+.pal-top__year {
+  grid-auto-flow: column;
+  align-items: baseline;
+  align-content: center;
+  gap: 6px;
+  margin-right: auto;
+  padding: 0 10px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.pal-top__year small {
+  color: var(--pal-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pal-exits .pal-button--hollow {
+  border-color: #b8713c;
+}
+
+.pal-stays__sheet {
+  margin: 12px 0 6px;
+  font-size: 15px;
+}
+
+.pal-prints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pal-prints .pal-print {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pal-prints .pal-print .pal-plan {
+  width: 100%;
+  height: auto;
+}
+
+.pal-panel--bells {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  padding: 14px 4px;
+}
+
+.pal-panel--bells .pal-swap {
+  padding-inline: 0;
+}
+
+.pal-bell {
+  width: min(44px, 100%);
+}
+
+.pal-bell__spring { fill: none; stroke: var(--pal-ink); stroke-width: 2.2; }
+.pal-bell__cup { fill: var(--pal-w-wood); stroke: var(--pal-ink); stroke-width: 1.6; }
+
+@media (max-width: 350px) {
+  .pal-top__year {
+    gap: 3px;
+    padding: 0 5px;
+    font-size: 15px;
+  }
+
+  /* Only the arrow: there isn't the width for both years. */
+  .pal-top__year small span {
+    display: none;
+  }
+
+  .pal-top:has(.pal-top__year) {
+    gap: 3px;
+  }
+
+  .pal-top__year ~ .pal-purse {
+    gap: 7px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+
+/* There is more to say of two sheets. */
+@media (min-height: 620px) {
+  .pal-top:has(.pal-top__year) ~ .pal-say:not(.pal-say--scene) {
+    height: 86px;
   }
 }

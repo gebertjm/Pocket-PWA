@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ANNEXE, CONTENT } from "../../app/palimpsest/content/index.js";
-import { groundsOf } from "../../app/palimpsest/engine/grounds.js";
+import { facesOf, groundsOf } from "../../app/palimpsest/engine/grounds.js";
 import { parseHex } from "../../app/themes.js";
 import { playMany } from "../../scripts/palimpsest-bots.mjs";
 import { faults, starter, usePaper } from "../../scripts/palimpsest-paper.mjs";
@@ -63,7 +63,7 @@ test("rooms and documents fit together", async () => {
   usePaper();
   const css = read("palimpsest/palimpsest.css");
   const opened = new Set();
-  for (const content of groundsOf(CONTENT)) for (const [plate, scene] of Object.entries(content.scenes)) {
+  for (const content of groundsOf(CONTENT).flatMap(facesOf)) for (const [plate, scene] of Object.entries(content.scenes)) {
     assert.ok(content.plates[plate], plate);
     assert.ok(files.includes(`scenes/${plate}.js`), `${plate} has a drawing`);
     const drawing = read(`palimpsest/scenes/${plate}.js`);
@@ -76,6 +76,8 @@ test("rooms and documents fit together", async () => {
       for (const p of [part, ...(part.cases || [])]) for (const id of [p.document, p.reads].filter(Boolean)) opened.add(id);
     }
   }
+  // What a hollow in a wall holds, in any room of the newer of two sheets.
+  for (const face of groundsOf(CONTENT).flatMap(facesOf).filter((f) => f.hollow)) assert.ok(face.hollow.name && face.hollow.say);
   const pictures = read("palimpsest/scenes/pictures.js");
   for (const p of groundsOf(CONTENT).flatMap((g) => Object.values(g.puzzles))) for (const id of p.order || p.place || p.form ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
   for (const [id, doc] of Object.entries(CONTENT.documents)) {
@@ -125,7 +127,7 @@ test("the journal can't know anything the player doesn't", () => {
   assert.match(main, /openJournal\(\{ documents, grounds: .+\.map\(seen\) \}/);
   const [, taken, given] = main.match(/const seen = \(\{ ([^}]+) \}\) => \(\{ ([^}]+) \}\);/);
   assert.equal(taken, given);
-  assert.deepEqual(given.split(", ").sort(), ["after", "carries", "footprint", "id", "name", "plates", "start", "survivals"]);
+  assert.deepEqual(given.split(", ").sort(), ["after", "carries", "footprint", "id", "name", "plates", "sheet", "start", "survivals"]);
 });
 
 test("its colours are readable in light and dark", () => {

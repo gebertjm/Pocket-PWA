@@ -1,12 +1,10 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
-import { groundNamed } from "../engine/grounds.js";
+import { facesOf, groundNamed } from "../engine/grounds.js";
 import { askLetters, canCarry, canPin, carry, chooseGround, entryOf, inHand, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
-import { planPicture } from "./plan.js";
+import { planPicture, planPrints, roomCount } from "./plan.js";
 import { where } from "./words.js";
-
-const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "room" : "rooms"}`;
 
 // Rooms in ink, and which of them to begin with. Nothing until there is one.
 // `change` takes a function from world to world, and gives the new one and
@@ -21,7 +19,8 @@ function inkPanel(content, world, change, { map = true } = {}) {
       map ? html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet, cut: [], ink: sheet.map((_, i) => i) }, "What stays in ink")) : "",
       html("div", { class: "pal-stays__pins" }, [
         html("p", { text: `Rooms in ink don't fade. Pin up to ${content.rules.pins === 2 ? "two" : content.rules.pins}, and they'll be standing when you next set out.` }),
-        ...inkOn(content, world).filter((id) => canPin(content, id)).map((id) => {
+        // One that is there at every start for good needs no pin.
+        ...inkOn(content, world).filter((id) => canPin(content, id) && (world.pins.includes(id) || !world.solved.some((s) => content.stays[s.id]?.includes(id)))).map((id) => {
           const on = world.pins.includes(id);
           const entry = entryOf(content, id);
           return html("button", {
@@ -36,6 +35,14 @@ function inkPanel(content, world, change, { map = true } = {}) {
   fill(false);
   return box;
 }
+
+// One for each sheet of the ground, with its year where there are two.
+function inkPanels(content, world, change, options) {
+  const faces = facesOf(content);
+  return faces.flatMap((face) => { const panel = inkPanel(face, world, change, options); return panel ? [faces.length > 1 ? html("h4", { class: "pal-stays__sheet", text: face.sheet }) : null, panel] : []; }).filter(Boolean);
+}
+// The content of a plan's newer sheet, if it has one.
+const newerOf = (content, plan) => facesOf(groundNamed(content, plan.ground))[1] || null;
 
 // Tools found, and which one to take. Nothing until there is one.
 function toolPanel(content, world, change) {
@@ -85,7 +92,7 @@ function groundPanel(content, grounds, onWorld, again) {
 // `again(id)` shows the page for another of them.
 export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
-  const ink = inkPanel(content, world, onWorld);
+  const ink = inkPanels(content, world, onWorld);
   const tools = toolPanel(content, world, onWorld);
   view.replaceChildren(
     html("p", { class: "view__back" }, html("a", { href: "#/games", text: "‹ All games" })),
@@ -102,14 +109,14 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
         html("button", { type: "button", class: "button button--ghost", text: "Journal", onclick: () => onJournal() }),
       ]),
     ]),
-    ...(ink ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ink])] : []),
+    ...(ink.length ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ...ink])] : []),
     ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
     ...(notes.expeditions && !ended ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: "Past plans" }),
       plans.length ? html("div", { class: "pal-archive" }, plans.map((plan) => html("button", {
-        type: "button", class: "pal-archive__item", "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.`, onclick: () => onJournal(`plan:${plan.number}`),
-      }, [planPicture(groundNamed(content, plan.ground), plan), html("span", { text: `No. ${plan.number}` })])))
+        type: "button", class: "pal-archive__item", "aria-label": `Expedition ${plan.number}, ${roomCount(plan)}.`, onclick: () => onJournal(`plan:${plan.number}`),
+      }, [planPicture(groundNamed(content, plan.ground), plan, null, newerOf(content, plan)), html("span", { text: `No. ${plan.number}` })])))
         : html("p", { class: "card__text card__text--small", text: "Every plan you make is kept here after you leave." }),
     ]),
   );
@@ -120,10 +127,10 @@ export function renderSummary(content, root, plan, { laid, world, letter, onAgai
   const title = html("h2", { class: "pal-top__title", tabindex: "-1", text: `Expedition ${plan.number} is over` });
   root.replaceChildren(html("div", { class: "pal-summary" }, [
     title,
-    html("div", { class: "pal-print" }, planPicture(content, plan)),
+    ...planPrints(content, plan, newerOf(content, plan)),
     html("p", { text: `${laid} ${laid === 1 ? "room" : "rooms"} laid, ◇ ${plan.coherence} left.` }),
     letter ? letterPanel(content, letter, onJournal) : null,
-    inkPanel(content, world, onWorld, { map: false }),
+    ...inkPanels(content, world, onWorld, { map: false }),
     toolPanel(content, world, onWorld),
     kept ? null : html("p", { class: "pal-say__wrong", text: "This plan couldn't be saved. Storage may be full or blocked." }),
     html("div", { class: "pal-row" }, [button("Done", onDone), button("Journal", () => onJournal()), button("Set out again", onAgain, { cls: "pal-button--go" })]),

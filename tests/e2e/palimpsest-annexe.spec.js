@@ -146,10 +146,10 @@ test("the second form is sent from the Gatehouse, once an expedition", async ({ 
   await page.getByRole("button", { name: "Tap again to leave" }).click();
   await game(page).getByRole("button", { name: "Set out again" }).click();
   await expect(game(page).locator(".pal-plan")).toContainText("Vat");
-  // With both stories told, the Trustees have nothing left to write about.
+  // The letters go on: there is a third story (palimpsest-below.spec.js).
   await page.goto("./#/palimpsest");
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Letters" })).toBeVisible();
 });
 
 test("the journal and the Trestle keep a page for each ground", async ({ page }) => {
