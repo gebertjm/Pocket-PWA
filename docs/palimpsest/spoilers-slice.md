@@ -62,6 +62,11 @@ XIII because XII already existed when it was added.
 Furnace, Dynamo, Refectory, Laboratory, Darkroom, Records. Checked: one order
 satisfies the card. The seventh hook was for XII.
 
+**The place cards.** Sarr at the head; on the far side Ellery on the left and
+Hale on the right; on the near side Fenn on the left and Wray on the right. The
+napkin that was never unfolded is Hale's, and gives his place: with the
+kitchen's list alone, two seatings would fit.
+
 ## 4. The older sheet
 
 On the table in the twelfth room lies the 1937 sheet, with one plate: the

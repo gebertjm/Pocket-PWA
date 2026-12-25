@@ -3,7 +3,9 @@
 // the later one takes the tap where two overlap. A part has words, or a
 // document to open, or a puzzle's board. `say` may depend on the room:
 // { warm, cold } or { powered, dead }. `cases` change a part: the first whose
-// `when` holds (engine/rules.js) is laid over it.
+// `when` holds (engine/rules.js) is laid over it. `intro` is what a board says
+// at first. `take` names something to pick up, `accepts` a puzzle that what you
+// carry can be tried on, and `gone` a part that isn't there.
 // `mark` puts the ring somewhere other than the top right of the part. Doors
 // and windows are parts named door-0, window-0… in the order of the plate's
 // own lists, and need no entry here; one that can't be seen isn't drawn.
@@ -16,7 +18,7 @@ export const SCENES = {
     about: "The entrance hall. The front door is behind you, locked.",
     parts: {
       letter: { name: "A letter on the desk", document: "commission", mark: [0.12, 0.1] },
-      survey: { name: "A drawing pinned to the desk", document: "survey-1941" },
+      survey: { name: "A drawing pinned to the desk", document: "survey-1941", take: "survey", cases: [{ when: { has: "survey" }, gone: true }] },
       brochure: { name: "A rack of brochures", document: "brochure" },
       radiator,
       lamp,
@@ -52,9 +54,9 @@ export const SCENES = {
   lodge: {
     about: "The night porter's room. The chair is pushed back from the counter.",
     parts: {
-      keys: { name: "The key board", say: "Seven hooks, six keys. Each handle is cut to a shape. The seventh hook has no key and no label, and it's worn bright." },
+      keys: { name: "The key board", board: "keys", intro: "Seven hooks, six keys. Each handle is cut to a shape." },
       radiator,
-      drawer: { name: "A drawer", say: "Locked. There's no keyhole.", mark: [0.9, 0.6] },
+      drawer: { name: "A drawer", say: "Locked. There's no keyhole.", mark: [0.9, 0.6], cases: [{ when: { solved: "keys" }, name: "The open drawer", say: null, document: "rounds-log" }] },
       card: { name: "A card in the porter's hand", document: "porter-card" },
       lamp,
     },
@@ -64,9 +66,30 @@ export const SCENES = {
     parts: {
       list: { name: "A list by the kitchen hatch", document: "meal-list" },
       radiator,
-      places: { name: "The places at the table", say: "Five places, five cards. Four of the napkins have been used. The fifth has never been unfolded.", mark: [0.93, 0.8] },
+      places: { name: "The places at the table", board: "seats", intro: "Five places, and a card at each. Somebody has muddled them. Four of the napkins have been used, and one has never been unfolded.", mark: [0.93, 0.8] },
       tureen: { name: "The tureen", say: "Soup, and it's hot. You feel steadier for it.", mark: [0.5, 0.1] },
       lamp,
+    },
+  },
+  laboratory: {
+    about: "No windows, and a smell of vinegar.",
+    parts: {
+      board: { name: "A blackboard", say: "Chalk, half rubbed out: a square, an arrow, the same square again. Under it: Does it matter who holds the pen?" },
+      jars: { name: "A shelf of jars", say: "Sand, sugar, iron filings. In each, the stuff has settled in the shape of some other jar.", mark: [0.9, 0.2] },
+      lamp,
+      benchlamp: { name: "A lamp with purple glass", accepts: "lamp", say: { powered: "It throws a violet light on the bench. Your cuffs shine, and so does the dust. Something could be laid under it.", dead: "It hangs over the bench with nothing under it. Dead." }, mark: [0.85, 0.3], cases: [{ when: { solved: "lamp" }, name: "The survey, under the lamp", say: null, document: "struck-line", accepts: null }] },
+      rack: { name: "A drying rack", say: "One glass plate, in a sleeve of black paper. The pencil on it says 19, and: not yet developed.", take: "negative", cases: [{ when: { has: "negative" }, say: "Empty now.", take: null }], mark: [0.85, 0.15] },
+    },
+  },
+  darkroom: {
+    about: "Hardly wider than your arms. The door is behind you.",
+    parts: {
+      line: { name: "A line with pegs", say: "Nothing is hanging on it.", mark: [0.97, 0.3], cases: [{ when: { solved: "develop" }, name: "A print, drying", say: null, document: "photo-north", mark: [0.25, 0.15] }] },
+      clock: { name: "A clock", say: "Its hands are painted to glow. It has stopped at ten to six." },
+      bottles: { name: "The bottles", say: "Developer, stop, fixer, in Dr Ellery's square capitals. All three are full.", mark: [0.04, 0.55] },
+      trays: { name: "Three trays", accepts: "develop", say: "White enamel, in a row over the sink. They only want filling, and something to put in them.", mark: [0.93, 0.2] },
+      lamp: { name: "The lamp", say: { powered: "Red glass. It gives just enough light to see your hands, and harms nothing.", dead: "Red glass, and no current." } },
+      drain: { name: "A drain in the floor", say: "One slab of stone with a hole cut in it, worn as smooth as soap. The tiles were laid round it.", mark: [0.85, 0.2] },
     },
   },
   records: {

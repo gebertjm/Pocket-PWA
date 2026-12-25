@@ -1,8 +1,9 @@
 // VI, the Porter's Lodge: small and tidy. One door ahead, one on your right.
 import { draw } from "../ui/dom.js";
+import { handle, handleSize } from "./key.js";
 import { sketch } from "./sketch.js";
 
-export function lodge({ doors, warm, powered, spill }) {
+export function lodge({ doors, warm, powered, puzzles, spill }) {
   const s = sketch({ w: 4, d: 3.7, h: 3.1, seed: 31 });
   const t = (v) => v.toFixed(1);
   const svg = [s.shell({ boards: 9 })];
@@ -14,13 +15,14 @@ export function lodge({ doors, warm, powered, spill }) {
 
   // The key board: seven hooks, six keys, each handle cut to a shape.
   const board = draw("g", { "data-part": "keys" }, [s.face(s.pane("back", 0.28, 2.18, 1.42, 2.42, -0.06), "wood", 1), s.lines(s.outline(s.pane("back", 0.36, 2.1, 1.5, 2.34, -0.06)), "fine")]);
-  const shapes = ["h5v10h-5z", "h10v10h-10z", "h5v5h-5z", "h10v5h-10z", "h10v10h-10z", "h5v10h-5z"];
+  const hung = puzzles.keys.split(" ");
   for (let i = 0; i < 7; i++) {
     const [x, y] = s.P(s.on("back", 0.52 + i * 0.236, 2.22, -0.08));
     board.append(draw("circle", { class: i === 6 ? "pal-s-brass" : "pal-s-knob is-dull", cx: t(x), cy: t(y), r: i === 6 ? 2.6 : 2 }));
     if (i === 6) continue;
-    const wide = /^h10/.test(shapes[i]) ? 10 : 5;
-    board.append(draw("path", { class: "pal-s-key", d: `M${t(x - wide / 2)} ${t(y + 3)}${shapes[i]}` }), draw("path", { class: "pal-s-line", d: `M${t(x)} ${t(y + 8)}v18m0 -5h4m-4 5h4` }));
+    const [wide, high] = handleSize(hung[i]);
+    const u = 6;
+    board.append(draw("path", { class: "pal-s-line", d: `M${t(x)} ${t(y + 3 + high * u)}V${t(y + 28)}m0 -5h4m-4 5h4` }), draw("path", { class: "pal-s-key", d: handle(hung[i], u), transform: `translate(${t(x - (wide * u) / 2)} ${t(y + 3)})` }));
   }
   svg.push(board);
 
@@ -29,8 +31,16 @@ export function lodge({ doors, warm, powered, spill }) {
   svg.push(s.box(-1.9, 0.25, 0, top, z0, z1, "wood"));
   const front = (a, b, c, e) => [[a, c, z0], [b, c, z0], [b, e, z0], [a, e, z0]];
   svg.push(s.lines([s.outline(front(-1.8, -0.85, 0.12, 0.6)), s.outline(front(-0.75, 0.15, 0.12, 0.6)), s.outline(front(-0.75, 0.15, 0.68, 0.9))], "fine"));
-  const drawer = draw("g", { "data-part": "drawer" }, s.face(front(-1.8, -0.85, 0.66, 0.92), "wood-top"));
-  const [hx, hy] = s.P([-1.32, 0.79, z0]);
+  // Once the keys hang right, it stands open by a hand's width.
+  const out = puzzles.keys === "furnace dynamo refectory laboratory darkroom records" ? 0.3 : 0;
+  const drawer = draw("g", { "data-part": "drawer" });
+  if (out) drawer.append(
+    s.face([[-1.8, 0.92, z0 - out], [-0.85, 0.92, z0 - out], [-0.85, 0.92, z0], [-1.8, 0.92, z0]], "coal"),
+    s.face([[-1.7, 0.93, z0 - out + 0.04], [-1.0, 0.93, z0 - out + 0.04], [-1.0, 0.93, z0], [-1.7, 0.93, z0]], "paper", 0, "fine"),
+    s.face([[-0.85, 0.66, z0 - out], [-0.85, 0.66, z0], [-0.85, 0.92, z0], [-0.85, 0.92, z0 - out]], "wood-side"),
+  );
+  drawer.append(s.face(front(-1.8, -0.85, 0.66, 0.92).map(([x, y, z]) => [x, y, z - out]), "wood-top"));
+  const [hx, hy] = s.P([-1.32, 0.79, z0 - out]);
   drawer.append(draw("path", { class: "pal-s-brassline", d: `M${t(hx - 8)} ${t(hy - 1)}q8 7 16 0` }));
   svg.push(drawer);
 

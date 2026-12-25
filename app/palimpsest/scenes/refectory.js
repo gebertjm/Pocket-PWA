@@ -32,7 +32,7 @@ export function refectory({ doors, windows, warm, powered, spill }) {
   // Five places. One napkin has never been unfolded.
   const places = draw("g", { "data-part": "places" });
   const dish = (x, z) => { const [cx, cy] = s.P([x, top, z]); const k = 372 / (z + 3.5); return [draw("ellipse", { class: "pal-s-china", cx: t(cx), cy: t(cy), rx: t(k * 0.2), ry: t(k * 0.075) }), draw("ellipse", { class: "pal-s-china", cx: t(cx), cy: t(cy), rx: t(k * 0.13), ry: t(k * 0.045) })]; };
-  for (const [x, z, folded] of [[0, 4.6], [-0.8, 3.9], [0.8, 3.9], [-0.8, 2.5], [0.8, 2.5, true]]) {
+  for (const [x, z, folded] of [[0, 4.6], [-0.8, 3.9], [0.8, 3.9, true], [-0.8, 2.5], [0.8, 2.5]]) {
     places.append(...dish(x, z));
     const inward = x ? -Math.sign(x) * 0.36 : 0;
     const [nx, ny] = s.P([x + (folded ? 0 : (Math.sign(x) || 1) * 0.02), top, z]);

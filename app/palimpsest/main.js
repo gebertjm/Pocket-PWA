@@ -25,6 +25,8 @@ const DRAWINGS = {
   dynamo: () => import("./scenes/dynamo.js").then((m) => m.dynamo),
   lodge: () => import("./scenes/lodge.js").then((m) => m.lodge),
   refectory: () => import("./scenes/refectory.js").then((m) => m.refectory),
+  laboratory: () => import("./scenes/laboratory.js").then((m) => m.laboratory),
+  darkroom: () => import("./scenes/darkroom.js").then((m) => m.darkroom),
   records: () => import("./scenes/records.js").then((m) => m.records),
 };
 

@@ -168,7 +168,10 @@ and its measurements are in [BALANCE.md](BALANCE.md).
 **Goal:** a way of making puzzles that is safe and quick, proved on seven.
 
 **Under way.** 3.1 is done in 1.33.0. Its puzzle asks for knowledge and costs
-nothing else: the bots power the Laboratory as often as before.
+nothing else: the bots power the Laboratory as often as before. 3.2 is done in
+1.34.0. The place cards as first planned had two answers; one more thing to
+notice in the room settles it. Whether a new player solves the key board
+without help is still to be seen.
 
 ### 3.1 Puzzle machines and the validator
 

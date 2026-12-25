@@ -708,6 +708,92 @@
 .pal-lever__knob { fill: var(--pal-red); stroke: var(--pal-ink); stroke-width: 1.4; }
 .pal-lever__pin { fill: var(--pal-ink); }
 
+/* Boards for putting things in order. */
+.pal-panel--keys {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 4px;
+  background: var(--pal-w-wood);
+}
+
+.pal-panel--seats {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.pal-panel--seats .pal-swap {
+  z-index: 1;
+}
+
+.pal-panel--seats .pal-swap:first-child {
+  grid-column: 1 / -1;
+}
+
+.pal-table {
+  position: absolute;
+  inset: 34px 8% 10px;
+  border: 1.5px solid var(--pal-ink);
+  border-radius: 8px;
+  background: var(--pal-w-wood);
+}
+
+.pal-swap {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  max-width: 150px;
+  min-height: 48px;
+  padding: 5px 2px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pal-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pal-swap[aria-pressed="true"] {
+  border-color: var(--pal-red);
+  background: var(--pal-floor);
+}
+
+.pal-swap.is-empty {
+  cursor: default;
+}
+
+.pal-swap b {
+  padding: 1px 8px;
+  border: 1px solid var(--pal-ink);
+  border-radius: 3px;
+  background: var(--pal-floor);
+  font-weight: 600;
+}
+
+.pal-swap small {
+  font-size: 13px;
+}
+
+.pal-hook {
+  width: min(58px, 100%);
+}
+
+.pal-hook__key { fill: var(--pal-floor); stroke: var(--pal-ink); stroke-width: 2; stroke-linejoin: round; }
+.pal-hook__stem { fill: none; stroke: var(--pal-ink); stroke-width: 3.4; }
+.pal-hook__peg { fill: var(--pal-ink); }
+.pal-hook__peg.is-worn { fill: var(--pal-gold); stroke: var(--pal-floor); stroke-width: 1.4; }
+
+.pal-place {
+  width: 72px;
+}
+
+.pal-place__dish { fill: var(--pal-floor); stroke: var(--pal-ink); stroke-width: 1; }
+.pal-place__napkin { fill: var(--pal-w-side); stroke: var(--pal-ink); stroke-width: 1.2; stroke-linejoin: round; }
+
 .pal-dialog__body .pal-board__say {
   min-height: 3.9em;
   margin: 12px 0 0;
@@ -851,6 +937,22 @@
 .pal-s-belt { fill: none; stroke: var(--pal-w-coal); stroke-width: 4; }
 .pal-s-spark { fill: none; stroke: #ffd870; stroke-width: 1.6; }
 
+/* The Laboratory and the Darkroom. */
+.pal-s-slate { fill: #2f3b3a; }
+.pal-s-chalk { fill: none; stroke: #e9ebe2; stroke-width: 1.1; }
+.pal-s-chalk.is-rubbed { opacity: 0.3; }
+.pal-s-glass { fill: var(--pal-w-sky); fill-opacity: 0.5; stroke: var(--line); stroke-width: 0.9; }
+.pal-s-violet { fill: #a884ff; opacity: 0.42; }
+.pal-s-purple { fill: #7a56b8; stroke: var(--line); stroke-width: 1; }
+.pal-s-shine { fill: none; stroke: #e6d2ff; stroke-width: 2.4; }
+.pal-s-tray { fill: #f3f1ea; }
+.pal-s-liquid { fill: #8fa9ad; }
+.pal-s-paint { fill: none; stroke: #c8f5a6; stroke-width: 1.2; }
+.pal-s-paint.is-hand { stroke-width: 2.2; }
+.pal-s-safe { fill: #d8412f; opacity: 0.16; }
+.pal-s-ruby { fill: #7c2a22; stroke: var(--line); stroke-width: 1; }
+.pal-s-ruby.is-on { fill: #ff6a55; }
+
 .pal-s-gloom {
   fill: var(--pal-w-gloom);
   opacity: var(--pal-w-gloom-by);
@@ -940,6 +1042,21 @@
   }
 }
 
+.pal-offer {
+  display: flex;
+  flex-wrap: wrap;
+  padding-bottom: calc(var(--safe-bottom) + 10px);
+}
+
+.pal-offer .pal-button {
+  flex: 1 1 auto;
+  min-height: 52px;
+}
+
+.pal-row[hidden] {
+  display: none;
+}
+
 .pal-exits .pal-button--go small {
   color: inherit;
 }
@@ -990,6 +1107,25 @@
 .pal-p-text.is-title { font-size: 13px; font-weight: 700; }
 .pal-p-text.is-hand { font-size: 13px; font-style: italic; }
 .pal-p-text.is-small { font-size: 10px; }
+
+.pal-p-night { fill: #1b1630; }
+.pal-p-violet { fill: #6b4bb8; opacity: 0.35; }
+.pal-p-shine { fill: none; stroke: #eadcff; stroke-width: 1.8; stroke-linecap: round; }
+.pal-p-text.is-dim { fill: #8b80b5; }
+.pal-p-text.is-under { fill: #c9b4f5; font-size: 38px; letter-spacing: 3px; }
+
+/* A photograph is the same in either theme. */
+.pal-g-print { fill: #f0ebdf; }
+.pal-g-sky { fill: #8d8a84; }
+.pal-g-ground { fill: #55524d; }
+.pal-g-wall { fill: #6d6963; }
+.pal-g-line { fill: none; stroke: #5e5a55; stroke-width: 0.7; }
+.pal-g-dark { fill: #2b2926; }
+.pal-g-lit { fill: #fbf6e6; }
+.pal-g-bar { fill: none; stroke: #2b2926; stroke-width: 1.6; }
+.pal-g-glow { fill: #d9d3c4; opacity: 0.35; }
+.pal-g-snow { fill: #d5d2cb; opacity: 0.8; }
+.pal-p-text.is-print { fill: #2b2926; }
 
 /* ---------- The journal ---------- */
 .pal-icon {

@@ -8,7 +8,8 @@ import { parseCell } from "../../app/palimpsest/engine/grid.js";
 import { beginning, emptyWorld, solve } from "../../app/palimpsest/engine/ink.js";
 import { isSolved, stateOf } from "../../app/palimpsest/engine/puzzles.js";
 import { roomWords } from "../../app/palimpsest/ui/words.js";
-import { check, findLayout, groundFor } from "../../scripts/palimpsest-checks.mjs";
+import { handle, handleWords } from "../../app/palimpsest/scenes/key.js";
+import { answers, check, findLayout, groundFor } from "../../scripts/palimpsest-checks.mjs";
 import { CLUES } from "../../scripts/palimpsest-clues.mjs";
 
 // An expedition with these rooms standing: "furnace B1 0".
@@ -145,4 +146,73 @@ test("the checks catch content that can't be played", () => {
 test("what a puzzle asks of the ground includes what its earlier steps rule out", () => {
   assert.deepEqual(groundFor(CONTENT, "dynamo").all[0], { reachable: "dynamo" });
   assert.ok(E.sheetOf(CONTENT, findLayout(CONTENT, "dynamo")).some((r) => r.plate === "furnace"));
+});
+
+// Six keys in the order of the round, and five cards round the table.
+const solveOrder = (id) => {
+  const { begin, answer } = CONTENT.puzzles[id].order;
+  const now = [...begin];
+  return answer.flatMap((want, i) => { const j = now.indexOf(want); if (i === j) return []; [now[i], now[j]] = [now[j], now[i]]; return [`use ${id} swap ${i} ${j}`]; });
+};
+
+test("the keys and the cards go in one order, and stay so", () => {
+  for (const [id, room, give] of [["keys", "lodge B1 0", []], ["seats", "refectory D2 0", [{ type: "evidence", id: "seating" }]]]) {
+    const start = standing(room === "lodge B1 0" ? [room] : ["passage C2 0", room]);
+    const { run, grants } = doAllSwaps(start, solveOrder(id));
+    assert.equal(isSolved(CONTENT, run, id), true, id);
+    assert.deepEqual(grants, [...give, { type: "solve", id }]);
+    // Once right, nothing moves them, on this expedition or the next.
+    assert.deepEqual(E.outcome(CONTENT, run, E.readAction(`use ${id} swap 0 1`)).run.machines, run.machines);
+    const next = standing(room === "lodge B1 0" ? [room] : ["passage C2 0", room], { from: beginning(CONTENT, solve(emptyWorld(), id, 1)) });
+    assert.equal(isSolved(CONTENT, next, id), true);
+    for (const on of ["swap 0 0", "swap 0 9", "swap", "swap a b"]) assert.ok(E.can(CONTENT, start, { type: "use", puzzle: id, on }), on);
+  }
+});
+function doAllSwaps(run, lines) {
+  const grants = [];
+  for (const line of lines) { const done = E.outcome(CONTENT, run, E.readAction(line)); run = done.run; grants.push(...done.grants); }
+  assert.deepEqual(E.checkRun(CONTENT, JSON.parse(JSON.stringify(run))), run);
+  return { run, grants };
+}
+
+test("each deduction has one answer, and every clue is in what can be read", () => {
+  for (const [id, clues] of Object.entries(CLUES)) assert.deepEqual(answers(CONTENT.puzzles[id], clues), [CONTENT.puzzles[id].order.answer], id);
+  // Each key's handle can be told from the others, by eye and by ear.
+  const keys = CONTENT.puzzles.keys.order.answer;
+  assert.equal(new Set(keys.map((k) => handle(k, 10))).size, 6);
+  assert.equal(new Set(keys.map(handleWords)).size, 6);
+});
+
+test("the survey shows its line only under a lamp with power", () => {
+  const take = doAll(standing([]), ["take survey"]);
+  assert.deepEqual(take.run.pockets, ["survey"]);
+  assert.match(E.can(CONTENT, take.run, { type: "take", item: "survey" }), /already/);
+  const dead = doAll(standing(LAB), ["take survey", "use lamp with survey"]);
+  assert.deepEqual([dead.grants, dead.run.machines], [[], {}]);
+  const lit = doAll(standing(LAB), ["take survey", ...switches("field", "main", "lamps"), "use lamp with survey"]);
+  assert.deepEqual(lit.grants.at(-1), { type: "evidence", id: "struck-line" });
+  assert.deepEqual(lit.run.pockets, ["survey"], "and is kept");
+});
+
+test("the glass plate develops only in the dark, and is never spoiled", () => {
+  // As in the example expedition's Laboratory, with the Darkroom beyond it.
+  const dark = standing(["laboratory C2 0", "darkroom D4 0"]);
+  const { grants, run } = doAll(dark, ["take negative", "use develop with negative"]);
+  assert.deepEqual(grants, [{ type: "evidence", id: "photo-north" }]);
+  assert.deepEqual(run.pockets, ["negative"]);
+  // Next to a room with windows: it stays in its sleeve, and can be tried again.
+  const light = standing(["laboratory C2 0", "refectory C4 0", "darkroom C6 0"]);
+  const again = doAll(light, ["take negative", "use develop with negative", "use develop with negative"]);
+  assert.deepEqual([again.grants, again.run.pockets, again.run.machines], [[], ["negative"], {}]);
+  assert.match(again.said[1], /spoil/);
+});
+
+test("the wrong thing in the wrong place says so, and changes nothing", () => {
+  const run = { ...standing(["laboratory C2 0", "darkroom D4 0"]), pockets: ["survey", "negative"] };
+  for (const line of ["use lamp with negative", "use develop with survey"]) {
+    const done = E.outcome(CONTENT, run, E.readAction(line));
+    assert.deepEqual([done.run.machines, done.grants, done.run.pockets], [{}, [], run.pockets]);
+    assert.ok(done.say);
+  }
+  assert.match(E.can(CONTENT, { ...run, pockets: [] }, { type: "use", puzzle: "develop", on: "with negative" }), /don't have/);
 });
