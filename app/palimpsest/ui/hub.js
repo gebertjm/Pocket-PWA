@@ -79,8 +79,8 @@ export function renderHub(content, view, { run, notes, world, notice, letter, en
   const ink = inkPanel(content, world, onWorld);
   const tools = toolPanel(content, world, onWorld);
   view.replaceChildren(
-    html("p", { class: "pal-hub__back" }, html("a", { href: "#/play", text: "‹ Other games" })),
-    html("h2", { class: "view__title", id: "palimpsest-title" }, [html("span", { text: "The Palimpsest " }), html("span", { class: "tag", text: "Preview" })]),
+    html("p", { class: "view__back" }, html("a", { href: "#/games", text: "‹ All games" })),
+    html("h2", { class: "view__title", id: "palimpsest-title", text: "The Palimpsest" }),
     html("p", { class: "view__lead", text: "A building is gone. Its plans aren't. Lay them on the empty ground and the rooms stand again, for a while." }),
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: run ? `Expedition ${run.number} is under way` : "Ready when you are" }),

@@ -451,14 +451,14 @@
 
 .pal-card__number {
   color: var(--pal-soft);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   white-space: nowrap;
 }
 
 .pal-card small {
   color: var(--pal-soft);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pal-plate {
@@ -1090,7 +1090,7 @@
   letter-spacing: -0.02em;
 }
 
-.pal-exits .pal-button--go {
+.pal-exits .pal-button.pal-button--go {
   min-width: max-content;
   padding: 0 8px;
 }
@@ -1142,13 +1142,24 @@
 /* ---------- Documents ---------- */
 .pal-doc {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.5;
+  overflow-wrap: break-word;
   user-select: text;
   -webkit-user-select: text;
 }
 
+/* An iPhone's text size reaches a page only through its own text styles. */
+@supports (-webkit-touch-callout: none) {
+  .pal-doc {
+    font: -apple-system-body;
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.5;
+  }
+}
+
 .pal-doc p {
+  font-size: max(16px, 1em);
   margin: 0 0 12px;
 }
 
@@ -1343,19 +1354,6 @@
 }
 
 /* ---------- The game's page and the summary ---------- */
-.pal-hub__back {
-  margin: 0 4px;
-}
-
-.pal-hub__back a {
-  display: inline-grid;
-  align-items: center;
-  min-height: 44px;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-
 .pal-archive {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

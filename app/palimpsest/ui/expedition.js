@@ -107,7 +107,19 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
 
   // ---------- Drawing ----------
 
+  // Everything is drawn afresh, so whoever plays from a keyboard or by ear is put
+  // back on the same control, or on what the one they used was about.
+  let drawn = {};
+  function place() {
+    const at = document.activeElement;
+    if (el.tray.contains(at)) return [[el.tray, `[data-slot="${at.dataset.slot}"]`]];
+    if (!el.row.contains(at)) return [];
+    const about = drawn.slot !== null ? [el.tray, `[data-slot="${drawn.slot}"]`] : drawn.cutting ? [el.row, '[data-do="cut"]'] : drawn.room !== null ? [el.plan, `[data-room="${drawn.room}"]`] : null;
+    return [[el.row, `[data-do="${at.dataset.do}"]`], about, [el.row, '[data-do="next"]'], [el.row, '[data-do="cancel"]'], [el.tray, "button"]].filter(Boolean);
+  }
+
   function render() {
+    const places = place();
     const plan = look(content, run);
     const way = current();
     const walls = ui.cutting ? cuttable(content, run) : null;
@@ -134,6 +146,9 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
         "aria-label": `${p.name}, plate ${p.number}, ${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}${held ? ", held" : leaving && !on ? ", goes back next" : ""}`,
       }, [html("i", { class: "pal-card__number", text: held ? `${p.number} · held` : leaving && !on ? `${p.number} · leaves` : p.number }), drawPlate(content, plate, on && way ? way.turn : 0), html("b", { text: p.short || p.name }), html("small", { text: `${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}` })]);
     }));
+    const { slot, cutting: cuts, room: into } = ui;
+    drawn = { slot, cutting: cuts, room: into };
+    places.map(([host, find]) => host.querySelector(`${find}:not(:disabled)`)).find(Boolean)?.focus({ preventScroll: true });
   }
 
   // What came back by itself is said too: nobody laid it.
@@ -184,9 +199,9 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       const no = way ? canLay(content, run, { slot: ui.slot, at: way.at, turn: way.turn }) : "It doesn't fit.";
       const n = ui.cell ? ways(ui.slot, ui.cell).length : 0;
       el.row.replaceChildren(
-        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
+        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet", "data-do": "cancel" }),
         toolOf(content, run).hold ? button(run.held === ui.slot ? "Let go" : "Hold", () => { const letGo = run.held === ui.slot; act({ type: "hold", slot: ui.slot }, letGo ? "It can go back like the others." : `The ${content.plates[run.tray[ui.slot]].name} stays when others go back.`); }) : "",
-        button("Turn", turn, { disabled: n < 2 }),
+        button("Turn", turn, { disabled: n < 2, "data-do": "turn" }),
         button(way ? `Lay ◇${way.cost}` : "Lay", lay, { cls: "pal-button--go", disabled: Boolean(no), "aria-label": way ? `Lay it for ${way.cost} coherence` : "Lay" }),
       );
       if (way && no) el.say.append(html("p", { class: "pal-say__wrong", text: no }));
@@ -194,8 +209,8 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     }
     if (ui.cutting) {
       el.row.replaceChildren(
-        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
-        button("Next wall", () => { ui.wall = (ui.wall + 1) % walls.length; render(); }, { disabled: walls.length < 2 }),
+        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet", "data-do": "cancel" }),
+        button("Next wall", () => { ui.wall = (ui.wall + 1) % walls.length; render(); }, { disabled: walls.length < 2, "data-do": "next" }),
         button(`Cut ◇${cutting(content, run).cost}`, () => act({ type: "cut", at: wall.at, side: wall.side }, `Cut a doorway onto ${cellName(beyond(wall.at, wall.side))}.`), { cls: "pal-button--go" }),
       );
       return;
@@ -204,16 +219,16 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     const here = ui.room === null ? null : look(content, run).rooms[ui.room];
     if (here && content.scenes[here.plate] && look(content, run).reach.has(here)) {
       el.row.replaceChildren(
-        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
+        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet", "data-do": "cancel" }),
         button("Go in", () => onEnter(ui.room), { cls: "pal-button--go", "aria-label": `Go into ${the(content, here.plate)}` }),
       );
       return;
     }
     const cost = changeCost(content, run);
     el.row.replaceChildren(
-      button(cost ? `New tray ◇${cost}` : "New tray, free", () => act({ type: "change" }, "A new tray."), { disabled: Boolean(can(content, run, { type: "change" })) }),
+      button(cost ? `New tray ◇${cost}` : "New tray, free", () => act({ type: "change" }, "A new tray."), { disabled: Boolean(can(content, run, { type: "change" })), "data-do": "new" }),
       button("Use a slip", slips, { disabled: run.slips < 1 }),
-      button(`Cut ◇${cutting(content, run).cost}`, () => { clear(); ui.cutting = true; render(); }, { disabled: Boolean(canCut(content, run)), "aria-label": `Cut a doorway for ${cutting(content, run).cost} coherence` }),
+      button(`Cut ◇${cutting(content, run).cost}`, () => { clear(); ui.cutting = true; render(); }, { disabled: Boolean(canCut(content, run)), "data-do": "cut", "aria-label": `Cut a doorway for ${cutting(content, run).cost} coherence` }),
     );
   }
 

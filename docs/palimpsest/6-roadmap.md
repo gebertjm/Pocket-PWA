@@ -15,7 +15,7 @@ worth making more?).
 - keep older saves and backups readable;
 - record its decisions in `docs/ARCHITECTURE.md`.
 
-Until stage 4.4 the game is behind a **Preview** switch in Settings, off by
+Until stage 4.4 the game was behind a **Preview** switch in Settings, off by
 default, so ordinary use of the app doesn't change (decision D6).
 
 | Stage | You can play | Gate |
@@ -279,6 +279,8 @@ Room early, and the Standing Door is within three lays.
 - **Gate 3, by hand:** the five questions in the
   [slice document](5-vertical-slice.md#10-how-well-know).
 - **Not included:** anything from stages 5 to 8.
+
+4.4 is done in 1.39.0, except gate 3, which is for people to answer.
 
 ---
 

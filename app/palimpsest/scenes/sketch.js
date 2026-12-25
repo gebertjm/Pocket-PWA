@@ -82,6 +82,9 @@ export function sketch({ w = 4, d = 4, h = 3.4, seed = 1 }) {
     const near = -1.6;
     const [l, r] = [-w / 2, w / 2];
     const g = draw("g", {}, [
+      // In a low room on a tall phone, there is more to see nearer than `near`.
+      draw("rect", { class: "pal-s-ceiling", x: -CX * 2, y: -CY * 3, width: CX * 6, height: CY * 4 }),
+      draw("rect", { class: "pal-s-floor", x: -CX * 2, y: CY * 1.5, width: CX * 6, height: CY * 4 }),
       api.fill([[l, h, near], [r, h, near], [r, h, d], [l, h, d]], "ceiling"),
       api.fill([[l, 0, near], [r, 0, near], [r, 0, d], [l, 0, d]], "floor"),
       api.fill([[l, 0, near], [l, 0, d], [l, h, d], [l, h, near]], "wall-side"),

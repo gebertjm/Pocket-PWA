@@ -53,9 +53,9 @@ const seed_ = (page, data) => page.addInitScript((d) => {
   localStorage.setItem("pocket-fold-v1", JSON.stringify(d));
 }, data);
 
-test("Fold is in the game switcher; build, link, preview and run the first turn", async ({ page }) => {
-  await page.goto("./#/play");
-  await page.getByRole("navigation", { name: "Games" }).getByRole("link", { name: "Fold" }).click();
+test("Fold is in the list of games; build, link, preview and run the first turn", async ({ page }) => {
+  await page.goto("./#/games");
+  await page.getByRole("link", { name: /^Fold/ }).click();
   await expect(page).toHaveURL(/#\/fold$/);
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#fold-journal")).toContainText("Nothing yet");

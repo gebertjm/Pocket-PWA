@@ -139,6 +139,23 @@ export function endRun(content, run) {
   return { plan, kept };
 }
 
+// Everything from a backup, in place of what is here: all of it or, if there is
+// no room, none (false). The expedition is read like any saved one when the
+// game next loads, so one that can't go on closes and keeps its plan.
+export function restoreSaves(content, { run, notes, world }) {
+  const before = [RUN_KEY, NOTES_KEY, WORLD_KEY].map((key) => [key, read(key)]);
+  if (saveNotes(cleanNotes(content, notes)) && saveWorld(cleanWorld(content, world))) {
+    if (!run || typeof run !== "object") {
+      clearRun();
+      return true;
+    }
+    if (write(RUN_KEY, { ...run, open: false })) return true;
+  }
+  clearPalimpsest();
+  for (const [key, value] of before) if (value !== null) write(key, value);
+  return false;
+}
+
 export function clearPalimpsest() {
   clearRun();
   try {

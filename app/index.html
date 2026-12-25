@@ -64,6 +64,7 @@
       <div class="card">
         <h3 class="card__title">What's here</h3>
         <ul class="feature-list">
+          <li><span class="dot" aria-hidden="true"></span>Four games, under Play</li>
           <li><span class="dot" aria-hidden="true"></span>Works offline once opened</li>
           <li><span class="dot" aria-hidden="true"></span>Six colour themes, each in light and dark</li>
           <li><span class="dot" aria-hidden="true"></span>Data stays on this device</li>
@@ -81,16 +82,34 @@
       </div>
     </section>
 
+    <section class="view" data-view="games" aria-labelledby="games-title" hidden>
+      <h2 class="view__title" id="games-title">Games</h2>
+      <ul class="game-list">
+        <li><a class="card game-card" href="#/play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 18v-6h5v6M14 6h5v5h-5z"/></svg>
+          <span><strong class="game-card__name">Stash &amp; Dash</strong>
+          <span class="card__text">A puzzle platformer. Pocket one piece of the level and put it down somewhere better.</span></span>
+        </a></li>
+        <li><a class="card game-card" href="#/lattice">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 4 6-5M12 11l-5 7M12 11l6 6"/><circle cx="6" cy="7" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="17" r="2"/></svg>
+          <span><strong class="game-card__name">Lattice</strong>
+          <span class="card__text">Grow a path across a web of nodes, then beat the Warden. The Loom opens later.</span></span>
+        </a></li>
+        <li><a class="card game-card" href="#/fold">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8"/></svg>
+          <span><strong class="game-card__name">Fold</strong>
+          <span class="card__text">Build machines from small parts, then fold a working one into a part of its own.</span></span>
+        </a></li>
+        <li><a class="card game-card" href="#/palimpsest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h6m4 0h6M12 4v4m0 4v8"/></svg>
+          <span><strong class="game-card__name">The Palimpsest</strong>
+          <span class="card__text">A building is gone. Lay its old plans on the empty ground, go in, and find out why.</span></span>
+        </a></li>
+      </ul>
+    </section>
+
     <section class="view" data-view="play" aria-labelledby="play-title" hidden>
-      <nav class="game-switch" aria-label="Games">
-        <a class="game-switch__item" href="#/play" aria-current="page">Stash &amp; Dash</a>
-        <a class="game-switch__item" href="#/lattice">Lattice</a>
-        <a class="game-switch__item" href="#/fold">Fold</a>
-      </nav>
-      <a class="card preview-entry" id="preview-entry" href="#/palimpsest" hidden>
-        <strong>The Palimpsest</strong> <span class="tag">Preview</span>
-        <span class="card__text card__text--small">Lay a lost building's plans on empty ground.</span>
-      </a>
+      <p class="view__back"><a href="#/games">‹ All games</a></p>
       <h2 class="view__title" id="play-title">Stash &amp; Dash</h2>
       <p class="view__lead">Pick up one piece of the level, carry it, and put it down somewhere better.</p>
 
@@ -111,11 +130,7 @@
     </section>
 
     <section class="view" data-view="lattice" aria-labelledby="lattice-title" hidden>
-      <nav class="game-switch" aria-label="Games">
-        <a class="game-switch__item" href="#/play">Stash &amp; Dash</a>
-        <a class="game-switch__item" href="#/lattice" aria-current="page">Lattice</a>
-        <a class="game-switch__item" href="#/fold">Fold</a>
-      </nav>
+      <p class="view__back"><a href="#/games">‹ All games</a></p>
       <h2 class="view__title" id="lattice-title">Lattice</h2>
       <p class="view__lead">Grow a path across a web of nodes. Build your seeker, then beat the Warden.</p>
       <div id="loom-entry"></div>
@@ -137,11 +152,7 @@
     </section>
 
     <section class="view" data-view="fold" aria-labelledby="fold-title" hidden>
-      <nav class="game-switch" aria-label="Games">
-        <a class="game-switch__item" href="#/play">Stash &amp; Dash</a>
-        <a class="game-switch__item" href="#/lattice">Lattice</a>
-        <a class="game-switch__item" href="#/fold" aria-current="page">Fold</a>
-      </nav>
+      <p class="view__back"><a href="#/games">‹ All games</a></p>
       <h2 class="view__title" id="fold-title">Fold <span class="tag">Prototype</span></h2>
       <p class="view__lead">Build a network that turns Charge and Matter into what the world needs. When a process works, fold it into a part of its own.</p>
       <div id="fold-campaign-card"></div>
@@ -232,18 +243,6 @@
       </div>
 
       <div class="card">
-        <h3 class="card__title">Preview</h3>
-        <p class="card__text card__text--small">An unfinished game to try. It will change, and its progress isn't in backups yet.</p>
-        <label class="switch-row">
-          <span>The Palimpsest</span>
-          <input type="checkbox" class="switch" id="preview-palimpsest">
-        </label>
-        <div class="button-row" id="preview-open" hidden>
-          <a class="button button--ghost" href="#/palimpsest">Open The Palimpsest</a>
-        </div>
-      </div>
-
-      <div class="card">
         <h3 class="card__title">Offline access</h3>
         <p class="card__text"><span data-offline-status>Checking…</span></p>
         <div class="button-row">
@@ -273,7 +272,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
       <span>Home</span>
     </a>
-    <a class="tab-bar__item" href="#/play" data-tab="play">
+    <a class="tab-bar__item" href="#/games" data-tab="play">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 0 10c-1.6 0-2.6-.8-3.4-1.8l-.6-.7h-2l-.6.7C9.6 16.2 8.6 17 7 17A5 5 0 0 1 7 7Zm0 3v1.2H5.8v1.6H7V14h1.6v-1.2h1.2v-1.6H8.6V10Zm9.5.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
       <span>Play</span>
     </a>

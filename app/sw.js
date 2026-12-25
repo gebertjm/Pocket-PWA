@@ -2,7 +2,7 @@
 
 // Bump VERSION on every release that changes any file in PRECACHE.
 // A changed sw.js is what tells installed copies an update exists.
-const VERSION = "1.38.0";
+const VERSION = "1.39.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only.
@@ -73,24 +73,22 @@ const PRECACHE = [
   "palimpsest/engine/conditions.js",
   "palimpsest/engine/expedition.js",
   "palimpsest/engine/grid.js",
+  "palimpsest/engine/history.js",
   "palimpsest/engine/ink.js",
-  "palimpsest/engine/rules.js",
   "palimpsest/engine/puzzles.js",
   "palimpsest/engine/rng.js",
+  "palimpsest/engine/rules.js",
   "palimpsest/journal.js",
   "palimpsest/letters.js",
   "palimpsest/main.js",
   "palimpsest/palimpsest.css",
+  "palimpsest/restore.js",
   "palimpsest/save.js",
-  "palimpsest/trestle.js",
-  "palimpsest/ui/trestle.js",
-  "palimpsest/engine/history.js",
   "palimpsest/scenes/crossing.js",
-  "palimpsest/scenes/twelfth.js",
   "palimpsest/scenes/darkroom.js",
   "palimpsest/scenes/drawing.js",
-  "palimpsest/scenes/furnace.js",
   "palimpsest/scenes/dynamo.js",
+  "palimpsest/scenes/furnace.js",
   "palimpsest/scenes/key.js",
   "palimpsest/scenes/laboratory.js",
   "palimpsest/scenes/lodge.js",
@@ -99,9 +97,11 @@ const PRECACHE = [
   "palimpsest/scenes/records.js",
   "palimpsest/scenes/refectory.js",
   "palimpsest/scenes/sketch.js",
+  "palimpsest/scenes/twelfth.js",
   "palimpsest/scenes/vestibule.js",
-  "palimpsest/ui/document.js",
+  "palimpsest/trestle.js",
   "palimpsest/ui/board.js",
+  "palimpsest/ui/document.js",
   "palimpsest/ui/dom.js",
   "palimpsest/ui/expedition.js",
   "palimpsest/ui/hub.js",
@@ -109,6 +109,7 @@ const PRECACHE = [
   "palimpsest/ui/journal.js",
   "palimpsest/ui/plan.js",
   "palimpsest/ui/scene.js",
+  "palimpsest/ui/trestle.js",
   "palimpsest/ui/words.js",
   "fonts/archivo.woff2",
   "fonts/OFL.txt",

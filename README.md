@@ -2,13 +2,13 @@
 
 A mobile-first, offline-first personal web app (PWA), built and maintained by
 Claude Code. Plain HTML, CSS and JavaScript with **no build step**: the `app/`
-folder is the whole site.
+folder is the whole site. Four games, listed in the Play tab:
 
-- **Stash & Dash** (Play tab): a puzzle platformer where you pocket one piece
+- **Stash & Dash**: a puzzle platformer where you pocket one piece
   of the level and put it down somewhere better. 37 levels across nine worlds
   (belts, balloons and coloured doors among them), touch controls, works
   offline. See [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
-- **Lattice** (Play tab → Lattice): a strategy/puzzle/RPG on a glowing web of
+- **Lattice**: a strategy/puzzle/RPG on a glowing web of
   nodes. Step along edges, grow stat nodes with shards, socket runes, open
   locks and beat the Warden in as few steps as you can. 52 tutorial stages in
   thirteen chapters, adding currents, crumbling bridges, seals, waxing foes,
@@ -37,7 +37,7 @@ folder is the whole site.
   what you weave turns into dyed cloth. Threads are yarn: fine and slack
   until woven, then taut twisted cord. Every stage, trial and Ordeal has a scene of its own
   behind the board.
-- **Fold** (Play tab → Fold, a prototype): a turn-based engineering game.
+- **Fold** (a prototype): a turn-based engineering game.
   Route Charge and Matter through Binders, Tuners and Separators to the
   terminals within three beats, with an exact preview of every token; when
   a process works, fold it into an invention that does that work in one
@@ -81,10 +81,10 @@ folder is the whole site.
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
-- **The Palimpsest** (a preview, off by default: Settings → Preview): draw
+- **The Palimpsest**: a building is gone, and only its plans are left. Draw
   rooms from a cabinet of old plans and lay them on a lost building's empty
   footprint, then go into them, look around, solve what was left behind and
-  keep a journal. Early and unfinished. See [docs/palimpsest/](docs/palimpsest/README.md).
+  keep a journal. The first story is complete. See [docs/palimpsest/](docs/palimpsest/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
