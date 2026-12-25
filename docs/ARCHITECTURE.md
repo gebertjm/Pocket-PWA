@@ -1506,7 +1506,7 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
 A fourth game in the making, about laying a lost building's rooms on its empty
 footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
-(the Vestibule in 1.29.0, four more in 1.30.0).
+(the Vestibule in 1.29.0, four more in 1.30.0) and a journal (1.31.0).
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1530,12 +1530,23 @@ drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
   `content/documents.js`. A test checks that every part is drawn, every document
   can be found, and none is over 120 words. Tap targets are sized from the
   drawing and never under 44px.
+- **The journal can't give anything away.** `journal.js` holds its rules and
+  imports nothing, and `openJournal()` is handed a few parts of the content by
+  name; a unit test pins both lists, so truth or puzzle data added later can't
+  reach it. It never sorts by relevance.
+- **It is a dialog and not a route,** so the plate you had chosen or the
+  document you were reading is still there when it closes. Typing is saved half
+  a second after it stops, and at once when the app is hidden or closed. Each
+  save reads the stored notes first, so two writers can't undo each other.
+- **Limits:** 200 notes of 1,000 characters, 200 links, 40 plans. Past 40, the
+  oldest plan without a note or a link goes first.
 - **Nothing random after the shuffle.** Plates go back to the bottom of the
   cabinet, so a seed and a log replay an expedition exactly.
 - **Saves** are `pocket-palimpsest-run-v1` (written after every action) and
-  `pocket-palimpsest-notes-v1` (the last 40 plans and the documents found). They use `localStorage`,
-  not the IndexedDB suggested under Storage below: together they are under
-  60 KB, and writing at once is what lets the app close at any moment. An
+  `pocket-palimpsest-notes-v1` (the last 40 plans, the documents found, and the
+  journal's notes and links). They use `localStorage`, not the IndexedDB
+  suggested under Storage below: full to every limit they are under 300 KB,
+  and writing at once is what lets the app close at any moment. An
   expedition that can't be read is closed and its plan kept. They join the
   backup in stage 4; until then Settings says they aren't in it.
 - **Taps just after a lay are ignored** for a third of a second, so a double

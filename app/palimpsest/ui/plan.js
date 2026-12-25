@@ -1,6 +1,6 @@
 // The plan, drawn from the rules' own data: walls, doors and windows are where
 // the plates say they are. One SVG, redrawn after every action.
-import { SIDES, beyond, cellName, stand } from "../engine/grid.js";
+import { SIDES, beyond, cellName, layout, stand } from "../engine/grid.js";
 import { works } from "../engine/conditions.js";
 import { draw } from "./dom.js";
 import { doorwayWords, roomWords, where } from "./words.js";
@@ -162,3 +162,5 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
   }
 }
 
+// A finished plan, as a picture.
+export const planPicture = (content, plan) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: { lit: new Map(), warm: new Map(), powered: new Map(), dark: new Map() } }, { live: false });

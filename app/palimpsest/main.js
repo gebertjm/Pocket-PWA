@@ -10,6 +10,7 @@ import { seedFrom } from "./engine/rng.js";
 import { clearPalimpsest, endRun, find, loadNotes, loadRun, saveNotes, saveRun } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
+import { openJournal } from "./ui/journal.js";
 import { sceneScreen } from "./ui/scene.js";
 
 const HUB = "#/palimpsest";
@@ -33,6 +34,13 @@ let screen = null;
 let ended = null; // the plan just finished, while its summary shows
 
 const go = (hash) => { if (location.hash === hash) enter("plan"); else location.hash = hash; };
+
+// The journal opens over any screen, and that screen waits underneath. It is
+// given what the player can already see, and nothing else.
+const { documents, plates, goals, start, footprint, survivals } = CONTENT;
+const journal = (host, at = null, write = false) => openJournal({ documents, plates, goals, start, footprint, survivals }, host, {
+  at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
+});
 
 function setOut() {
   const n = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -73,6 +81,7 @@ async function showRoom() {
     onWalk: (next) => { inside = next; showRoom(); },
     onPlan: () => { location.hash = PLAN; },
     onRead: (id) => { const notes = loadNotes(CONTENT); const next = find(notes, id, run.number); if (next !== notes) saveNotes(next); },
+    onJournal: (at, write) => journal(root, at, write),
   });
 }
 
@@ -94,7 +103,7 @@ export function enter(sub, { fresh = false } = {}) {
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
   if (full && ended) {
-    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, onAgain: setOut, onDone: () => { ended = null; location.hash = HUB; } });
+    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, onAgain: setOut, onJournal: () => journal(root), onDone: () => { ended = null; location.hash = HUB; } });
     return;
   }
   if (sub === "room") {
@@ -110,6 +119,7 @@ export function enter(sub, { fresh = false } = {}) {
         onLeave: leave,
         onBack: () => { location.hash = HUB; },
         onEnter: (index) => { inside = index; location.hash = ROOM; },
+        onJournal: () => journal(root),
       });
     }
     saveRun(run);
@@ -124,7 +134,7 @@ export function enter(sub, { fresh = false } = {}) {
     }));
     return;
   }
-  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), closed, onSetOut: setOut, onResume: () => go(PLAN) });
+  renderHub(CONTENT, view, { run, notes: loadNotes(CONTENT), closed, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at) });
 }
 
 // Another part of the app is on screen now.
