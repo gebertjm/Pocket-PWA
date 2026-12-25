@@ -140,6 +140,7 @@
 }
 
 .pal-button--icon {
+  flex: none;
   width: 44px;
   padding: 0;
   border-color: transparent;
@@ -379,6 +380,21 @@
   .pal-row .pal-button {
     font-size: 14px;
   }
+
+  .pal-top {
+    gap: 2px;
+    padding: 2px 4px;
+  }
+
+  .pal-top__title {
+    font-size: 14px;
+    line-height: 1.15;
+  }
+
+  .pal-purse {
+    gap: 8px;
+    font-size: 15px;
+  }
 }
 
 /* ---------- The tray ---------- */
@@ -564,6 +580,15 @@
   color: var(--pal-ink);
   font: inherit;
   font-size: 16px;
+}
+
+.pal-input::placeholder {
+  color: var(--pal-soft);
+  opacity: 1;
+}
+
+.pal-dialog .pal-say__wrong:empty {
+  display: none;
 }
 
 .pal-list,
@@ -781,10 +806,6 @@
   font-size: 15px;
 }
 
-.pal-top__gap {
-  width: 6px;
-}
-
 .pal-exits {
   display: flex;
   padding-bottom: calc(var(--safe-bottom) + 10px);
@@ -875,6 +896,149 @@
 .pal-p-text.is-title { font-size: 13px; font-weight: 700; }
 .pal-p-text.is-hand { font-size: 13px; font-style: italic; }
 .pal-p-text.is-small { font-size: 10px; }
+
+/* ---------- The journal ---------- */
+.pal-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.pal-dialog--journal {
+  width: min(560px, calc(100vw - 16px));
+  height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
+  max-height: none;
+}
+
+.pal-dialog--journal .pal-dialog__head {
+  z-index: 1;
+  gap: 4px;
+}
+
+.pal-dialog--journal .pal-dialog__head h2 {
+  flex: 1;
+  outline: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pal-dialog--journal .pal-dialog__head:has(.pal-button--icon:not([hidden])) {
+  padding-left: 4px;
+}
+
+.pal-button[hidden] {
+  display: none;
+}
+
+.pal-journal > .pal-button--go,
+.pal-journal > .pal-input {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.pal-chips {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pal-chips .pal-button {
+  flex: 1;
+  padding: 0 4px;
+}
+
+.pal-chips [aria-pressed="true"] {
+  background: var(--pal-card);
+  border-color: var(--pal-ink);
+}
+
+.pal-chips [aria-pressed="false"] {
+  border-color: transparent;
+}
+
+.pal-entries {
+  display: grid;
+  gap: 6px;
+}
+
+.pal-entry {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--pal-pencil);
+  border-radius: 10px;
+  background: var(--pal-paper);
+  color: var(--pal-ink);
+  align-content: center;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pal-entry.is-note {
+  border-left-width: 4px;
+}
+
+.pal-entry small {
+  color: var(--pal-soft);
+  font-size: 14px;
+}
+
+.pal-row--plain {
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 12px 0 4px;
+}
+
+.pal-writing {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.pal-dialog__body .pal-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 4px 0;
+  font-weight: 500;
+}
+
+.pal-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--pal-ink);
+}
+
+.pal-reread summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.pal-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.pal-link > :first-child {
+  grid-column: 1 / -1;
+}
 
 /* ---------- The game's page and the summary ---------- */
 .pal-hub__back {

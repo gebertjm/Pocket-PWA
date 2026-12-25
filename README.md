@@ -83,8 +83,8 @@ folder is the whole site.
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - **The Palimpsest** (a preview, off by default: Settings → Preview): draw
   rooms from a cabinet of old plans and lay them on a lost building's empty
-  footprint, then go into five of them, look around and read what was left.
-  Early and unfinished. See [docs/palimpsest/](docs/palimpsest/README.md).
+  footprint, then go into five of them, look around, read what was left and
+  keep a journal. Early and unfinished. See [docs/palimpsest/](docs/palimpsest/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

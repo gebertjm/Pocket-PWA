@@ -304,6 +304,98 @@ test("go into the Vestibule, look, read, and come back to the same room after cl
   await expect(game(page).locator(".pal-plan")).toBeVisible();
 });
 
+const NOTES = "pocket-palimpsest-notes-v1";
+const kept = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), NOTES);
+
+test("write a note while reading, close the app mid-sentence, then ask, link, search and delete", async ({ page }) => {
+  await preview(page, { ...example(), inside: 0 });
+  await page.goto("./#/palimpsest");
+  await game(page).locator('[data-touch="survey"]').click();
+  // Two taps from a thing in a room to writing about it.
+  await page.getByRole("button", { name: "Write a note" }).click();
+  const journal = page.getByRole("dialog", { name: "Journal" });
+  await expect(journal.getByLabel("Note", { exact: true })).toBeFocused();
+  await page.keyboard.type("One line is struck");
+  // The app is closed at once, before the pause that saves.
+  await page.reload();
+  await expect(game(page).getByRole("heading", { name: "Vestibule" })).toBeVisible();
+  expect((await kept(page)).notes).toEqual([{ id: 1, text: "One line is struck", about: "doc:survey-1941", question: false, number: 1 }]);
+
+  // From the plan, one tap opens it. The plate chosen stays chosen underneath.
+  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
+  await card(page, 1).click();
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  await journal.locator('[data-key="note:1"]').click();
+  await journal.getByLabel("Note", { exact: true }).fill("One line is struck out. Who did it?");
+  await journal.getByLabel("A question: keep it at the top").check();
+  await journal.getByText("Read it here").click();
+  await expect(journal.getByRole("img", { name: /a line struck out/ })).toBeVisible();
+  await journal.getByRole("button", { name: "Back" }).click();
+  await expect(journal.locator("h3").first()).toHaveText("Questions");
+
+  // A second note, linked to the first. The link is named.
+  await journal.getByRole("button", { name: "New note" }).click();
+  await journal.getByLabel("Note", { exact: true }).fill("Ask in the café");
+  await journal.getByRole("button", { name: "Link to…" }).click();
+  await journal.locator('[data-key="note:1"]').click();
+  await journal.getByLabel(/^How it's linked/).fill("ink?");
+  await journal.getByRole("button", { name: "Back" }).click();
+  expect((await kept(page)).links).toEqual([{ a: "note:2", b: "note:1", name: "ink?" }]);
+
+  // An empty note is never kept.
+  await journal.getByRole("button", { name: "New note" }).click();
+  await journal.getByRole("button", { name: "Back" }).click();
+  expect((await kept(page)).notes).toHaveLength(2);
+
+  await journal.getByLabel("Search the journal").fill("CAFE");
+  await expect(journal.locator("[data-key]")).toHaveCount(1);
+  await journal.getByLabel("Search the journal").fill("elephant");
+  await expect(journal).toContainText("Nothing in the journal has those words.");
+  await journal.getByLabel("Search the journal").fill("");
+  await journal.locator('[data-key="note:2"]').click();
+  await journal.getByRole("button", { name: "Delete" }).click();
+  await journal.getByRole("button", { name: "Tap again to delete" }).click();
+  await expect(journal.locator('[data-key="note:2"]')).toHaveCount(0);
+  expect(await kept(page)).toMatchObject({ notes: [{ id: 1, question: true }], links: [] });
+  await page.keyboard.press("Escape");
+  await expect(journal).toHaveCount(0);
+  await expect(card(page, 1)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the journal says so when a note can't be saved", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest");
+  await page.evaluate((key) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === key) throw new Error("full"); set.call(this, k, v); }; }, NOTES);
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  await page.getByRole("button", { name: "New note" }).click();
+  await expect(page.getByRole("alert")).toContainText("couldn't be saved");
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  test(`the journal fits at ${size.width}×${size.height}, and is big enough to tap`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await preview(page, example());
+    await page.addInitScript(([key, notes]) => localStorage.setItem(key, JSON.stringify(notes)), [NOTES, {
+      v: 1, expeditions: 1, plans: [], found: ["commission", "survey-1941", "meal-list"].map((id) => ({ id, number: 1 })),
+      notes: [{ id: 1, text: "Longwordwithoutanyspaces".repeat(6), about: "doc:meal-list", question: true, number: 1 }], links: [{ a: "doc:meal-list", b: "doc:commission", name: "a name" }],
+    }]);
+    await page.goto("./#/palimpsest");
+    await game(page).getByRole("button", { name: "Journal" }).click();
+    const journal = page.getByRole("dialog", { name: "Journal" });
+    await page.locator("#palimpsest").evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
+    const fits = () => journal.evaluate((d) => ({
+      across: d.scrollWidth - d.clientWidth,
+      small: [...d.querySelectorAll("button, input:not([type=checkbox]), textarea, label, summary")].filter((n) => n.getClientRects().length).filter((n) => n.getBoundingClientRect().height < 43.5 || n.getBoundingClientRect().width < 43.5).map((n) => n.outerHTML.slice(0, 80)),
+      text: [...d.querySelectorAll("input:not([type=checkbox]), textarea")].filter((n) => parseFloat(getComputedStyle(n).fontSize) < 16).length,
+    }));
+    expect(await fits()).toEqual({ across: 0, small: [], text: 0 });
+    await journal.locator('[data-key="doc:meal-list"]').click();
+    expect(await fits()).toEqual({ across: 0, small: [], text: 0 });
+    await journal.locator('[data-key="note:1"]').click();
+    expect(await fits()).toEqual({ across: 0, small: [], text: 0 });
+  });
+}
+
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
   test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -343,6 +435,7 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 553 }, { 
     await preview(page, example());
     await page.goto("./#/palimpsest/plan");
     await card(page, 1).click();
+    await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
     const shape = await page.evaluate(() => {
       const root = document.querySelector("#palimpsest");
       const box = (n) => n.getBoundingClientRect();

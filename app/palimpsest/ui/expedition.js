@@ -3,13 +3,14 @@
 import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, finished, goals, look, placements } from "../engine/expedition.js";
 import { beyond, cellName, parseCell } from "../engine/grid.js";
 import { button, html, openDialog } from "./dom.js";
+import { journalButton } from "./journal.js";
 import { drawPlan, drawPlate } from "./plan.js";
 import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, where } from "./words.js";
 
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
 
-export function expeditionScreen(content, root, { onChange, onLeave, onBack, onEnter }) {
+export function expeditionScreen(content, root, { onChange, onLeave, onBack, onEnter, onJournal }) {
   let run = null;
   let ui = {};
   let settled = 0;
@@ -29,6 +30,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       button("‹", () => onBack(), { cls: "pal-button--icon", "aria-label": "Back" }),
       el.title,
       el.purse,
+      journalButton(() => onJournal()),
       button("≡", menu, { cls: "pal-button--icon", "aria-label": "Menu" }),
     ]),
     el.plan, el.say, el.row, el.tray,

@@ -1,8 +1,10 @@
 // The Palimpsest's saves, all in localStorage: the expedition under way, and
-// what lasts (past plans, and which documents have been found). They're written after every action.
+// what lasts (past plans, documents found, and the journal's notes and links).
+// They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
 import { checkRun, checkSheet, goals, sheetOf } from "./engine/expedition.js";
+import { cleanJournal, inUse } from "./journal.js";
 
 export const RUN_KEY = "pocket-palimpsest-run-v1";
 export const NOTES_KEY = "pocket-palimpsest-notes-v1";
@@ -41,15 +43,17 @@ function cleanPlan(content, raw) {
 export function cleanNotes(content, raw) {
   const plans = (Array.isArray(raw?.plans) ? raw.plans : []).map((p) => cleanPlan(content, p)).filter(Boolean).slice(-PLANS_KEPT);
   const found = [...new Map((Array.isArray(raw?.found) ? raw.found : []).filter((f) => Object.hasOwn(content.documents, f?.id)).map((f) => [f.id, { id: f.id, number: whole(f.number) }])).values()];
-  return { v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found };
+  return cleanJournal({ v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found }, raw);
 }
 
 export const loadNotes = (content) => cleanNotes(content, read(NOTES_KEY));
 export const saveNotes = (notes) => write(NOTES_KEY, notes);
 
-// Adds a finished plan. Doing it twice adds it once.
+// Adds a finished plan. Doing it twice adds it once. When there are too many,
+// the oldest goes that has no note or link on it.
 export function record(notes, plan) {
-  const plans = [...notes.plans.filter((p) => p.number !== plan.number), plan].sort((a, b) => a.number - b.number).slice(-PLANS_KEPT);
+  const plans = [...notes.plans.filter((p) => p.number !== plan.number), plan].sort((a, b) => a.number - b.number);
+  while (plans.length > PLANS_KEPT) plans.splice(Math.max(0, plans.slice(0, -1).findIndex((p) => !inUse(notes, `plan:${p.number}`))), 1);
   return { ...notes, expeditions: Math.max(notes.expeditions, plan.number), plans };
 }
 

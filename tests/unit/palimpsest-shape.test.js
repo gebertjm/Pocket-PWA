@@ -80,6 +80,16 @@ test("rooms and documents fit together", () => {
   }
 });
 
+test("the journal can't know anything the player doesn't", () => {
+  const imports = (file) => [...read(`palimpsest/${file}`).matchAll(/(?:from|import\() ?"([^"]+)"/g)].map((m) => m[1].split("/").at(-1)).sort();
+  assert.deepEqual(imports("journal.js"), []);
+  assert.deepEqual(imports("ui/journal.js"), ["document.js", "dom.js", "journal.js", "plan.js"]);
+  assert.deepEqual(imports("ui/document.js"), ["dom.js", "pictures.js"]);
+  // It is handed a few parts of the content, by name.
+  const given = read("palimpsest/main.js").match(/openJournal\(\{ ([^}]+) \}/)[1].split(", ").sort();
+  assert.deepEqual(given, ["documents", "footprint", "goals", "plates", "start", "survivals"]);
+});
+
 test("its colours are readable in light and dark", () => {
   const css = read("palimpsest/palimpsest.css");
   const block = (selector) => { const at = css.indexOf(`${selector} {`); return Object.fromEntries([...css.slice(at, css.indexOf("}", at)).matchAll(/--pal-([\w-]+):\s*(#\w+)/g)].map((m) => [m[1], m[2]])); };

@@ -3,6 +3,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
+import * as J from "../../app/palimpsest/journal.js";
 import * as S from "../../app/palimpsest/save.js";
 
 const store = new Map();
@@ -134,8 +135,38 @@ test("the saves stay small, however long you play", () => {
   assert.equal(notes.plans.at(-1).number, 200);
   S.saveNotes(notes);
   S.saveRun(played(201));
-  const size = [...store.values()].reduce((n, v) => n + v.length, 0);
-  assert.ok(size < 60_000, `${size} characters`); // the whole game's budget is 300 KB
+  const size = () => [...store.values()].reduce((n, v) => n + v.length, 0);
+  assert.ok(size() < 60_000, `${size()} characters`);
+  // A journal with nothing left to fill. The whole game's budget is 300 KB.
+  notes = Object.keys(CONTENT.documents).reduce((n, id) => S.find(n, id, 1), notes);
+  for (let i = 0; i < J.NOTES_KEPT; i++) { const made = J.addNote(notes, "doc:survey-1941", 199); notes = J.editNote(made.notes, made.key, { text: "a word ".repeat(200) }); }
+  for (let i = 1; i <= J.LINKS_KEPT; i++) notes = J.nameLink(J.addLink(notes, "doc:commission", `note:${i}`), "doc:commission", `note:${i}`, "x".repeat(99));
+  assert.equal(notes.links.length, J.LINKS_KEPT);
+  S.saveNotes(notes);
+  assert.ok(size() < 300_000, `${size()} characters`);
+  assert.deepEqual(S.loadNotes(CONTENT), notes);
+});
+
+test("a plan with a note or a link on it outlasts the others", () => {
+  let notes = S.record(S.record(S.loadNotes(CONTENT), S.planOf(CONTENT, played(1))), S.planOf(CONTENT, played(2)));
+  notes = J.addNote(notes, "plan:1", 2).notes;
+  for (let n = 3; n <= 60; n++) notes = S.record(notes, S.planOf(CONTENT, played(n)));
+  assert.equal(notes.plans.length, S.PLANS_KEPT);
+  assert.deepEqual(notes.plans.slice(0, 2).map((p) => p.number), [1, 22]);
+  assert.equal(notes.plans.at(-1).number, 60);
+});
+
+test("a journal saved by 1.30.0 opens, and damage to it costs only what is damaged", () => {
+  store.set(S.NOTES_KEY, JSON.stringify({ v: 1, expeditions: 1, plans: [], found: [{ id: "commission", number: 1 }] }));
+  assert.deepEqual([S.loadNotes(CONTENT).notes, S.loadNotes(CONTENT).links], [[], []]);
+  const found = [{ id: "commission", number: 1 }, { id: "brochure", number: 1 }];
+  store.set(S.NOTES_KEY, JSON.stringify({ found, notes: [
+    { id: 1, text: "good", about: "doc:brochure", question: true, number: 2 }, { id: 1, text: "same id" }, { id: 2, text: 5 }, null,
+    { id: 3, text: "x".repeat(5000), about: "doc:nonsense", question: "yes", number: -1 }, { id: 4, text: "", about: "note:4" },
+  ], links: [{ a: "note:1", b: "doc:commission", name: "why" }, { a: "doc:commission", b: "note:1" }, { a: "note:9", b: "note:1" }, { a: "note:1", b: "note:1" }, null, { a: "note:3", b: "note:1", name: {} }] }));
+  const n = S.loadNotes(CONTENT);
+  assert.deepEqual(n.notes, [{ id: 1, text: "good", about: "doc:brochure", question: true, number: 2 }, { id: 3, text: "x".repeat(J.NOTE_LONG), about: null, question: false, number: 0 }, { id: 4, text: "", about: null, question: false, number: 0 }]);
+  assert.deepEqual(n.links, [{ a: "note:1", b: "doc:commission", name: "why" }, { a: "note:3", b: "note:1", name: "" }]);
 });
 
 test("reset clears every key the game uses", () => {

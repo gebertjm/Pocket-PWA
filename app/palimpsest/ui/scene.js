@@ -3,7 +3,9 @@
 import { look } from "../engine/expedition.js";
 import { behind, beyond, through } from "../engine/grid.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
+import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
+import { journalButton } from "./journal.js";
 import { roomWords, sideName, where } from "./words.js";
 
 const TAP = 56; // the least a thing's target may be, in the drawing's units
@@ -34,20 +36,17 @@ export function doorWords(content, plan, door) {
   return `The ${side} door is shut. Nothing stands behind it yet.`;
 }
 
-export function showDocument(content, host, id) {
-  const doc = content.documents[id];
-  const dialog = openDialog(host, doc.title, () => {
-    const picture = html("div", { class: "pal-doc__picture" });
-    if (doc.picture) import("../scenes/pictures.js").then(({ PICTURES }) => picture.append(PICTURES[doc.picture]()));
-    return [html("article", { class: "pal-doc" }, [doc.picture ? picture : null, ...doc.lines.map((text) => html("p", { text }))])];
-  });
+function showDocument(content, host, id, onNote) {
+  const dialog = openDialog(host, content.documents[id].title, () => [
+    documentBody(content, id),
+    html("div", { class: "pal-row pal-row--plain" }, button("Write a note", onNote)),
+  ]);
   dialog.classList.add("pal-dialog--doc");
-  return dialog;
 }
 
 // `drawing` is the room's function from scenes/. `seen` holds the documents
 // already read, and the things already looked at on this visit.
-export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, onPlan, onRead }) {
+export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, onPlan, onRead, onJournal }) {
   const plan = look(content, run);
   const room = plan.rooms[index];
   const plate = content.plates[room.plate];
@@ -68,7 +67,7 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
       button("‹", onPlan, { cls: "pal-button--icon", "aria-label": "Back to the plan" }),
       title,
       html("p", { class: "pal-purse pal-purse--quiet", text: where(room) }),
-      html("span", { class: "pal-top__gap" }),
+      journalButton(() => onJournal()),
     ]),
     html("div", { class: "pal-stage" }, svg),
     say,
@@ -100,7 +99,7 @@ export function sceneScreen(content, root, { run, index, drawing, seen, onWalk, 
     if (part.document) {
       onRead(part.document);
       tell(`${part.name}.`);
-      showDocument(content, root, part.document);
+      showDocument(content, root, part.document, () => onJournal(`doc:${part.document}`, true));
       return;
     }
     const words = typeof part.say === "string" ? part.say : "warm" in part.say ? part.say[state.warm ? "warm" : "cold"] : part.say[state.powered ? "powered" : "dead"];
