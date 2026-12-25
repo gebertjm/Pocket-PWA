@@ -1,9 +1,13 @@
 // Close up on a puzzle: its board in a dialog. Everything on it comes from the
 // puzzle's data, and what happens from the engine.
-import { can, so } from "../engine/expedition.js";
-import { isSolved, stateOf } from "../engine/puzzles.js";
+import { can, look, so } from "../engine/expedition.js";
+import { SIDES, cellName, parseCell, stand } from "../engine/grid.js";
+import { isSolved, spotOf, stateOf } from "../engine/puzzles.js";
 import { handle, handleSize, handleWords } from "../scenes/key.js";
-import { draw, html, openDialog } from "./dom.js";
+import * as T from "../trestle.js";
+import { button, draw, html, openDialog } from "./dom.js";
+import { drawOlder } from "./plan.js";
+import { doorsOf, sideName, where } from "./words.js";
 
 // A knife switch: a lever that stands up when open.
 function lever(down) {
@@ -86,13 +90,40 @@ function swaps(content, run, id, act, picked, pick) {
   ]);
 }
 
+function handOf(state, { answer: { plate } }) {
+  const [cell, turn] = (state || "A5 0").split(" ");
+  return { plate, at: parseCell(cell), turn: Number(turn) };
+}
+
+// One plate to lay on an older sheet. It moves as outlines do on the Trestle,
+// and nothing is said of it until it's laid.
+function placing(content, run, id, act, hand, move) {
+  const { place } = content.puzzles[id];
+  const done = isSolved(content, run, id);
+  const at = done ? place.answer : hand;
+  const one = { rooms: [at] };
+  const cells = stand(content.older, at).cells.map(cellName);
+  const press = (event) => {
+    const key = event.target.closest?.("[data-cell]")?.dataset.cell;
+    if (!key || done) return;
+    move((cells.includes(key) ? T.turn(content.older, one, 0) : T.move(content.older, one, 0, parseCell(key))).rooms[0], key);
+  };
+  const sheet = html("div", { class: "pal-trestle", onclick: press, onkeydown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(event); } } }, drawOlder(content, look(content, run).rooms, at, done));
+  return html("div", {}, [sheet, html("div", { class: "pal-row pal-row--plain" }, [
+    button("Turn", () => move(T.turn(content.older, one, 0).rooms[0]), { disabled: done, "data-on": "turn" }),
+    button("Lay it", () => act(`lay ${spotOf(at)}`), { cls: "pal-button--go", disabled: done, "data-on": "lay" }),
+  ])]);
+}
+
 // `get` gives the run as it is; `onAct` does an action and gives what came of
 // it; `onDone` takes that in, and the room behind follows.
 export function openBoard(content, host, { id, title, intro = "", get, onAct, onDone, onClose }) {
-  const say = html("p", { class: "pal-board__say", "aria-live": "polite", text: content.puzzles[id].order && isSolved(content, get(), id) ? content.puzzles[id].say.after : intro });
+  const say = html("p", { class: "pal-board__say", "aria-live": "polite", text: content.puzzles[id].say && isSolved(content, get(), id) ? content.puzzles[id].say.after : intro });
   const box = html("div");
-  const { order, look } = content.puzzles[id];
+  const { order, look: board, place } = content.puzzles[id];
   let picked = null;
+  // Where the plate is being held: first where it was last laid, or anywhere.
+  let hand = place && handOf(stateOf(content, get(), id), place);
   const act = (on, at = null) => {
     const action = { type: "use", puzzle: id, on };
     const no = can(content, get(), action);
@@ -101,18 +132,25 @@ export function openBoard(content, host, { id, title, intro = "", get, onAct, on
     picked = null;
     say.textContent = `${words}${done.kept ? "" : " This couldn't be saved. Storage may be full or blocked."}`;
     if (!no) onDone(done); // first, so that get() gives the run as it is now
-    fill(at === null ? on : `at-${at}`);
+    fill(place ? "lay" : at === null ? on : `at-${at}`);
   };
-  const swapped = (on) => { const [, a, b] = on.split(" ").map(Number); return `${LOOKS[look].place(a)} and ${LOOKS[look].place(b).toLowerCase()}, changed over.`; };
+  const swapped = (on) => { const [, a, b] = on.split(" ").map(Number); return `${LOOKS[board].place(a)} and ${LOOKS[board].place(b).toLowerCase()}, changed over.`; };
   const pick = (i) => {
     const was = picked;
     picked = i;
-    say.textContent = i === null ? "" : `${LOOKS[look].place(i)}. Tap another to change them over.`;
+    say.textContent = i === null ? "" : `${LOOKS[board].place(i)}. Tap another to change them over.`;
     fill(`at-${i ?? was}`);
   };
+  const move = (to, key = "turn") => {
+    hand = to;
+    const room = stand(content.older, to);
+    const { hiding, name } = content.older.plates[to.plate];
+    say.textContent = `${name}, ${where(room)}, ${doorsOf(room)}, the cupboard ${sideName(SIDES[(SIDES.indexOf(hiding[0][1]) + to.turn) % 4])}.`;
+    fill(key);
+  };
   const fill = (focus = null) => {
-    box.replaceChildren((order ? swaps : panel)(content, get(), id, act, picked, pick));
-    if (focus) box.querySelector(`[data-on="${focus}"]`)?.focus({ preventScroll: true });
+    box.replaceChildren(place ? placing(content, get(), id, act, hand, move) : (order ? swaps : panel)(content, get(), id, act, picked, pick));
+    if (focus) box.querySelector(`[data-on="${focus}"]:not(:disabled), [data-cell="${focus}"]`)?.focus({ preventScroll: true });
   };
   fill();
   const dialog = openDialog(host, title, () => [box, say]);

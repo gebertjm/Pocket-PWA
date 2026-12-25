@@ -1,6 +1,6 @@
 // Everything the engine is given to play with.
 import { DOCUMENTS } from "./documents.js";
-import { DEPARTMENTS, PLATES } from "./plates.js";
+import { DEPARTMENTS, OLDER, PLATES } from "./plates.js";
 import { ITEMS, PUZZLES } from "./puzzles.js";
 import { SCENES } from "./scenes.js";
 import { TRUTH } from "./truth.js";
@@ -13,6 +13,7 @@ export const CONTENT = {
   start: { plate: "vestibule", at: [2, 0], turn: 0 },
   plates: PLATES,
   departments: DEPARTMENTS,
+  older: OLDER,
   scenes: SCENES,
   documents: DOCUMENTS,
   puzzles: PUZZLES,

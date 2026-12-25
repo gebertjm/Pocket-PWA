@@ -3,7 +3,7 @@
 // Run: npm run balance:palimpsest   (a minute or two)
 import { writeFileSync } from "node:fs";
 import { CONTENT } from "../app/palimpsest/content/index.js";
-import { playMany } from "./palimpsest-bots.mjs";
+import { build, playMany } from "./palimpsest-bots.mjs";
 
 const COUNT = Number(process.argv.find((a) => /^\d+$/.test(a)) || 200);
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -53,6 +53,13 @@ const lasting = [
   ["Furnace Room and Crossing pinned", playMany(CONTENT, COUNT, "skilled", "lab", { from: { pins: ["furnace", "crossing"] } })],
   ["Furnace Room and Dynamo Room pinned, with both gifts", playMany(CONTENT, COUNT, "skilled", "lab", { from: { pins: ["furnace", "dynamo"], gifts: ["lodge", "refectory"] } })],
 ];
+
+// Spoilers: the true places round the last room, with the way there.
+const LAST = ["passage-south", "crossing", "refectory", "passage-north", "laboratory", "records", "darkroom"];
+const lastRow = (name, from) => {
+  const runs = Array.from({ length: COUNT }, (_, i) => build(CONTENT, i + 1, LAST, from)).filter((r) => r.won);
+  return `| ${name} | ${pct(runs.length / COUNT)} | ${one(runs.reduce((n, r) => n + r.run.coherence, 0) / Math.max(1, runs.length))} |`;
+};
 
 const report = `# The Palimpsest: balance report
 
@@ -117,6 +124,16 @@ choosing the Passage and tapping Lay is already the true lay.
 ## What pins and gifts are worth
 
 ${table(lasting)}
+
+## Building the last plan
+
+For someone who has worked out where rooms stood and knows plate numbers.
+
+| | Built | Coherence left |
+|---|---|---|
+${lastRow("Nothing pinned", null)}
+${lastRow("Two pinned", { pins: ["laboratory", "records"] })}
+${lastRow("Two pinned, and both gifts", { pins: ["laboratory", "records"], gifts: ["lodge", "refectory"] })}
 
 ## An idea: hold one plate over to the next expedition
 

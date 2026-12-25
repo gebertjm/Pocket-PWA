@@ -1,7 +1,7 @@
 // SPOILERS. The written clues to puzzles solved by putting things in order, as
 // tests on an arrangement, so that scripts/palimpsest-checks.mjs can try every
 // arrangement and find that exactly one fits.
-import { beyond, opposite } from "../app/palimpsest/engine/grid.js";
+import { SIDES, beyond, opposite, stand } from "../app/palimpsest/engine/grid.js";
 
 const at = (list, id) => list.indexOf(id);
 // Round the table: 0 the head, 1 and 2 the far pair (left, right), 3 and 4 the
@@ -24,6 +24,17 @@ export const CLUES = {
     { text: "Mr Hale never came: his is the napkin still folded", holds: (l) => at(l, "hale") === 2 },
     // By any of the three doors. The clues above have settled it already.
     { text: "Dr Ellery by the door", holds: (l) => [1, 3, 4].includes(at(l, "ellery")) },
+  ],
+  // Where the study lay on the older sheet: a room, and the content.
+  study: [
+    { text: "They built the Laboratory over it", holds: (room, content) => { const over = stand(content, content.truth[content.sheet].laboratory).cells.map(String); return room.cells.every((c) => over.includes(String(c))); } },
+    {
+      text: "I used to hear Casimir in the passage, through the back of the cupboard",
+      holds(room, content) {
+        const passages = Object.values(content.truth[content.sheet]).filter((e) => e.plate === "passage").flatMap((e) => stand(content, e).cells.map(String));
+        return content.older.plates.study.hiding.every(([cell, side]) => passages.includes(String(beyond(room.cells[cell], SIDES[(SIDES.indexOf(side) + room.turn) % 4]))));
+      },
+    },
   ],
 };
 

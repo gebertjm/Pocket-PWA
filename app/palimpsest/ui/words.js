@@ -8,7 +8,8 @@ const SIDE = { N: "north", E: "east", S: "south", W: "west" };
 export const sideName = (side) => SIDE[side];
 export const list = (words) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 export const name = (content, plate) => content.plates[plate].name;
-const the = (content, plate) => `the ${name(content, plate)}`;
+// "the Lodge", but "Room XII".
+export const the = (content, plate) => (content.plates[plate].bare ? name(content, plate) : `the ${name(content, plate)}`);
 const cap = (text) => text[0].toUpperCase() + text.slice(1);
 
 // "D1", or "B1–B2" for a bigger room.
@@ -19,6 +20,7 @@ export function where(room) {
 
 // "door west", "two doors east", "doors north and east".
 export function doorsOf(room) {
+  if (!room.doors.length) return "no doors";
   const count = (s) => room.doors.filter((d) => d.side === s).length;
   const sides = ["N", "E", "S", "W"].filter(count);
   if (sides.length === 1) return `${count(sides[0]) > 1 ? "two doors" : "door"} ${sideName(sides[0])}`;
@@ -54,6 +56,7 @@ export function roomWords(content, run, room) {
   const plan = look(content, run);
   const { now } = plan;
   const plate = content.plates[room.plate];
+  if (plate.about) return plate.about;
   const out = [];
   if (!plan.reach.has(room)) out.push("You can't reach it: no door leads there.");
   if (plate.needs) out.push(needWords(content, plan, now, room));

@@ -547,6 +547,62 @@ test("what still stands in the grass can be looked at", async ({ page }) => {
   await expect(say).toContainText("Choose a plate");
 });
 
+// Spoilers: the last plan, and the room that nobody laid.
+const LAST = [["passage", [2, 1], 0], ["passage", [2, 3], 2], ["crossing", [1, 3], 0], ["refectory", [3, 1], 0], ["laboratory", [3, 3], 0], ["records", [0, 4], 0], ["darkroom", [4, 5], 0], ["twelfth", [2, 5], 0]];
+
+test("the last room, the older sheet, and what comes through", async ({ page }) => {
+  const run = inside(LAST.slice(0, 6), { inside: null });
+  const left = [...run.tray, ...run.cabinet].filter((p) => p !== "darkroom");
+  await preview(page, { ...run, tray: ["darkroom", ...left.slice(0, 2)], cabinet: left.slice(2) });
+  await page.goto("./#/palimpsest");
+  await card(page, 0).click();
+  await game(page).locator('[data-cell="E6"]').click();
+  await expect(game(page).locator(".pal-say")).toContainText("Darkroom, E6");
+  await lay(page).click();
+  // It comes back beside the lay, and only a screen reader is told in words.
+  await expect(game(page).locator(".is-back")).toHaveCount(1);
+  await expect(game(page).locator(".pal-say")).toContainText("Room XII is standing at C6–D6, drawn in ink.");
+  await expect(game(page).getByRole("img", { name: /coherence/ })).toHaveAttribute("aria-label", "19 coherence");
+  await settle(page);
+  await game(page).locator('[data-room="2"]').first().click();
+  await game(page).getByRole("button", { name: "Go into the Passage" }).click();
+  await game(page).getByRole("button", { name: "The north door, open on Room XII." }).last().click();
+  await expect(game(page).getByRole("heading", { name: "Room XII" })).toBeVisible();
+  await game(page).locator('[data-touch="note"]').press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("the back of the cupboard");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  // A wrong place says nothing but that it stays pencil; it can be moved and turned.
+  await game(page).locator('[data-touch="table"]').press("Enter");
+  const board = page.locator(".pal-dialog--board");
+  const say = board.locator(".pal-board__say");
+  await board.locator('[data-cell="D5"]').click();
+  await expect(say).toHaveText("Director's Study, D5–D6, door east, the cupboard west.");
+  await board.getByRole("button", { name: "Turn" }).click();
+  await expect(say).toContainText("the cupboard north");
+  await board.getByRole("button", { name: "Lay it" }).click();
+  await expect(say).toHaveText(CONTENT.puzzles.study.say.wrong);
+  await board.locator('[data-cell="D4"]').press("Enter");
+  await expect(board.locator('[data-cell="D4"]')).toBeFocused();
+  for (let i = 0; i < 3; i++) await board.getByRole("button", { name: "Turn" }).click();
+  await expect(say).toHaveText("Director's Study, D4–D5, door east, the cupboard west.");
+  await board.getByRole("button", { name: "Lay it" }).click();
+  await expect(say).toHaveText(CONTENT.puzzles.study.say.solved);
+  await expect(board.getByRole("button", { name: "Lay it" })).toBeDisabled();
+  await board.getByRole("button", { name: "Close" }).click();
+  // The hollow is in the Laboratory's wall, now and after closing the app.
+  await page.reload();
+  await expect(game(page).getByRole("heading", { name: "Room XII" })).toBeVisible();
+  await game(page).getByRole("button", { name: "Back to the plan", exact: true }).click();
+  await game(page).locator('[data-room="5"]').first().click();
+  await game(page).getByRole("button", { name: "Go into the Laboratory" }).click();
+  await game(page).locator('[data-touch="cupboard"]').click();
+  await expect(page.getByRole("dialog", { name: "A note from Lucan Hale" })).toBeVisible();
+  // It can't be pinned like the others.
+  await page.goto("./#/palimpsest");
+  await expect(page.locator('[data-pin="records"]')).toBeVisible();
+  await expect(page.locator('[data-pin="twelfth"]')).toHaveCount(0);
+});
+
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
   test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -557,9 +613,10 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
     const full = { ...run, tray: rest.slice(0, 3), cabinet: rest.slice(3), sheets: { 1941: [...run.sheets[1941], ...laid] } };
     await preview(page, { ...full, inside: 0 });
     await page.goto("./#/palimpsest");
+    const last = inside(LAST, { machines: { study: "D4 0" } });
     // Every room, with the doors in sight from where the player stands.
-    for (const [inside, name, reach, machines = {}] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2], [6, "Laboratory", 1], [7, "Dynamo Room", 2], [8, "Darkroom", 0], [2, "Crossing", 3], [9, "Passage", 2], [10, "Drawing Office", 2], [8, "Darkroom", 0, { develop: "printed" }], [6, "Laboratory", 1, { lamp: "seen" }], [5, "Porter's Lodge", 2, { keys: CONTENT.puzzles.keys.order.answer.join(" ") }]]) {
-      await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, { ...full, open: true, inside, machines }]);
+    for (const [inside, name, reach, machines = {}] of [[0, "Vestibule", 3], [1, "Furnace Room", 2], [3, "Refectory", 2], [4, "Records Room", 0], [5, "Porter's Lodge", 2], [6, "Laboratory", 1], [7, "Dynamo Room", 2], [8, "Darkroom", 0], [2, "Crossing", 3], [9, "Passage", 2], [10, "Drawing Office", 2], [8, "Darkroom", 0, { develop: "printed" }], [6, "Laboratory", 1, { lamp: "seen" }], [5, "Porter's Lodge", 2, { keys: CONTENT.puzzles.keys.order.answer.join(" ") }], [8, "Room XII", 0, null], [5, "Laboratory", 1, null]]) {
+      await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, machines ? { ...full, open: true, inside, machines } : { ...last, inside }]);
       await page.reload();
       await expect(game(page).getByRole("heading", { name })).toBeVisible();
       const shape = await page.evaluate((wide) => {
@@ -613,12 +670,13 @@ const BOARDS = [
   ["dynamo", [["furnace", [1, 0], 0], ["dynamo", [2, 1], 0]], "board"],
   ["lodge", [["lodge", [1, 0], 0]], "keys"],
   ["refectory", [["passage", [2, 1], 0], ["refectory", [3, 1], 0]], "places"],
+  ["twelfth", LAST, "table"],
 ];
 // An expedition with these rooms standing, and the player in the last of them.
 const inside = (rooms, over = {}) => {
   const run = fresh();
   const left = [...run.tray, ...run.cabinet];
-  for (const [plate] of rooms) left.splice(left.indexOf(plate), 1);
+  for (const [plate] of rooms) if (left.includes(plate)) left.splice(left.indexOf(plate), 1);
   return { ...run, open: true, inside: rooms.length, sheets: { 1941: [...run.sheets[1941], ...rooms.map(([plate, at, turn]) => ({ plate, at, turn }))] }, tray: left.slice(0, 3), cabinet: left.slice(3), ...over };
 };
 

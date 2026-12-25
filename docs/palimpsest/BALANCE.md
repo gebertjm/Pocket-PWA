@@ -92,7 +92,17 @@ choosing the Passage and tapping Lay is already the true lay.
 | Nothing pinned | 76% | 2% | 7.8 | 17.9 | 4.8 |
 | Both gifts (Lodge and Refectory in ink), nothing pinned | 80% | 4% | 7.9 | 17.9 | 6.3 |
 | Furnace Room and Crossing pinned | 87% | 4% | 5.9 | 18.7 | 7.5 |
-| Furnace Room and Dynamo Room pinned, with both gifts | 97% | 3% | 4.0 | 17.2 | 13.0 |
+| Furnace Room and Dynamo Room pinned, with both gifts | 98% | 2% | 3.9 | 17.3 | 13.0 |
+
+## Building the last plan
+
+For someone who has worked out where rooms stood and knows plate numbers.
+
+| | Built | Coherence left |
+|---|---|---|
+| Nothing pinned | 100% | 5.4 |
+| Two pinned | 100% | 14.0 |
+| Two pinned, and both gifts | 100% | 16.7 |
 
 ## An idea: hold one plate over to the next expedition
 

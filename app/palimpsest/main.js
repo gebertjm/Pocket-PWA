@@ -30,6 +30,7 @@ const DRAWINGS = {
   refectory: () => import("./scenes/refectory.js").then((m) => m.refectory),
   laboratory: () => import("./scenes/laboratory.js").then((m) => m.laboratory),
   darkroom: () => import("./scenes/darkroom.js").then((m) => m.darkroom),
+  twelfth: () => import("./scenes/twelfth.js").then((m) => m.twelfth),
   records: () => import("./scenes/records.js").then((m) => m.records),
 };
 

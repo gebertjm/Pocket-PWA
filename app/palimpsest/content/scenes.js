@@ -109,9 +109,22 @@ export const SCENES = {
     parts: {
       board: { name: "A blackboard", say: "Chalk, half rubbed out: a square, an arrow, the same square again. Under it: Does it matter who holds the pen?" },
       jars: { name: "A shelf of jars", say: "Sand, sugar, iron filings. In each, the stuff has settled in the shape of some other jar.", mark: [0.9, 0.2] },
+      cupboard: { name: "A small door in the wall", gone: true, document: "hale-note", mark: [0.28, 0.5], cases: [{ when: { hides: ["laboratory", 2, "W"] }, gone: false }] },
       lamp,
       benchlamp: { name: "A lamp with purple glass", accepts: "lamp", say: { powered: "It throws a violet light on the bench. Your cuffs shine, and so does the dust. Something could be laid under it.", dead: "It hangs over the bench with nothing under it. Dead." }, mark: [0.85, 0.3], cases: [{ when: { solved: "lamp" }, name: "The survey, under the lamp", say: null, document: "struck-line", accepts: null }] },
       rack: { name: "A drying rack", say: "One glass plate, in a sleeve of black paper. On it, in pencil: not yet developed.", take: "negative", cases: [{ when: { has: "negative" }, say: "Empty now.", take: null }], mark: [0.85, 0.15] },
+    },
+  },
+  twelfth: {
+    about: "A desk, a stool, one tall window. Somebody has just been sitting here.",
+    parts: {
+      view: { name: "What's outside", say: "Snow, in patches, and dusk. Some way off stands a camera on its legs, with nobody behind it.", mark: [0.9, 0.1] },
+      sand: { name: "Two trays of sand", say: "A line has been drawn across one with a finger. The same line has come up in the other.", mark: [0.95, 0.1] },
+      lamp,
+      supper: { name: "A supper tray", say: "Under the cover: lamb, two potatoes, no fork. It's still hot.", mark: [0.9, 0.15] },
+      table: { name: "An old drawing", board: "study", intro: "The sheet of 1937, ruled like yours, a square to a bay. It's bare but for one loose plate: XI, with a cupboard in its wall.", mark: [0.62, 0.12] },
+      note: { name: "A note pinned beside it", document: "sarr-note", mark: [0.2, 0.2] },
+      pen: { name: "A pen and a bottle", say: "A ruling pen, laid across a bottle of violet ink. The ink on the nib is wet.", mark: [0.9, 0.1] },
     },
   },
   darkroom: {

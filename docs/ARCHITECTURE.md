@@ -1508,7 +1508,7 @@ footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
 drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
 (the Vestibule in 1.29.0, four more in 1.30.0), a journal (1.31.0), and ink and pins (1.32.0); its
 gate was passed too. Stage 3 added puzzles (1.33.0 to 1.35.0), and stage 4 ends
-the first story, beginning with the Trestle in 1.36.0.
+the first story: the Trestle in 1.36.0, and the last room in 1.37.0.
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1591,6 +1591,17 @@ the first story, beginning with the Trestle in 1.36.0.
   `content/truth.js` after every action, and whatever is true is added to
   `pocket-palimpsest-world-v1` if it isn't there. Doing that twice changes
   nothing, and a write that was missed is made good by the next one.
+- **Some rooms have no plate** (spoiler: how they come to stand is `restore()` in
+  `engine/ink.js`). It runs after every lay and at the start of an expedition.
+  The rooms it adds are part of the sheet, so they are saved, counted and
+  replayed like any other; they cost nothing and can't be pinned. The rule is
+  general, so more such rooms need only content.
+- **Older sheets are read through one door.** `engine/history.js` says what came
+  up from a sheet below: for now, hiding places. Nothing in it reads a newer
+  sheet, and a plate laid on an older one is a puzzle of kind `place`, with every
+  spot tried by the checks.
+- **A place is only ever "wrong",** never "wrong in this way", as with every
+  board.
 - **Rules never mention a true place.** Costs, misfits and lays are the same
   with the truth emptied out; a test plays both side by side. The only sign is
   the drawing, after the lay, and the words "Drawn in ink" for a screen reader

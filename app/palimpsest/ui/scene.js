@@ -1,7 +1,7 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
 import { can, goals, look, sheetOf, so } from "../engine/expedition.js";
-import { behind, beyond, through } from "../engine/grid.js";
+import { behind, beyond, opposite, through } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { stateOf } from "../engine/puzzles.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
@@ -9,7 +9,7 @@ import { openBoard } from "./board.js";
 import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
-import { roomWords, sideName, where } from "./words.js";
+import { roomWords, sideName, the, where } from "./words.js";
 
 const TAP = 56; // the least a thing's target may be, in the drawing's units
 
@@ -35,9 +35,12 @@ export function sceneState(content, run, room) {
 export function doorWords(content, plan, door) {
   const b = behind(content, plan, door);
   const side = sideName(door.side);
-  if (b.kind === "room") return `The ${side} door, open on the ${content.plates[b.room.plate].name}.`;
-  if (b.kind === "wall") return `The ${side} door opens on bricks: a wall of the ${content.plates[b.room.plate].name}.`;
+  if (b.kind === "room") return `The ${side} door, open on ${the(content, b.room.plate)}.`;
+  if (b.kind === "wall") return `The ${side} door opens on bricks: a wall of ${the(content, b.room.plate)}.`;
   if (b.kind === "edge") return `The ${side} door won't open. That way is the edge of the ground.`;
+  // The one door here that was never gone (see content.survivals).
+  const stood = content.survivals.some((s) => s.side && ((s.side === door.side && String(s.at) === String(door.at)) || (s.side === opposite(door.side) && String(s.at) === String(beyond(door.at, door.side)))));
+  if (stood) return `The ${side} door is the one that stood in the grass. It's locked, and nothing stands behind it yet.`;
   return `The ${side} door is shut. Nothing stands behind it yet.`;
 }
 
@@ -68,7 +71,7 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
 
   const title = html("h2", { class: "pal-top__title", tabindex: "-1", text: plate.name });
   const say = html("div", { class: "pal-say pal-say--scene", "aria-live": "polite" });
-  const svg = draw("svg", { class: `pal-scene${index === 0 || trueRooms(content, sheetOf(content, run)).has(index) ? " is-ink" : ""}`, viewBox: `0 0 ${WIDE} ${HIGH}`, role: "group", "aria-label": `Inside the ${plate.name}` });
+  const svg = draw("svg", { class: `pal-scene${index === 0 || trueRooms(content, sheetOf(content, run)).has(index) ? " is-ink" : ""}`, viewBox: `0 0 ${WIDE} ${HIGH}`, role: "group", "aria-label": `Inside ${the(content, room.plate)}` });
   const art = draw("g", { "aria-hidden": "true" });
   const hits = draw("g");
   svg.append(art, hits);
@@ -188,7 +191,8 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
   function fill() {
     plan = look(content, run);
     room = plan.rooms[index];
-    state = sceneState(content, run, room);
+    // `there`: the parts that are in the room just now.
+    state = { ...sceneState(content, run, room), there: new Set(Object.keys(scene.parts).filter((key) => !now(key).gone)) };
     const focused = hits.contains(document.activeElement) ? document.activeElement.dataset.touch : null;
     art.replaceChildren(...drawing(state));
     if (!state.lit && !state.powered && !scene.glows) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));

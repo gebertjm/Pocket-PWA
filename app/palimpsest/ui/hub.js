@@ -1,6 +1,6 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
-import { carry, entryOf, lastingSheet, togglePin } from "../engine/ink.js";
+import { canPin, carry, entryOf, lastingSheet, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture } from "./plan.js";
 import { where } from "./words.js";
@@ -21,7 +21,7 @@ function inkPanel(content, world, change, { map = true } = {}) {
       map ? html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet, cut: [], ink: sheet.map((_, i) => i) }, "What stays in ink")) : "",
       html("div", { class: "pal-stays__pins" }, [
         html("p", { text: `Rooms in ink don't fade. Pin up to ${content.rules.pins === 2 ? "two" : content.rules.pins}, and they'll be standing when you next set out.` }),
-        ...world.attested.map(({ id }) => {
+        ...world.attested.filter(({ id }) => canPin(content, id)).map(({ id }) => {
           const on = world.pins.includes(id);
           const entry = entryOf(content, id);
           return html("button", {

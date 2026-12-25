@@ -6,7 +6,7 @@ import { CONTENT } from "../../app/palimpsest/content/index.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
 import { parseCell } from "../../app/palimpsest/engine/grid.js";
 import { beginning, carry, cleanWorld, emptyWorld, gain, solve } from "../../app/palimpsest/engine/ink.js";
-import { isSolved, stateOf } from "../../app/palimpsest/engine/puzzles.js";
+import { endOf, isSolved, stateOf } from "../../app/palimpsest/engine/puzzles.js";
 import { roomWords } from "../../app/palimpsest/ui/words.js";
 import { handle, handleWords } from "../../app/palimpsest/scenes/key.js";
 import { answers, check, findLayout, groundFor } from "../../scripts/palimpsest-checks.mjs";
@@ -176,7 +176,7 @@ function doAllSwaps(run, lines) {
 }
 
 test("each deduction has one answer, and every clue is in what can be read", () => {
-  for (const [id, clues] of Object.entries(CLUES)) assert.deepEqual(answers(CONTENT.puzzles[id], clues), [CONTENT.puzzles[id].order.answer], id);
+  for (const [id, clues] of Object.entries(CLUES)) assert.deepEqual(answers(CONTENT.puzzles[id], clues, CONTENT).map((a) => a.join(" ")), [endOf(CONTENT.puzzles[id])], id);
   // Each key's handle can be told from the others, by eye and by ear.
   const keys = CONTENT.puzzles.keys.order.answer;
   assert.equal(new Set(keys.map((k) => handle(k, 10))).size, 6);

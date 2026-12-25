@@ -9,6 +9,7 @@ import * as I from "../../app/palimpsest/engine/ink.js";
 import { seedFrom } from "../../app/palimpsest/engine/rng.js";
 
 const TRUTH = CONTENT.truth[CONTENT.sheet];
+const lost = (e) => CONTENT.plates[e.plate].lost; // see palimpsest-lacuna.test.js
 const all = Object.entries(TRUTH);
 const world = (over = {}) => ({ ...I.emptyWorld(), ...over });
 const inked = (...ids) => ids.map((id) => ({ id, number: 1 }));
@@ -18,7 +19,7 @@ test("the true plan stands: nothing overlaps, nothing misfits, everything works"
   assert.equal(sheet.length, all.length + 1);
   const plan = layout(CONTENT, sheet);
   const now = conditions(CONTENT, plan);
-  assert.equal(reachable(plan).size, plan.rooms.length);
+  assert.equal(reachable(plan).size, plan.rooms.length - 1, "all but the yard");
   for (const room of plan.rooms) {
     if (CONTENT.plates[room.plate].needs) assert.ok(works(CONTENT, now, room), room.plate);
     for (const door of room.doors) assert.ok(["room", "ground"].includes(behind(CONTENT, plan, door).kind), `${room.plate} ${door.side}`);
@@ -26,7 +27,7 @@ test("the true plan stands: nothing overlaps, nothing misfits, everything works"
   }
   const count = {};
   for (const [, e] of all) count[e.plate] = (count[e.plate] || 0) + 1;
-  for (const [plate, n] of Object.entries(count)) assert.ok(CONTENT.plates[plate].copies >= n, plate);
+  for (const [plate, n] of Object.entries(count)) assert.ok(lost({ plate }) || CONTENT.plates[plate].copies >= n, plate);
 });
 
 test("a room is in ink only where, and as, it stood", () => {
