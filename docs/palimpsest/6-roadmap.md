@@ -310,3 +310,7 @@ last sheet to its signature; nothing the player carries can be lost for good.
 That was the last stage of this plan. An epilogue has a plan of its own
 ([11-epilogue.md](11-epilogue.md)), and that is done too: on paper, then
 built behind a switch in 1.46.0 and 1.47.0, and released in 1.48.0.
+
+**Bare Ground** is an idea for a second way through, the other way round
+([12-bare-ground.md](12-bare-ground.md)). One building of it has been tried on paper, and
+nothing is built.

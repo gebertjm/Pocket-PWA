@@ -1750,6 +1750,10 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **`scripts/epilogue/` holds proofs, not content**: the solutions and the checks that use
   them. They aren't deployed. They read the app's own files, so a unit test fails if a
   change breaks them.
+- **Bare Ground is on paper only** (`docs/palimpsest/12-bare-ground.md`). `scripts/bareground/`
+  has its rules, one building and two cards, outside `app/`, so none of it is deployed. It
+  uses the released plans, puzzles and engine, so a unit test fails if a change to those
+  breaks it.
 
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.
