@@ -47,7 +47,7 @@ test("grounds share nothing by name but Passages, Crossings and papers", () => {
   assert.deepEqual(both(a.puzzles, b.puzzles), []);
   assert.notEqual(a.sheet, b.sheet);
   // By name: the whole of one would take a lot of printing.
-  assert.deepEqual(groundsOf(a).map((g) => g.id), ["institute", "annexe", "below"]);
+  assert.deepEqual(groundsOf(a).map((g) => g.id), ["institute", "annexe", "below", "deep", "fair"]);
   assert.equal(new Set([...Object.values(a.plates), ...Object.values(b.plates)].map((p) => p.number)).size, 24);
 });
 

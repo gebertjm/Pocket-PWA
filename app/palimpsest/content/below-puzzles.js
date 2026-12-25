@@ -67,6 +67,28 @@ export const BELOW_PUZZLES = {
     end: "left",
     steps: [{ on: "with plate", to: "left", leave: "plate", say: "You stand the box at the back of the cupboard and shut the door on it. It'll keep. It has four years to." }],
   },
+  // A blank sheet on its way up, from further down. This part of its journey is
+  // on another ground, which has it from here (content/deep-puzzles.js).
+  pass: {
+    room: "study",
+    ground: "deep",
+    scope: "forever",
+    uses: ["hollow"],
+    start: "empty",
+    end: "passed",
+    steps: [{ on: "with first", to: "passed", leave: "first", say: "You stand it at the back of the cupboard, behind the sherry. That's as far up as this ground goes. It'll be in the wall of whatever they build over the Study in 1941." }],
+  },
+  reveal: {
+    room: "laboratory",
+    scope: "forever",
+    uses: ["power", "pipes"],
+    start: "blank",
+    end: "seen",
+    steps: [
+      { on: "with first", when: { powered: "laboratory" }, to: "seen", leave: "first", give: ["first-seen"], say: "You unroll it on the bench. The paper goes dark, and a whole house lights up." },
+      { on: "with first", say: "A blank sheet under a dead lamp. It wants power." },
+    ],
+  },
   steam: {
     room: "refectory",
     scope: "forever",
@@ -126,6 +148,7 @@ export const BELOW_ITEMS = {
   ...ITEMS,
   ...Object.fromEntries(Object.entries(ANNEXE_ITEMS).filter(([, item]) => item.tool)),
   plate: { name: "the box with the plate", room: "kitchen", taken: "You take the box. Something in it is made of glass." },
-  // Where it's found is a hollow in a wall, and that can be any room's.
+  // Where these are found is a hollow in a wall, and that can be any room's.
+  first: { name: "the blank sheet", room: null, taken: "You take the roll. The edges have gone brown, and there's still nothing on it." },
   envelope: { name: "the sealed envelope", room: null, taken: "You take the envelope. The gum has gone as hard as varnish. A good hot radiator would see to it." },
 };

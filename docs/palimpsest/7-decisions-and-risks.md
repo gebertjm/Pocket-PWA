@@ -22,7 +22,7 @@ decided.
 | D3 | The title, the Institute's name and the draft names | 2.1 | **Decided 2026-12-25: keep them all.** The names are in the spoiler file |
 | D7 | Can you test without spoiling it for yourself? | 2.3 | Leave the spoiler file closed, and ask one other person to play at gate 2 |
 | D8 | Three sheets, or stop at two? | Gate 3 | Decide after the slice |
-| D9 | Floors | Stage 8 | Leave out unless Act III needs them |
+| D9 | Floors | 8.1 | **Decided: none** (1.45.0). They would take the space of another sheet and add no new kind of choice |
 | D10 | Help for stuck players | 4.3 | An optional letter, off by default (done in 1.38.0) |
 | D11 | An easier setting (more coherence) | Gate 3 | Not in the slice; the budget matters less than knowledge |
 | D12 | Sound | Gate 3 | Not in the slice |
@@ -32,7 +32,11 @@ decided.
 | D16 | How do two sheets work together? | 7.1 | Shared coherence and slips, a cabinet each, 24 to start; pipes and hollows come up, nothing goes down; 1941's Passages carry nothing there (1.44.0). The paper test is in [9-act-two.md](9-act-two.md) |
 | D17 | How is the 1937 sheet reached? | 7.2 | A third ground of two sheets, opened by the second story's end. The first two are as they were (1.44.0) |
 | D18 | Old doorways that show through | 7.1 | Left out: a third thing to look for on a small screen, and not needed |
-| D19 | The size limit, for stage 8 | 8.1 | **Open.** The game's files are at about 491 KB of 500. A sheet of 1924 can't fit without raising it, or loading a ground's files only when it is found |
+| D19 | The size limit, for stage 8 | 8.1 | 600 KB (1.45.0); the files come to about 590. Loading a ground's files only when it is found would have broken playing offline |
+| D20 | What does the sheet of 1924 add? | 8.2 | Chimneys, which warm what stands over them, and the condition cold. A fourth ground of two sheets, opened by the third story's end (1.45.0) |
+| D21 | What is the last ground? | 8.3 | One sheet where nothing ever stood: no wrong places, and a list of what seven people would like (1.45.0). See [10-act-three.md](10-act-three.md) |
+| D22 | Can a lay be undone? | 8.3 | On the last ground only, for ◇1. Elsewhere what was learned makes up for a bad expedition; there, only luck would |
+| D23 | What happens after the end? | 8.4 | Everything stays open, and the last sheet can be drawn and signed again. No endless modes |
 
 ## 3. Where I departed from the brief
 
@@ -61,7 +65,7 @@ decided.
 
 | Risk | Response |
 |---|---|
-| Updates grow heavy with art | A cap, 400 KB for the slice and 500 KB since 1.42.0; since 1.40.0 an update downloads only the files that changed |
+| Updates grow heavy with art | A cap, 400 KB for the slice 500 KB from 1.42.0 and 600 KB since 1.45.0; since 1.40.0 an update downloads only the files that changed |
 | CI passes its time limit | Split the browser tests in stage 1.0 |
 | A content change breaks an expedition in progress | Bring it up to date or close it kindly; evidence is always kept |
 | The rules grow special cases | One registry of special functions; review it at each gate |

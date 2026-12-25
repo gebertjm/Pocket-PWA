@@ -291,7 +291,7 @@ Room early, and the Standing Door is within three lays.
 | **5. Room to grow** | Updates that don't re-download art | 5.1 updates that download only what changed (done in 1.40.0; planned as a separate art cache); 5.2 faster scene making (done in 1.41.0: `npm run room`) | Upgrade tests from three past versions; a code fix downloads no art | New content |
 | **6. Act I complete** | 1941 in full | 6.1 eleven more rooms, wet and ventilated, on a second ground (done in 1.42.0); 6.2 a second mystery (done in 1.42.0); 6.3 more tools and archive control (done in 1.43.0) | Validator and bots for all content; new testers finish the act | 1937 |
 | **7. The 1937 sheet** | Draft on two sheets | 7.1 a paper prototype first; 7.2 the switch and carried things; 7.3 rooms and puzzles (all done in 1.44.0) | Older sheets never read newer ones; testers can predict what will carry | 1924, floors |
-| **8. 1924 and the end** | The last layer and the last mystery | 8.1 decide on floors; 8.2 rooms and puzzles; 8.3 the final chain; 8.4 the end | A replay of the full game; no permanent dead ends | Endless modes |
+| **8. 1924 and the end** | The last layer and the last mystery | 8.1 decide on floors; 8.2 rooms and puzzles; 8.3 the final chain; 8.4 the end (all done in 1.45.0) | A replay of the full game; no permanent dead ends | Endless modes |
 
 Stage 7 should begin with a paper test, as the slice did. If two sheets turn
 out to be confusing rather than deep, 1937 can become a second footprint with
@@ -303,3 +303,8 @@ settled the rules that were built. "Older sheets never read newer ones" is a
 test. **"Testers can predict what will carry" is not met yet**, because nobody has
 tested it. The game says what a lay will do above before it's made, and the
 two questions to ask a player are in that document.
+
+**Stage 8 is done in 1.45.0** ([10-act-three.md](10-act-three.md)). There are no
+floors. Tests replay each of the four stories from its letter to its end, and the
+last sheet to its signature; nothing the player carries can be lost for good.
+That was the last stage of this plan.

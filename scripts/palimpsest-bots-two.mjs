@@ -111,10 +111,14 @@ const WANT = {
 };
 const HELP = [["old-kitchen", "old-library", "old-telephone", "old-boardroom"], ["records", "crossing", "passage-south"]];
 
+// `goal` is one of WANT, or rooms by their true names: { want: [older, newer],
+// help: [older, newer] }, and then it's done when they all stand.
 export function build(content, n, goal = "ready", from = null) {
   const faces = facesOf(content);
   const [, newer] = faces;
-  const done = goal === "ready" ? ready : carried;
+  const { want, help } = goal.want ? goal : { want: WANT[goal], help: HELP };
+  const stands = (_, run) => faces.every((face, i) => { const has = new Set(trueRooms(face, sheetOf(face, onSheet(run, face.sheet))).values()); return want[i].every((id) => has.has(id)); });
+  const done = goal.want ? stands : goal === "ready" ? ready : carried;
   let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), from });
   for (let step = 0, did = true; did && step < 80 && !done(content, run); step++) {
     did = false;
@@ -123,10 +127,10 @@ export function build(content, n, goal = "ready", from = null) {
       const on = onSheet(run, face.sheet);
       const truth = face.truth[face.sheet];
       const has = new Set(trueRooms(face, sheetOf(face, on)).values());
-      const need = WANT[goal][i].filter((id) => !has.has(id));
+      const need = want[i].filter((id) => !has.has(id));
       const lay = (ids) => ids.flatMap((id) => on.tray.map((plate, slot) => ({ id, plate, type: "lay", slot, at: truth[id].at, turn: truth[id].turn }))).find((a) => truth[a.id].plate === a.plate && !can(face, on, a));
       const slip = () => need.map((id) => ({ id, type: "slip", number: face.plates[truth[id].plate].number })).find((a) => !on.tray.includes(truth[a.id].plate) && !can(face, on, a) && look(face, on).doorways.some((d) => stand(face, truth[a.id]).doors.some((o) => o.side === d.side && String(o.at) === String(d.at))));
-      const spare = () => (on.tray.some((plate) => need.some((id) => truth[id].plate === plate)) || on.coherence < 8 ? null : lay(HELP[i].filter((id) => !has.has(id))));
+      const spare = () => (on.tray.some((plate) => need.some((id) => truth[id].plate === plate)) || on.coherence < 8 ? null : lay(help[i].filter((id) => !has.has(id))));
       const change = { type: "change" };
       const action = lay(need) || slip() || spare() || (need.length && !can(face, on, change) ? change : null);
       if (!action) continue;

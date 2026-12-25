@@ -1,6 +1,7 @@
 // The Palimpsest's saves, all in localStorage: the expedition under way; the
 // notes (past plans, documents found, and what the player wrote); and the world
-// (rooms in ink, pins, puzzles solved for good, and tools).
+// (rooms in ink, pins, puzzles solved for good, tools, and the sheet that was
+// signed).
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
@@ -86,7 +87,14 @@ export function planOf(content, run) {
   return { number: run.number, seed: run.seed, ...sheetIn(older, run), coherence: run.coherence, ...(newer ? { over: sheetIn(newer, run) } : {}), ...tagOf(content) };
 }
 
-export const loadWorld = (content) => cleanWorld(content, read(WORLD_KEY));
+// The world, with the last sheet that was signed: { number, sheet, cut }.
+const signedOn = (content) => groundsOf(content).find((g) => g.blank);
+function wholeWorld(content, raw) {
+  const plan = raw?.signed && signedOn(content) && cleanSheet(signedOn(content), raw.signed);
+  return { ...cleanWorld(content, raw), ...(plan ? { signed: { number: whole(raw.signed.number), sheet: plan.sheet, cut: plan.cut } } : {}) };
+}
+
+export const loadWorld = (content) => wholeWorld(content, read(WORLD_KEY));
 export const saveWorld = (world) => write(WORLD_KEY, world);
 
 // Keeps what a run has put in ink. Called before the run itself is saved.
@@ -102,7 +110,7 @@ export function keepGrants(content, grants, number) {
   const notes = loadNotes(content);
   const world = loadWorld(content);
   const found = grants.filter((g) => g.type === "evidence").reduce((n, g) => find(n, g.id, number), notes);
-  const solved = grants.reduce((w, g) => (g.type === "solve" ? solve(w, g.id, number) : g.type === "tool" ? gain(w, g.id, number) : w), world);
+  const solved = grants.reduce((w, g) => (g.type === "solve" ? solve(w, g.id, number) : g.type === "tool" ? gain(w, g.id, number) : g.type === "sign" ? { ...w, signed: { number, ...g.plan } } : w), world);
   const a = found === notes || saveNotes(found);
   const b = solved === world || saveWorld(solved);
   return a && b;
@@ -162,7 +170,7 @@ export function endRun(content, run) {
 // game next loads, so one that can't go on closes and keeps its plan.
 export function restoreSaves(content, { run, notes, world }) {
   const before = [RUN_KEY, NOTES_KEY, WORLD_KEY].map((key) => [key, read(key)]);
-  if (saveNotes(cleanNotes(content, notes)) && saveWorld(cleanWorld(content, world))) {
+  if (saveNotes(cleanNotes(content, notes)) && saveWorld(wholeWorld(content, world))) {
     if (!run || typeof run !== "object") {
       clearRun();
       return true;

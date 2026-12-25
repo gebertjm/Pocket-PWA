@@ -9,6 +9,14 @@ import { BELOW_DOCUMENTS } from "./below-documents.js";
 import { BELOW_ITEMS, BELOW_PUZZLES } from "./below-puzzles.js";
 import { ABOVE_SCENES, BELOW_SCENES, HOLLOW } from "./below-scenes.js";
 import { BELOW_DEPARTMENTS, BELOW_PLATES } from "./below.js";
+import { DEEP_DOCUMENTS } from "./deep-documents.js";
+import { DEEP_ITEMS, DEEP_PUZZLES } from "./deep-puzzles.js";
+import { DEEP_HOLLOW, DEEP_SCENES, OVER_SCENES } from "./deep-scenes.js";
+import { DEEP_DEPARTMENTS, DEEP_PLATES, OVER_PLATES } from "./deep.js";
+import { FAIR_DOCUMENTS } from "./fair-documents.js";
+import { FAIR_ITEMS, FAIR_PUZZLES } from "./fair-puzzles.js";
+import { FAIR_SCENES } from "./fair-scenes.js";
+import { FAIR_DEPARTMENTS, FAIR_PLATES, WISHES } from "./fair.js";
 import { DOCUMENTS } from "./documents.js";
 import { DEPARTMENTS, OLDER, PLATES } from "./plates.js";
 import { ITEMS, PUZZLES } from "./puzzles.js";
@@ -30,7 +38,7 @@ export const CONTENT = {
   carries: ["warm", "powered"],
   older: OLDER,
   scenes: SCENES,
-  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS, ...BELOW_DOCUMENTS },
+  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS, ...BELOW_DOCUMENTS, ...DEEP_DOCUMENTS, ...FAIR_DOCUMENTS },
   papers: Object.keys(DOCUMENTS), // the ones found on this ground
   puzzles: PUZZLES,
   items: ITEMS,
@@ -179,6 +187,8 @@ const SHEET_1937 = {
   plates: BELOW_PLATES,
   departments: BELOW_DEPARTMENTS,
   carries: [],
+  // Pipes under its Passages and Crossings, which come up (engine/history.js).
+  pipes: true,
   older: null,
   scenes: BELOW_SCENES,
   answers: {
@@ -227,5 +237,121 @@ const SHEET_1941 = {
 
 export const BELOW = { ...lower, faces: { 1937: lower, 1941: SHEET_1941 } };
 
+// Under that: 1924 under 1937, in the same way.
+const deep = {
+  ...both,
+  papers: Object.keys(DEEP_DOCUMENTS),
+  // One of them is found on another ground, by a puzzle there.
+  elsewhere: { "first-seen": "below" },
+  puzzles: DEEP_PUZZLES,
+  items: DEEP_ITEMS,
+  taught: ["hollow"],
+  how: [
+    "This ground is two sheets, 1924 under 1937. Tap the year to turn from one to the other. Each has its own plates, and they share your coherence and slips.",
+    "What lasts comes up from 1924: chimneys, and hollows in walls. Nothing ever goes down.",
+    "A chimney goes straight up. While its fire is lit, whatever room of 1937 stands over it is warm, and so are the rooms of 1924 that share a wall with the hearth.",
+    "Some rooms need to be cold. Passages and Crossings carry nothing here.",
+    "What you pick up on a sheet stays on that sheet.",
+  ],
+};
+
+const SHEET_1924 = {
+  ...CONTENT,
+  ...deep,
+  id: "deep",
+  name: "1924",
+  version: 1,
+  sheet: "1924",
+  opens: { solved: "supper" },
+  after: "below",
+  plates: DEEP_PLATES,
+  departments: DEEP_DEPARTMENTS,
+  carries: [],
+  scenes: DEEP_SCENES,
+  answers: {
+    I: "The Vestibule never leaves the ground.",
+    ...Object.fromEntries(["IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XXV", "XXVI", "XXVII", "XXVIII", "XXIX", "XXX", "XXXI"].map((n) => [n, "The slip comes back in violet: Not drawn yet."])),
+    XLI: "The slip comes back in violet: I don't think there is one. H.L.",
+  },
+  gifts: { "early-parlour": { coherence: 2 }, "early-field": { slips: 1 } },
+  survivals: [
+    { id: "pegs", look: "pegs", at: [2, 2], name: "a tent peg", say: "Wooden, and driven in deep, two bays behind the front door. There's a bit of violet string on it." },
+  ],
+  first: "26UPCQ",
+  stays: {},
+  notices: [
+    { when: { solved: "first" }, say: "Mr Wray has your fourth entry. He has gone to fetch some paper." },
+    { when: { all: [{ knows: "field-2" }, { knows: "first-copy" }, { knows: "first-seen" }, { attested: "early-middle" }] }, say: "Something has been pushed under the front door, on the sheet of 1924." },
+    { when: { all: [{ solved: "pass" }, { not: { knows: "first-seen" } }] }, say: "There's a roll of paper in a wall of 1941, on the third ground." },
+    { when: { all: [{ solved: "supper" }, { not: { knows: "deep-letter" } }] }, say: "Mr Wray has had the back off the cabinet. There's a third front, and an older sheet, and a letter for you in the hall of 1924." },
+  ],
+  reread: [
+    { document: "hearth-card", until: { solved: "fire" } },
+    { document: "peg-card", until: { solved: "pegs" } },
+    { document: "clock-card", until: { solved: "trunk" } },
+    { document: "pantry-list", until: { solved: "stow" } },
+    { document: "floor-rules", until: { knows: "first-seen" } },
+    { document: "printer-bill", until: { attested: "early-middle" } },
+    { document: "hale-learned", until: { solved: "first" } },
+  ],
+};
+
+const { older: __, ...lowest } = SHEET_1924;
+const OVER_1937 = {
+  ...lower,
+  ...deep,
+  pipes: false,
+  beneath: lowest,
+  plates: OVER_PLATES,
+  hollow: DEEP_HOLLOW,
+  scenes: OVER_SCENES,
+};
+
+export const DEEP = { ...lowest, faces: { 1924: lowest, 1937: OVER_1937 } };
+
+// On top of them all: one new sheet. Nothing ever stood on it, so whatever is
+// laid there is in ink (engine/ink.js), and there is nothing to find out.
+export const FAIR = {
+  ...CONTENT,
+  id: "fair",
+  name: "The new sheet",
+  version: 1,
+  sheet: "new",
+  blank: true,
+  opens: { solved: "first" },
+  after: "deep",
+  plates: FAIR_PLATES,
+  departments: FAIR_DEPARTMENTS,
+  carries: ["warm"],
+  older: null,
+  scenes: FAIR_SCENES,
+  papers: Object.keys(FAIR_DOCUMENTS),
+  puzzles: FAIR_PUZZLES,
+  items: FAIR_ITEMS,
+  wishes: WISHES,
+  taught: [],
+  how: [
+    "Nothing has ever stood here. Whatever you lay is so, as soon as it's down.",
+    "Seven people would each like a room, and a table for all of them. Their list is on the desk in the Vestibule. On the plan, a letter in a room says whose it is: it's filled in once they have what they asked for.",
+    "A room can be rubbed out again: tap it on the plan. Its plate comes back to the tray, and you get back what its squares cost, but for ◇1.",
+    "It helps to have a house in mind. You can try one out on the Trestle, in the journal, for nothing.",
+    "The Furnace Room and the Hearth Hall warm the rooms they share a wall with. Passages and Crossings carry it on.",
+    "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
+  ],
+  before: { machines: {} },
+  rules: { ...CONTENT.rules, coherence: 34, slips: 3, tray: 4, sure: null, rub: true },
+  answers: { I: "The Vestibule never leaves the ground." },
+  gifts: {},
+  survivals: [],
+  first: "3CN7DG",
+  stays: {},
+  notices: [
+    { when: { knows: "last-letter" }, say: "The house is signed for, and everybody is in. You can draw it again whenever you like." },
+    { when: { all: [{ solved: "first" }, { not: { knows: "fair-letter" } }] }, say: "Mr Wray has pinned a new sheet to the desk. There's nothing on it at all." },
+    { when: { solved: "first" }, say: "Seven people are waiting for a room, and the paper is dry." },
+  ],
+  reread: [],
+};
+
 // Shown in this order. The first is where the story starts.
-CONTENT.grounds = ANNEXE.grounds = BELOW.grounds = { institute: CONTENT, annexe: ANNEXE, below: BELOW };
+CONTENT.grounds = ANNEXE.grounds = BELOW.grounds = DEEP.grounds = FAIR.grounds = { institute: CONTENT, annexe: ANNEXE, below: BELOW, deep: DEEP, fair: FAIR };

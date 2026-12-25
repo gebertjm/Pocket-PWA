@@ -2,6 +2,7 @@
 // the plates say they are. One SVG, redrawn after every action.
 import { SIDES, beyond, cellName, layout, stand } from "../engine/grid.js";
 import { needsOf, works } from "../engine/conditions.js";
+import { so } from "../engine/expedition.js";
 import { draw, html } from "./dom.js";
 import { doorwayWords, list, roomWords, where } from "./words.js";
 
@@ -16,7 +17,8 @@ const DROP = "M0 -7.5C3 -3 5 -1 5 2.2A5 5 0 0 1 -5 2.2C-5 -1 -3 -3 0 -7.5Z";
 const WIND = "M-7 -2.5H2.5A2.6 2.6 0 1 0 0 -5.2M-7 1H5A2.6 2.6 0 1 1 2.6 4.2M-7 4.5H-1.5";
 // The two that ask for something not to be there: the same, struck through.
 const STRUCK = "M-7 7L7 -7";
-const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK };
+const FLAKE = "M0 -7V7M-6 -3.5L6 3.5M-6 3.5L6 -3.5";
+const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK, cold: FLAKE };
 
 // Walls with gaps for doors and panes for windows. `scale` is a cell's size.
 export function drawRoom(room, { x, y, u = U, cls = "", swing = true, label = null } = {}) {
@@ -75,6 +77,9 @@ function pipe(run, x, y) {
   const cells = [...run].map((c) => c.split(",").map(Number));
   return cells.flatMap((cell) => { const [cx, cy] = at(cell); return [`M${cx - 4} ${cy}a4 4 0 1 0 8 0a4 4 0 1 0 -8 0`, ...["N", "E"].map((s) => beyond(cell, s)).filter((c) => run.has(String(c))).map((c) => `M${cx} ${cy}L${at(c).join(" ")}`)]; }).join("");
 }
+
+// A chimney, in the corner of the cell it goes up from.
+const flue = ({ at, lit }, x, y) => draw("g", { class: `pal-room__flue${lit ? "" : " is-off"}`, transform: `translate(${x(at) + 13} ${y(at) + U - 14})` }, [draw("rect", { x: -9, y: -9, width: 18, height: 18 }), draw("path", { d: FLAME, transform: "scale(.8)" })]);
 
 // An older sheet over the newer one: `rooms` show faintly through it, and one
 // plate lies on it. Every cell can be tapped.
@@ -136,6 +141,7 @@ const RELICS = {
   drain: (x, y) => `M${x + 13} ${y + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z`,
   ring: (x, y) => `M${x + 15} ${y + 40}a9 9 0 1 1 -.1 0zm0 3.5a5.5 5.5 0 1 1 -.1 0zM${x + 9.5} ${y + 49}h11m-5.5 -5.5v11`,
   cowl: (x, y) => `M${x + 9} ${y + 57}v-11a8 8 0 0 1 8 -8h4v9h-4v10zM${x + 6} ${y + 57}h14`,
+  pegs: (x, y) => `M${x + 11} ${y + 40}l4 -4 4 4 -2 18 -2 3 -2 -3zm-3 5h14`,
   tap: (x, y) => `M${x + 13} ${y + 58}v-14m-5 0h12a4 4 0 0 1 4 4v3M${x + 13} ${y + 44}v-4m-4 0h8`,
 };
 // Something that still stands in the grass.
@@ -145,13 +151,17 @@ function relic(s, x, y) {
   return draw("path", { class: "pal-plan__relic", d: RELICS[s.look](sx, sy) });
 }
 
+// A new sheet is in violet until it's signed.
+const violet = (content, run) => Boolean(content.blank && run && !Object.keys(run.machines).some((id) => content.puzzles[id].signs));
+export const inkWords = (content, run) => (violet(content, run) ? " Drawn in violet." : " Drawn in ink.");
+
 // `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
 // doorway chosen; `wall` a wall being considered for a cut. `ink` has the
 // places in the sheet of rooms in ink, and `wet` those that just became so.
 // `other` is what there is to see of the other of two sheets: { rooms, pipes,
-// hollows }.
+// hollows, flues }.
 export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null } = {}) {
-  const { svg, x, y } = ground(content, { role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
+  const { svg, x, y } = ground(content, { class: `pal-plan${violet(content, run) ? " is-violet" : ""}`, role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
   for (const r of other?.rooms || []) svg.append(drawRoom(r, { x, y, cls: "is-other", swing: false }));
   for (const o of under) svg.append(drawRoom(stand(content, o), { x, y, cls: "is-under", swing: false }));
 
@@ -172,13 +182,22 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
       const c = [...room.cells].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
       g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + k * 17} ${y(c) + 13})` }));
     });
-    if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? " Drawn in ink." : ""}`);
+    // Whose room it is, on a sheet where people have asked for them.
+    const wish = live && content.wishes?.find((w) => w.plate === room.plate);
+    if (wish) {
+      const c = [...room.cells].sort((a, b) => a[1] - b[1] || b[0] - a[0])[0];
+      const letter = draw("text", { y: 4 });
+      letter.textContent = wish.mark;
+      g.append(draw("g", { class: `pal-wish${so(content, run, wish.when) ? " is-met" : ""}`, transform: `translate(${x(c) + U - 14} ${y(c) + U - 14})` }, [draw("circle", { r: 9 }), letter]));
+    }
+    if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? inkWords(content, run) : ""}`);
     svg.append(g);
   }
 
   // What lasts from one sheet to the other: it lies under these rooms, and is
   // drawn over them to be seen.
   for (const run of other?.pipes || []) svg.append(draw("path", { class: "pal-plan__pipe", d: pipe(run, x, y) }));
+  for (const f of other?.flues || []) svg.append(flue(f, x, y));
   for (const { at, side } of other?.hollows || []) svg.append(hollow([at, side], x, y));
 
   // The Standing Door, over whatever has been laid across it.
@@ -249,7 +268,7 @@ export const roomCount = (plan) => { const n = plan.sheet.length - 1 + (plan.ove
 
 // A finished plan, as a picture. `over` is the content of its newer sheet, if it
 // has one, which then shows faintly.
-export const planPicture = (content, plan, label = null, over = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: Object.fromEntries(["lit", "warm", "powered", "dark", "wet", "aired", "dry", "still"].map((kind) => [kind, new Map()])) }, { live: false, label, ink: new Set(plan.ink), other: over && plan.over ? { rooms: plan.over.sheet.map((entry) => stand(over, entry)) } : null });
+export const planPicture = (content, plan, label = null, over = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: Object.fromEntries(["lit", "warm", "powered", "dark", "wet", "aired", "dry", "still", "cold"].map((kind) => [kind, new Map()])) }, { live: false, label, ink: new Set(plan.ink), other: over && plan.over ? { rooms: plan.over.sheet.map((entry) => stand(over, entry)) } : null });
 
 // The same, large: one picture for each sheet, with its year where there are two.
 export const planPrints = (content, plan, over) => (plan.over

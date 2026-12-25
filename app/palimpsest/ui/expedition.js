@@ -1,14 +1,15 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { ahead, apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goesBack, look, onSheet, placements, sheetOf, spent, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
+import { ahead, apply, can, canCut, canLay, canRub, canSlip, changeCost, cuttable, cutting, finished, fluesOf, goesBack, look, onSheet, placements, sheetOf, so, spent, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell, stand } from "../engine/grid.js";
 import { facesOf, facing } from "../engine/grounds.js";
 import { hollowsIn, pipesIn } from "../engine/history.js";
 import { inHand, trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
-import { drawPlan, drawPlate } from "./plan.js";
+import { drawPlan, drawPlate, inkWords } from "./plan.js";
 import { needsOf } from "../engine/conditions.js";
+import { wishList, wishNews } from "./wishes.js";
 import { STUFF, doorsOf, doorwayWords, layWords, list, roomWords, sideName, the, where } from "./words.js";
 
 // A second tap that lands just after a lay mustn't spend anything.
@@ -95,13 +96,15 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     const no = can(content, run, action);
     if (no) { ui.say = no; return render(); }
     const stood = sheetOf(content, run).length;
+    const before = run;
     run = apply(content, run, action);
     content = facing(ground, run);
+    if (content.wishes) say = [say, wishNews(content, before, run)].filter(Boolean).join(" ");
     if (!turning) settled = performance.now() + SETTLE;
     clear(say);
     // It goes unremarked, except to someone who can't see the lines darken.
     const fresh = turning ? [] : [...inInk().keys()].filter((i) => i >= stood);
-    if (fresh.length) ui.wet = new Set(fresh);
+    if (fresh.length && !content.blank) ui.wet = new Set(fresh);
     if (!onChange(run)) ui.say += " This couldn't be saved. Storage may be full or blocked.";
     render();
   }
@@ -116,7 +119,7 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     if (!run.other) return null;
     const [older, face] = [facesOf(ground)[0], otherFace()];
     const laid = sheetOf(older, run);
-    return { rooms: sheetOf(face, run).map((entry) => stand(face, entry)), pipes: pipesIn(older, laid), hollows: hollowsIn(older, laid) };
+    return { rooms: sheetOf(face, run).map((entry) => stand(face, entry)), pipes: pipesIn(older, laid), hollows: hollowsIn(older, laid), flues: fluesOf(older, run) };
   }
 
   const inInk = () => trueRooms(content, sheetOf(content, run));
@@ -200,7 +203,7 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     } else if (ui.cutting) {
       lines.push(html("p", { text: wall ? `Cut the ${sideName(wall.side)} wall at ${cellName(wall.at)}, onto ${cellName(beyond(wall.at, wall.side))}. Tap other ground to move it.` : "" }));
     } else if (room) {
-      lines.push(html("p", {}, [html("b", { text: `${content.plates[room.plate].name}, ${where(room)}` }), html("span", { text: `, ${doorsOf(room)}. ${roomWords(content, run, room)}${ui.room === 0 || inInk().has(ui.room) ? " Drawn in ink." : ""}` })]));
+      lines.push(html("p", {}, [html("b", { text: `${content.plates[room.plate].name}, ${where(room)}` }), html("span", { text: `, ${doorsOf(room)}. ${roomWords(content, run, room)}${ui.room === 0 || inInk().has(ui.room) ? inkWords(content, run) : ""}` })]));
     } else if (ui.relic) {
       const s = content.survivals.find((q) => q.id === ui.relic);
       lines.push(html("p", {}, [html("b", { text: `${s.name[0].toUpperCase()}${s.name.slice(1)}, ${s.between || cellName(s.at)}. ` }), html("span", { text: s.say })]));
@@ -224,6 +227,10 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
   function guide() {
     if (run.other && spent(content, run)) return `Nothing more can be laid on this sheet. Turn to ${run.other.on}.`;
     if (run.other && !run.log.includes("turn")) return `Choose a plate. The year at the top turns to ${run.other.on}.`;
+    if (content.wishes) {
+      const met = content.wishes.filter((w) => so(content, run, w.when)).length;
+      return met === content.wishes.length ? "Everybody has what they asked for. The sheet is on the desk in the Vestibule." : `${met} of ${content.wishes.length} things on the list are done. It's in the menu, and on the desk in the Vestibule.`;
+    }
     const laid = run.log.filter((l) => l.startsWith("lay ")).length;
     if (run.number > 1 || laid === 2) return "Choose a plate, then tap a doorway to move it.";
     if (!laid) return "Choose a plate below to see where it could stand.";
@@ -257,12 +264,15 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
       );
       return;
     }
-    // A room you can walk to, with something to see inside.
+    // A room you can walk to, with something to see inside, or can rub out.
     const here = ui.room === null ? null : look(content, run).rooms[ui.room];
-    if (here && content.scenes[here.plate] && look(content, run).reach.has(here)) {
+    const enter = here && content.scenes[here.plate] && look(content, run).reach.has(here);
+    const rub = here && !canRub(content, run, { at: here.at });
+    if (enter || rub) {
       el.row.replaceChildren(
         button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet", "data-do": "cancel" }),
-        button("Go in", () => onEnter(ui.room), { cls: "pal-button--go", "aria-label": `Go into ${the(content, here.plate)}` }),
+        rub ? button(`Rub out +◇${here.cells.length - 1}`, () => act({ type: "rub", at: here.at }, `Rubbed out ${the(content, here.plate)}. Its plate is in the tray.`), { "data-do": "rub", "aria-label": `Rub out ${the(content, here.plate)}, for ${here.cells.length - 1} coherence back` }) : "",
+        enter ? button("Go in", () => onEnter(ui.room), { cls: "pal-button--go", "aria-label": `Go into ${the(content, here.plate)}` }) : "",
       );
       return;
     }
@@ -335,6 +345,10 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     });
   }
 
+  function wishes() {
+    openDialog(root, "The list", () => [wishList(content, run)]);
+  }
+
   function cabinet() {
     openDialog(root, `The cabinet${run.on ? ` of ${run.on}` : ""}`, () => {
       const count = {};
@@ -352,8 +366,9 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     const out = [`${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}, ${p.doors.length} ${p.doors.length > 1 ? "doors" : "door"}.`];
     if (p.emits && p.emits !== "powered") out.push({ warm: "Warms its neighbours.", wet: "Wets its neighbours.", aired: "Sends air through its doors." }[p.emits]);
     if (p.emits === "powered") out.push("Makes power when warm.");
-    else if (p.needs) out.push(`Needs ${list(needsOf(p).map((k) => ({ powered: "power", dark: "dark", wet: "water", aired: "air", dry: "to be dry", still: "to be still" })[k]))}.`);
-    if (p.conducts && run.other && !content.beneath) out.push("Leaves a pipe in the ground.");
+    else if (p.needs) out.push(`Needs ${list(needsOf(p).map((k) => ({ powered: "power", dark: "dark", wet: "water", aired: "air", dry: "to be dry", still: "to be still", warm: "warmth", cold: "to be cold" })[k]))}.`);
+    if (p.conducts && content.pipes && run.other && !content.beneath) out.push("Leaves a pipe in the ground.");
+    if (p.flue) out.push("Its chimney goes straight up.");
     if (p.conducts && content.carries.length) out.push(`Carries ${list(content.carries.map((k) => STUFF[k]))}.`);
     if (p.onLay?.coherence) out.push(`Gives ◇${p.onLay.coherence}.`);
     if (p.onLay?.slips) out.push("Gives a slip.");
@@ -378,7 +393,7 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
       });
       return [
         html("h3", { text: "Standing" }),
-        html("ul", { class: "pal-words" }, plan.rooms.map((r, i) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}${i === 0 || inInk().has(i) ? " Drawn in ink." : ""}` }))),
+        html("ul", { class: "pal-words" }, plan.rooms.map((r, i) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}${i === 0 || inInk().has(i) ? inkWords(content, run) : ""}` }))),
         html("h3", { text: "Open doorways" }),
         html("p", { text: list(doorwayCells().map((c) => doorwayWords(content, plan, c).replace(/\.$/, ""))) || "None." }),
         ...(run.other ? [html("h3", { text: `On the sheet of ${run.other.on}` }), html("ul", { class: "pal-words" }, otherWords())] : []),
@@ -424,8 +439,8 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
         ...inHand(run).map((id, i) => html("p", { text: `Your ${i ? "other " : ""}tool is ${content.items[id].name}: it ${content.items[id].about}.` })),
         run.pockets.length ? html("p", { text: `You are carrying ${list(run.pockets.map((item) => content.items[item].name))}.` }) : null,
         run.other?.pockets.length ? html("p", { text: `On the sheet of ${run.other.on} you have ${list(run.other.pockets.map((item) => content.items[item].name))}.` }) : null,
-        html("div", { class: "pal-menu" }, [button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),
-        html("p", { class: "pal-note", text: `Leaving ends the expedition: the rooms are lost, and the plan is kept. You can close the app at any time instead and come back to it. Seed ${run.seed}.` }),
+        html("div", { class: "pal-menu" }, [content.wishes ? button("The list", go(wishes)) : null, button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),
+        html("p", { class: "pal-note", text: `Leaving ends the expedition: ${run.machines.sign ? "the house is signed, and it stays" : "the rooms are lost, and the plan is kept"}. You can close the app at any time instead and come back to it. Seed ${run.seed}.` }),
       ];
     });
   }

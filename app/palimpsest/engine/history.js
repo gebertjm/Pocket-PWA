@@ -1,5 +1,6 @@
 // What an older sheet leaves in a newer one. Influence only goes forward, and
-// only what lasts comes through: hollows in walls, and pipes in the ground.
+// only what lasts comes through: hollows in walls, pipes in the ground, and
+// chimneys.
 // This is the one door between two sheets, and nothing goes through it the
 // other way: the older sheet's content doesn't know that there is a newer.
 //
@@ -10,9 +11,10 @@ import { SIDES, beside, beyond, hasOpening, layout, opposite, stand } from "./gr
 
 const facing = (side, turn) => SIDES[(SIDES.indexOf(side) + turn) % 4];
 
-// Runs of old pipe: each a set of cells. Passages and Crossings had pipes under
-// them, and two that shared a wall were joined.
+// Runs of old pipe: each a set of cells. Where a sheet has `pipes`, they are
+// under its Passages and Crossings, and two that share a wall are joined.
 export function pipesIn(older, sheet) {
+  if (!older.pipes) return [];
   const plan = layout(older, sheet);
   const left = new Set(plan.rooms.filter((r) => older.plates[r.plate].conducts));
   const runs = [];
@@ -27,6 +29,12 @@ export function pipesIn(older, sheet) {
 
 // Rooms that stand over the same run of pipe, other than this one.
 export const overPipe = (plan, pipes, room) => pipes.filter((run) => room.cells.some((c) => run.has(String(c)))).flatMap((run) => plan.rooms.filter((r) => r !== room && r.cells.some((c) => run.has(String(c)))));
+
+// Chimneys: { id: the plate, at, lit }. One goes straight up from a cell of the
+// room with the fire (`flue`), and whatever stands over that cell is warm while
+// the fire is lit. `lit(plate)` says whether it is.
+export const fluesIn = (older, sheet, lit) => sheet.filter((e) => older.plates[e.plate].flue).map((entry) => stand(older, entry)).flatMap((room) => older.plates[room.plate].flue.map((cell) => ({ id: room.plate, at: room.cells[cell], lit: lit(room.plate) })));
+export const overFlue = (flues, room) => flues.find((f) => room.cells.some((c) => String(c) === String(f.at))) || null;
 
 // The sides on which a room has a hollow in its wall. A hollow is as thick as
 // the wall it's in, so it opens from either side of it.

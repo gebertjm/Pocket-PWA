@@ -189,7 +189,7 @@ export function enter(sub, { fresh = false } = {}) {
   const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
   renderHub(here(), view, {
     grounds: found(), again: (id) => { enter(); view.querySelector(`[data-ground="${id}"]`)?.focus({ preventScroll: true }); },
-    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: world.solved.some((s) => s.id === "supper"),
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: Boolean(world.signed),
     onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
   });
 }

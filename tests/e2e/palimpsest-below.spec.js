@@ -189,7 +189,7 @@ test("the telephone and the glass answer to a choice", async ({ page }) => {
   await expect(game(page).locator(".pal-say")).toContainText("they stop being two");
 });
 
-test("the third form is sent from the older sheet, and the letters end", async ({ page }) => {
+test("the third form is sent from the older sheet, and the story goes on", async ({ page }) => {
   await seed(page, { run: inside([], [], OLDER, { inside: 0 }), notes: READ, world: TOLD });
   await page.goto("./#/palimpsest");
   await touch(page, "form").press("Enter");
@@ -208,7 +208,8 @@ test("the third form is sent from the older sheet, and the letters end", async (
   await expect(game(page).locator(".pal-plan")).toContainText("Boardroom");
   await page.goto("./#/palimpsest");
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(0);
+  // They end with the last ground: see palimpsest-deep.spec.js.
+  await expect(page.getByRole("heading", { name: "Letters" })).toHaveCount(1);
 });
 
 test("rooms in ink are pinned for each sheet, and stand on their own", async ({ page }) => {

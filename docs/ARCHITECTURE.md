@@ -1693,7 +1693,7 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   expedition that can't be read is closed and its plan kept. Backup
   version 27 and later carry all three in one `palimpsest` entry, or null if the game
   was never played (28 marks saves that may name a second ground, so an older
-  app refuses them and doesn't drop that part; 30 marks saves of two sheets); an older backup, or a null, leaves the game as it is.
+  app refuses them and doesn't drop that part; 30 marks saves of two sheets, and 31 the last two grounds and the signed house); an older backup, or a null, leaves the game as it is.
   `app.js` copies the saves as they are, so exporting doesn't load the game;
   importing loads `restore.js`, before anything is written, to clean them. It
   is all or nothing: if the phone is full, what was there is put back. The
@@ -1705,6 +1705,24 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   from its own body style, which is the only way its text size reaches a page.
 - **Taps just after a lay are ignored** for a third of a second, so a double
   tap can't spend anything.
+- **A third thing comes up from an older sheet: chimneys (1.45.0).** `fluesOf()`
+  in `engine/history.js` gives the cells over a lit fire, and conditions read
+  those as they read pipes. A new condition, `cold`, is only "not warm".
+- **The last ground is a sheet with no truth (1.45.0).** `content.blank` makes
+  every lay ink by itself, for that ground alone: nothing of it is added to
+  what is known of the others. What people ask for there (`content.wishes`) is a
+  list of ordinary conditions, so the plan, the list and the last puzzle all
+  read the same thing.
+- **A room can be rubbed out where `rules.rub` says so** (spoiler: why, in
+  `palimpsest/10-act-three.md`). It is an action in the log like any other, so a
+  seed and a log still replay an expedition exactly. A room
+  it cuts off from the door stays on the sheet, but nobody in it counts as
+  pleased until it can be reached again.
+- **The signed house is kept in the world** (`world.signed`: the expedition's
+  number, its rooms and doorways). It is cleaned on reading like the rest, can be
+  signed over, and marks the end of the story for the first screen.
+- **The game's files may come to 600 KB** (D19). They stay in one precache: files
+  fetched only when a ground is found would not be there offline.
 - **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
 - **Balance.** `npm run balance:palimpsest` rewrites
   [palimpsest/BALANCE.md](palimpsest/BALANCE.md) with bots, and a unit test
@@ -1730,7 +1748,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 29, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 31, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

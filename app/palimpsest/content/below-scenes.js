@@ -154,6 +154,7 @@ export const HOLLOW = {
   say: EMPTY,
   cases: [
     { when: { all: [{ not: { solved: "steam" } }, { not: { has: "envelope" } }] }, say: "You press the wall and part of it gives. Behind it there's an envelope, gummed down and sealed. The dust on it is four years deep.", take: "envelope" },
+    { when: { all: [{ solved: "pass" }, { not: { solved: "reveal" } }, { not: { has: "first" } }] }, say: "You press the wall and part of it gives. Behind it there's a roll of paper, seventeen years old. You put it there yourself.", take: "first" },
     { when: { all: [{ solved: "leave" }, { not: { has: "plate" } }] }, say: "You press the wall and part of it gives. Behind it there's a flat wooden box. You put it there an hour ago. The label has gone brown.", take: "plate" },
     { when: {}, say: EMPTY },
   ],
@@ -175,6 +176,10 @@ export const ABOVE_SCENES = {
       },
       steady: { name: "A card by the enlarger", document: "enlarger-card" },
       ...laboratory.parts,
+      benchlamp: {
+        ...laboratory.parts.benchlamp,
+        cases: [{ when: { has: "first" }, accepts: "reveal" }, ...laboratory.parts.benchlamp.cases, { when: { solved: "reveal" }, name: "The first sheet, under the lamp", say: null, document: "first-seen", accepts: null }],
+      },
       // Drawn, where it's the Laboratory that stands there as it really stood.
       cupboard: { name: laboratory.parts.cupboard.name, gone: true, say: EMPTY, mark: laboratory.parts.cupboard.mark, cases: HOLLOW.cases.map(({ when, ...then }) => ({ ...then, when: { all: [OVER, when] }, gone: false })) },
     },
