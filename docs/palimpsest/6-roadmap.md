@@ -225,7 +225,8 @@ what is bounded on every side waits for stage 4, where it first means something.
 `scripts/palimpsest-clues.mjs`, and the check tries every arrangement. 4.2 is
 done in 1.37.0: a bot that knows the answer builds the last plan in all 200
 seeds, with two pins or none, and a test plays the whole story in one
-expedition.
+expedition. 4.3 is done in 1.38.0. The first expedition's seed brings the Furnace
+Room early, and the Standing Door is within three lays.
 
 ### 4.1 The Trestle and the clues
 

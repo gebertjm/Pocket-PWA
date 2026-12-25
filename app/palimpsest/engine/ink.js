@@ -6,13 +6,14 @@
 //   solved    puzzles that stay solved: [{ id, number }]
 //   tools     tools found: [{ id, number }]
 //   tool      the one to carry on the next expedition, or null
+//   letters   whether the Trustees may write when nothing new turns up
 //
 // Some rooms have no plate (`lost`). Such a room comes back by itself when what
 // is left of its ground is closed in on every side by true rooms or the edge.
 // Everything here can be done twice with the same result.
 import { SIDES, beyond, inside, signature, stand } from "./grid.js";
 
-export const emptyWorld = () => ({ v: 1, attested: [], pins: [], dry: 0, solved: [], tools: [], tool: null });
+export const emptyWorld = () => ({ v: 1, attested: [], pins: [], dry: 0, solved: [], tools: [], tool: null, letters: false });
 
 const truths = new WeakMap();
 function truthOf(content) {
@@ -89,6 +90,7 @@ export const solve = (world, id, number) => (world.solved.some((s) => s.id === i
 
 // The world with a tool found, and in hand if no other was.
 export const gain = (world, id, number) => (world.tools.some((t) => t.id === id) ? world : { ...world, tools: [...world.tools, { id, number }], tool: world.tool || id });
+export const askLetters = (world, on) => ({ ...world, letters: on });
 export const carry = (world, id) => (id === null || world.tools.some((t) => t.id === id) ? { ...world, tool: id } : world);
 
 const toolsOf = (content) => Object.fromEntries(Object.entries(content.items).filter(([, item]) => item.tool));
@@ -113,7 +115,7 @@ export function cleanWorld(content, raw) {
   const attested = dated(raw?.attested, content.truth[content.sheet]);
   const pins = [...new Set(Array.isArray(raw?.pins) ? raw.pins : [])].filter((id) => attested.some((a) => a.id === id) && canPin(content, id)).slice(0, content.rules.pins);
   const tools = dated(raw?.tools, toolsOf(content));
-  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, lasting(content)), tools, tool: tools.some((t) => t.id === raw?.tool) ? raw.tool : null };
+  return { v: 1, attested, pins, dry: Number.isInteger(raw?.dry) && raw.dry >= 0 ? Math.min(raw.dry, 1e6) : 0, solved: dated(raw?.solved, lasting(content)), tools, tool: tools.some((t) => t.id === raw?.tool) ? raw.tool : null, letters: raw?.letters === true };
 }
 
 // The sheet with only what lasts on it.

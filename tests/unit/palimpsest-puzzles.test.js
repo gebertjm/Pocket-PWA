@@ -10,6 +10,7 @@ import { endOf, isSolved, stateOf } from "../../app/palimpsest/engine/puzzles.js
 import { roomWords } from "../../app/palimpsest/ui/words.js";
 import { handle, handleWords } from "../../app/palimpsest/scenes/key.js";
 import { answers, check, findLayout, groundFor } from "../../scripts/palimpsest-checks.mjs";
+import { goals } from "../../scripts/palimpsest-bots.mjs";
 import { CLUES, WHERE } from "../../scripts/palimpsest-clues.mjs";
 
 // An expedition with these rooms standing: "furnace B1 0".
@@ -56,7 +57,7 @@ test("the dynamo starts one way only, and then for good", () => {
   const { run: on, grants } = doAll(run, switches("field", "main", "lamps"));
   assert.deepEqual(grants, [{ type: "solve", id: "dynamo" }]);
   assert.equal(powered(on, "laboratory"), true);
-  assert.deepEqual(E.goals(CONTENT, on).map((g) => g.met), [false, true]);
+  assert.deepEqual(goals(CONTENT, on).map((g) => g.met), [false, true]);
   // Nothing undoes it, and doing it again grants nothing.
   const again = doAll(on, switches("main", "field", "lamps"));
   assert.deepEqual([again.run.machines, again.grants], [on.machines, []]);

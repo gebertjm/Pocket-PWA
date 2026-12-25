@@ -75,7 +75,7 @@ test("rooms and documents fit together", () => {
     assert.equal(drawn("window", windows), windows.filter(([, side]) => side !== "S").length, `${plate}: its windows are drawn`);
   }
   const pictures = read("palimpsest/scenes/pictures.js");
-  for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order || p.place ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
+  for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order || p.place || p.form ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
   for (const [id, doc] of Object.entries(CONTENT.documents)) {
     assert.ok(opened.has(id), `${id} can be found`);
     assert.ok(doc.lines.join(" ").split(/\s+/).length <= 120, `${id} is short`);
@@ -93,7 +93,7 @@ test("the journal can't know anything the player doesn't", () => {
   for (const file of ["trestle.js", "ui/trestle.js", "ui/journal.js", "ui/document.js", "ui/plan.js", "journal.js"]) assert.doesNotMatch(read(`palimpsest/${file}`), /truth/i, file);
   // It is handed a few parts of the content, by name.
   const given = read("palimpsest/main.js").match(/openJournal\(\{ ([^}]+) \}/)[1].split(", ").sort();
-  assert.deepEqual(given, ["documents", "footprint", "goals", "plates", "start", "survivals"]);
+  assert.deepEqual(given, ["documents", "footprint", "plates", "start", "survivals"]);
 });
 
 test("its colours are readable in light and dark", () => {

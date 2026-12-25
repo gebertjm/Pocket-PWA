@@ -25,6 +25,13 @@ export const CLUES = {
     // By any of the three doors. The clues above have settled it already.
     { text: "Dr Ellery by the door", holds: (l) => [1, 3, 4].includes(at(l, "ellery")) },
   ],
+  // Whose room, who struck it out, and the day.
+  entry: [
+    { text: "Mr Hale: a tray, taken to XII. Mr Hale at his window", holds: ([whose]) => whose === "hale" },
+    { text: "The line was drawn in violet ink, issued only to Mr Hale", holds: ([, by]) => by === "hale" },
+    { text: "Light on at Mr Hale's on the 1st; no window at ten on the 2nd", holds: ([,, day]) => ["1-march", "2-march"].includes(day) },
+    { text: "The survey was lent to him on the 2nd, and he was at his window at ten to six", holds: ([,, day]) => day === "2-march" },
+  ],
   // Where the study lay on the older sheet: a room, and the content.
   study: [
     { text: "They built the Laboratory over it", holds: (room, content) => { const over = stand(content, content.truth[content.sheet].laboratory).cells.map(String); return room.cells.every((c) => over.includes(String(c))); } },

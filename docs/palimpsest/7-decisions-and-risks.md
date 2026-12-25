@@ -23,7 +23,7 @@ decided.
 | D7 | Can you test without spoiling it for yourself? | 2.3 | Leave the spoiler file closed, and ask one other person to play at gate 2 |
 | D8 | Three sheets, or stop at two? | Gate 3 | Decide after the slice |
 | D9 | Floors | Stage 8 | Leave out unless Act III needs them |
-| D10 | Help for stuck players | 4.3 | An optional letter, off by default |
+| D10 | Help for stuck players | 4.3 | An optional letter, off by default (done in 1.38.0) |
 | D11 | An easier setting (more coherence) | Gate 3 | Not in the slice; the budget matters less than knowledge |
 | D12 | Sound | Gate 3 | Not in the slice |
 

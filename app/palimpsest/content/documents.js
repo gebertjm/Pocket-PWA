@@ -85,6 +85,7 @@ export const DOCUMENTS = {
   "stores-ledger": {
     title: "The stores ledger",
     kind: "Ledger",
+    teaches: ["violet"],
     lines: [
       "Issued, February 1941.",
       "3rd. Black ink, two bottles. Mr Wray.",
@@ -109,6 +110,7 @@ export const DOCUMENTS = {
   "rounds-log": {
     title: "The rounds log",
     kind: "Log",
+    teaches: ["light"],
     lines: [
       "1 March. All locked. North front from the outside, Records to the Darkroom: ten paces. Light on at Mr Hale's, as ever.",
       "2 March, ten at night. All locked. North front, Records to the Darkroom: ten paces, and plain wall the whole way. No window, no light.",
@@ -172,6 +174,7 @@ export const DOCUMENTS = {
   register: {
     title: "The register of plates",
     kind: "Register",
+    teaches: ["loan"],
     lines: [
       "Every room has its number, and the cabinet knows no other name for it. Write the number on a slip and that plate comes, and not some cousin of it. C. Wray.",
       "I Vestibule. II Passage. III Crossing. IV Furnace Room. V Dynamo Room. VI Porter's Lodge. VII Refectory. VIII Records Room. IX Drawing Office. X Laboratory.",
@@ -201,6 +204,27 @@ export const DOCUMENTS = {
       "If I'm right there will be plain wall by supper, and no harm to anybody. If I'm wrong you may charge me for the ink.",
       "Don't let Casimir draw me back to be kind. Not until you know what I've learned in here. I'll find a way to tell you.",
       "Lucan",
+    ],
+  },
+  "survey-whole": {
+    title: "The survey, made good",
+    kind: "Drawing",
+    picture: "restored",
+    lines: [
+      "The line is there again, in black, in Mr Wray's lettering. Nobody has touched the sheet.",
+      "Twelve rooms. You count them twice.",
+    ],
+  },
+  reply: {
+    title: "The Trustees' reply",
+    kind: "Letter",
+    lines: [
+      "To the Surveyor.",
+      "Accepted, and entered. Room XII, Mr Hale's, struck out by himself on the 2nd of March. So he was right, and he tried it on nobody's room but his own.",
+      "The line has come back, and so has the room. We didn't ask it to. It will be there now whenever you go in.",
+      "One thing more. That was the 2nd. By the morning of the 3rd the whole Institute was gone. We have been over your survey with a glass, and no other line on it was ever struck.",
+      "Somebody has left a coat in the hall. It isn't one of ours.",
+      "The Trustees",
     ],
   },
   "office-rules": {

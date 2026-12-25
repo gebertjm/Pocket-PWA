@@ -1,6 +1,6 @@
 // Inside a room: its drawing, things to touch, and the ways out. What shows
 // comes from the plan, so a door opens on whatever stands behind it.
-import { can, goals, look, sheetOf, so } from "../engine/expedition.js";
+import { can, look, sheetOf, so } from "../engine/expedition.js";
 import { behind, beyond, opposite, through } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { stateOf } from "../engine/puzzles.js";
@@ -109,11 +109,9 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     return tell(`${doorWords(content, plan, door)}${to ? " The room beyond hasn't been drawn yet." : ""}`);
   }
 
-  function did(done) {
-    const met = goals(content, run).map((g) => g.met);
+  function follow(done) {
     run = done.run;
     fill();
-    return goals(content, run).filter((g, i) => g.met && !met[i]).map((g) => ` Done: ${g.text}.`).join("");
   }
 
   const focusOn = (key) => (hits.querySelector(`[data-touch="${key}"]`) || title).focus({ preventScroll: true });
@@ -128,7 +126,8 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
     const no = can(content, run, action);
     if (no) return tell(no);
     const done = onAct(action);
-    tell(`${done.say}${did(done)}${unkept(done)}`);
+    follow(done);
+    tell(`${done.say}${unkept(done)}`);
     const found = done.grants.find((g) => g.type === "evidence");
     if (found) read(found.id);
   }
@@ -144,8 +143,8 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
       tell(`${part.name}.`);
       let found = null;
       openBoard(content, root, {
-        id: part.board, title: part.name, intro: part.intro, get: () => run, onAct,
-        onDone: (done) => { tell(`${done.say || `${part.name}.`}${did(done)}`); found = done.grants.find((g) => g.type === "evidence") || found; },
+        id: part.board, title: part.name, intro: part.intro, known: lasting().known, get: () => run, onAct,
+        onDone: (done) => { follow(done); tell(done.say || `${part.name}.`); found = done.grants.find((g) => g.type === "evidence") || found; },
         // Told a moment late: by now they may have gone on to something else.
         onClose: () => { if (!hits.contains(document.activeElement)) focusOn(key); if (found) read(found.id); },
       });

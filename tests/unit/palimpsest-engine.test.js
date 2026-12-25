@@ -6,6 +6,7 @@ import * as E from "../../app/palimpsest/engine/expedition.js";
 import { behind, cellName, misfits, parseCell, stand } from "../../app/palimpsest/engine/grid.js";
 import { cleanSeed, seedFrom, stream } from "../../app/palimpsest/engine/rng.js";
 import { doorsOf, roomWords } from "../../app/palimpsest/ui/words.js";
+import { goals } from "../../scripts/palimpsest-bots.mjs";
 
 const start = (seed = "K7M2QX", over = {}) => ({ ...E.newExpedition(CONTENT, { seed }), ...over });
 // A run with these rooms already standing: "furnace B1 0".
@@ -56,7 +57,7 @@ test("the example expedition plays out as docs/palimpsest/4-example-expedition.m
     if (plate === "dynamo") assert.equal(now(run, "powered", "laboratory"), true, "the lights come on");
   }
   assert.equal(now(run, "dark", "darkroom"), true);
-  assert.deepEqual(E.goals(CONTENT, run).map((g) => g.met), [false, true]);
+  assert.deepEqual(goals(CONTENT, run).map((g) => g.met), [false, true]);
   assert.equal(E.finished(CONTENT, run), true);
   // The log replays it, given the same cabinet.
   assert.equal(run.log.length, 11);
@@ -200,7 +201,7 @@ test("one doorway can be cut, in a plain wall onto open ground, and it works lik
 });
 
 test("the Standing Door counts as reached only from a room you can walk to", () => {
-  const door = (run) => E.goals(CONTENT, run)[0].met;
+  const door = (run) => goals(CONTENT, run)[0].met;
   assert.equal(door(standing(["passage C2 0", "passage C4 0"])), true);
   assert.equal(door(standing(["passage C2 0"])), false);
   assert.equal(door(standing(["passage C4 0"])), false, "standing alone");

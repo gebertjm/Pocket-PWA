@@ -4,7 +4,7 @@
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
-import { checkRun, checkSheet, cleanCuts, goals, sheetOf } from "./engine/expedition.js";
+import { checkRun, checkSheet, cleanCuts, sheetOf } from "./engine/expedition.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
 import { cleanTrestle } from "./trestle.js";
@@ -39,7 +39,7 @@ const whole = (n, max = 1e6) => (Number.isInteger(n) && n >= 0 && n <= max ? n :
 function cleanPlan(content, raw) {
   const sheet = checkSheet(content, raw?.sheet);
   if (!sheet || !whole(raw.number)) return null;
-  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut: cleanCuts(raw.cut), coherence: whole(raw.coherence, 999), met: content.goals.map((g) => g.id).filter((id) => Array.isArray(raw.met) && raw.met.includes(id)), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut: cleanCuts(raw.cut), coherence: whole(raw.coherence, 999), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
 }
 
 export function cleanNotes(content, raw) {
@@ -68,7 +68,6 @@ export const planOf = (content, run) => ({
   sheet: sheetOf(content, run),
   cut: run.used.cut,
   coherence: run.coherence,
-  met: goals(content, run).filter((g) => g.met).map((g) => g.id),
   ink: [...trueRooms(content, sheetOf(content, run)).keys()], // which rooms were in ink
 });
 

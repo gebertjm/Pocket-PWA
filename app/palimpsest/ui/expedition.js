@@ -1,6 +1,6 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goals, goesBack, look, placements, sheetOf, toolOf } from "../engine/expedition.js";
+import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goesBack, look, placements, sheetOf, toolOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell, stand } from "../engine/grid.js";
 import { trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
@@ -85,12 +85,10 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     if (performance.now() < settled) return;
     const no = can(content, run, action);
     if (no) { ui.say = no; return render(); }
-    const before = goals(content, run);
     const stood = sheetOf(content, run).length;
     run = apply(content, run, action);
     settled = performance.now() + SETTLE;
-    const met = goals(content, run).filter((g, i) => g.met && !before[i].met).map((g) => `Done: ${g.text}.`);
-    clear([say, ...met].filter(Boolean).join(" "));
+    clear(say);
     // It goes unremarked, except to someone who can't see the lines darken.
     const fresh = [...inInk().keys()].filter((i) => i >= stood);
     if (fresh.length) ui.wet = new Set(fresh);
@@ -152,7 +150,9 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     if (way) {
       const w = layWords(content, run, way);
       const n = ways(ui.slot, ui.cell).length;
-      lines.push(html("p", {}, [html("b", { text: w.title }), html("span", { text: `, ${w.doors}${n > 1 ? ` (${ui.way + 1} of ${n})` : ""}. ${w.notes.join(" ")}` })]));
+      // The very first time there is no room for both on a small phone.
+      const first = run.number === 1 && !run.log.length;
+      lines.push(html("p", {}, [html("b", { text: w.title }), first ? html("span", { text: ". Turn it, or tap another doorway. Then lay it." }) : null, html("span", { class: first ? "visually-hidden" : "", text: `, ${w.doors}${n > 1 ? ` (${ui.way + 1} of ${n})` : ""}. ${w.notes.join(" ")}` })]));
       if (w.wrong.length) lines.push(html("p", { class: "pal-say__wrong", text: `+${w.wrong.length * content.rules.misfit}: ${w.wrong.join(" ")}` }));
     } else if (ui.cutting) {
       lines.push(html("p", { text: wall ? `Cut the ${sideName(wall.side)} wall at ${cellName(wall.at)}, onto ${cellName(beyond(wall.at, wall.side))}. Tap other ground to move it.` : "" }));
@@ -164,13 +164,20 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     } else if (ui.cell) {
       lines.push(html("p", { text: `${doorwayWords(content, plan, ui.cell)} Now choose a plate.` }));
     } else if (!ui.say || run.log.length === 0) {
-      lines.push(html("p", { text: finished(content, run) ? "Nothing more can be laid. Leave from the menu." : "Choose a plate, then tap a doorway to move it." }));
-      lines.push(goalList());
+      lines.push(html("p", { text: finished(content, run) ? "Nothing more can be laid. Leave from the menu." : guide() }));
     }
     el.say.replaceChildren(...lines);
   }
 
-  const goalList = () => html("p", { class: "pal-goals", text: goals(content, run).map((g) => `${g.met ? "✓" : "○"} ${g.text}`).join("   ") });
+  // What to do next. On the very first expedition, the three things there are
+  // to know: laying, going in, and leaving.
+  function guide() {
+    const laid = run.log.filter((l) => l.startsWith("lay ")).length;
+    if (run.number > 1 || laid === 2) return "Choose a plate, then tap a doorway to move it.";
+    if (!laid) return "Choose a plate below to see where it could stand.";
+    if (laid === 1) return "Tap a room to go in and look around. It stands until you leave.";
+    return "Leave from the menu (≡) whenever you like. Your plans are kept.";
+  }
 
   function renderRow(way, walls, wall) {
     if (ui.slot !== null) {
@@ -352,7 +359,6 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
         leave.textContent = "Tap again to leave";
       }, { cls: "pal-button--go" });
       return [
-        goalList(),
         run.tool ? html("p", { text: `Your tool is ${content.items[run.tool].name}: it ${content.items[run.tool].about}.` }) : null,
         run.pockets.length ? html("p", { text: `You are carrying ${list(run.pockets.map((item) => content.items[item].name))}.` }) : null,
         html("div", { class: "pal-menu" }, [button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),

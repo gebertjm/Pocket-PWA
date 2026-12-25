@@ -3,6 +3,7 @@
 //   room     where it is
 //   panel    for steps: the switches of its board, each down in some states
 //   place    for one plate on an older sheet: where it goes, and where it could
+//   form     for blanks to fill in: what could go in each, and what should
 //   look     for order: how its board is drawn (ui/board.js)
 //   choices  actions offered in the room, as [action, words]
 //   dial     a needle, from 0 to 1 by state, that moves only when `when` holds
@@ -10,6 +11,16 @@
 // Nothing here can be used up or spoiled: a wrong move only goes back a step.
 // Everywhere a plate two cells long can lie, whichever way it's turned.
 const SPOTS = [0, 1, 2, 3].flatMap((turn) => Array.from({ length: turn % 2 ? 24 : 25 }, (_, i) => { const w = turn % 2 ? 4 : 5; return `${"ABCDE"[i % w]}${Math.floor(i / w) + 1} ${turn}`; }));
+
+// People and days, each offered once something read mentions it.
+const PEOPLE = {
+  sarr: { text: "Dr Sarr", mentions: "Sarr" },
+  wray: { text: "Mr Wray", mentions: "Wray" },
+  ellery: { text: "Dr Ellery", mentions: "Ellery" },
+  fenn: { text: "Fenn", mentions: "Fenn" },
+  hale: { text: "Mr Hale", mentions: "Hale" },
+};
+const DAYS = Object.fromEntries(["26 February", "28 February", "1 March", "2 March"].map((day) => [day.replace(" ", "-").toLowerCase(), { text: `${day} 1941`, mentions: day }]));
 
 export const PUZZLES = {
   dynamo: {
@@ -108,6 +119,28 @@ export const PUZZLES = {
       solved: "You press it flat, and the lines go over to ink. Behind the south wall, a latch clicks.",
       wrong: "You lay it down. The lines stay pencil.",
       after: "It lies where it lay.",
+    },
+  },
+  // The struck line of the survey. The end of the story.
+  entry: {
+    room: "vestibule",
+    scope: "forever",
+    uses: ["violet", "light", "loan"],
+    form: {
+      asks: "The survey of 1941 has a line that we can't read. Please complete it. We take one form from each expedition. The Trustees",
+      blanks: [
+        { id: "whose", label: "The room was that of", choices: PEOPLE },
+        { id: "by", label: "The line was struck out by", choices: PEOPLE },
+        { id: "day", label: "On the day of", choices: DAYS },
+      ],
+      answer: ["hale", "hale", "2-march"],
+    },
+    give: ["reply"],
+    say: {
+      solved: "You push it back under the door. Nothing comes for a long time. Then a letter does.",
+      wrong: "You push it back under the door. A slip comes the other way: The Trustees regret that they can't accept this entry.",
+      once: "You have sent this expedition's form. There will be another next time.",
+      after: "It has been accepted.",
     },
   },
   develop: {

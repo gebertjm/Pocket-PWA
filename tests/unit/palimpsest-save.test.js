@@ -141,7 +141,7 @@ test("damaged notes keep whatever is good", () => {
   store.set(S.NOTES_KEY, JSON.stringify({ plans: [good, null, { number: 5 }, { ...good, number: -2 }, { ...good, number: 6, met: ["lab", "x"], cut: { at: [1, "b"], side: "N" } }], expeditions: "many" }));
   const notes = S.loadNotes(CONTENT);
   assert.deepEqual(notes.plans.map((p) => p.number), [4, 6]);
-  assert.deepEqual(notes.plans[1].met, ["lab"]);
+  assert.ok(!("met" in notes.plans[1]), "kept by plans before 1.38.0, and no longer shown");
   assert.deepEqual(notes.plans[1].cut, []);
   // Before 1.35.0 a plan had one cut or none.
   assert.deepEqual(S.cleanNotes(CONTENT, { plans: [{ ...good, cut: { at: [2, 1], side: "N" } }, { ...good, number: 7, cut: null }] }).plans.map((p) => p.cut), [[{ at: [2, 1], side: "N" }], []]);
