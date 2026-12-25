@@ -2,15 +2,13 @@
 import { draw } from "../ui/dom.js";
 import { sketch } from "./sketch.js";
 
-export function records({ windows, warm, powered, spill }) {
+export function records(state) {
+  const { warm, powered, spill } = state;
   const s = sketch({ w: 7, d: 6.6, h: 3.9, seed: 59 });
   const t = (v) => v.toFixed(1);
   const svg = [s.shell({ boards: 16 })];
-  if (windows["window-0"] === "day") svg.push(s.spill("back", 0.95, 1.5, 3));
-  if (windows["window-1"] === "day") svg.push(s.spill("left", 3.9, 1.5, 3));
-  svg.push(draw("g", { "data-part": "window-0" }, s.window("back", 0.95, 1.5, 1.1, 3.1, windows["window-0"])));
-  svg.push(draw("g", { "data-part": "window-1" }, s.window("left", 3.9, 1.5, 1.1, 3.1, windows["window-1"])));
-  svg.push(draw("g", { "data-part": "radiator" }, s.radiator("back", 1.0, 1.3, warm)));
+  svg.push(...s.windows(state, { "window-0": ["back", 0.95, 1.5, 1.1, 3.1], "window-1": ["left", 3.9, 1.5, 1.1, 3.1] }));
+  svg.push(s.part("radiator", s.radiator("back", 1.0, 1.3, warm)));
 
   // Shelves across the back and down the right, full of box files.
   const tone = ["paper", "wood-top", "leaf", "paper", "book-red", "wood"];
@@ -33,7 +31,7 @@ export function records({ windows, warm, powered, spill }) {
     }
     return g;
   };
-  svg.push(draw("g", { "data-part": "shelves" }, shelves("back", 3.1, 6.7, 3)), shelves("right", 0.2, 3.6, 3));
+  svg.push(s.part("shelves", shelves("back", 3.1, 6.7, 3)), shelves("right", 0.2, 3.6, 3));
 
   // A ladder against the back shelves.
   let rungs = "";
@@ -49,13 +47,13 @@ export function records({ windows, warm, powered, spill }) {
     const mid = (x0 + x1) / 2;
     return [s.flat(x0 - 0.05, x1 + 0.05, z0 - 0.04, z1 + 0.04, top + 0.01, cls), s.flat(x0, mid, z0, z1, top + 0.04), s.flat(mid, x1, z0, z1, top + 0.04), s.writing(x0 + 0.07, mid - 0.07, z0 + 0.05, z1 - 0.03, top + 0.042, rows), s.writing(mid + 0.07, x1 - 0.07, z0 + 0.05, z1 - 0.03, top + 0.042, rows)];
   };
-  svg.push(draw("g", { "data-part": "platebook" }, book(-0.95, 0.0, 1.55, 2.35, "book", 5)));
-  svg.push(draw("g", { "data-part": "ledger" }, book(-1.8, -1.12, 1.5, 2.15, "book-red", 5)));
-  svg.push(draw("g", { "data-part": "letter" }, [s.flat(1.05, 1.55, 1.7, 2.4, top + 0.01, "paper", 0.06), s.writing(1.13, 1.5, 1.75, 2.35, top + 0.012, 5)]));
-  svg.push(draw("g", { "data-part": "pad" }, [s.box(0.25, 0.72, top, top + 0.07, 1.7, 2.1, "stone"), s.writing(0.31, 0.66, 1.75, 2.05, top + 0.072, 2)]));
+  svg.push(s.part("platebook", book(-0.95, 0.0, 1.55, 2.35, "book", 5)));
+  svg.push(s.part("ledger", book(-1.8, -1.12, 1.5, 2.15, "book-red", 5)));
+  svg.push(s.part("letter", [s.flat(1.05, 1.55, 1.7, 2.4, top + 0.01, "paper", 0.06), s.writing(1.13, 1.5, 1.75, 2.35, top + 0.012, 5)]));
+  svg.push(s.part("pad", [s.box(0.25, 0.72, top, top + 0.07, 1.7, 2.1, "stone"), s.writing(0.31, 0.66, 1.75, 2.05, top + 0.072, 2)]));
   const [lx, ly] = s.P([0.15, top, 2.65]);
   svg.push(draw("path", { class: "pal-s-shade", d: `M${t(lx - 8)} ${t(ly)}h16l-2 -4h-12zM${t(lx - 11)} ${t(ly - 26)}q11 -9 22 0l-3 5h-16z` }), draw("path", { class: "pal-s-line", d: `M${t(lx)} ${t(ly - 4)}v-17` }));
-  svg.push(draw("g", { "data-part": "lamp" }, s.pendant(0, 2.4, 0.6, powered)));
+  svg.push(s.lamp(0, 2.4, 0.6, powered));
   if (spill === "door-0") svg.push(s.fill([[0.6, 0.01, -1.6], [2, 0.01, -1.6], [1.5, 0.01, 0.6], [0.9, 0.01, 0.6]], "flame"));
   return svg;
 }

@@ -1,0 +1,89 @@
+// For making The Palimpsest's rooms.
+//   npm run room -- new <plate>     a first drawing, from its plate and parts
+//   npm run room -- <plate> …       a sheet of pictures of each, and what's wrong
+//   npm run room                    the same for every room
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+import { CONTENT } from "../app/palimpsest/content/index.js";
+import { newExpedition } from "../app/palimpsest/engine/expedition.js";
+import { measure, stand, WIDE } from "./palimpsest-measure.mjs";
+import { faults, poses, starter, usePaper } from "./palimpsest-paper.mjs";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const fileOf = (plate) => `${root}app/palimpsest/scenes/${plate}.js`;
+const PORT = 4187;
+const PHONE = { width: 393, height: 659 };
+const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 553 }, PHONE, { width: 844, height: 390 }];
+
+function begin(plate) {
+  if (!CONTENT.plates[plate]) return `There is no plate called "${plate}". Add it to content/plates.js first.`;
+  if (!CONTENT.scenes[plate]) return `List what is in the room first, in content/scenes.js:\n\n  ${plate}: {\n    about: "",\n    parts: {\n      lamp,\n    },\n  },`;
+  if (existsSync(fileOf(plate))) return `${fileOf(plate)} is there already. Nothing was changed.`;
+  writeFileSync(fileOf(plate), starter(CONTENT, plate));
+  console.log(`Wrote ${fileOf(plate)}.\nNext: npm run room -- ${plate}, and npm run stamp once it's done.`);
+  return null;
+}
+
+async function look(plates) {
+  usePaper();
+  const css = readFileSync(`${root}app/palimpsest/palimpsest.css`, "utf8");
+  const server = spawn(process.execPath, [`${root}scripts/serve.mjs`], { env: { ...process.env, PORT }, stdio: "ignore" });
+  const browser = await chromium.launch();
+  let wrong = 0;
+  try {
+    const base = `http://localhost:${PORT}/`;
+    for (let i = 0; ; i++) {
+      try { await fetch(base); break; } catch (error) { if (i > 50) throw error; await new Promise((done) => setTimeout(done, 100)); }
+    }
+    const out = `${root}test-results/rooms`;
+    mkdirSync(out, { recursive: true });
+    const phones = {};
+    for (const colorScheme of ["light", "dark"]) {
+      const page = await browser.newPage({ colorScheme, viewport: PHONE, serviceWorkers: "block" });
+      // Any expedition will do: it opens the game's screen, and stand() fills it.
+      await page.addInitScript((run) => localStorage.setItem("pocket-palimpsest-run-v1", run), JSON.stringify(newExpedition(CONTENT, { seed: "K7M2QX" })));
+      await page.goto(`${base}#/palimpsest/plan`);
+      await page.locator("#palimpsest .pal-top").waitFor();
+      phones[colorScheme] = page;
+    }
+    const sheet = await browser.newPage({ viewport: { width: 1660, height: 400 } });
+    for (const plate of plates) {
+      const drawing = (await import(fileOf(plate)))[plate];
+      const list = faults(CONTENT, plate, drawing, css);
+      const pictures = [];
+      for (const [name, state] of Object.entries(poses(CONTENT, plate))) {
+        const { there, ...pose } = state;
+        for (const [theme, page] of Object.entries(phones)) {
+          for (const size of SIZES) {
+            await page.setViewportSize(size);
+            await page.evaluate(stand, { plate, pose });
+            if (size === PHONE || (name === "alive" && theme === "light")) pictures.push([`${name}, ${theme}, ${size.width}×${size.height}`, (await page.screenshot()).toString("base64")]);
+            const { reach, ...shape } = await page.evaluate(measure, WIDE);
+            for (const [what, value] of Object.entries(shape)) if (Array.isArray(value) ? value.length : value > 0) list.push(`${name}, ${size.width}×${size.height}: ${what} ${value}`);
+          }
+        }
+      }
+      await sheet.setContent(`<body style="margin:8px;font:14px sans-serif"><h1>${CONTENT.plates[plate].name}</h1><div style="display:flex;flex-wrap:wrap;gap:8px">${pictures.map(([name, data]) => `<figure style="margin:0"><img height="480" src="data:image/png;base64,${data}"><figcaption>${name}</figcaption></figure>`).join("")}</div>`);
+      await sheet.screenshot({ path: `${out}/${plate}.png`, fullPage: true });
+      const problems = [...new Set(list)];
+      wrong += problems.length;
+      console.log(`${plate}: ${problems.length ? `\n  ${problems.join("\n  ")}\n ` : "nothing wrong."} ${out}/${plate}.png`);
+    }
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+  if (wrong) process.exitCode = 1;
+}
+
+const [first, ...rest] = process.argv.slice(2);
+if (first === "new") {
+  const no = begin(rest[0]);
+  if (no) { console.error(no); process.exitCode = 1; }
+} else {
+  const plates = first ? [first, ...rest] : Object.keys(CONTENT.scenes);
+  const missing = plates.filter((plate) => !CONTENT.scenes[plate] || !existsSync(fileOf(plate)));
+  if (missing.length) { console.error(`Not drawn yet: ${missing.join(", ")}`); process.exitCode = 1; } else await look(plates);
+}

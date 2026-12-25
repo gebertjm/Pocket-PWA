@@ -3,7 +3,7 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.40.0";
+const VERSION = "1.41.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
@@ -69,7 +69,7 @@ const PRECACHE = {
   "palimpsest/content/index.js": "a4b98918cf55f53e",
   "palimpsest/content/plates.js": "b4d9afca39ac7e12",
   "palimpsest/content/puzzles.js": "f955b0648e569d37",
-  "palimpsest/content/scenes.js": "4835f965ac4dbd28",
+  "palimpsest/content/scenes.js": "ce38f7cee2b26c7f",
   "palimpsest/content/truth.js": "5e1a8e7b8e1c5cb8",
   "palimpsest/engine/cabinet.js": "a8ec650e7d76afa4",
   "palimpsest/engine/conditions.js": "ae04aa76b8fd0701",
@@ -82,25 +82,25 @@ const PRECACHE = {
   "palimpsest/engine/rules.js": "d9d6a38aebd685a3",
   "palimpsest/journal.js": "9f1ce95a04beb454",
   "palimpsest/letters.js": "fec35fce71afd6d6",
-  "palimpsest/main.js": "e3842e97be0f92b9",
+  "palimpsest/main.js": "c7e735007017ff62",
   "palimpsest/palimpsest.css": "f0d077a99b7dcb12",
   "palimpsest/restore.js": "902547a965b353b3",
   "palimpsest/save.js": "cc9cf9fa10f8e3f1",
-  "palimpsest/scenes/crossing.js": "47f9f13ebadc7c00",
-  "palimpsest/scenes/darkroom.js": "2625a778be7dc142",
-  "palimpsest/scenes/drawing.js": "23a873b89d5d73a4",
-  "palimpsest/scenes/dynamo.js": "cabc2eae200d008d",
-  "palimpsest/scenes/furnace.js": "6895fe85fd92a13a",
+  "palimpsest/scenes/crossing.js": "838cf4deb91a7c08",
+  "palimpsest/scenes/darkroom.js": "29dae80a60f938d1",
+  "palimpsest/scenes/drawing.js": "d3e04b6e733abe7c",
+  "palimpsest/scenes/dynamo.js": "286369332d0c394b",
+  "palimpsest/scenes/furnace.js": "097957c9fb53c5e1",
   "palimpsest/scenes/key.js": "f37fa4044e5640a4",
-  "palimpsest/scenes/laboratory.js": "42908435e1f35d5d",
-  "palimpsest/scenes/lodge.js": "ae94adee090f431c",
-  "palimpsest/scenes/passage.js": "c08c2f7048000ab4",
+  "palimpsest/scenes/laboratory.js": "95bf95cf59d129dc",
+  "palimpsest/scenes/lodge.js": "4c40c2c31a407770",
+  "palimpsest/scenes/passage.js": "2b01867107985f7d",
   "palimpsest/scenes/pictures.js": "6a9b070e43f8ffff",
-  "palimpsest/scenes/records.js": "65a8223edc1429e7",
-  "palimpsest/scenes/refectory.js": "6a07c7a403de7993",
-  "palimpsest/scenes/sketch.js": "d1478f3c9e1c347e",
-  "palimpsest/scenes/twelfth.js": "cbf01772d10e2774",
-  "palimpsest/scenes/vestibule.js": "c87c6586789db6fb",
+  "palimpsest/scenes/records.js": "b8003bc865eea6fc",
+  "palimpsest/scenes/refectory.js": "399236dc6955f599",
+  "palimpsest/scenes/sketch.js": "3f1f1c9000e386be",
+  "palimpsest/scenes/twelfth.js": "848fe6f3f04ba341",
+  "palimpsest/scenes/vestibule.js": "5f7a2e115de1e0b0",
   "palimpsest/trestle.js": "d9b136a3003f822b",
   "palimpsest/ui/board.js": "c0d6b8b3b4255c5d",
   "palimpsest/ui/document.js": "565c241dafd1d88b",

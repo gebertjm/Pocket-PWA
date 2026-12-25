@@ -221,15 +221,27 @@ D4).
   test.
 - **Budget for the slice:** 400 KB for all the game's files, before
   compression. This grows the app's download by about a quarter.
-- **Later, before Act II:** move art to its own cache, named by content, so
-  that a code fix doesn't download it again. This changes `sw.js`, so it gets
-  its own stage.
+- **A code fix doesn't download the art again** (1.40.0): an update fetches only
+  the files that changed. See "Offline and updates" in `../ARCHITECTURE.md`.
 - **Resume** goes straight to the last screen, from saved state.
 
 ## 8. Adding content
 
-To add a room: add a plate, a scene, its documents, and its true place if it
-has one. Then run `node scripts/palimpsest-check.mjs`, which reports:
+To add a room:
+
+1. Add its plate (`content/plates.js`), what is in it (`content/scenes.js`), its
+   documents, and its true place if it has one.
+2. `npm run room -- new <plate>` writes a first drawing: the walls, doors and
+   windows where the plate has them, and a plain box for each part. It can be
+   played like that, so a puzzle can be tried before anything is drawn.
+3. Draw the parts in `scenes/<plate>.js`, and look with `npm run room -- <plate>`.
+   It makes a sheet of the room in four states, both themes and four sizes of
+   phone, and lists what is wrong: a part that's missing or drawn twice, a
+   misspelt style, anything too small to tap or under something else.
+4. `npm run stamp`.
+
+The same checks run in `npm run check` for every room, with no list to keep.
+Then run `node scripts/palimpsest-check.mjs`, which reports:
 
 | Check | How |
 |---|---|

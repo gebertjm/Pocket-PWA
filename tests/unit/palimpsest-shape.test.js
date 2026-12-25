@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
 import { parseHex } from "../../app/themes.js";
 import { playMany } from "../../scripts/palimpsest-bots.mjs";
+import { faults, starter, usePaper } from "../../scripts/palimpsest-paper.mjs";
+import { sketch } from "../../app/palimpsest/scenes/sketch.js";
 
 const app = fileURLToPath(new URL("../../app/", import.meta.url));
 const files = readdirSync(`${app}palimpsest`, { recursive: true }).map(String).filter((f) => statSync(`${app}palimpsest/${f}`).isFile());
@@ -54,25 +56,22 @@ test("plates are sound: joined-up cells, openings on outside walls, one number e
   }
 });
 
-test("rooms and documents fit together", () => {
-  const main = read("palimpsest/main.js");
+test("rooms and documents fit together", async () => {
+  usePaper();
+  const css = read("palimpsest/palimpsest.css");
   const opened = new Set();
   for (const [plate, scene] of Object.entries(CONTENT.scenes)) {
     assert.ok(CONTENT.plates[plate], plate);
-    assert.ok(files.includes(`scenes/${plate}.js`) && main.includes(`./scenes/${plate}.js`), `${plate} has a drawing`);
+    assert.ok(files.includes(`scenes/${plate}.js`), `${plate} has a drawing`);
     const drawing = read(`palimpsest/scenes/${plate}.js`);
     assert.ok(drawing.length < 20_000, `${plate}: ${drawing.length} bytes`);
+    // Drawn in several states: every part, door and window is there, once, and
+    // every line is where it should be.
+    assert.deepEqual(faults(CONTENT, plate, (await import(`../../app/palimpsest/scenes/${plate}.js`))[plate], css), [], plate);
     for (const [key, part] of Object.entries(scene.parts)) {
-      assert.ok(drawing.includes(`"data-part": "${key}"`), `${plate}: ${key} is drawn`);
       assert.ok(part.name && [part.document, part.say, part.board].filter(Boolean).length === 1, `${plate}: ${key} has words, a document or a board`);
       for (const p of [part, ...(part.cases || [])]) for (const id of [p.document, p.reads].filter(Boolean)) opened.add(id);
     }
-    // A door or window the drawing leaves out must be one behind the player.
-    const { doors, windows } = CONTENT.plates[plate];
-    const drawn = (kind, list) => list.filter((_, i) => drawing.includes(`"${kind}-${i}"`)).length;
-    assert.ok(drawn("door", doors) >= doors.length - 1, `${plate}: its doors are drawn`);
-    // Every drawing looks north, so a window to the south is behind the player.
-    assert.equal(drawn("window", windows), windows.filter(([, side]) => side !== "S").length, `${plate}: its windows are drawn`);
   }
   const pictures = read("palimpsest/scenes/pictures.js");
   for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order || p.place || p.form ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
@@ -80,6 +79,32 @@ test("rooms and documents fit together", () => {
     assert.ok(opened.has(id), `${id} can be found`);
     assert.ok(doc.lines.join(" ").split(/\s+/).length <= 120, `${id} is short`);
     if (doc.picture) assert.ok(pictures.includes(`function ${doc.picture}(`), `${id}: ${doc.picture} is drawn`);
+  }
+});
+
+test("the check on drawings sees what is wrong with one", () => {
+  usePaper();
+  const css = read("palimpsest/palimpsest.css");
+  const wrong = (change) => faults(CONTENT, "lodge", (state) => { const s = sketch({}); return change([s.shell(), ...s.doors(state, { "door-0": ["right", 1.2], "door-1": ["back", 2.5] }), ...Object.keys(CONTENT.scenes.lodge.parts).map((key) => s.part(key, s.box(0, 1, 0, 1, 1, 2)))], s, state); }, css).join("; ");
+  assert.equal(wrong((all) => all), "");
+  assert.match(wrong((all) => all.slice(0, -1)), /lamp is never drawn/);
+  assert.match(wrong((all, s) => [...all, s.part("lamp")]), /lamp is drawn twice/);
+  assert.match(wrong((all, s) => [...all, s.part("kettle")]), /kettle isn't in content/);
+  assert.match(wrong(([shell, , ...all]) => [shell, ...all]), /door-\d, to the [NE], isn't drawn/);
+  assert.match(wrong((all, s) => [...all, s.fill([[0, 0, NaN]], "wood")]), /path has d="MNaN/);
+  assert.match(wrong((all, s) => [...all, s.fill([[0, 0, 1]], "wodo")]), /no style is called pal-s-wodo/);
+  assert.match(wrong((all, s, { powered }) => (powered ? [...all, s.pendant(0, 1, 1, true), s.pendant(1, 1, 1, true)] : all)), /two things have the id pal-glow/);
+});
+
+test("any plate can be given a first drawing, with nothing wrong with it", async () => {
+  usePaper();
+  const css = read("palimpsest/palimpsest.css");
+  const parts = Object.fromEntries(["radiator", "lamp", "desk", "clock", "stove", "safe", "map"].map((key) => [key, { name: key, say: "" }]));
+  for (const plate of Object.keys(CONTENT.plates)) for (const things of [parts, { desk: parts.desk }, {}]) {
+    const content = { ...CONTENT, scenes: { ...CONTENT.scenes, [plate]: { about: "", parts: things } } };
+    const code = starter(content, plate).replace("./sketch.js", new URL("../../app/palimpsest/scenes/sketch.js", import.meta.url).href);
+    const made = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+    assert.deepEqual(faults(content, plate, made[plate], css), [], `${plate}\n${code}`);
   }
 });
 

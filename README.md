@@ -147,7 +147,9 @@ Fold's rules, costs or generator.
 The Palimpsest: `npm run balance:palimpsest` rewrites
 `docs/palimpsest/BALANCE.md` in a minute or two; rerun it after changing its
 rules or plates. After changing its rooms, documents or puzzles, run
-`npm run check:palimpsest` (it prints answers).
+`npm run check:palimpsest` (it prints answers). `npm run room -- <plate>` makes a
+sheet of pictures of a room in `test-results/rooms/` and lists what's wrong with
+it; leave out the plate for every room (about 20 seconds).
 
 ## Deploy (Cloudflare, free)
 

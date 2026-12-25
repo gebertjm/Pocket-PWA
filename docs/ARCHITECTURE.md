@@ -1530,6 +1530,16 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   and a new room costs a few kilobytes. The plan's own door order names the
   doors, so a drawing is right whichever way its plate was turned. Drawings are
   loaded on first entry.
+- **Making a room (1.41.0).** `npm run room` writes a first drawing from a plate
+  and makes a sheet of pictures of a room in every state (how to:
+  `palimpsest/3-technical-design.md`, section 8). The drawings are plain calls
+  to `draw()`, so `scripts/palimpsest-paper.mjs` can stand in for the page and
+  check all of them in a moment without a browser; what needs a real layout is
+  measured in the browser by `scripts/palimpsest-measure.mjs`, which shows a
+  room by itself, without an expedition that leads to it. Both run in the tests
+  for every room in `content/scenes.js`. What rooms share (doors with the light
+  they let in, windows, the lamp, a named part) lives in `sketch.js`; moving it
+  there changed no line of any drawing.
 - **Things in a room** are listed in `content/scenes.js` and documents in
   `content/documents.js`. A test checks that every part is drawn, every document
   can be found, and none is over 120 words. Tap targets are sized from the

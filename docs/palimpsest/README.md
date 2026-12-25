@@ -1,6 +1,6 @@
 # The Palimpsest: planning documents
 
-**Status: stage 4 is done, and the slice is released.** Gates 1 to 3 passed.
+**Status: stage 5 is done, and the slice is released.** Gates 1 to 3 passed.
 What is left is the owner's: the five questions in the
 [slice document](5-vertical-slice.md#10-how-well-know). The
 owner approved the look and the names that day. 1.30.0 has the five rooms you
@@ -9,7 +9,9 @@ puzzle and the way to make more, 1.34.0 four puzzles and two more
 rooms, and 1.35.0 the last three rooms, two tools and the register. Stage 4
 ends the first story: 1.36.0 has the Trestle and the last clues, 1.37.0 the
 last room, 1.38.0 a beginning and an ending, and 1.39.0 brings it
-out of Preview and into backups. It is in the Play tab. [BALANCE.md](BALANCE.md) has what
+out of Preview and into backups. It is in the Play tab. Stage 5 makes room
+to grow: updates that download only what changed (1.40.0), and
+`npm run room` for making rooms (1.41.0). Stage 6 is new content. [BALANCE.md](BALANCE.md) has what
 the bots found.
 
 On 2026-12-25 the owner accepted
