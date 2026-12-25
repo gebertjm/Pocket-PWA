@@ -90,9 +90,9 @@ straight to it without breaking anything.
 
 **The metapuzzle has exactly one answer.** I checked this by trying all
 27,661,824 ways the four rooms could stand against the six written and visible
-clues. One arrangement survives. Removing any one clue leaves between 1 and 26,
-so one clue (the drain) only confirms. The clues are listed in the spoiler
-file.
+clues. The game itself needed two more, and since 1.36.0 a check in the
+repository tries every arrangement against all eight. One survives, and most
+clues can be missed. They are listed in the spoiler file.
 
 **It is achievable.** A bot that knew the answer could build the final layout
 in 83% of expeditions with no pins and 99% with two, with about 11 of 20

@@ -103,5 +103,5 @@ export const survivalAt = (content, cell) => content.survivals.find((s) => !s.si
 export function doorwayWords(content, plan, cell) {
   const from = plan.doorways.filter((d) => cellName(d.at) === cellName(cell)).map((d) => the(content, d.from.plate));
   const s = survivalAt(content, cell);
-  return `${cellName(cell)}, through ${list([...new Set(from)])}.${s ? ` Here stands ${s.name}.` : ""}`;
+  return `${cellName(cell)}, through ${list([...new Set(from)])}.${s ? ` Here stands ${s.name}. ${s.say}` : ""}`;
 }

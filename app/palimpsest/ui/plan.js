@@ -3,7 +3,7 @@
 import { SIDES, beyond, cellName, layout, stand } from "../engine/grid.js";
 import { works } from "../engine/conditions.js";
 import { draw } from "./dom.js";
-import { doorwayWords, roomWords, where } from "./words.js";
+import { doorwayWords, list, roomWords, where } from "./words.js";
 
 const U = 64;
 const PAD = 8;
@@ -80,28 +80,38 @@ function marksOf(content, plan, room) {
   return out;
 }
 
-// `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
-// doorway chosen; `wall` a wall being considered for a cut. `ink` has the
-// places in the sheet of rooms in ink, and `wet` the one that just became so.
-export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null } = {}) {
+// The ruled footprint, and where a cell is on it.
+function ground(content, attrs) {
   const { columns, rows } = content.footprint;
-  const x = ([cx]) => PAD + cx * U;
-  const y = ([, cy]) => PAD + (rows - 1 - cy) * U;
-  const w = columns * U + PAD * 2;
-  const h = rows * U + PAD * 2;
-  const svg = draw("svg", { class: "pal-plan", viewBox: `0 0 ${w} ${h}`, role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
+  const [w, h] = [columns * U + PAD * 2, rows * U + PAD * 2];
+  const svg = draw("svg", { class: "pal-plan", viewBox: `0 0 ${w} ${h}`, ...attrs });
   let grid = "";
   for (let i = 0; i <= columns; i++) grid += `M${PAD + i * U} ${PAD}V${h - PAD}`;
   for (let i = 0; i <= rows; i++) grid += `M${PAD} ${PAD + i * U}H${w - PAD}`;
   svg.append(draw("path", { class: "pal-plan__grid", d: grid }));
+  return { svg, x: ([cx]) => PAD + cx * U, y: ([, cy]) => PAD + (rows - 1 - cy) * U };
+}
 
-  // What still stands in the grass.
+// Something that still stands in the grass.
+function relic(s, x, y) {
+  const [sx, sy] = [x(s.at), y(s.at)];
+  if (s.side) return draw("path", { class: "pal-plan__standing", d: `M${sx + 18} ${sy}h28m-28 -5v10m28 -10v10` });
+  return draw("path", { class: "pal-plan__relic", d: s.id === "chimney" ? `M${sx + 5} ${sy + 22}h14v20h-14zl14 20m0 -20l-14 20` : `M${sx + 13} ${sy + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z` });
+}
+
+// `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
+// doorway chosen; `wall` a wall being considered for a cut. `ink` has the
+// places in the sheet of rooms in ink, and `wet` the one that just became so.
+export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [] } = {}) {
+  const { svg, x, y } = ground(content, { role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
+  for (const o of under) svg.append(drawRoom(stand(content, o), { x, y, cls: "is-under", swing: false }));
+
+  // What still stands in the grass. Rooms and doorways go over it, and are
+  // tapped instead; the list and the Trestle always have its words.
   for (const s of content.survivals) {
-    if (s.side || plan.on(s.at)) continue;
-    const [sx, sy] = [x(s.at), y(s.at)];
-    svg.append(s.id === "chimney"
-      ? draw("path", { class: "pal-plan__relic", d: `M${sx + 5} ${sy + 22}h14v20h-14zl14 20m0 -20l-14 20` })
-      : draw("path", { class: "pal-plan__relic", d: `M${sx + 13} ${sy + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z` }));
+    if (!s.side && plan.on(s.at)) continue;
+    if (!s.side) svg.append(relic(s, x, y));
+    if (live && !walls) press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x(s.at), y: y(s.at) - (s.side ? U / 2 : 0), width: U, height: U })), { relic: s.id }, `${s.name}, ${s.between || cellName(s.at)}`);
   }
 
   for (const [i, room] of plan.rooms.entries()) {
@@ -117,7 +127,7 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
   }
 
   // The Standing Door, over whatever has been laid across it.
-  for (const s of content.survivals.filter((q) => q.side)) svg.append(draw("path", { class: "pal-plan__standing", d: `M${x(s.at) + 18} ${y(s.at)}h28m-28 -5v10m28 -10v10` }));
+  for (const s of content.survivals.filter((q) => q.side)) svg.append(relic(s, x, y));
 
   if (live && !walls) {
     for (const at of new Map(plan.doorways.map((d) => [cellName(d.at), d.at])).values()) {
@@ -153,14 +163,30 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
     }
   }
   return svg;
+}
 
-  function press(node, data, label, on = false) {
-    node.setAttribute("role", "button");
-    node.setAttribute("tabindex", "0");
-    node.setAttribute("aria-label", label);
-    if (on) node.setAttribute("aria-pressed", "true");
-    for (const [k, v] of Object.entries(data)) node.setAttribute(`data-${k}`, v);
+function press(node, data, label, on = false) {
+  node.setAttribute("role", "button");
+  node.setAttribute("tabindex", "0");
+  node.setAttribute("aria-label", label);
+  if (on) node.setAttribute("aria-pressed", "true");
+  for (const [k, v] of Object.entries(data)) node.setAttribute(`data-${k}`, v);
+}
+
+// The Trestle (ui/trestle.js): outlines on a blank footprint, `on` the one in
+// hand. Every cell can be tapped.
+export function drawTrestle(content, outlines, on = null) {
+  const { svg, x, y } = ground(content, { role: "group", "aria-label": "The Trestle" });
+  const label = (plate) => content.plates[plate].short || content.plates[plate].name;
+  for (const s of content.survivals) svg.append(relic(s, x, y));
+  svg.append(drawRoom(stand(content, content.start), { x, y, cls: "is-ink", label: label(content.start.plate) }));
+  const rooms = outlines.map((o) => stand(content, o));
+  rooms.map((room, i) => [room, i]).sort((a, b) => (a[1] === on) - (b[1] === on)).forEach(([room, i]) => svg.append(drawRoom(room, { x, y, cls: `is-outline${i === on ? " is-ghost" : ""}`, label: label(room.plate) })));
+  for (let cy = content.footprint.rows - 1; cy >= 0; cy--) for (let cx = 0; cx < content.footprint.columns; cx++) {
+    const here = rooms.filter((r) => r.cells.some((c) => cellName(c) === cellName([cx, cy]))).map((r) => content.plates[r.plate].name);
+    press(svg.appendChild(draw("rect", { class: "pal-way__hit", x: x([cx, cy]), y: y([cx, cy]), width: U, height: U })), { cell: cellName([cx, cy]) }, `${cellName([cx, cy])}, ${list(here) || "blank"}`);
   }
+  return svg;
 }
 
 // A finished plan, as a picture.

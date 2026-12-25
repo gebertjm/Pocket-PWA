@@ -45,9 +45,12 @@ const go = (hash) => { if (location.hash === hash) enter("plan"); else location.
 // The journal opens over any screen, and that screen waits underneath. It is
 // given what the player can already see, and nothing else.
 const { documents, plates, goals, start, footprint, survivals } = CONTENT;
-const journal = (host, at = null, write = false) => openJournal({ documents, plates, goals, start, footprint, survivals }, host, {
-  at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
-});
+const journal = (host, at = null, write = false) => {
+  const dialog = openJournal({ documents, plates, goals, start, footprint, survivals }, host, {
+    at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
+  });
+  dialog.addEventListener("close", () => screen?.refresh()); // for the Trestle
+};
 
 function setOut() {
   const n = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -144,6 +147,7 @@ export function enter(sub, { fresh = false } = {}) {
         onBack: () => { location.hash = HUB; },
         onEnter: (index) => { inside = index; location.hash = ROOM; },
         onJournal: () => journal(root),
+        under: () => { const { trestle } = loadNotes(CONTENT); return trestle.under ? trestle.rooms : []; },
       });
     }
     saveRun(run);

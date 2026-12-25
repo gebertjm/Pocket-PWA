@@ -482,8 +482,70 @@ for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
     expect(await fits()).toEqual({ across: 0, small: [], text: 0 });
     await journal.locator('[data-key="note:1"]').click();
     expect(await fits()).toEqual({ across: 0, small: [], text: 0 });
+    await journal.getByRole("button", { name: "Back" }).click();
+    await journal.getByRole("button", { name: "Back" }).click();
+    await journal.getByRole("button", { name: "The Trestle" }).click();
+    await journal.getByRole("button", { name: "Pencil in the Drawing Office" }).click();
+    expect(await fits()).toEqual({ across: 0, small: [], text: 0 });
+    const cell = await journal.locator('[data-cell="C4"]').boundingBox();
+    expect(Math.min(cell.width, cell.height)).toBeGreaterThan(43.5);
   });
 }
+
+test("the Trestle: pencil rooms in, move and turn them, and see them under the plan", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest");
+  await expect(card(page, 0)).toBeVisible();
+  const before = await saved(page);
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  const journal = page.getByRole("dialog", { name: "Journal" });
+  await journal.getByRole("button", { name: "The Trestle" }).click();
+  await expect(journal.getByRole("heading", { name: "The Trestle" })).toBeVisible();
+  await journal.getByRole("button", { name: "Pencil in the Darkroom" }).click();
+  await expect(journal).toContainText("Darkroom, A6");
+  await journal.locator('[data-cell="B4"]').click();
+  await expect(journal).toContainText("Darkroom, B4, door south");
+  await journal.locator('[data-cell="B4"]').click(); // a tap on it turns it
+  await expect(journal).toContainText("Darkroom, B4, door west");
+  await journal.getByRole("button", { name: "Put down" }).click();
+  await journal.getByRole("button", { name: "Pencil in the Passage" }).click();
+  await journal.getByRole("button", { name: "Rub out" }).click();
+  await expect(journal.locator(".is-outline")).toHaveCount(1);
+  // By keyboard: pick it up and move it.
+  await journal.locator('[data-cell="B4"]').press("Enter");
+  await journal.locator('[data-cell="D3"]').press("Enter");
+  await expect(journal.locator('[data-cell="D3"]')).toBeFocused();
+  await expect(journal.locator('[data-cell="D3"]')).toHaveAccessibleName("D3, Darkroom");
+  await journal.getByLabel("Show it faintly under the plan").check();
+  await journal.getByRole("button", { name: "Close" }).click();
+  await expect(game(page).locator(".is-under")).toHaveCount(1);
+  await page.reload();
+  await expect(game(page).locator(".is-under")).toHaveCount(1);
+  expect(await saved(page)).toEqual(before); // it changes nothing about the expedition
+  // Going back from it leads to the journal, and unticking hides it.
+  await game(page).getByRole("button", { name: "Journal" }).click();
+  await journal.getByRole("button", { name: "The Trestle" }).click();
+  await journal.getByLabel("Show it faintly under the plan").uncheck();
+  await journal.getByRole("button", { name: "Back" }).click();
+  await expect(journal.getByRole("button", { name: "New note" })).toBeVisible();
+  await journal.getByRole("button", { name: "Close" }).click();
+  await expect(game(page).locator(".is-under")).toHaveCount(0);
+});
+
+test("what still stands in the grass can be looked at", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await preview(page, example());
+  await page.goto("./#/palimpsest");
+  const say = game(page).locator(".pal-say");
+  await game(page).evaluate((n, wide) => { n.style.fontFamily = wide; }, WIDE);
+  for (const { id, say: words } of CONTENT.survivals) {
+    await game(page).locator(`[data-relic="${id}"]`).click();
+    await expect(say).toContainText(words);
+    expect(await say.evaluate((n) => n.scrollHeight - n.clientHeight), id).toBeLessThanOrEqual(0);
+  }
+  await game(page).locator('[data-relic="standing-door"]').click();
+  await expect(say).toContainText("Choose a plate");
+});
 
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
   test(`inside every room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {

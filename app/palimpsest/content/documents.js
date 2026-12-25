@@ -19,7 +19,7 @@ export const DOCUMENTS = {
     picture: "survey",
     lines: [
       "The plan itself has been cut away with a blade. What is left is the corner with the title and the list of rooms.",
-      "Twelve lines. One has been ruled out, hard enough to mark the paper.",
+      "The sheet was ruled in squares, one to a bay. Of the rooms there are twelve lines, and one has been ruled out, hard enough to mark the paper.",
     ],
   },
   brochure: {
@@ -113,7 +113,7 @@ export const DOCUMENTS = {
       "1 March. All locked. North front from the outside, Records to the Darkroom: ten paces. Light on at Mr Hale's, as ever.",
       "2 March, ten at night. All locked. North front, Records to the Darkroom: ten paces, and plain wall the whole way. No window, no light.",
       "Walked it again. The same.",
-      "Went round by the passage and knocked where the door should be. Felt a fool.",
+      "Went round by the passage and knocked where his door should be. He has only the one. Felt a fool.",
       "I shall ask Mr Wray to look at his plan. He is back on the 4th.",
       "T. Fenn",
     ],
@@ -188,6 +188,7 @@ export const DOCUMENTS = {
       "3. Pencil for what you think. Ink for what is so.",
       "4. Black ink, and only black.",
       "5. If a line looks wrong, go and stand in it.",
+      "6. What is closed in on every side by things that are so is so itself. You may ink it without measuring.",
       "C. Wray",
     ],
   },

@@ -1473,3 +1473,73 @@
   padding: 10px 14px;
   font-family: ui-monospace, monospace;
 }
+
+/* ---------- The Trestle ---------- */
+.pal-trestle {
+  width: clamp(240px, calc((100dvh - 330px) * 0.83), 340px);
+  margin: 0 auto;
+}
+
+.pal-trestle .pal-plan {
+  height: auto;
+}
+
+.is-outline .pal-room__floor,
+.is-under .pal-room__floor {
+  fill: transparent;
+}
+
+.is-outline .pal-room__wall,
+.is-under .pal-room__wall {
+  stroke-width: 1.8;
+  stroke-dasharray: 7 4;
+}
+
+.is-outline.is-ghost .pal-room__floor {
+  fill: var(--pal-ghost);
+}
+
+.is-outline.is-ghost .pal-room__wall {
+  stroke-width: 2.4;
+}
+
+.is-under {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.pal-dialog__body .pal-trestle__say {
+  min-height: 3em;
+  margin: 6px 0 0;
+}
+
+.pal-outlines {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px 8px;
+  padding: 3px 16px;
+  overflow-x: auto;
+}
+
+.pal-outline {
+  flex: none;
+  min-width: 78px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--pal-pencil);
+  border-radius: 10px;
+  white-space: nowrap;
+  background: var(--pal-paper);
+  color: var(--pal-ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pal-outline:disabled {
+  border-style: dashed;
+  color: var(--pal-soft);
+}

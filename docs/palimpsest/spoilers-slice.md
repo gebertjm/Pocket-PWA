@@ -26,12 +26,20 @@ Records Room and the Darkroom.
 
 | Clue | Where | What it fixes | Answers left if removed |
 |---|---|---|---|
-| The stone drain | In the grass at E6; the Darkroom has a drain | The Darkroom's cell | 1 (confirms only) |
-| The Standing Door carries a Passage's number plate | C5/C6 | The Passage's north door | 17 |
-| "I step straight from my darkroom into the Laboratory with the plates still wet" | Ellery's letter, Records Room | Those two rooms share a door | 21 |
-| "North front, Records to the Darkroom: ten paces" (the survey's scale: one bay, five paces) | Rounds Log, Lodge drawer | Two empty bays between them on row 6 | 26 |
-| "No door of mine opens on a wall" | Draughtsman's rules, Drawing Office | No doors against the footprint's edge | 3 |
-| "From the north passage, leave by the west door" | Fire notice, Passage | Which way the Passage faces | 2 |
+| The stone drain, with floor tile round it | In the grass at E6; the Darkroom has the same drain | The Darkroom's cell | 1 (confirms only) |
+| The Standing Door carries plate II, a Passage's | C5/C6 | The Passage's north door | 12 |
+| "I step straight from my darkroom into the Laboratory with the plates still wet" | Ellery's letter, Records Room | Those two rooms share a door | 5 |
+| "North front, Records to the Darkroom: ten paces" (the survey's scale: one bay, five paces) | Rounds log, Lodge drawer | Two empty bays between them on row 6 | 1 |
+| Mr Hale's room has one door, and it's off the passage | Rounds log | No other room opens on those two bays | 1 |
+| A dark window at the west end | The photograph of the north front | Records has a window at A6 | 1 |
+| "No door of mine opens on a wall" | Draughtsman's rules, Drawing Office | No doors against the footprint's edge | 1 |
+| "From the north passage, leave by the west door" | Fire notice, Passage | Which way the Passage faces | 1 |
+
+The paper model had six clues, and trying every arrangement in the real game
+found two that fitted: Records has windows, and nothing said which way it
+faced. The photograph and one more sentence in the rounds log settle it, and
+most clues now have a second source. `npm run check:palimpsest` prints this
+table's last column.
 
 Together they leave exactly one arrangement: Passage C4–C5 with its side door
 to the west, Laboratory D4–E5, Darkroom E6 with its door south, Records A5–B6

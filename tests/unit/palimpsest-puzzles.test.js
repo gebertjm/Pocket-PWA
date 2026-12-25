@@ -10,7 +10,7 @@ import { isSolved, stateOf } from "../../app/palimpsest/engine/puzzles.js";
 import { roomWords } from "../../app/palimpsest/ui/words.js";
 import { handle, handleWords } from "../../app/palimpsest/scenes/key.js";
 import { answers, check, findLayout, groundFor } from "../../scripts/palimpsest-checks.mjs";
-import { CLUES } from "../../scripts/palimpsest-clues.mjs";
+import { CLUES, WHERE } from "../../scripts/palimpsest-clues.mjs";
 
 // An expedition with these rooms standing: "furnace B1 0".
 function standing(rooms, over = {}, content = CONTENT) {
@@ -43,7 +43,7 @@ const WARM = ["furnace B1 0", "dynamo C2 0"];
 const LAB = ["furnace B1 0", "crossing C2 0", "passage C3 0", "laboratory D3 1", "dynamo D2 3"];
 
 test("the content is sound: everything can be found, solved, taught and built", () => {
-  assert.deepEqual(check(CONTENT, CLUES), []);
+  assert.deepEqual(check(CONTENT, CLUES, WHERE), []);
 });
 
 test("the dynamo starts one way only, and then for good", () => {

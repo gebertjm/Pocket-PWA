@@ -3,6 +3,7 @@
 // in words. scripts/palimpsest-check.mjs prints it; a unit test runs it on the
 // real content and on content broken on purpose.
 import { apply, can, newExpedition, options, sheetOf, so } from "../app/palimpsest/engine/expedition.js";
+import { inside, signature, stand } from "../app/palimpsest/engine/grid.js";
 import { endOf, startOf, statesOf } from "../app/palimpsest/engine/puzzles.js";
 import { WORDS } from "../app/palimpsest/engine/rules.js";
 import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
@@ -265,10 +266,56 @@ function deductions(content, clues) {
   return out;
 }
 
-export function check(content, clues = {}) {
+// Every way a plate can stand on the footprint, one for each that looks different.
+export function standings(content, plate) {
+  const out = new Map();
+  const { columns, rows } = content.footprint;
+  for (let turn = 0; turn < 4; turn++) for (let x = 0; x < columns; x++) for (let y = 0; y < rows; y++) {
+    const room = stand(content, { plate, at: [x, y], turn });
+    if (room.cells.every((c) => inside(content, c))) out.set(signature(room), room);
+  }
+  return [...out.values()];
+}
+
+// Every way some rooms can stand together that fits the clues. A clue is asked
+// as soon as the rooms it is about are down, which is what makes this quick.
+export function arrangements(content, { rooms, clues }) {
+  const plates = Object.keys(rooms).sort((a, b) => clues.filter((c) => c.of.join() === b).length - clues.filter((c) => c.of.join() === a).length);
+  const out = [];
+  const place = (all, taken) => {
+    const next = plates.find((p) => !all[p]);
+    if (!next) { out.push(all); return; }
+    const ready = clues.filter((c) => c.of.includes(next) && c.of.every((r) => r === next || all[r]));
+    for (const room of standings(content, next)) {
+      if (room.cells.some((c) => taken.has(String(c)))) continue;
+      const with_ = { ...all, [next]: room };
+      if (ready.every((c) => c.holds(with_))) place(with_, new Set([...taken, ...room.cells.map(String)]));
+    }
+  };
+  place({}, new Set([String(content.start.at)]));
+  return out;
+}
+
+// The clues to where rooms stood: each can be read somewhere, and together they
+// leave one arrangement, which is how the rooms really stood.
+function places(content, where) {
+  const out = [];
+  for (const { text, source: [kind, id], of } of where.clues) {
+    const there = kind === "document" ? content.documents[id] : kind === "survival" ? content.survivals.find((s) => s.id === id)?.say : content.scenes[kind]?.parts[id];
+    if (!there) out.push(`"${text}": there is no ${kind} "${id}" to learn it from.`);
+    for (const plate of of) if (!where.rooms[plate]) out.push(`"${text}": it is about "${plate}", which isn't one of the rooms.`);
+  }
+  if (out.length) return out;
+  const fit = arrangements(content, where);
+  if (fit.length !== 1) return [`Where rooms stood: ${fit.length} arrangements fit the clues.`];
+  for (const [plate, id] of Object.entries(where.rooms)) if (signature(fit[0][plate]) !== signature(stand(content, content.truth[content.sheet][id]))) out.push(`Where rooms stood: the clues put ${plate} in the wrong place.`);
+  return out;
+}
+
+export function check(content, clues = {}, where = null) {
   const broken = references(content);
   if (broken.length) return broken; // the rest would only trip over these
-  const out = [...reachableContent(content), ...taught(content), ...deductions(content, clues)];
+  const out = [...reachableContent(content), ...taught(content), ...deductions(content, clues), ...(where ? places(content, where) : [])];
   for (const id of Object.keys(content.puzzles)) if (startOf(content.puzzles[id]) !== endOf(content.puzzles[id]) && !findLayout(content, id)) out.push(`${id}: the rooms it needs can't stand together for ${content.rules.coherence} coherence.`);
   return out;
 }

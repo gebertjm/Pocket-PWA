@@ -221,6 +221,9 @@ what is bounded on every side waits for stage 4, where it first means something.
 
 **Goal:** a complete, releasable small game.
 
+**Under way.** 4.1 is done in 1.36.0. The clues now stand in
+`scripts/palimpsest-clues.mjs`, and the check tries every arrangement.
+
 ### 4.1 The Trestle and the clues
 
 - **Objective:** everything needed to work out the four places.

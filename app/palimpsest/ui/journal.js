@@ -5,6 +5,7 @@ import { LINKS_KEPT, LINK_LONG, NOTES_KEPT, NOTE_LONG, addLink, addNote, editNot
 import { documentBody } from "./document.js";
 import { button, draw, html, openDialog } from "./dom.js";
 import { planPicture } from "./plan.js";
+import { trestlePage } from "./trestle.js";
 
 const WAIT = 500; // typing is saved this long after it stops
 const NEAR = 10; // say so when this few notes are left
@@ -123,11 +124,12 @@ export function openJournal(content, host, { get, set, number, at = null, write 
     if (keep && here !== null) { leave(to); if (!here.key || exists(get(), here.key)) trail.push(here); }
     const notes = get();
     here = to && (!to.key || exists(notes, to.key)) ? to : {};
-    if (!here.key) trail = [];
+    const sheet = here.trestle === true;
+    if (!here.key && !sheet) trail = [];
     back.hidden = !trail.length;
     const { key } = here;
-    title.textContent = !key ? "Journal" : here.linking ? "Link to…" : key.startsWith("note:") ? "Note" : nameOf(notes, key);
-    body.replaceChildren(...(!key ? home(notes) : here.linking ? linker(notes, key) : key.startsWith("note:") ? notePage(notes, key) : thing(notes, key)));
+    title.textContent = sheet ? "The Trestle" : !key ? "Journal" : here.linking ? "Link to…" : key.startsWith("note:") ? "Note" : nameOf(notes, key);
+    body.replaceChildren(...(sheet ? trestle() : !key ? home(notes) : here.linking ? linker(notes, key) : key.startsWith("note:") ? notePage(notes, key) : thing(notes, key)));
     dialog.scrollTop = 0;
     if (dialog.open) (here.typing ? body.querySelector("textarea") : title).focus({ preventScroll: true });
     if (here.typing) here = { key };
@@ -153,8 +155,10 @@ export function openJournal(content, host, { get, set, number, at = null, write 
     };
     const chips = html("div", { class: "pal-chips", role: "group", "aria-label": "Show" }, [["all", "All"], ["notes", "Notes"], ["papers", "Papers"], ["plans", "Plans"]].map(([id, text]) => button(text, () => { show = id; fill(); }, { "data-show": id })));
     fill();
-    return [...writeButton(notes, "New note", null), searchBox(asked, (v) => { asked = v; fill(); }), chips, found];
+    return [html("div", { class: "pal-row pal-row--plain" }, [...writeButton(notes, "New note", null), button("The Trestle", () => open({ trestle: true }))]), searchBox(asked, (v) => { asked = v; fill(); }), chips, found];
   }
+
+  const trestle = () => trestlePage(content, { get: () => get().trestle, change: (fn) => change((n) => ({ ...n, trestle: fn(n.trestle) })) });
 
   function connections(notes, key) {
     const links = linksOf(notes, key);

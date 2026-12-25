@@ -1,6 +1,8 @@
 // SPOILERS. The written clues to puzzles solved by putting things in order, as
 // tests on an arrangement, so that scripts/palimpsest-checks.mjs can try every
 // arrangement and find that exactly one fits.
+import { beyond, opposite } from "../app/palimpsest/engine/grid.js";
+
 const at = (list, id) => list.indexOf(id);
 // Round the table: 0 the head, 1 and 2 the far pair (left, right), 3 and 4 the
 // near pair. People on the left face east, so their left hand is to the north.
@@ -22,5 +24,50 @@ export const CLUES = {
     { text: "Mr Hale never came: his is the napkin still folded", holds: (l) => at(l, "hale") === 2 },
     // By any of the three doors. The clues above have settled it already.
     { text: "Dr Ellery by the door", holds: (l) => [1, 3, 4].includes(at(l, "ellery")) },
+  ],
+};
+
+// Where four rooms stood: the clues to the metapuzzle. `of` names the rooms a
+// clue is about, `holds` is given them as they'd stand, and `source` says where
+// a player learns it. All together leave one arrangement.
+const NORTH = 5; // the north row
+const front = (room) => room.cells.filter(([, y]) => y === NORTH).map(([x]) => x);
+const door = (room, at, side) => room.doors.some((d) => d.side === side && String(d.at) === String(at));
+const covers = (room, cell) => room.cells.some((c) => String(c) === String(cell));
+
+export const WHERE = {
+  rooms: { passage: "passage-north", laboratory: "laboratory", records: "records", darkroom: "darkroom" },
+  clues: [
+    { text: "The Darkroom's drain is the one in the grass", source: ["darkroom", "drain"], of: ["darkroom"], holds: ({ darkroom }) => covers(darkroom, [4, 5]) },
+    { text: "The Standing Door was a Passage's", source: ["survival", "standing-door"], of: ["passage"], holds: ({ passage }) => door(passage, [2, 4], "N") || door(passage, [2, 5], "S") },
+    { text: "From the north passage, leave by the west door", source: ["document", "fire-notice"], of: ["passage"], holds: ({ passage }) => passage.doors.some((d) => d.side === "W") },
+    { text: "I step straight from my darkroom into the Laboratory", source: ["document", "ellery-letter"], of: ["darkroom", "laboratory"], holds: ({ darkroom, laboratory }) => darkroom.doors.some((d) => { const c = beyond(d.at, d.side); return door(laboratory, c, opposite(d.side)); }) },
+    {
+      text: "Ten paces of north front between Records and the Darkroom, five to a bay, and Mr Hale's window there", source: ["document", "rounds-log"], of: ["records", "darkroom", "passage", "laboratory"],
+      holds(all) {
+        const [r, d] = [front(all.records), front(all.darkroom)];
+        if (!r.length || !d.length) return false;
+        const [from, to] = Math.max(...r) < Math.min(...d) ? [Math.max(...r), Math.min(...d)] : [Math.max(...d), Math.min(...r)];
+        if (to - from !== 3) return false;
+        return [from + 1, from + 2].every((x) => !covers(all.passage, [x, NORTH]) && !covers(all.laboratory, [x, NORTH]));
+      },
+    },
+    {
+      text: "Mr Hale's room has one door, and it's on the passage: so none of these opens on it", source: ["document", "rounds-log"], of: ["records", "darkroom", "laboratory"],
+      holds({ records, darkroom, laboratory }) {
+        const [west, east] = [Math.max(...front(records)), Math.min(...front(darkroom))];
+        return [records, darkroom, laboratory].every((room) => room.doors.every((d) => { const [x, y] = beyond(d.at, d.side); return !(y === NORTH && x > west && x < east); }));
+      },
+    },
+    { text: "The photograph has a dark window at the west end of the north front", source: ["document", "photo-north"], of: ["records"], holds: ({ records }) => records.windows.some((w) => w.side === "N" && w.at[0] === 0 && w.at[1] === NORTH) },
+    {
+      text: "No door opens on a wall, or off the edge of the sheet", source: ["document", "office-rules"], of: ["passage", "laboratory", "records", "darkroom"],
+      holds: (all) => Object.values(all).every((room) => room.doors.every((d) => {
+        const c = beyond(d.at, d.side);
+        if (c[0] < 0 || c[1] < 0 || c[0] > 4 || c[1] > NORTH) return false;
+        const next = Object.values(all).find((o) => covers(o, c));
+        return !next || door(next, c, opposite(d.side));
+      })),
+    },
   ],
 };

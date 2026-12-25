@@ -11,11 +11,11 @@ import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, where } fro
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
 
-export function expeditionScreen(content, root, { onChange, onLeave, onBack, onEnter, onJournal }) {
+export function expeditionScreen(content, root, { onChange, onLeave, onBack, onEnter, onJournal, under }) {
   let run = null;
   let ui = {};
   let settled = 0;
-  const clear = (say = "") => { ui = { slot: null, cell: null, way: 0, room: null, cutting: false, wall: 0, say, wet: null }; };
+  const clear = (say = "") => { ui = { slot: null, cell: null, way: 0, room: null, relic: null, cutting: false, wall: 0, say, wet: null }; };
   clear();
 
   const el = {
@@ -119,9 +119,9 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       html("span", { text: `${run.slips} ${run.slips === 1 ? "slip" : "slips"}` }),
     );
     const room = ui.room === null ? null : plan.rooms[ui.room];
-    const focused = document.activeElement?.closest?.(".pal-plan [data-cell], .pal-plan [data-room]");
-    const key = focused && (focused.dataset.cell ? `[data-cell="${focused.dataset.cell}"]` : `[data-room="${focused.dataset.room}"]`);
-    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room, ink: inInk(), wet: ui.wet }));
+    const focused = document.activeElement?.closest?.(".pal-plan [data-cell], .pal-plan [data-room], .pal-plan [data-relic]");
+    const key = focused && (focused.dataset.cell ? `[data-cell="${focused.dataset.cell}"]` : focused.dataset.relic ? `[data-relic="${focused.dataset.relic}"]` : `[data-room="${focused.dataset.room}"]`);
+    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room, ink: inInk(), wet: ui.wet, under: under() }));
     if (key) el.plan.querySelector(key)?.focus({ preventScroll: true });
     renderSay(plan, way, room, wall);
     renderRow(way, walls, wall);
@@ -138,6 +138,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   }
 
   function renderSay(plan, way, room, wall) {
+    el.say.classList.toggle("pal-say--scene", ui.relic !== null); // room for a description
     const lines = [];
     if (ui.say) lines.push(html("p", { class: "pal-say__news", text: ui.say }));
     if (ui.wet !== null) lines.push(html("p", { class: "visually-hidden", text: "Its lines are drawn in ink." }));
@@ -150,6 +151,9 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       lines.push(html("p", { text: wall ? `Cut the ${sideName(wall.side)} wall at ${cellName(wall.at)}, onto ${cellName(beyond(wall.at, wall.side))}. Tap other ground to move it.` : "" }));
     } else if (room) {
       lines.push(html("p", {}, [html("b", { text: `${content.plates[room.plate].name}, ${where(room)}` }), html("span", { text: `, ${doorsOf(room)}. ${roomWords(content, run, room)}${ui.room === 0 || inInk().has(ui.room) ? " Drawn in ink." : ""}` })]));
+    } else if (ui.relic) {
+      const s = content.survivals.find((q) => q.id === ui.relic);
+      lines.push(html("p", {}, [html("b", { text: `${s.name[0].toUpperCase()}${s.name.slice(1)}, ${s.between || cellName(s.at)}. ` }), html("span", { text: s.say })]));
     } else if (ui.cell) {
       lines.push(html("p", { text: `${doorwayWords(content, plan, ui.cell)} Now choose a plate.` }));
     } else if (!ui.say || run.log.length === 0) {
@@ -206,7 +210,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
     press(event);
   });
   function press(event) {
-    const node = event.target.closest?.("[data-cell], [data-room]");
+    const node = event.target.closest?.("[data-cell], [data-room], [data-relic]");
     if (!node) return;
     if (ui.cutting) {
       if (!node.dataset.cell) return;
@@ -216,6 +220,13 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       return render();
     }
     if (node.dataset.cell) return chooseCell(parseCell(node.dataset.cell));
+    if (node.dataset.relic) {
+      const id = node.dataset.relic;
+      const again = ui.relic === id;
+      clear();
+      ui.relic = again ? null : id;
+      return render();
+    }
     const room = Number(node.dataset.room);
     const same = ui.room === room;
     clear();
@@ -299,6 +310,8 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
         html("ul", { class: "pal-words" }, plan.rooms.map((r, i) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}${i === 0 || inInk().has(i) ? " Drawn in ink." : ""}` }))),
         html("h3", { text: "Open doorways" }),
         html("p", { text: list(doorwayCells().map((c) => doorwayWords(content, plan, c).replace(/\.$/, ""))) || "None." }),
+        html("h3", { text: "Still standing in the grass" }),
+        html("ul", { class: "pal-words" }, content.survivals.filter((s) => s.side || !plan.on(s.at)).map((s) => html("li", { text: `${s.name}, ${s.between || cellName(s.at)}. ${s.say}` }))),
         html("h3", { text: "What could be laid" }),
         html("ul", { class: "pal-words" }, lays),
       ];
@@ -349,6 +362,8 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       render();
       if (fresh) el.title.focus({ preventScroll: true });
     },
+    // The Trestle may have changed underneath.
+    refresh() { if (el.plan.isConnected) render(); },
     run: () => run,
   };
 }
