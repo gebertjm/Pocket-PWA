@@ -30,6 +30,8 @@ const saved = (page) => page.evaluate((key) => { const s = JSON.parse(localStora
 const game = (page) => page.locator("#palimpsest");
 const card = (page, slot) => game(page).locator(`[data-slot="${slot}"]`);
 const lay = (page) => game(page).getByRole("button", { name: /^Lay/ });
+// Phones' fonts differ in width; this one is wider than most.
+const WIDE = "'DejaVu Sans', sans-serif";
 const settle = (page) => page.waitForTimeout(380); // see SETTLE in ui/expedition.js
 
 const fresh = (over = {}) => ({ ...newExpedition(CONTENT, { seed: "K7M2QX" }), ...over });
@@ -317,10 +319,11 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
       await page.evaluate(([key, save]) => localStorage.setItem(key, JSON.stringify(save)), [RUN, { ...full, open: true, inside }]);
       await page.reload();
       await expect(game(page).getByRole("heading", { name })).toBeVisible();
-      const shape = await page.evaluate(() => {
+      const shape = await page.evaluate((wide) => {
         const root = document.querySelector("#palimpsest");
         const box = (n) => n.getBoundingClientRect();
         const things = [...root.querySelectorAll("[data-touch]")];
+        root.style.fontFamily = wide;
         return {
           across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
           small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
@@ -328,7 +331,7 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
           wrong: things.filter((n) => n.querySelector(".pal-touch__mark")).filter((n) => { const b = box(n.querySelector(".pal-touch__mark")); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-touch]") !== n; }).map((n) => n.dataset.touch),
           reach: things.filter((n) => !n.querySelector(".pal-touch__mark")).length,
         };
-      });
+      }, WIDE);
       expect(shape, name).toEqual({ across: 0, down: 0, small: [], wrong: [], reach });
     }
   });

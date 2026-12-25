@@ -786,14 +786,19 @@
 }
 
 .pal-exits {
+  display: flex;
   padding-bottom: calc(var(--safe-bottom) + 10px);
 }
 
+/* Names wrap, and never push the row off the screen: fonts differ in width. */
 .pal-exits .pal-button {
+  flex: 1 1 0;
   align-content: center;
+  min-width: 0;
   min-height: 52px;
   font-size: 14px;
   line-height: 1.15;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
@@ -804,7 +809,20 @@
 }
 
 .pal-exits .pal-button--go {
-  min-width: max-content;
+  flex-basis: auto;
+  padding: 0 8px;
+  overflow-wrap: normal;
+}
+
+@media (max-width: 350px) {
+  .pal-exits {
+    gap: 6px;
+  }
+
+  .pal-exits .pal-button {
+    padding: 0 2px;
+    font-size: 13px;
+  }
 }
 
 .pal-exits .pal-button--go small {
