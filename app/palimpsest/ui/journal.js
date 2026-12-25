@@ -3,7 +3,7 @@
 // checks or sorts by relevance. Its rules are in ../journal.js.
 import { LINKS_KEPT, LINK_LONG, NOTES_KEPT, NOTE_LONG, addLink, addNote, editNote, exists, linked, linksOf, matches, nameLink, noteOf, notesOn, removeLink, removeNote } from "../journal.js";
 import { documentBody } from "./document.js";
-import { button, draw, html, openDialog } from "./dom.js";
+import { UNSAVED, button, draw, html, openDialog } from "./dom.js";
 import { planPicture, planPrints, roomCount } from "./plan.js";
 import { trestlePage } from "./trestle.js";
 import { trestleOf, withTrestle } from "../trestle.js";
@@ -45,7 +45,7 @@ export function openJournal(content, host, { on, get, set, number, at = null, wr
     flush();
     const before = get();
     const next = fn(before);
-    alert.textContent = next === before || set(next) ? "" : "This couldn't be saved. Storage may be full or blocked.";
+    alert.textContent = next === before || set(next) ? "" : UNSAVED;
     return next;
   }
   function later(fn) {

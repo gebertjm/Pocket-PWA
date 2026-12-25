@@ -2,7 +2,7 @@
 // the words can't disagree with them.
 import { FLUE, needsOf, works } from "../engine/conditions.js";
 import { beside, cellName, layout, reachable, through } from "../engine/grid.js";
-import { conditionsOf, fluesOf, hollowOf, look, onSheet, pipesOf, sheetOf, so } from "../engine/expedition.js";
+import { conditionsOf, fluesOf, hollowOf, look, onSheet, pipesOf, placeOf, sheetOf, so } from "../engine/expedition.js";
 import { overFlue, overPipe, pipesIn } from "../engine/history.js";
 
 const SIDE = { N: "north", E: "east", S: "south", W: "west" };
@@ -96,13 +96,19 @@ export function roomWords(content, run, room) {
   return out.join(" ");
 }
 
+// Where the surveyor's room has to be, on a sheet over the first house.
+export function overWords(content, run) {
+  const cells = placeOf(content, run, "middle");
+  return cells.length ? `Miss Lorne's was at ${where({ cells })}.` : "Miss Lorne had no room in the house below.";
+}
+
 // What one of two sheets has to do with the other, for a room on it.
 function oldWords(content, run, plan, room) {
   const out = [];
   const [pipes, hollows] = [pipesOf(content, run), hollowOf(content, run, room)];
   const plate = content.plates[room.plate];
   if (plate.conducts && content.pipes && !content.beneath) out.push("There's a pipe in the ground under it.");
-  if (plate.conducts && content.beneath?.pipes) out.push("It carries nothing on.");
+  if (plate.conducts && content.beneath?.pipes && !content.carries.length) out.push("It carries nothing on.");
   if (plate.flue && !content.beneath) out.push(`Its chimney is at ${plate.flue.map((c) => cellName(room.cells[c])).join()}, and goes straight up.`);
   const flue = content.beneath && overFlue(fluesOf(content.beneath, run), room);
   if (flue && !needsOf(plate).includes("warm")) out.push(flue.lit ? "It's warm: a chimney comes up through it." : "A cold chimney comes up through it.");
@@ -112,6 +118,7 @@ function oldWords(content, run, plan, room) {
     const brought = ["warm", "powered"].filter((kind) => overPipe(plan, pipes, room).includes(plan.now[kind].get(room))).map((kind) => STUFF[kind]);
     out.push(others.length ? `Old pipe joins it to ${list(others)}${brought.length ? `, and brings it ${list(brought)}` : ""}.` : "Old pipe runs under it.");
   }
+  if (room.plate === content.yours) out.push(so(content, run, { over: [room.plate, "middle"] }) ? "It's over where Miss Lorne's was." : overWords(content, run));
   if (hollows.length) out.push(`There's a hollow in its ${sideName(hollows[0])} wall.`);
   if (plan.now.shaken.get(room)) out.push(`${cap(the(content, plan.now.shaken.get(room).plate))} shakes it.`);
   return out;

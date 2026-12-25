@@ -1,16 +1,16 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { ahead, apply, can, canCut, canLay, canRub, canSlip, changeCost, cuttable, cutting, finished, fluesOf, goesBack, look, onSheet, placements, sheetOf, so, spent, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
+import { ahead, apply, can, canCut, canLay, canRub, canSlip, changeCost, cuttable, cutting, finished, fluesOf, goesBack, look, onSheet, placeOf, placements, sheetOf, so, spent, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell, stand } from "../engine/grid.js";
 import { facesOf, facing } from "../engine/grounds.js";
 import { hollowsIn, pipesIn } from "../engine/history.js";
 import { inHand, trueRooms } from "../engine/ink.js";
-import { button, html, openDialog } from "./dom.js";
+import { UNSAVED, button, html, openDialog } from "./dom.js";
 import { journalButton } from "./journal.js";
 import { drawPlan, drawPlate, inkWords } from "./plan.js";
 import { needsOf } from "../engine/conditions.js";
 import { wishList, wishNews } from "./wishes.js";
-import { STUFF, doorsOf, doorwayWords, layWords, list, roomWords, sideName, the, where } from "./words.js";
+import { STUFF, doorsOf, doorwayWords, layWords, list, overWords, roomWords, sideName, the, where } from "./words.js";
 
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
@@ -108,7 +108,7 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     // It goes unremarked, except to someone who can't see the lines darken.
     const fresh = turning ? [] : [...inInk().keys()].filter((i) => i >= stood);
     if (fresh.length && !content.blank) ui.wet = new Set(fresh);
-    if (!onChange(run)) ui.say += " This couldn't be saved. Storage may be full or blocked.";
+    if (!onChange(run)) ui.say += ` ${UNSAVED}`;
     render();
   }
 
@@ -122,11 +122,13 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     const to = otherFace();
     act({ type: "turn" }, `The sheet of ${to.sheet}${to.beneath ? ", over the other" : ", under the other"}.`);
   }
+  // A ground can also lie over a house that was signed, which stays as it is.
   function otherSheet() {
-    if (!run.other) return null;
-    const [older, face] = [facesOf(ground)[0], otherFace()];
+    const older = run.other ? facesOf(ground)[0] : content.beneath;
+    if (!older) return null;
+    const face = run.other ? otherFace() : older;
     const laid = sheetOf(older, run);
-    return { rooms: sheetOf(face, run).map((entry) => stand(face, entry)), pipes: pipesIn(older, laid), hollows: hollowsIn(older, laid), flues: fluesOf(older, run) };
+    return { rooms: sheetOf(face, run).map((entry) => stand(face, entry)), pipes: pipesIn(older, laid), hollows: hollowsIn(older, laid), flues: fluesOf(older, run), place: content.yours ? placeOf(content, run, "middle") : [] };
   }
 
   const inInk = () => trueRooms(content, sheetOf(content, run));
@@ -238,6 +240,7 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
     if (run.other && !run.log.includes("turn")) return `Choose a plate. The year at the top turns to ${above()?.sheet || run.other.on}.`;
     if (content.wishes) {
       const met = content.wishes.filter((w) => so(content, run, w.when)).length;
+      if (content.yours && !run.log.length) return `Your first house shows through from below. ${overWords(content, run)} It's ringed.`;
       return met === content.wishes.length ? "Everybody has what they asked for. The sheet is on the desk in the Vestibule." : `${met} of ${content.wishes.length} things on the list are done. It's in the menu, and on the desk in the Vestibule.`;
     }
     const laid = run.log.filter((l) => l.startsWith("lay ")).length;
@@ -409,6 +412,7 @@ export function expeditionScreen(ground, root, { onChange, onLeave, onBack, onEn
         html("h3", { text: "Open doorways" }),
         html("p", { text: list(doorwayCells().map((c) => doorwayWords(content, plan, c).replace(/\.$/, ""))) || "None." }),
         ...(run.other ? [html("h3", { text: `On the sheet of ${run.other.on}` }), html("ul", { class: "pal-words" }, otherWords())] : []),
+        ...(content.yours ? [html("h3", { text: "The house below" }), html("ul", { class: "pal-words" }, sheetOf(content.beneath, run).map((entry) => html("li", { text: `${content.plates[entry.plate].name}, ${where(stand(content, entry))}.` })))] : []),
         html("h3", { text: "Still standing in the grass" }),
         html("ul", { class: "pal-words" }, content.survivals.filter((s) => s.side || !plan.on(s.at)).map((s) => html("li", { text: `${s.name}, ${s.between || cellName(s.at)}. ${s.say}` }))),
         html("h3", { text: "What could be laid" }),

@@ -63,16 +63,17 @@ test("rooms and documents fit together", async () => {
   usePaper();
   const css = read("palimpsest/palimpsest.css");
   const opened = new Set(Object.values(CONTENT.epilogue.slips));
-  const sheets = groundsOf(CONTENT).flatMap((g) => [...facesOf(g), g.middle].filter(Boolean));
-  assert.equal(sheets.length, 8);
+  const sheets = groundsOf(CONTENT).flatMap((g) => [...facesOf(g), g.middle, ...Object.values(g.over || {})].filter(Boolean));
+  assert.equal(sheets.length, 11);
   for (const content of sheets) for (const [plate, scene] of Object.entries(content.scenes)) {
     assert.ok(content.plates[plate], plate);
-    assert.ok(files.includes(`scenes/${plate}.js`), `${plate} has a drawing`);
-    const drawing = read(`palimpsest/scenes/${plate}.js`);
+    const file = content.plates[plate].drawn || plate;
+    assert.ok(files.includes(`scenes/${file}.js`), `${plate} has a drawing`);
+    const drawing = read(`palimpsest/scenes/${file}.js`);
     assert.ok(drawing.length < 20_000, `${plate}: ${drawing.length} bytes`);
     // Drawn in several states: every part, door and window is there, once, and
     // every line is where it should be.
-    assert.deepEqual(faults(content, plate, (await import(`../../app/palimpsest/scenes/${plate}.js`))[plate], css), [], plate);
+    assert.deepEqual(faults(content, plate, (await import(`../../app/palimpsest/scenes/${file}.js`))[plate], css), [], plate);
     for (const [key, part] of Object.entries(scene.parts)) {
       assert.ok(part.name && [part.document, part.say, part.board].filter(Boolean).length === 1, `${plate}: ${key} has words, a document or a board`);
       for (const p of [part, ...(part.cases || [])]) for (const id of [p.document, p.reads].filter(Boolean)) opened.add(id);
@@ -82,7 +83,8 @@ test("rooms and documents fit together", async () => {
   // that has words already, so that neither takes the other's place.
   for (const face of sheets) for (const [plate, things] of Object.entries(face.also || {})) for (const [key, also] of Object.entries(things)) {
     const part = face.scenes[plate].parts[key];
-    assert.ok(also.say && part.say && !part.reads && !part.cases?.some((c) => c.reads || c.document), `${face.sheet}, ${plate}: ${key} can have words added`);
+    // Where the thing is a paper itself, both are offered, so the new one has a name.
+    assert.ok(also.say && (part.document ? also.turn : part.say) && !part.reads && !part.cases?.some((c) => c.reads || c.document), `${face.sheet}, ${plate}: ${key} can have words added`);
     if (also.reads) opened.add(also.reads);
   }
   // What a hollow in a wall holds, in any room of the newer of two sheets.
@@ -136,7 +138,7 @@ test("the journal can't know anything the player doesn't", () => {
   assert.match(main, /openJournal\(\{ documents, grounds: .+\.map\(seen\) \}/);
   const [, taken, given] = main.match(/const seen = \(\{ ([^}]+) \}\) => \(\{ ([^}]+) \}\);/);
   assert.equal(taken, given);
-  assert.deepEqual(given.split(", ").sort(), ["after", "carries", "footprint", "id", "name", "plates", "sheet", "start", "survivals"]);
+  assert.deepEqual(given.split(", ").sort(), ["after", "blank", "carries", "footprint", "id", "name", "place", "plates", "sheet", "start", "survivals"]);
 });
 
 test("its colours are readable in light and dark", () => {

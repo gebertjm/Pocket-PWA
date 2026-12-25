@@ -207,14 +207,14 @@ test("what a thing says as well is said only after the end, and the stairs' only
     for (const [plate, parts] of Object.entries(plates)) for (const [key, also] of Object.entries(parts)) {
       assert.equal(alsoOf(face, run, plate, key, facts({ after: false })), null, "not before");
       assert.equal(alsoOf(face, run, plate, key, facts()), also.when ? null : also);
-      if (also.when) {
+      if (also.when && !also.take && !also.turn) { // those come later: palimpsest-second.test.js
         assert.equal(alsoOf(face, run, plate, key, facts({ inked: new Set(["early-stair"]) })), null);
         assert.equal(alsoOf(face, run, plate, key, facts({ inked: M.inkIn(DEEP, over()) })), also);
       }
       said++;
     }
   }
-  assert.equal(said, 14);
+  assert.equal(said, 16);
   // The same thing on the other sheet of its ground says nothing more.
   assert.equal(facesOf(CONTENT.grounds.below).find((f) => f.sheet === "1941").also, undefined);
 });
@@ -229,8 +229,12 @@ test("letters go on after the end: a nudge at a time, none once it's done, and n
   assert.deepEqual(heard(), new Set(["Fenn", "C. Wray", "Pell"]));
   assert.deepEqual(heard("slip-42", "key-1931"), new Set(["Pell", "key-1931"]));
   const everything = Object.keys(CONTENT.documents);
-  assert.ok(letterFor(CONTENT, notes(20, ...everything), world(), true));
-  assert.equal(letterFor(CONTENT, notes(20, ...everything), world(...ROOMS), true), null);
+  const before = everything.filter((id) => id !== "second-letter");
+  assert.ok(letterFor(CONTENT, notes(20, ...before), world(), true));
+  // Then on to the last part of it, and nothing after that.
+  assert.deepEqual(from(letterFor(CONTENT, notes(20, ...before), world(...ROOMS), true)), "C. Wray");
+  assert.deepEqual(from(letterFor(CONTENT, notes(20, ...before), { ...world(...ROOMS), yours: "bay" }, true)), "H.L.");
+  assert.equal(letterFor(CONTENT, notes(20, ...everything), { ...world(...ROOMS), yours: "bay" }, true), null);
   // Without it, the game's own letters are what they were.
   assert.equal(typeof (letterFor(CONTENT, notes(20, "commission", "surveyors-notes"), world()) ?? ""), "string");
   for (const l of EPILOGUE.letters) assert.ok(l.lines || CONTENT.documents[l.document]);

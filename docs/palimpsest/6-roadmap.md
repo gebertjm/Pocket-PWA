@@ -308,5 +308,6 @@ two questions to ask a player are in that document.
 floors. Tests replay each of the four stories from its letter to its end, and the
 last sheet to its signature; nothing the player carries can be lost for good.
 That was the last stage of this plan. An epilogue has a plan of its own
-([11-epilogue.md](11-epilogue.md)). Its first two stages are done: on
-paper, and then layers 1 to 3 in 1.46.0, behind a switch that starts off.
+([11-epilogue.md](11-epilogue.md)). Three of its four stages are done: on
+paper, then layers 1 to 3 in 1.46.0, and 4 and 5 in 1.47.0, behind a switch that
+starts off. The release is left.

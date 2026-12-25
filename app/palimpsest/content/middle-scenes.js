@@ -130,7 +130,10 @@ export const MIDDLE_SCENES = {
     parts: {
       chair: {
         name: "A chair", document: "space-card", mark: [0.9, 0.1],
-        cases: [{ when: { knows: "space-card" }, document: null, say: "There's a plate under the card. XLII. It's quite new, and there's no name on it. You can't see, yet, what you'd lay it on.", reads: "space-card" }],
+        cases: [
+          { when: { all: [{ knows: "space-card" }, { kept: "plate" }] }, document: null, say: "The card, and a clean square of seat where the plate was. You have it with you. A house is always drawn on the one before it, and you have a house.", reads: "space-card", keeps: "plate" },
+          { when: { knows: "space-card" }, document: null, say: "There's a plate under the card. XLII. It's quite new, and there's no name on it. Two squares are in ink. The rest is in pencil, three ways, one over the other.", reads: "space-card", keeps: "plate" },
+        ],
       },
       floor: said("The floor", "You can hear humming, under the boards. It stops when you do, and goes on when you turn away.", [0.9, 0.2]),
     },

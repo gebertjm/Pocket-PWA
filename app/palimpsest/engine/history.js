@@ -41,6 +41,9 @@ export const overFlue = (flues, room) => flues.find((f) => room.cells.some((c) =
 export const hollowSides = (hollows, room) => hollows.filter((h) => h.id !== room.plate).flatMap(({ at, side }) => [{ at, side }, { at: beyond(at, side), side: opposite(side) }])
   .filter((w) => room.cells.some((c) => String(c) === String(w.at)) && !room.cells.some((c) => String(c) === String(beyond(w.at, w.side))) && !hasOpening(room.doors, w.at, w.side)).map((w) => w.side);
 
+// The squares a plate's room stands on, on an older sheet.
+export const placeIn = (older, sheet, plate) => sheet.filter((e) => e.plate === plate).flatMap((entry) => stand(older, entry).cells);
+
 // Hollows in the walls of what stands on a sheet, as { id: the plate, at, side }.
 export const hollowsIn = (older, sheet) => sheet.map((entry) => stand(older, entry)).flatMap((room) => (older.plates[room.plate].hiding || []).map(([cell, side]) => ({ id: room.plate, at: room.cells[cell], side: facing(side, room.turn) })));
 

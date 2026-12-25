@@ -14,11 +14,11 @@ import { DEEP_DOCUMENTS } from "./deep-documents.js";
 import { DEEP_ITEMS, DEEP_PUZZLES } from "./deep-puzzles.js";
 import { DEEP_HOLLOW, DEEP_SCENES, OVER_SCENES } from "./deep-scenes.js";
 import { DEEP_DEPARTMENTS, DEEP_PLATES, OVER_PLATES } from "./deep.js";
-import { ALSO, EPILOGUE, EPILOGUE_DOCUMENTS } from "./epilogue.js";
+import { ALSO, ALSO_OVER, EPILOGUE, EPILOGUE_DOCUMENTS } from "./epilogue.js";
 import { FAIR_DOCUMENTS } from "./fair-documents.js";
-import { FAIR_ITEMS, FAIR_PUZZLES } from "./fair-puzzles.js";
-import { FAIR_SCENES } from "./fair-scenes.js";
-import { FAIR_DEPARTMENTS, FAIR_PLATES, WISHES } from "./fair.js";
+import { FAIR_ITEMS, FAIR_PUZZLES, signAgain } from "./fair-puzzles.js";
+import { FAIR_SCENES, OVER_FAIR_SCENES } from "./fair-scenes.js";
+import { FAIR_DEPARTMENTS, FAIR_PLATES, WISHES, YOURS, secondWishes } from "./fair.js";
 import { DOCUMENTS } from "./documents.js";
 import { MIDDLE_SCENES } from "./middle-scenes.js";
 import { MIDDLE_PLATES, MIDDLE_TRUTH } from "./middle.js";
@@ -378,3 +378,31 @@ CONTENT.grounds = ANNEXE.grounds = BELOW.grounds = DEEP.grounds = FAIR.grounds =
 // What is added after the end (content/epilogue.js), on the sheet it's added to.
 CONTENT.epilogue = EPILOGUE;
 for (const [id, sheets] of Object.entries(ALSO)) for (const face of facesOf(CONTENT.grounds[id])) if (sheets[face.sheet]) face.also = sheets[face.sheet];
+
+// The last ground again, drawn over the house that was signed there first, once the
+// player has a plate of their own: one for each way that plate can be inked
+// (over() in engine/grounds.js). What lasts comes up from the first house: old
+// pipe, and the chimney of its hearth. The first is only ever looked at.
+const FIRST_HOUSE = { ...FAIR, sheet: "first", pipes: true, plates: { ...FAIR_PLATES, hearth: { ...FAIR_PLATES.hearth, flue: DEEP_PLATES.hearth.flue } } };
+const overFirst = (yours) => {
+  const wishes = secondWishes(yours);
+  return {
+    ...FAIR,
+    yours,
+    beneath: FIRST_HOUSE,
+    plates: { ...FAIR_PLATES, [yours]: { ...FAIR_PLATES[yours], copies: 1 } },
+    wishes,
+    rules: { ...FAIR.rules, coherence: FAIR.rules.coherence + 2 }, // the same to spare, with two more squares to lay
+    puzzles: { ...FAIR_PUZZLES, sign: signAgain(wishes) },
+    scenes: OVER_FAIR_SCENES,
+    papers: ["last-letter", "second-letter"],
+    also: ALSO_OVER,
+    how: [
+      "This sheet lies over the last one you signed, and that house shows through it. Nothing you do here can change it.",
+      "Eight people would each like a room, and a table for all of them. Their list is on the desk in the Vestibule. The surveyor's room has to stand over some of the place where Miss Lorne's was: that's ringed on the plan.",
+      "What lasts comes up from the house below. Its hearth has a chimney, which warms whatever stands over it. Its Passages and Crossings left old pipe in the ground: if one room over a run of it is warm, they all are.",
+      ...FAIR.how.slice(2),
+    ],
+  };
+};
+FAIR.over = Object.fromEntries(Object.keys(YOURS).map((yours) => [yours, overFirst(yours)]));

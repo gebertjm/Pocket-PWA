@@ -2,12 +2,14 @@
 // and, for a player who asked for it, a letter when they seem to be stuck. It
 // names something they have read, and never says why.
 import { groundsOf } from "./engine/grounds.js";
+import { keptOf } from "./engine/ink.js";
 import { holds } from "./engine/rules.js";
 
 const QUIET = 3; // expeditions with nothing new, for each letter
 
 // What the player has learned for good, as facts for a condition.
-const factsOf = (notes, world) => ({
+export const factsOf = (notes, world) => ({
+  kept: keptOf(world),
   known: new Set(notes.found.map((f) => f.id)),
   attested: new Set(world.attested.map((a) => a.id)),
   solved: (id) => world.solved.some((s) => s.id === id),
@@ -25,9 +27,11 @@ export function groundsFound(content, notes, world) {
   return groundsOf(content).filter((g, i) => i === 0 || (g.opens && holds(facts, g.opens)));
 }
 
-export function noticeOf(content, notes, world) {
+// `after`: whether what comes after the end has begun.
+export function noticeOf(content, notes, world, after = false) {
   const facts = factsOf(notes, world);
-  return [...groundsOf(content)].reverse().flatMap((g) => g.notices).find((n) => holds(facts, n.when))?.say || null;
+  const last = after && content.epilogue.notices.find((n) => holds(facts, n.when));
+  return last ? last.say : [...groundsOf(content)].reverse().flatMap((g) => g.notices).find((n) => holds(facts, n.when))?.say || null;
 }
 
 // How many expeditions have ended since anything new was found.
@@ -39,7 +43,8 @@ export function letterFor(content, notes, world, after = false) {
   const quiet = quietFor(notes, world);
   if (!world.letters || quiet < QUIET) return null;
   const facts = factsOf(notes, world);
-  const worth = (after ? content.epilogue.letters : groundsOf(content).flatMap((g) => g.reread)).filter((r) => (r.lines || facts.known.has(r.document)) && !holds(facts, r.until));
+  if (after && holds(facts, content.epilogue.until)) return null;
+  const worth = (after ? content.epilogue.letters : groundsOf(content).flatMap((g) => g.reread)).filter((r) => (r.lines || facts.known.has(r.document)) && holds(facts, r.when) && !holds(facts, r.until));
   if (!worth.length) return null;
   // Still stuck after three more: another one.
   const next = worth[(Math.floor(quiet / QUIET) - 1) % worth.length];

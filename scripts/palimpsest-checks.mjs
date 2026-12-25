@@ -2,6 +2,7 @@
 // playing them on screen. check(content, clues) gives a list of what is wrong,
 // in words. scripts/palimpsest-check.mjs prints it; a unit test runs it on the
 // real content and on content broken on purpose.
+import { EPILOGUE } from "../app/palimpsest/content/epilogue.js";
 import { apply, can, hollowOf, look, newExpedition, onSheet, options, sheetOf, so } from "../app/palimpsest/engine/expedition.js";
 import { facesOf } from "../app/palimpsest/engine/grounds.js";
 import { inside, parseCell, signature, stand } from "../app/palimpsest/engine/grid.js";
@@ -32,14 +33,21 @@ const foundHere = (content, id) => !content.items[id].tool || (Object.hasOwn(con
 const toolsBefore = (content) => { const g = content.after && content.grounds[content.after]; return g ? [...toolsBefore(g), ...Object.keys(g.items).filter((id) => g.items[id].tool && foundHere(g, id))] : []; };
 
 // What each word of a condition is about.
-const ABOUT = { hides: "plates", knows: "documents", has: "items", solved: "puzzles", attested: "truth" };
+const ABOUT = { hides: "plates", knows: "documents", has: "items", solved: "puzzles", attested: "truth", kept: "kept" };
+// What the player can have chosen to keep.
+const KEPT = ["plate", ...Object.keys(EPILOGUE.things)];
+
+// What a thing also says and leads to after the end, as parts of its room.
+const addedTo = (content) => facesOf(content).flatMap((face) => Object.entries(face.also || {}).flatMap(([plate, parts]) => Object.entries(parts).map(([key, part]) => [plate, key, part])));
+// What a house drawn over this ground's gives.
+const above = (content) => (content.yours ? [] : Object.values(content.over || {}).flatMap((g) => Object.values(g.puzzles).flatMap((p) => p.steps || []).flatMap((s) => s.give || [])));
 
 // The sheet of a ground that a plate can be laid under, for the puzzle that does.
 const olderFace = (content) => facesOf(content).find((face) => face.older) || content;
 
 function references(content) {
   const out = [];
-  const has = (kind, id) => facesOf(content).some((face) => Object.hasOwn(kind === "truth" ? face.truth[face.sheet] : face[kind], id));
+  const has = (kind, id) => (kind === "kept" ? KEPT.includes(id) : facesOf(content).some((face) => Object.hasOwn(kind === "truth" ? face.truth[face.sheet] : face[kind], id)));
   const need = (where, kind, id) => { if (!has(kind, id)) out.push(`${where}: there is no "${id}" in ${kind}.`); };
   const cond = (where, when) => {
     for (const [word, about] of wordsIn(when)) {
@@ -60,8 +68,14 @@ function references(content) {
       cond(where, part.when);
     }
   }
+  for (const [plate, key, part] of addedTo(content)) {
+    if (!facesOf(content).some((face) => face.scenes[plate]?.parts[key])) out.push(`${plate}, ${key}: there is nothing there to add to.`);
+    if (part.reads) need(`${plate}, ${key}`, "documents", part.reads);
+    if (part.take) need(`${plate}, ${key}`, "items", part.take);
+  }
   for (const [id, p] of Object.entries(content.puzzles)) {
     need(id, "plates", p.room);
+    if (away(content, p)) continue;
     if (!["forever", "expedition"].includes(p.scope)) out.push(`${id}: its scope is "${p.scope}".`);
     for (const g of whole(p) ? p.give || [] : p.steps.flatMap((s) => s.give || [])) if (!has("documents", g) && !has("items", g)) out.push(`${id}: it gives "${g}", which is neither a document nor an item.`);
     if (p.order) {
@@ -101,6 +115,7 @@ function could(content, when, got) {
     if (word === "all") return about.every((w) => could(content, w, got));
     if (word === "any") return about.some((w) => could(content, w, got));
     if (word === "not") return true;
+    if (word === "kept") return true;
     if (word === "hides") return Object.entries(content.puzzles).some(([id, p]) => p.place && got.puzzles.has(id));
     return ABOUT[word] && ABOUT[word] !== "truth" ? got[ABOUT[word]].has(about) : true;
   });
@@ -123,7 +138,7 @@ const earlier = (content) => (content.after ? [...earlier(content.grounds[conten
 // changes. `without` leaves one puzzle unsolved. `order` is puzzles as solved.
 function gather(content, without = null, strict = false) {
   // On a later ground, everything from the ones before has been read.
-  const got = { documents: new Set(earlier(content)), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
+  const got = { documents: new Set([...earlier(content), ...above(content)]), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
   // What is done or found on another ground is there already (`abroad` checks it).
   for (const [id, p] of Object.entries(content.puzzles)) if (away(content, p)) got.puzzles.add(id);
   if (!strict) for (const id of Object.keys(content.elsewhere || {})) got.documents.add(id);
@@ -139,6 +154,7 @@ function gather(content, without = null, strict = false) {
         for (const id of [part.board, part.accepts, part.choose].filter(Boolean)) got.met.add(id);
       }
     }
+    for (const [, , part] of addedTo(content)) if (could(content, part.when, got)) { give([part.reads, part.take].filter(Boolean)); }
     for (const id of got.met) {
       const p = content.puzzles[id];
       if (id === without) continue;
@@ -247,8 +263,9 @@ export function groundFor(content, id, items = new Set()) {
 
 // Lays a whole sheet as it's given, in any order that works, with every plate to
 // hand. For the ground where nothing stood, so that nothing can be looked up.
-export function layAll(content, plan, seed = "K7M2QX") {
-  let run = newExpedition(content, { seed });
+// `under` is the house below, for the second that is drawn there.
+export function layAll(content, plan, { seed = "K7M2QX", under } = {}) {
+  let run = newExpedition(content, { seed, under });
   let todo = plan.filter((e) => String(e.at) !== String(content.start.at));
   for (let before = -1; before !== todo.length;) {
     before = todo.length;
@@ -461,7 +478,7 @@ export function check(content, clues = {}, where = null) {
   const broken = references(content);
   if (broken.length) return broken; // the rest would only trip over these
   const out = [...abroad(content), ...reachableContent(content), ...taught(content), ...deductions(content, clues), ...(where?.clues ? places(content, where) : [])];
-  for (const id of Object.keys(content.puzzles)) if (!away(content, content.puzzles[id]) && startOf(content.puzzles[id]) !== endOf(content.puzzles[id]) && !(where?.plan ? ((run) => run && so(content, run, groundFor(content, id)) && so(content, run, { reachable: content.puzzles[id].room }))(layAll(content, where.plan)) : findLayout(content, id))) out.push(`${id}: the rooms it needs can't stand together for ${content.rules.coherence} coherence.`);
+  for (const id of Object.keys(content.puzzles)) if (!away(content, content.puzzles[id]) && startOf(content.puzzles[id]) !== endOf(content.puzzles[id]) && !(where?.plan ? ((run) => run && so(content, run, groundFor(content, id)) && so(content, run, { reachable: content.puzzles[id].room }))(layAll(content, where.plan, where)) : findLayout(content, id))) out.push(`${id}: the rooms it needs can't stand together for ${content.rules.coherence} coherence.`);
   return out;
 }
 

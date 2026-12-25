@@ -5,9 +5,9 @@
 > [spoilers-epilogue.md](spoilers-epilogue.md), which gives away the ending of
 > the game as well as the epilogue.
 
-**Layers 1 to 3 are built** (1.46.0), behind a switch in Settings, under Preview, which
-starts off. **It stops after layer 3 for now:** what is found there has no use until E3.
-Layers 4 and 5 are written on paper only (decision D24). Unit tests and `npm run
+**All five layers are built** (1 to 3 in 1.46.0, 4 and 5 in 1.47.0), behind a switch in
+Settings, under Preview, which starts off. It can be played from its first sign to its
+last. What is left is the release (E4; decision D24). Unit tests and `npm run
 check:epilogue` check what is said below. **That command prints answers.**
 
 ## What it's for
@@ -57,7 +57,7 @@ tests check them on the app's own files.
 | **Does layer 2 have one answer?** | Yes, one. Every clue is needed, and each can be read in two places. Without its main rule there would be 6,603 |
 | **Can layer 2 be reasoned out,** without guessing? | Yes. After what is plain, nine questions of the kind "what if this were so?" settle it, and none leads to a second |
 | **Can layer 3 be paid for?** | Yes. A bot that knows what it wants reaches each part in one expedition: 11 of 12 parts always, the last in 82%, or always with one room pinned on each sheet |
-| **Can layer 4 be done by everybody?** This was the biggest risk | Yes, and it's proved, not sampled. What a player did before can put the challenge in 17 different places, and there are three ways to choose the tenth room. **All 51 have a solution** within the 34 coherence, each laid room by room with the game's own rules. The cheapest found cost 24 to 33, so the tightest has only 1 to spare |
+| **Can layer 4 be done by everybody?** This was the biggest risk | Yes, and it's proved, not sampled. What a player did before can put the challenge in 17 different places, and there are three ways to choose the tenth room. **All 51 have a solution,** each laid room by room with the game's own rules. The cheapest found cost 24 to 33 coherence. The first sheet allows 34, which left the tightest with only 1 to spare, so the last sheet allows 36 |
 
 What this can't say is whether it's any fun, or whether people will notice layer 1.
 
@@ -70,13 +70,29 @@ With layers 1 to 3 built, these are tested as well:
   rooms open offline. Layer 2 is played through in both themes.
 - A backup carries it to another phone (but not the switch), and older ones still open.
 
+And with layers 4 and 5:
+
+- **A test plays the end of the epilogue for all 51 cases,** from the first signed sheet to
+  the last small act, with the game's own rules and its own saves. In each, the first
+  signed house is the same afterwards.
+- **It is several times harder than the first sheet.** A bot that lays as it goes finishes
+  the first about 1 time in 8, and this one about 1 time in 95. It fails for want of a
+  layout, not of coherence: going from 34 to 36 made no difference to it. Of the three ways to
+  choose the tenth room, one is clearly the hardest. A player can change that choice, or
+  sign another first house, whenever they like.
+- Switched off part of the way through, an expedition can be finished, the next one is as
+  it was before the epilogue, and nothing chosen or signed is lost.
+- **The two endings were read together.** The second answers the first and takes nothing
+  back from it, so it stays. That is one reading, by whoever wrote both; the owner's counts
+  for more.
+
 ## Risks
 
 | Risk | Response |
 |---|---|
 | Nobody notices layer 1 | At least four signs, in different rooms. The optional help letters can point to one. They never mention layer 5 |
 | Layer 2 is a wall | Two sources for every clue. What is right is kept, so it can be done a piece at a time |
-| Layer 4 is too tight | In E3, try it with bots and with a little more coherence |
+| Layer 4 is too tight | Tried in E3, and given 2 more coherence, so that at least 3 is left over in all 51 cases |
 | Guessing beats thinking | One try an expedition, and the game doesn't say what was wrong. That's how the forms work now |
 | A new way of drafting is one rule too many | It uses words the player has already read. If it confuses in a trial, it can fall back to the ordinary way |
 | It weakens the ending | Read them together before release. If the epilogue isn't better than silence, leave it out |
@@ -87,18 +103,19 @@ With layers 1 to 3 built, these are tested as well:
 |---|---|---|
 | **E1. Paper** (done) | All clues and papers in words; the one answer, with every clue proved needed and doubled | A check that tries every arrangement |
 | **E2. Layers 1 to 3** (done, 1.46.0) | The new way of drafting; nine rooms | Playable behind a Preview switch, off by default |
-| **E3. Layers 4 and 5** | The last sheet, the tenth room, the second ending | The whole epilogue played by a test, for all 51 cases |
+| **E3. Layers 4 and 5** (done, 1.47.0) | The last sheet, the tenth room, the second ending | The whole epilogue played by a test, for all 51 cases |
 | **E4. Release** | Every room in every state, three screen sizes, both themes, offline; backups; documents | One release. Half a mystery is worse than none |
 
 **Size:** E2 added 78 KB, more than the 60 to 70 expected for the whole epilogue: ten
 drawings are 31, the words and the plan 22, the new screen and its rules 13, and changes
-to files that were there 11. The limit is 700 KB now and the files come to 668, so E3 has
-about 32.
+to files that were there 11. E3 added 32. **The files now come to just under the limit of
+700 KB,** so anything more than a few words in E4 has to make room for itself, or needs
+the limit raised.
 
 ## To decide
 
-1. **When to build the rest.** The owner asked for E1 and then E2 on 25 December 2026.
-   E3 is recommended after they have played to the end, first with the switch off: if
-   layer 1 is noticed without help once it's on, that is the best sign there could be.
-2. **How hidden layer 5 is.** Recommended: completely. No help letter, no mark, no
+1. **When to release it.** The owner asked for E1, E2 and E3 on 25 December 2026. E4 is
+   recommended after they have played to the end, first with the switch off: if layer 1
+   is noticed without help once it's on, that is the best sign there could be.
+2. **How hidden layer 5 is.** Built as recommended: completely. No help letter, no mark, no
    count of what is left.

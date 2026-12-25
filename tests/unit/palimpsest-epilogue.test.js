@@ -1,5 +1,5 @@
-// That the epilogue can be solved, by the clues that are there to read, and that
-// the part of it still on paper goes on being possible. Spoilers.
+// That the epilogue can be solved, by the clues that are there to read, whatever
+// the first house was. Spoilers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLACES, faults, pleases } from "../../scripts/epilogue/check.mjs";
@@ -27,5 +27,5 @@ test("wherever the first house has Miss Lorne's room, there's a second that plea
   assert.deepEqual(Object.keys(HOUSES), ["ends", "corner", "bay"]);
   assert.deepEqual(faults.houses(), []);
   // A house for one place doesn't pass for another that it isn't over.
-  assert.equal(pleases("ends", "D4-D5", HOUSES.ends["B2-B3"]), "your room isn't over it");
+  assert.equal(pleases("ends", "D4-D5", HOUSES.ends["B2-B3"]), "not for you");
 });

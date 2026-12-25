@@ -34,6 +34,8 @@ export function poses(content, plate) {
   const lights = ["warm", "lit", "powered", "dark"];
   const puzzles = (done) => Object.fromEntries(Object.entries(content.puzzles).map(([id, p]) => [id, done ? endOf(p) : startOf(p)]));
   const items = parts.flatMap(([, part]) => [part, ...(part.cases || [])]).map((part) => part.take).filter(Boolean);
+  // And whatever has to be carried for something to show.
+  for (const [, part] of parts) for (const c of part.gone ? part.cases || [] : []) if (c.when.has && !items.includes(c.when.has)) items.push(c.when.has);
   const first = new Set(parts.filter(([, part]) => !part.gone).map(([key]) => key));
   const none = { spill: null, pockets: [], puzzles: puzzles(false), there: first, warm: false, powered: false, lit: false, wet: false, aired: false };
   return {

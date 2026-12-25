@@ -3,7 +3,7 @@ import { stand } from "../engine/grid.js";
 import { facesOf, groundNamed, groundsOf } from "../engine/grounds.js";
 import { standing } from "../engine/middle.js";
 import { askLetters, canCarry, canPin, carry, chooseGround, entryOf, inHand, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
-import { button, html } from "./dom.js";
+import { button, draw, html, pin, unsaved } from "./dom.js";
 import { planPicture, planPrints, roomCount } from "./plan.js";
 import { where } from "./words.js";
 
@@ -24,12 +24,12 @@ function inkPanel(content, world, change, { map = true } = {}) {
         ...inkOn(content, world).filter((id) => canPin(content, id) && (world.pins.includes(id) || !world.solved.some((s) => content.stays[s.id]?.includes(id)))).map((id) => {
           const on = world.pins.includes(id);
           const entry = entryOf(content, id);
-          return html("button", {
-            type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-pin": id, disabled: !on && pinsOn(content, world).length >= content.rules.pins,
+          return pin(on, {
+            "data-pin": id, disabled: !on && pinsOn(content, world).length >= content.rules.pins,
             onclick: () => { const done = change((w) => togglePin(content, w, id)); world = done.world; fill(!done.saved); box.querySelector(`[data-pin="${id}"]`).focus({ preventScroll: true }); },
           }, [html("span", { text: `${content.plates[entry.plate].name}, ${where(stand(content, entry))}` }), html("small", { text: [on ? "pinned" : null, gift(id)].filter(Boolean).join(", ") })]);
         }),
-        failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,
+        unsaved(failed),
       ]),
     );
   };
@@ -56,12 +56,12 @@ function toolPanel(content, world, change) {
     ...world.tools.map(({ id }) => {
       const on = inHand(world).includes(id);
       const item = content.items[id];
-      return html("button", {
-        type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-tool": id,
+      return pin(on, {
+        "data-tool": id,
         onclick: () => { const done = change((w) => carry(content, w, id)); world = done.world; fill(!done.saved); box.querySelector(`[data-tool="${id}"]`).focus({ preventScroll: true }); },
       }, [html("span", { text: item.name[4].toUpperCase() + item.name.slice(5) }), html("small", { text: `${on ? "with you: " : ""}${item.about}` })]);
     }),
-    failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,
+    unsaved(failed),
   ]));
   fill(false);
   return box;
@@ -77,9 +77,9 @@ function lettersPanel(content, world, letter, change, onJournal) {
   const box = html("div", { class: "pal-stays pal-stays--list" });
   const fill = (failed) => box.replaceChildren(html("div", { class: "pal-stays__pins" }, [
     html("p", { text: "If three expeditions bring you nothing new, the Trustees can write and name a paper worth reading again." }),
-    html("button", { type: "button", class: `pal-button pal-pin${world.letters ? " is-on" : ""}`, "aria-pressed": String(world.letters), "data-letters": "", onclick: () => { const done = change((w) => askLetters(w, !w.letters)); world = done.world; fill(!done.saved); box.querySelector("[data-letters]").focus({ preventScroll: true }); } },
+    pin(Boolean(world.letters), { "data-letters": "", onclick: () => { const done = change((w) => askLetters(w, !w.letters)); world = done.world; fill(!done.saved); box.querySelector("[data-letters]").focus({ preventScroll: true }); } },
       [html("span", { text: "Let them write" }), html("small", { text: world.letters ? "yes" : "no" })]),
-    failed ? html("p", { class: "pal-say__wrong", role: "alert", text: "This couldn't be saved. Storage may be full or blocked." }) : null,
+    unsaved(failed),
     letter && world.letters ? letterPanel(content, letter, onJournal) : null,
   ]));
   fill(false);
@@ -92,9 +92,33 @@ function groundPanel(content, grounds, onWorld, again) {
   return html("div", { class: "pal-chips", role: "group", "aria-label": "Which ground" }, grounds.map((g) => button(g.name, () => { onWorld((w) => chooseGround(w, g)); again(g.id); }, { "data-ground": g.id, "aria-pressed": String(g === content) })));
 }
 
+// The front door, from the step.
+const frontDoor = (open) => draw("svg", { class: "pal-door", viewBox: "0 0 60 72", role: "img", "aria-label": open ? "The front door, standing open" : "The front door, with a letter flap in it" }, [
+  draw("path", { class: "pal-door__frame", d: "M8 68V4H52V68" }),
+  ...(open ? [draw("path", { class: "pal-door__sky", d: "M12 8H48V46H12z" }), draw("path", { class: "pal-door__grass", d: "M12 46q18 -7 36 0V68H12z" }), draw("path", { class: "pal-door__leaf", d: "M12 8l11 6v58l-11 -4z" }), draw("path", { class: "pal-door__line", d: "M14.5 40l6 2.5v3l-6 -2.5z" })]
+    : [draw("path", { class: "pal-door__leaf", d: "M12 8H48V68H12z" }), draw("path", { class: "pal-door__line", d: "M17 13h11v19h-11zM32 13h11v19h-11zM17 47h11v16h-11zM32 47h11v16h-11zM22 37h16v5h-16z" })]),
+  draw("path", { class: "pal-door__line", d: "M2 68.5H58" }),
+]);
+// How it all ended: the last sheet that was signed, and the one signed on top of it.
+function houseCard(house, { signed, solved }, over) {
+  const picture = (plan, label, under = null) => planPicture(house, { ...plan, ink: plan.sheet.map((_, i) => i), over: under }, label, house);
+  if (!over) return html("div", { class: "card pal-house" }, [
+    html("h3", { class: "card__title", text: "The house" }),
+    html("div", { class: "pal-stays__plan" }, picture(signed, "The house, as you signed it")),
+    html("p", { class: "card__text", text: `Drawn and signed by you, on expedition ${signed.number}. All seven are in, and the front door is open.` }),
+  ]);
+  const open = solved.some((s) => s.id === "post");
+  return html("div", { class: "card pal-house" }, [
+    html("h3", { class: "card__title", text: "Both houses" }),
+    // The first shows through, unless it's another that has been signed since.
+    html("div", { class: "pal-prints" }, [["The second", over, signed.number < over.number ? signed : null], ["The first", signed]].map(([name, plan, under]) => html("figure", { class: "pal-print" }, [picture(plan, `${name} house, as you signed it`, under), html("figcaption", { text: name })]))),
+    html("div", { class: "pal-house__door" }, [frontDoor(open), html("p", { class: "card__text", text: open ? "All eight are in. The front door is standing open, and there's grass as far as you can see." : `Both drawn and signed by you, on expeditions ${signed.number} and ${over.number}, one on top of the other. All eight are in, and the front door is on the latch.` })]),
+  ]);
+}
+
 // `content` is the ground chosen, and `grounds` those that have been found.
 // `again(id)` shows the page for another of them.
-export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, middle, closed, onSetOut, onResume, onJournal, onWorld }) {
+export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, middle, over, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
   const ink = [...inkPanels(content, world, onWorld), ...(middle ? middlePanel(middle, world) : [])];
   const tools = toolPanel(content, world, onWorld);
@@ -106,7 +130,7 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: run ? `Expedition ${run.number} is under way` : "Ready when you are" }),
       closed ? html("p", { class: "card__text", text: `Expedition ${closed} couldn't continue in this version. Its plan is kept below.` }) : null,
-      html("p", { class: "card__text", text: run ? `${grounds.length > 1 ? `${content.name}: ` : ""}◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? `The ground is bare${plans.some((p) => groundNamed(content, p.ground) === content) ? " again" : ""}, but for ${content.stands}.` : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
+      html("p", { class: "card__text", text: run ? `${grounds.length > 1 ? `${content.name}: ` : ""}◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? `The ground is bare${plans.some((p) => groundNamed(content, p.ground).id === content.id) ? " again" : ""}, but for ${content.stands}.` : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
       notice ? html("p", { class: "card__text", text: notice }) : null,
       run ? null : groundPanel(content, grounds, onWorld, again),
       html("div", { class: "button-row" }, [
@@ -114,12 +138,7 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
         html("button", { type: "button", class: "button button--ghost", text: "Journal", onclick: () => onJournal() }),
       ]),
     ]),
-    // How it all ended: the last sheet that was signed.
-    ...(house ? [html("div", { class: "card pal-house" }, [
-      html("h3", { class: "card__title", text: "The house" }),
-      html("div", { class: "pal-stays__plan" }, planPicture(house, { sheet: world.signed.sheet, cut: world.signed.cut, ink: world.signed.sheet.map((_, i) => i) }, "The house, as you signed it")),
-      html("p", { class: "card__text", text: `Drawn and signed by you, on expedition ${world.signed.number}. All seven are in, and the front door is open.` }),
-    ])] : []),
+    ...(house ? [houseCard(house, world, over)] : []),
     ...(ink.length ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ...ink])] : []),
     ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
     ...(notes.expeditions && !ended ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),

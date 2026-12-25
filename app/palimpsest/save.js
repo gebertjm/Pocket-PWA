@@ -6,7 +6,7 @@
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
 import { checkRun, checkSheet, cleanCuts, onSheet, sheetOf } from "./engine/expedition.js";
-import { facesOf, facing, groundNamed, groundOfRun, groundsOf, tagOf } from "./engine/grounds.js";
+import { facesOf, facing, groundNamed, groundOfRun, groundsOf, over, tagOf } from "./engine/grounds.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
 import { left, middleOf, outlines, settle, standing } from "./engine/middle.js";
 import { cleanJournal, inUse } from "./journal.js";
@@ -62,8 +62,8 @@ function cleanPlan(all, raw) {
   const own = cleanSheet(content, raw);
   if (!own || !whole(raw.number)) return null;
   const newer = facesOf(content)[1];
-  const over = newer && cleanSheet(newer, raw.over);
-  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), ...own, coherence: whole(raw.coherence, 999), ...(over ? { over } : {}), ...tagOf(content) };
+  const top = newer && cleanSheet(newer, raw.over);
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), ...own, coherence: whole(raw.coherence, 999), ...(top ? { over: top } : {}), ...tagOf(content) };
 }
 
 export function cleanNotes(content, raw) {
@@ -98,13 +98,17 @@ export function planOf(content, run) {
   return { number: run.number, seed: run.seed, ...sheetIn(older, run), coherence: run.coherence, ...(newer ? { over: sheetIn(newer, run) } : {}), ...tagOf(content) };
 }
 
-// The world, with the last sheet that was signed: { number, sheet, cut }.
+// The world, with the last sheet that was signed: { number, sheet, cut }; the
+// last that was signed on top of it, as `over`; and what the player has chosen,
+// of a plate and of things to keep (content/epilogue.js).
 const signedOn = (content) => groundsOf(content).find((g) => g.blank);
 function wholeWorld(content, raw) {
-  const plan = raw?.signed && signedOn(content) && cleanSheet(signedOn(content), raw.signed);
+  const blank = signedOn(content);
+  const kept = Object.fromEntries(["signed", "over"].map((key) => [key, blank && raw?.[key] && cleanSheet(blank, raw[key])]).filter(([, plan]) => plan).map(([key, { sheet, cut }]) => [key, { number: whole(raw[key].number), sheet, cut }]));
   const world = cleanWorld(content, raw);
+  const things = [...new Set(Array.isArray(raw?.things) ? raw.things : [])].filter((id) => Object.hasOwn(content.epilogue?.things || {}, id)).slice(0, content.epilogue?.most || 0);
   const pencil = cleanPencil(content, world, raw?.pencil);
-  return { ...world, ...(plan ? { signed: { number: whole(raw.signed.number), sheet: plan.sheet, cut: plan.cut } } : {}), ...(pencil.length ? { pencil } : {}) };
+  return { ...world, ...kept, ...(pencil.length ? { pencil } : {}), ...(typeof raw?.yours === "string" && over(blank, raw.yours) !== blank ? { yours: raw.yours } : {}), ...(things.length ? { things } : {}) };
 }
 
 // What is pencilled in on the sheet with no plates: no more of a room than there
@@ -132,7 +136,7 @@ export function keepGrants(content, grants, number) {
   const notes = loadNotes(content);
   const world = loadWorld(content);
   const found = grants.filter((g) => g.type === "evidence").reduce((n, g) => find(n, g.id, number), notes);
-  const solved = grants.reduce((w, g) => (g.type === "solve" ? solve(w, g.id, number) : g.type === "tool" ? gain(w, g.id, number) : g.type === "sign" ? { ...w, signed: { number, ...g.plan } } : w), world);
+  const solved = grants.reduce((w, g) => (g.type === "solve" ? solve(w, g.id, number) : g.type === "tool" ? gain(w, g.id, number) : g.type === "sign" ? { ...w, [g.over ? "over" : "signed"]: { number, ...g.plan } } : w), world);
   const a = found === notes || saveNotes(found);
   const b = solved === world || saveWorld(solved);
   return a && b;
@@ -168,8 +172,8 @@ export function loadRun(all) {
   }
   let plan = null;
   try {
-    const [own, over] = facesOf(content).map((face) => ({ sheet: raw.sheets?.[face.sheet], cut: onSheet(raw, face.sheet).used?.cut }));
-    plan = cleanPlan(content, { ...raw, ...own, over, ...tagOf(content) });
+    const [own, top] = facesOf(content).map((face) => ({ sheet: raw.sheets?.[face.sheet], cut: onSheet(raw, face.sheet).used?.cut }));
+    plan = cleanPlan(content, { ...raw, ...own, over: top, ...tagOf(content) });
   } catch {
     // Too damaged to draw.
   }

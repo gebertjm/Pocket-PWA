@@ -356,7 +356,7 @@ test("a backup carries it to another phone but for the switch, and an older one 
   // From before there was any of this.
   await page.goto("./#/settings");
   const old = JSON.parse(buffer.toString());
-  expect(old.version).toBe(32);
+  expect(old.version).toBe(33);
   old.version = 31;
   old.data.palimpsest.run = null;
   delete old.data.palimpsest.world.pencil;

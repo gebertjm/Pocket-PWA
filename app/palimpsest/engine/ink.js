@@ -10,6 +10,8 @@
 //   letters   whether the Trustees may write when nothing new turns up
 //   ground    the ground to set out on, if it isn't the first
 //   pencil    rooms pencilled in on a sheet with no plates (middle.js), if any
+//   yours     the plate the player has chosen for a room of their own, if any
+//   things    what they've chosen to keep in it, if anything
 // It is one world for every ground (engine/grounds.js): names of true rooms,
 // puzzles and tools are never used twice. Pins are counted on each ground.
 //
@@ -104,6 +106,8 @@ export const solve = (world, id, number) => (world.solved.some((s) => s.id === i
 
 // The world with a tool found, and in hand if no other was.
 export const gain = (world, id, number) => (world.tools.some((t) => t.id === id) ? world : { ...world, tools: [...world.tools, { id, number }], tool: world.tool || id });
+// What the player has chosen to keep, for conditions that ask.
+export const keptOf = (world) => new Set([...(world.yours ? ["plate"] : []), ...(world.things || [])]);
 // Which ground to set out on.
 export const chooseGround = ({ ground: _, ...world }, content) => ({ ...world, ...tagOf(content) });
 export const askLetters = (world, on) => ({ ...world, letters: on });
