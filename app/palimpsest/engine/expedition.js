@@ -13,7 +13,7 @@
 //                                          "with <item>" to use what you carry
 import { conditions } from "./conditions.js";
 import { fill, find, leaving, newCabinet, sendBack, slide, traySize } from "./cabinet.js";
-import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, stand } from "./grid.js";
+import { SIDES, beyond, cellName, doorways, fits, hasOpening, inside, layout, misfits, parseCell, reachable, signature, stand } from "./grid.js";
 import { hidingPlaces } from "./history.js";
 import { cleanBeginning, entryOf, restore } from "./ink.js";
 import { isSolved, isState, startOf, stateOf, step } from "./puzzles.js";
@@ -136,10 +136,9 @@ export function canLay(content, run, { slot, at, turn }) {
   const plate = run.tray[slot];
   if (!plate) return "That plate isn't in the tray.";
   if (!isCell(at) || ![0, 1, 2, 3].includes(turn)) return "It doesn't fit there.";
-  // Compared by its doors: a Crossing looks the same whichever way it's turned.
-  const doors = (room) => room.doors.map((d) => cellName(d.at) + d.side).sort().join();
-  const want = doors(stand(content, { plate, at, turn }));
-  const fit = placements(content, run, plate).find((p) => String(p.at) === String(at) && doors(p) === want);
+  // Compared by how it stands: a Crossing is the same whichever way it's turned.
+  const want = signature(stand(content, { plate, at, turn }));
+  const fit = placements(content, run, plate).find((p) => signature(p) === want);
   if (!fit) return "It doesn't fit there.";
   if (fit.cost > run.coherence) return `That costs ${fit.cost} and you have ${run.coherence}.`;
   return null;

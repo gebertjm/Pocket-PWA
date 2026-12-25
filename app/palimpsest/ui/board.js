@@ -20,6 +20,16 @@ function lever(down) {
   ]);
 }
 
+// An iron wheel: its handle is at the top when it's open.
+function wheel(open) {
+  const spokes = [0, 60, 120].map((a) => { const [x, y] = [Math.cos((a * Math.PI) / 180) * 24, Math.sin((a * Math.PI) / 180) * 24]; return `M${30 - x} ${42 - y}L${30 + x} ${42 + y}`; }).join("");
+  return draw("svg", { class: "pal-lever", viewBox: "0 0 60 84", "aria-hidden": "true" }, [
+    draw("path", { class: "pal-wheel__chain", d: "M-10 34H70M-10 50H70" }),
+    draw("circle", { class: "pal-wheel__rim", cx: 30, cy: 42, r: 24 }), draw("path", { class: "pal-wheel__spoke", d: spokes }),
+    draw("circle", { class: "pal-lever__brass", cx: 30, cy: 42, r: 6 }), draw("circle", { class: "pal-lever__knob", cx: 30, cy: open ? 18 : 66, r: 7 }),
+  ]);
+}
+
 function dial(name, at) {
   const a = (-60 + 120 * at) * (Math.PI / 180);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => { const b = (-60 + 120 * k) * (Math.PI / 180); return `M${60 + Math.sin(b) * 44} ${62 - Math.cos(b) * 44}L${60 + Math.sin(b) * 50} ${62 - Math.cos(b) * 50}`; }).join("");
@@ -35,11 +45,12 @@ function panel(content, run, id, act) {
   const puzzle = content.puzzles[id];
   const state = stateOf(content, run, id);
   const { dial: d } = puzzle;
+  const turns = puzzle.look === "wheels";
   return html("div", { class: "pal-panel" }, [
     d ? dial(d.name, so(content, run, d.when) ? d.at[state] : 0) : null,
     html("div", { class: "pal-panel__row" }, puzzle.panel.map(({ on, name, down }) => {
       const is = down.includes(state);
-      return html("button", { type: "button", class: "pal-switch", "data-on": on, "aria-pressed": String(is), "aria-label": `${name}, ${is ? "closed" : "open"}`, onclick: () => act(on) }, [lever(is), html("b", { text: name })]);
+      return html("button", { type: "button", class: "pal-switch", "data-on": on, "aria-pressed": String(is), "aria-label": `${name}, ${is === turns ? "open" : "closed"}`, onclick: () => act(on) }, [(turns ? wheel : lever)(is), html("b", { text: name })]);
     })),
   ]);
 }
@@ -74,6 +85,25 @@ const LOOKS = {
       html("b", { text: puzzle.names[id] }),
     ],
     extra: () => [html("div", { class: "pal-table", "aria-hidden": "true" })],
+  },
+  jars: {
+    place: (i) => `Jar ${i + 1}`,
+    words: (puzzle, id) => puzzle.names[id],
+    draw: (puzzle, id, i) => [
+      draw("svg", { class: "pal-jar", viewBox: "0 0 44 60", "aria-hidden": "true" }, [draw("path", { class: "pal-jar__glass", d: "M6 58V22q0 -7 7 -9h18q7 2 7 9V58z" }), draw("path", { class: `pal-jar__fill is-${id}`, d: "M8 56V30h28v26z" }), draw("path", { class: "pal-jar__cork", d: "M13 13V4h18v9z" })]),
+      html("small", { class: "pal-swap__name", text: puzzle.names[id] }),
+    ],
+    extra: () => [],
+  },
+  figures: {
+    place: (i) => ["The Gatehouse", "The Infirmary", "The Size Kitchen", "The room with no number", "Beyond the gate"][i],
+    words: (puzzle, id) => puzzle.names[id],
+    draw: (puzzle, id, i) => [
+      html("span", { text: ["The Gatehouse", "The Infirmary", "The Size Kitchen", "The room with no number", "Beyond the gate"][i] }),
+      draw("svg", { class: "pal-pawn", viewBox: "0 0 30 34", "aria-hidden": "true" }, draw("path", { class: "pal-lever__knob", d: "M5 33l5 -16a7 7 0 1 1 10 0l5 16z" })),
+      html("b", { text: puzzle.names[id] }),
+    ],
+    extra: () => [],
   },
 };
 
@@ -128,7 +158,7 @@ function filling(content, run, id, act, picks, known) {
     return html("p", { class: "pal-blank" }, [html("label", { for: `pal-blank-${blank.id}`, text: blank.label }), box]);
   });
   check();
-  return html("div", { class: "pal-form" }, [html("p", { text: form.asks }), ...blanks, html("p", { class: "pal-note", text: "You can enter only people and days you have read about." }), html("div", { class: "pal-row pal-row--plain" }, send)]);
+  return html("div", { class: "pal-form" }, [html("p", { text: form.asks }), ...blanks, html("p", { class: "pal-note", text: "You can enter only what you have read about." }), html("div", { class: "pal-row pal-row--plain" }, send)]);
 }
 
 // `get` gives the run as it is; `onAct` does an action and gives what came of

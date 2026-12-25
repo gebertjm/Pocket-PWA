@@ -1,6 +1,7 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
-import { askLetters, canPin, carry, entryOf, lastingSheet, togglePin } from "../engine/ink.js";
+import { groundNamed } from "../engine/grounds.js";
+import { askLetters, canPin, carry, chooseGround, entryOf, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture } from "./plan.js";
 import { where } from "./words.js";
@@ -11,7 +12,7 @@ const rooms = (plan) => `${plan.sheet.length - 1} ${plan.sheet.length === 2 ? "r
 // `change` takes a function from world to world, and gives the new one and
 // whether it could be saved.
 function inkPanel(content, world, change, { map = true } = {}) {
-  if (!world.attested.length) return null;
+  if (!inkOn(content, world).length) return null;
   const box = html("div", { class: `pal-stays${map ? "" : " pal-stays--list"}` });
   const fill = (failed) => {
     const sheet = lastingSheet(content, world);
@@ -20,11 +21,11 @@ function inkPanel(content, world, change, { map = true } = {}) {
       map ? html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet, cut: [], ink: sheet.map((_, i) => i) }, "What stays in ink")) : "",
       html("div", { class: "pal-stays__pins" }, [
         html("p", { text: `Rooms in ink don't fade. Pin up to ${content.rules.pins === 2 ? "two" : content.rules.pins}, and they'll be standing when you next set out.` }),
-        ...world.attested.filter(({ id }) => canPin(content, id)).map(({ id }) => {
+        ...inkOn(content, world).filter((id) => canPin(content, id)).map((id) => {
           const on = world.pins.includes(id);
           const entry = entryOf(content, id);
           return html("button", {
-            type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-pin": id, disabled: !on && world.pins.length >= content.rules.pins,
+            type: "button", class: `pal-button pal-pin${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-pin": id, disabled: !on && pinsOn(content, world).length >= content.rules.pins,
             onclick: () => { const done = change((w) => togglePin(content, w, id)); world = done.world; fill(!done.saved); box.querySelector(`[data-pin="${id}"]`).focus({ preventScroll: true }); },
           }, [html("span", { text: `${content.plates[entry.plate].name}, ${where(stand(content, entry))}` }), html("small", { text: [on ? "pinned" : null, gift(id)].filter(Boolean).join(", ") })]);
         }),
@@ -74,7 +75,15 @@ function lettersPanel(content, world, letter, change, onJournal) {
   return box;
 }
 
-export function renderHub(content, view, { run, notes, world, notice, letter, ended, closed, onSetOut, onResume, onJournal, onWorld }) {
+// Which ground to set out on, once there is more than one.
+function groundPanel(content, grounds, onWorld, again) {
+  if (grounds.length < 2) return null;
+  return html("div", { class: "pal-chips", role: "group", "aria-label": "Which ground" }, grounds.map((g) => button(g.name, () => { onWorld((w) => chooseGround(w, g)); again(g.id); }, { "data-ground": g.id, "aria-pressed": String(g === content) })));
+}
+
+// `content` is the ground chosen, and `grounds` those that have been found.
+// `again(id)` shows the page for another of them.
+export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
   const ink = inkPanel(content, world, onWorld);
   const tools = toolPanel(content, world, onWorld);
@@ -85,8 +94,9 @@ export function renderHub(content, view, { run, notes, world, notice, letter, en
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: run ? `Expedition ${run.number} is under way` : "Ready when you are" }),
       closed ? html("p", { class: "card__text", text: `Expedition ${closed} couldn't continue in this version. Its plan is kept below.` }) : null,
-      html("p", { class: "card__text", text: run ? `◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? "The ground is bare again, but for the front door." : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
+      html("p", { class: "card__text", text: run ? `${grounds.length > 1 ? `${content.name}: ` : ""}◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? `The ground is bare${plans.some((p) => groundNamed(content, p.ground) === content) ? " again" : ""}, but for ${content.stands}.` : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
       notice ? html("p", { class: "card__text", text: notice }) : null,
+      run ? null : groundPanel(content, grounds, onWorld, again),
       html("div", { class: "button-row" }, [
         html("button", { type: "button", class: "button", text: run ? "Resume" : "Set out", onclick: run ? onResume : onSetOut }),
         html("button", { type: "button", class: "button button--ghost", text: "Journal", onclick: () => onJournal() }),
@@ -99,7 +109,7 @@ export function renderHub(content, view, { run, notes, world, notice, letter, en
       html("h3", { class: "card__title", text: "Past plans" }),
       plans.length ? html("div", { class: "pal-archive" }, plans.map((plan) => html("button", {
         type: "button", class: "pal-archive__item", "aria-label": `Expedition ${plan.number}, ${rooms(plan)}.`, onclick: () => onJournal(`plan:${plan.number}`),
-      }, [planPicture(content, plan), html("span", { text: `No. ${plan.number}` })])))
+      }, [planPicture(groundNamed(content, plan.ground), plan), html("span", { text: `No. ${plan.number}` })])))
         : html("p", { class: "card__text card__text--small", text: "Every plan you make is kept here after you leave." }),
     ]),
   );

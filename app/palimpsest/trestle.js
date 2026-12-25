@@ -2,8 +2,14 @@
 // outlines of rooms. Pure functions over { rooms, under }. Nothing here checks
 // an outline against anything: it may lie over another, and no rule applies.
 import { inside, signature, stand } from "./engine/grid.js";
+import { tagOf } from "./engine/grounds.js";
 
 export const OUTLINES_KEPT = 15;
+
+// Each ground has a sheet of its own. The first is `trestle` in the notes; the
+// others are in `trestles`, by name.
+export const trestleOf = (notes, content) => { const { ground } = tagOf(content); return ground ? notes.trestles?.[ground] || emptyTrestle() : notes.trestle; };
+export const withTrestle = (notes, content, trestle) => { const { ground } = tagOf(content); return ground ? { ...notes, trestles: { ...notes.trestles, [ground]: trestle } } : { ...notes, trestle }; };
 
 export const emptyTrestle = () => ({ rooms: [], under: false });
 

@@ -1,6 +1,6 @@
 // The sentences the screen shows. Everything is worked out from the rules, so
 // the words can't disagree with them.
-import { works } from "../engine/conditions.js";
+import { needsOf, works } from "../engine/conditions.js";
 import { cellName, layout, reachable, through } from "../engine/grid.js";
 import { conditionsOf, look, sheetOf } from "../engine/expedition.js";
 
@@ -38,9 +38,18 @@ export function misfitWords(content, m) {
 
 // Whether a room has what it needs, and why.
 export function needWords(content, plan, now, room) {
-  const { needs } = content.plates[room.plate];
-  if (!needs) return "";
-  const ok = works(content, now, room);
+  return needsOf(content.plates[room.plate]).map((needs) => needWord(content, plan, now, room, needs)).join(" ");
+}
+
+// Where water or air comes from, by the plate that gives it here.
+const giver = (content, kind) => { const p = Object.keys(content.plates).find((id) => content.plates[id].emits === kind); return p ? the(content, p) : "anywhere"; };
+
+function needWord(content, plan, now, room, needs) {
+  const ok = now[needs].has(room);
+  if (needs === "wet") return ok ? `Water comes in from ${the(content, now.wet.get(room).plate)}.` : `No water. It needs ${giver(content, "wet")} running, through a shared wall or a Passage or Crossing.`;
+  if (needs === "aired") return ok ? `Air comes in from ${the(content, now.aired.get(room).plate)}.` : `No air. It needs a way by open doors from ${giver(content, "aired")}; Passages and Crossings send it on.`;
+  if (needs === "dry") return ok ? "Dry." : `Not dry: water comes in from ${the(content, now.wet.get(room).plate)}.`;
+  if (needs === "still") return ok ? "Still." : `Not still: air comes in from ${the(content, now.aired.get(room).plate)}.`;
   if (needs === "warm") return now.idle.has(room) ? `Warm, from ${the(content, now.warm.get(room).plate)}, but nobody has started it.` : ok ? `Warm, from ${the(content, now.warm.get(room).plate)}: it makes power.` : "Cold. It needs warmth from the Furnace Room, through a shared wall or a Passage or Crossing.";
   if (needs === "powered") return ok ? `It has power, from ${the(content, now.powered.get(room).plate)}.` : "No power. It needs a working Dynamo Room, through a shared wall or a Passage or Crossing.";
   if (!ok) {
@@ -51,6 +60,10 @@ export function needWords(content, plan, now, room) {
   return next.length ? `Dark: ${list([...new Set(next.map((r) => the(content, r.plate)))])} lets no light in.` : "Dark.";
 }
 
+export const STUFF = { warm: "warmth", powered: "power", wet: "water", aired: "air" };
+const GIVES = { warm: "It warms the rooms it shares a wall with.", wet: "It wets the rooms it shares a wall with.", aired: "It sends air to the rooms its doors open on." };
+const DOES = { warm: "Warms", wet: "Wets", aired: "Sends air to" };
+
 // A room that is standing, for a tap or the list.
 export function roomWords(content, run, room) {
   const plan = look(content, run);
@@ -60,13 +73,14 @@ export function roomWords(content, run, room) {
   const out = [];
   if (!plan.reach.has(room)) out.push("You can't reach it: no door leads there.");
   if (plate.needs) out.push(needWords(content, plan, now, room));
-  else if (plate.emits === "warm") out.push("It warms the rooms it shares a wall with.");
+  else if (plate.emits && now.idle.has(room)) out.push("Nobody has started it.");
+  else if (plate.emits) out.push(GIVES[plate.emits]);
   if (plate.conducts) {
-    const carries = [now.warm.has(room) && "warmth", now.powered.has(room) && "power"].filter(Boolean);
-    out.push(carries.length ? `Carries ${list(carries)} on.` : "Carries warmth and power on, once it has them.");
+    const carries = content.carries.filter((kind) => now[kind].has(room)).map((kind) => STUFF[kind]);
+    out.push(carries.length ? `Carries ${list(carries)} on.` : `Carries ${list(content.carries.map((kind) => STUFF[kind]))} on, once it has them.`);
   }
   if (plate.moreTray) out.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight, so no extra plate.");
-  else if (plate.needs !== "dark" && now.lit.has(room)) out.push(now.lit.get(room) ? `Light comes in from ${the(content, now.lit.get(room).plate)}.` : "Daylit.");
+  else if (!needsOf(plate).includes("dark") && now.lit.has(room)) out.push(now.lit.get(room) ? `Light comes in from ${the(content, now.lit.get(room).plate)}.` : "Daylit.");
   return out.join(" ");
 }
 
@@ -80,9 +94,10 @@ export function layWords(content, run, way) {
   const plate = content.plates[way.plate];
   const notes = [];
   if (plate.needs) notes.push(needWords(content, plan, now, room));
-  if (plate.emits === "warm") {
-    const next = [...now.warm].filter(([r, from]) => from === room && content.plates[r.plate].needs !== "dark").map(([r]) => the(content, r.plate));
-    if (next.length) notes.push(`Warms ${list([...new Set(next)])}.`);
+  if (DOES[plate.emits]) {
+    if (now.idle.has(room)) notes.push("Nobody has started it yet.");
+    const next = [...now[plate.emits]].filter(([r, from]) => from === room && !needsOf(content.plates[r.plate]).includes("dark")).map(([r]) => the(content, r.plate));
+    if (next.length) notes.push(`${DOES[plate.emits]} ${list([...new Set(next)])}.`);
   }
   if (plate.moreTray) notes.push(now.lit.get(room) === null ? "Daylit: one more plate in the tray." : "No daylight here, so no extra plate.");
   if (plate.onLay?.coherence) notes.push(`Gives ◇${plate.onLay.coherence}.`);

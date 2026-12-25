@@ -1,7 +1,7 @@
 // The plan, drawn from the rules' own data: walls, doors and windows are where
 // the plates say they are. One SVG, redrawn after every action.
 import { SIDES, beyond, cellName, layout, stand } from "../engine/grid.js";
-import { works } from "../engine/conditions.js";
+import { needsOf, works } from "../engine/conditions.js";
 import { draw } from "./dom.js";
 import { doorwayWords, list, roomWords, where } from "./words.js";
 
@@ -12,7 +12,11 @@ const FLAME = "M0 -7C6 -1 5 6 0 6C-5 6 -6 0 -2 -3C-2 -1 0 -1 0 -7Z";
 const BOLT = "M3 -7L-4 1H0L-3 8L5 -1H1Z";
 const SUN = "M0 -3.2A3.2 3.2 0 1 1 0 3.2A3.2 3.2 0 1 1 0 -3.2ZM0 -7V-5M0 7V5M-7 0H-5M7 0H5M-5 -5L-3.6 -3.6M5 5L3.6 3.6M-5 5L-3.6 3.6M5 -5L3.6 -3.6";
 const MOON = "M3 -6A6.5 6.5 0 1 0 3 6A8 8 0 0 1 3 -6Z";
-const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON };
+const DROP = "M0 -7.5C3 -3 5 -1 5 2.2A5 5 0 0 1 -5 2.2C-5 -1 -3 -3 0 -7.5Z";
+const WIND = "M-7 -2.5H2.5A2.6 2.6 0 1 0 0 -5.2M-7 1H5A2.6 2.6 0 1 1 2.6 4.2M-7 4.5H-1.5";
+// The two that ask for something not to be there: the same, struck through.
+const STRUCK = "M-7 7L7 -7";
+const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK };
 
 // Walls with gaps for doors and panes for windows. `scale` is a cell's size.
 export function drawRoom(room, { x, y, u = U, cls = "", swing = true, label = null } = {}) {
@@ -89,7 +93,7 @@ export function drawPlate(content, plate, turn = 0) {
   const room = stand(content, { plate, at: [0, 0], turn });
   const w = Math.max(...room.cells.map((c) => c[0])) + 1;
   const h = Math.max(...room.cells.map((c) => c[1])) + 1;
-  const u = 20;
+  const u = Math.min(20, 40 / Math.max(w, h));
   const svg = draw("svg", { class: "pal-plate", viewBox: "0 0 44 44", "aria-hidden": "true" });
   svg.append(drawRoom(room, { u, x: ([x]) => 22 - (w * u) / 2 + x * u, y: ([, y]) => 22 + (h * u) / 2 - (y + 1) * u, swing: false }));
   return svg;
@@ -99,9 +103,11 @@ export function drawPlate(content, plate, turn = 0) {
 function marksOf(content, plan, room) {
   const p = content.plates[room.plate];
   const out = [];
-  if (p.emits === "warm") out.push(["warm", true]);
-  if (p.needs) out.push([p.needs, works(content, plan.now, room)]);
-  if (p.conducts) for (const k of ["warm", "powered"]) if (plan.now[k].has(room)) out.push([k, true]);
+  if (p.emits && !p.needs) out.push([p.emits, !plan.now.idle?.has(room)]);
+  // The Dynamo Room is warm and still not working until someone starts it.
+  const needs = needsOf(p);
+  for (const k of needs) out.push([k, needs.length > 1 ? plan.now[k].has(room) : works(content, plan.now, room)]);
+  if (p.conducts) for (const k of content.carries) if (plan.now[k].has(room)) out.push([k, true]);
   if (p.moreTray) out.push(["lit", plan.now.lit.get(room) === null]);
   return out;
 }
@@ -118,11 +124,18 @@ function ground(content, attrs) {
   return { svg, x: ([cx]) => PAD + cx * U, y: ([, cy]) => PAD + (rows - 1 - cy) * U };
 }
 
+const RELICS = {
+  stack: (x, y) => `M${x + 5} ${y + 22}h14v20h-14zl14 20m0 -20l-14 20`,
+  drain: (x, y) => `M${x + 13} ${y + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z`,
+  ring: (x, y) => `M${x + 15} ${y + 40}a9 9 0 1 1 -.1 0zm0 3.5a5.5 5.5 0 1 1 -.1 0zM${x + 9.5} ${y + 49}h11m-5.5 -5.5v11`,
+  cowl: (x, y) => `M${x + 9} ${y + 57}v-11a8 8 0 0 1 8 -8h4v9h-4v10zM${x + 6} ${y + 57}h14`,
+  tap: (x, y) => `M${x + 13} ${y + 58}v-14m-5 0h12a4 4 0 0 1 4 4v3M${x + 13} ${y + 44}v-4m-4 0h8`,
+};
 // Something that still stands in the grass.
 function relic(s, x, y) {
   const [sx, sy] = [x(s.at), y(s.at)];
   if (s.side) return draw("path", { class: "pal-plan__standing", d: `M${sx + 18} ${sy}h28m-28 -5v10m28 -10v10` });
-  return draw("path", { class: "pal-plan__relic", d: s.id === "chimney" ? `M${sx + 5} ${sy + 22}h14v20h-14zl14 20m0 -20l-14 20` : `M${sx + 13} ${sy + 43}a7 7 0 1 1 -.1 0zm0 4.5a2.5 2.5 0 1 1 -.1 0z` });
+  return draw("path", { class: "pal-plan__relic", d: RELICS[s.look](sx, sy) });
 }
 
 // `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
@@ -147,7 +160,7 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
     const g = drawRoom(room, { x, y, cls: `${i === 0 || ink.has(i) ? "is-ink" : ""}${fresh}${cut}${chosen === room ? " is-chosen" : ""}`, label: p.short || p.name });
     marksOf(content, plan, room).forEach(([kind, on], k) => {
       const c = [...room.cells].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-      g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + k * 14} ${y(c) + 13})` }));
+      g.append(draw("path", { class: `pal-mark pal-mark--${kind}${on ? "" : " is-off"}`, d: MARKS[kind], transform: `translate(${x(c) + 12 + k * 17} ${y(c) + 13})` }));
     });
     if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? " Drawn in ink." : ""}`);
     svg.append(g);
@@ -217,4 +230,4 @@ export function drawTrestle(content, outlines, on = null) {
 }
 
 // A finished plan, as a picture.
-export const planPicture = (content, plan, label = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: { lit: new Map(), warm: new Map(), powered: new Map(), dark: new Map() } }, { live: false, label, ink: new Set(plan.ink) });
+export const planPicture = (content, plan, label = null) => drawPlan(content, { ...layout(content, plan.sheet, plan.cut), now: Object.fromEntries(["lit", "warm", "powered", "dark", "wet", "aired", "dry", "still"].map((kind) => [kind, new Map()])) }, { live: false, label, ink: new Set(plan.ink) });

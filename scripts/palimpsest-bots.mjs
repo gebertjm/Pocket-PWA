@@ -153,6 +153,8 @@ export function playMany(content, count, bot, goal, how) {
   return { count, won: mean((r) => r.won), door: mean((r) => r.door), stuck: mean((r) => r.stuck), laid: mean((r) => r.laid), choices: all.reduce((n, r) => n + r.choices, 0) / Math.max(1, all.reduce((n, r) => n + r.laid, 0)), left: mean((r) => r.left), ink: mean((r) => r.ink > 0), inks: mean((r) => r.ink) };
 }
 
+const GIFTS = { institute: ["lodge", "refectory", "records"], annexe: ["rags", "infirmary"] };
+
 // Builds the true plan as someone would who had worked it out: only true lays,
 // what is wanted first, slips by number, a new tray when nothing helps, and a
 // room anywhere it does no harm when that would lead on. `want` names true
@@ -172,8 +174,8 @@ export function build(content, n, want, from = null) {
     // A slip for a plate that could go down now.
     const slip = need.map((id) => ({ id, type: "slip", number: content.plates[truth[id].plate].number })).find((a) => !run.tray.includes(truth[a.id].plate) && !can(content, run, a) && look(content, run).doorways.some((d) => stand(content, truth[a.id]).doors.some((o) => o.side === d.side && String(o.at) === String(d.at))));
     if (slip) { run = apply(content, run, slip); continue; }
-    // The Lodge gives a slip, the Refectory coherence; both are true places.
-    const [gift] = lays(["lodge", "refectory", "records"].filter((id) => !has.has(id)));
+    // What gives a slip or coherence, in its true place, and the way to it.
+    const [gift] = lays((GIFTS[content.id] || []).filter((id) => !has.has(id)));
     if (gift) { run = apply(content, run, gift); continue; }
     if (can(content, run, { type: "change" })) break;
     run = apply(content, run, { type: "change" });

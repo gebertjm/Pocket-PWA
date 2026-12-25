@@ -1,7 +1,7 @@
 // Conditions written as data, for puzzles and for things in rooms:
 //   { all: [{ warm: "dynamo" }, { solved: "keys" }] }
 // Each word below is one kind of condition. `facts` is what is so just now:
-//   plan        the layout, with `reach` and `now` (warm, powered, lit, dark)
+//   plan        the layout, with `reach` and `now` (warm, powered, lit, dark…)
 //   pockets     things picked up on this expedition
 //   solved(id)  whether a puzzle is solved
 //   known       documents ever read
@@ -22,6 +22,10 @@ export const WORDS = {
   warm: (facts, plate) => some(facts, plate, (r) => facts.plan.now.warm.has(r)),
   powered: (facts, plate) => some(facts, plate, (r) => facts.plan.now.powered.has(r)),
   dark: (facts, plate) => some(facts, plate, (r) => facts.plan.now.dark.has(r)),
+  wet: (facts, plate) => some(facts, plate, (r) => facts.plan.now.wet.has(r)),
+  dry: (facts, plate) => some(facts, plate, (r) => facts.plan.now.dry.has(r)),
+  aired: (facts, plate) => some(facts, plate, (r) => facts.plan.now.aired.has(r)),
+  still: (facts, plate) => some(facts, plate, (r) => facts.plan.now.still.has(r)),
   daylit: (facts, plate) => some(facts, plate, (r) => daylit(facts.plan, r)),
   beside: (facts, [a, b]) => some(facts, a, (r) => [...beside(facts.plan, r)].some((o) => o.plate === b)),
   throughDoor: (facts, [a, b]) => some(facts, a, (r) => r.doors.some((d) => through(facts.plan, d)?.plate === b)),

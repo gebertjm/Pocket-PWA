@@ -5,6 +5,7 @@
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
 import { checkRun, checkSheet, cleanCuts, sheetOf } from "./engine/expedition.js";
+import { groundNamed, groundOfRun, groundsOf, tagOf } from "./engine/grounds.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
 import { cleanJournal, inUse } from "./journal.js";
 import { cleanTrestle } from "./trestle.js";
@@ -36,16 +37,19 @@ function write(key, value) {
 
 const whole = (n, max = 1e6) => (Number.isInteger(n) && n >= 0 && n <= max ? n : 0);
 
-function cleanPlan(content, raw) {
+function cleanPlan(all, raw) {
+  const content = groundNamed(all, raw?.ground);
   const sheet = checkSheet(content, raw?.sheet);
   if (!sheet || !whole(raw.number)) return null;
-  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut: cleanCuts(raw.cut), coherence: whole(raw.coherence, 999), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length) };
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut: cleanCuts(raw.cut), coherence: whole(raw.coherence, 999), ink: [...new Set(Array.isArray(raw.ink) ? raw.ink : [])].filter((i) => Number.isInteger(i) && i > 0 && i < sheet.length), ...tagOf(content) };
 }
 
 export function cleanNotes(content, raw) {
   const plans = (Array.isArray(raw?.plans) ? raw.plans : []).map((p) => cleanPlan(content, p)).filter(Boolean).slice(-PLANS_KEPT);
   const found = [...new Map((Array.isArray(raw?.found) ? raw.found : []).filter((f) => Object.hasOwn(content.documents, f?.id)).map((f) => [f.id, { id: f.id, number: whole(f.number) }])).values()];
-  return cleanJournal({ v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found, trestle: cleanTrestle(content, raw?.trestle) }, raw);
+  // The sheets of other grounds, if anything is on them.
+  const others = groundsOf(content).slice(1).map((g) => [g.id, cleanTrestle(g, raw?.trestles?.[g.id])]).filter(([, t]) => t.rooms.length || t.under);
+  return cleanJournal({ v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found, trestle: cleanTrestle(groundsOf(content)[0], raw?.trestle), ...(others.length ? { trestles: Object.fromEntries(others) } : {}) }, raw);
 }
 
 export const loadNotes = (content) => cleanNotes(content, read(NOTES_KEY));
@@ -69,6 +73,7 @@ export const planOf = (content, run) => ({
   cut: run.used.cut,
   coherence: run.coherence,
   ink: [...trueRooms(content, sheetOf(content, run)).keys()], // which rooms were in ink
+  ...tagOf(content),
 });
 
 export const loadWorld = (content) => cleanWorld(content, read(WORLD_KEY));
@@ -109,8 +114,9 @@ export function clearRun() {
 
 // { run, open, inside, closed }. A run that can't be played any more is dropped; if its
 // plan can still be drawn it joins the past plans, and `closed` is its number.
-export function loadRun(content) {
+export function loadRun(all) {
   const raw = read(RUN_KEY);
+  const content = groundOfRun(all, raw);
   if (!raw) return { run: null, open: false, inside: null, closed: 0 };
   const run = checkRun(content, raw);
   if (run) {
@@ -119,7 +125,7 @@ export function loadRun(content) {
   }
   let plan = null;
   try {
-    plan = cleanPlan(content, { ...raw, sheet: raw.sheets?.[content.sheet], cut: raw.used?.cut });
+    plan = cleanPlan(content, { ...raw, sheet: raw.sheets?.[content.sheet], cut: raw.used?.cut, ...tagOf(content) });
   } catch {
     // Too damaged to draw.
   }

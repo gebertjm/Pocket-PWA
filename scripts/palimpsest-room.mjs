@@ -8,20 +8,24 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { CONTENT } from "../app/palimpsest/content/index.js";
 import { newExpedition } from "../app/palimpsest/engine/expedition.js";
+import { groundsOf } from "../app/palimpsest/engine/grounds.js";
 import { measure, stand, WIDE } from "./palimpsest-measure.mjs";
 import { faults, poses, starter, usePaper } from "./palimpsest-paper.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fileOf = (plate) => `${root}app/palimpsest/scenes/${plate}.js`;
+// Passages and Crossings are on every ground, with words of their own on each.
+const groundsWith = (plate) => groundsOf(CONTENT).filter((g) => g.scenes[plate]);
 const PORT = 4187;
 const PHONE = { width: 393, height: 659 };
 const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 553 }, PHONE, { width: 844, height: 390 }];
 
 function begin(plate) {
-  if (!CONTENT.plates[plate]) return `There is no plate called "${plate}". Add it to content/plates.js first.`;
-  if (!CONTENT.scenes[plate]) return `List what is in the room first, in content/scenes.js:\n\n  ${plate}: {\n    about: "",\n    parts: {\n      lamp,\n    },\n  },`;
+  const ground = groundsOf(CONTENT).find((g) => g.plates[plate]);
+  if (!ground) return `There is no plate called "${plate}". Add it to content/plates.js first.`;
+  if (!ground.scenes[plate]) return `List what is in the room first, in content/scenes.js:\n\n  ${plate}: {\n    about: "",\n    parts: {\n      lamp,\n    },\n  },`;
   if (existsSync(fileOf(plate))) return `${fileOf(plate)} is there already. Nothing was changed.`;
-  writeFileSync(fileOf(plate), starter(CONTENT, plate));
+  writeFileSync(fileOf(plate), starter(ground, plate));
   console.log(`Wrote ${fileOf(plate)}.\nNext: npm run room -- ${plate}, and npm run stamp once it's done.`);
   return null;
 }
@@ -49,27 +53,28 @@ async function look(plates) {
       phones[colorScheme] = page;
     }
     const sheet = await browser.newPage({ viewport: { width: 1660, height: 400 } });
-    for (const plate of plates) {
+    for (const [plate, ground] of plates.flatMap((p) => groundsWith(p).map((g) => [p, g]))) {
       const drawing = (await import(fileOf(plate)))[plate];
-      const list = faults(CONTENT, plate, drawing, css);
+      const list = faults(ground, plate, drawing, css);
+      const file = `${out}/${plate}${ground === CONTENT || groundsWith(plate).length < 2 ? "" : `-${ground.id}`}.png`;
       const pictures = [];
-      for (const [name, state] of Object.entries(poses(CONTENT, plate))) {
+      for (const [name, state] of Object.entries(poses(ground, plate))) {
         const { there, ...pose } = state;
         for (const [theme, page] of Object.entries(phones)) {
           for (const size of SIZES) {
             await page.setViewportSize(size);
-            await page.evaluate(stand, { plate, pose });
+            await page.evaluate(stand, { plate, pose, ground: ground.id });
             if (size === PHONE || (name === "alive" && theme === "light")) pictures.push([`${name}, ${theme}, ${size.width}×${size.height}`, (await page.screenshot()).toString("base64")]);
             const { reach, ...shape } = await page.evaluate(measure, WIDE);
             for (const [what, value] of Object.entries(shape)) if (Array.isArray(value) ? value.length : value > 0) list.push(`${name}, ${size.width}×${size.height}: ${what} ${value}`);
           }
         }
       }
-      await sheet.setContent(`<body style="margin:8px;font:14px sans-serif"><h1>${CONTENT.plates[plate].name}</h1><div style="display:flex;flex-wrap:wrap;gap:8px">${pictures.map(([name, data]) => `<figure style="margin:0"><img height="480" src="data:image/png;base64,${data}"><figcaption>${name}</figcaption></figure>`).join("")}</div>`);
-      await sheet.screenshot({ path: `${out}/${plate}.png`, fullPage: true });
+      await sheet.setContent(`<body style="margin:8px;font:14px sans-serif"><h1>${ground.plates[plate].name}</h1><div style="display:flex;flex-wrap:wrap;gap:8px">${pictures.map(([name, data]) => `<figure style="margin:0"><img height="480" src="data:image/png;base64,${data}"><figcaption>${name}</figcaption></figure>`).join("")}</div>`);
+      await sheet.screenshot({ path: file, fullPage: true });
       const problems = [...new Set(list)];
       wrong += problems.length;
-      console.log(`${plate}: ${problems.length ? `\n  ${problems.join("\n  ")}\n ` : "nothing wrong."} ${out}/${plate}.png`);
+      console.log(`${plate}: ${problems.length ? `\n  ${problems.join("\n  ")}\n ` : "nothing wrong."} ${file}`);
     }
   } finally {
     await browser.close();
@@ -83,7 +88,7 @@ if (first === "new") {
   const no = begin(rest[0]);
   if (no) { console.error(no); process.exitCode = 1; }
 } else {
-  const plates = first ? [first, ...rest] : Object.keys(CONTENT.scenes);
-  const missing = plates.filter((plate) => !CONTENT.scenes[plate] || !existsSync(fileOf(plate)));
+  const plates = first ? [first, ...rest] : [...new Set(groundsOf(CONTENT).flatMap((g) => Object.keys(g.scenes)))];
+  const missing = plates.filter((plate) => !groundsWith(plate).length || !existsSync(fileOf(plate)));
   if (missing.length) { console.error(`Not drawn yet: ${missing.join(", ")}`); process.exitCode = 1; } else await look(plates);
 }

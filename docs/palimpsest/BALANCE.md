@@ -104,6 +104,19 @@ For someone who has worked out where rooms stood and knows plate numbers.
 | Two pinned | 100% | 14.0 |
 | Two pinned, and both gifts | 100% | 16.7 |
 
+## The second ground
+
+Somebody who wanders lays 8.7 rooms with 14.2 choices each time, is
+stuck 1% of the time and has a room in ink by accident 47% of the time.
+For someone who knows where rooms stood, in a single expedition:
+
+| Building | Done | Coherence left | Done with two pinned |
+|---|---|---|---|
+| The Pump Room, running, and the Glasshouse beside it | 100% | 12.3 | 100% |
+| The Fan Room, and the Drying Loft in its air | 100% | 7.8 | 100% |
+| The Listening Room, dry and still | 100% | 11.0 | 100% |
+| Every place round the lost room | 100% | 7.3 | 100% |
+
 ## An idea: hold one plate over to the next expedition
 
 Not in the game. The example expedition suggested it, because the last points

@@ -6,8 +6,9 @@
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
 import { newExpedition, outcome } from "./engine/expedition.js";
+import { groundNamed, groundOfRun } from "./engine/grounds.js";
 import { beginning } from "./engine/ink.js";
-import { letterFor, noticeOf } from "./letters.js";
+import { groundsFound, letterFor, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
 import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
@@ -16,6 +17,7 @@ import { documentBody } from "./ui/document.js";
 import { openDialog } from "./ui/dom.js";
 import { openJournal } from "./ui/journal.js";
 import { sceneScreen } from "./ui/scene.js";
+import { trestleOf } from "./trestle.js";
 
 const HUB = "#/palimpsest";
 const PLAN = "#/palimpsest/plan";
@@ -36,18 +38,25 @@ const go = (hash) => { if (location.hash === hash) enter("plan"); else location.
 
 // The journal opens over any screen, and that screen waits underneath. It is
 // given what the player can already see, and nothing else.
-const { documents, plates, start, footprint, survivals } = CONTENT;
+const { documents } = CONTENT;
+const seen = ({ id, name, after, carries, plates, start, footprint, survivals }) => ({ id, name, after, carries, plates, start, footprint, survivals });
+// The ground under way, or the one to set out on.
+const found = () => groundsFound(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT));
+const here = () => (run ? groundOfRun(CONTENT, run) : found().find((g) => g.id === loadWorld(CONTENT).ground) || CONTENT);
 const journal = (host, at = null, write = false) => {
-  const dialog = openJournal({ documents, plates, start, footprint, survivals }, host, {
-    at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
+  const ground = here();
+  const dialog = openJournal({ documents, grounds: [...new Set([...found(), ground])].map(seen) }, host, {
+    on: ground.id, at, write, get: () => loadNotes(CONTENT), set: saveNotes, number: () => (run ? run.number : loadNotes(CONTENT).expeditions),
   });
   dialog.addEventListener("close", () => screen?.refresh()); // for the Trestle
 };
 
 function setOut() {
-  const { expeditions } = loadNotes(CONTENT);
-  const seed = expeditions ? seedFrom(crypto.getRandomValues(new Uint32Array(1))[0]) : CONTENT.first;
-  run = newExpedition(CONTENT, { seed, number: expeditions + 1, from: beginning(CONTENT, loadWorld(CONTENT)) });
+  const { expeditions, plans } = loadNotes(CONTENT);
+  const ground = here();
+  // The first expedition on a ground is the same for everyone.
+  const seed = expeditions && (ground === CONTENT || plans.some((p) => p.ground === ground.id)) ? seedFrom(crypto.getRandomValues(new Uint32Array(1))[0]) : ground.first;
+  run = newExpedition(ground, { seed, number: expeditions + 1, from: beginning(ground, loadWorld(CONTENT)) });
   first = !expeditions;
   ended = null;
   closed = 0;
@@ -58,10 +67,10 @@ function setOut() {
 }
 
 function leave(last) {
-  const { plan, kept } = endRun(CONTENT, last);
+  const { plan, kept } = endRun(here(), last);
   run = null;
   screen = null;
-  ended = { plan, kept, laid: last.log.filter((l) => l.startsWith("lay ")).length };
+  ended = { plan, kept, ground: groundNamed(CONTENT, plan.ground), laid: last.log.filter((l) => l.startsWith("lay ")).length };
   enter("plan");
 }
 
@@ -81,8 +90,8 @@ const lasting = () => ({ known: new Set(loadNotes(CONTENT).found.map((f) => f.id
 
 // Something done in a room. What lasts is written first, as when leaving.
 function act(action) {
-  const done = outcome(CONTENT, run, action, lasting());
-  const kept = keepGrants(CONTENT, done.grants, run.number);
+  const done = outcome(here(), run, action, lasting());
+  const kept = keepGrants(here(), done.grants, run.number);
   run = done.run;
   return { ...done, kept: saveRun(run, true, inside) && kept };
 }
@@ -97,7 +106,8 @@ async function showRoom() {
   const index = inside;
   screen = null; // the plan is built again on the way out
   saveRun(run, true, index);
-  const { plate } = run.sheets[CONTENT.sheet][index];
+  const content = here();
+  const { plate } = run.sheets[content.sheet][index];
   let drawing;
   try {
     drawing = await drawingOf(plate);
@@ -107,7 +117,7 @@ async function showRoom() {
   }
   // They may have walked on, or out, while it loaded.
   if (inside !== index || root.hidden) return;
-  sceneScreen(CONTENT, root, {
+  sceneScreen(content, root, {
     run, index, drawing, lasting,
     onAct: act,
     onWalk: (next) => { inside = next; showRoom(); },
@@ -140,7 +150,7 @@ export function enter(sub, { fresh = false } = {}) {
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
   if (full && ended) {
-    renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), letter: letterFor(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT)), onWorld: change, onAgain: setOut, onJournal: (at) => journal(root, at), onDone: () => { ended = null; location.hash = HUB; } });
+    renderSummary(ended.ground, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), letter: letterFor(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT)), onWorld: change, onAgain: setOut, onJournal: (at) => journal(root, at), onDone: () => { ended = null; location.hash = HUB; } });
     return;
   }
   if (sub === "room") {
@@ -151,13 +161,14 @@ export function enter(sub, { fresh = false } = {}) {
     const room = inside; // just walked out of, by a button or the phone's back
     inside = null;
     if (!screen) {
-      screen = expeditionScreen(CONTENT, root, {
-        onChange: (next) => { run = next; const kept = keepInk(CONTENT, run); return saveRun(run) && kept; },
+      const content = here();
+      screen = expeditionScreen(content, root, {
+        onChange: (next) => { run = next; const kept = keepInk(content, run); return saveRun(run) && kept; },
         onLeave: leave,
         onBack: () => { location.hash = HUB; },
         onEnter: (index) => { inside = index; location.hash = ROOM; },
         onJournal: () => journal(root),
-        under: () => { const { trestle } = loadNotes(CONTENT); return trestle.under ? trestle.rooms : []; },
+        under: () => { const trestle = trestleOf(loadNotes(CONTENT), content); return trestle.under ? trestle.rooms : []; },
       });
     }
     saveRun(run);
@@ -174,8 +185,9 @@ export function enter(sub, { fresh = false } = {}) {
     return;
   }
   const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
-  renderHub(CONTENT, view, {
-    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: world.solved.some((s) => s.id === "entry"),
+  renderHub(here(), view, {
+    grounds: found(), again: (id) => { enter(); view.querySelector(`[data-ground="${id}"]`)?.focus({ preventScroll: true }); },
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world), letter: letterFor(CONTENT, notes, { ...world, letters: true }), ended: world.solved.some((s) => s.id === "rest"),
     onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
   });
 }
