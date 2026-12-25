@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONTENT } from "../../app/palimpsest/content/index.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
-import { cellName, misfits, parseCell, stand } from "../../app/palimpsest/engine/grid.js";
+import { behind, cellName, misfits, parseCell, stand } from "../../app/palimpsest/engine/grid.js";
 import { cleanSeed, seedFrom, stream } from "../../app/palimpsest/engine/rng.js";
 import { doorsOf, roomWords } from "../../app/palimpsest/ui/words.js";
 
@@ -238,6 +238,14 @@ test("a room's doors are named by side and counted", () => {
   assert.equal(say("darkroom"), "door south");
   assert.equal(say("furnace"), "two doors east");
   assert.equal(say("dynamo"), "doors north, south and west");
+});
+
+test("a door opens on what is really behind it", () => {
+  // Vestibule doors: north, east, west.
+  const seen = (rooms, plate = "vestibule") => { const run = standing(rooms); return Object.fromEntries(roomsOf(run)[plate].doors.map((d) => { const b = behind(CONTENT, E.look(CONTENT, run), d); return [d.side, b.room ? `${b.kind} ${b.room.plate}` : b.kind]; })); };
+  assert.deepEqual(seen([]), { N: "ground", E: "ground", W: "ground" });
+  assert.deepEqual(seen(["furnace B1 0", "darkroom D1 0"]), { N: "ground", E: "wall darkroom", W: "room furnace" });
+  assert.deepEqual(seen(["darkroom D1 0"], "darkroom"), { S: "edge" });
 });
 
 test("finished: true only when nothing at all can still lead to a lay", () => {

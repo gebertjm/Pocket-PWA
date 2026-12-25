@@ -9,7 +9,7 @@ import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, where } fro
 // A second tap that lands just after a lay mustn't spend anything.
 const SETTLE = 350;
 
-export function expeditionScreen(content, root, { onChange, onLeave, onBack }) {
+export function expeditionScreen(content, root, { onChange, onLeave, onBack, onEnter }) {
   let run = null;
   let ui = {};
   let settled = 0;
@@ -171,6 +171,15 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack }) {
       );
       return;
     }
+    // A room you can walk to, with something to see inside.
+    const here = ui.room === null ? null : look(content, run).rooms[ui.room];
+    if (here && content.scenes[here.plate] && look(content, run).reach.has(here)) {
+      el.row.replaceChildren(
+        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
+        button("Go in", () => onEnter(ui.room), { cls: "pal-button--go", "aria-label": `Go into the ${content.plates[here.plate].name}` }),
+      );
+      return;
+    }
     const cost = changeCost(content, run);
     el.row.replaceChildren(
       button(cost ? `New tray ◇${cost}` : "New tray, free", () => act({ type: "change" }, "A new tray."), { disabled: Boolean(can(content, run, { type: "change" })) }),
@@ -287,6 +296,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack }) {
 
   function rules() {
     openDialog(root, "How it works", () => [html("ul", { class: "pal-words" }, [
+      "Tap a room to see how it is. Some you can go into and look around; walking is free.",
       "Lay plates from any open doorway of any room you can reach. The rooms stand until you leave.",
       "A lay costs ◇1 for each cell, and ◇1 for each misfit: a door that meets a wall or the edge, or a window that gets covered.",
       "After a lay, the leftmost plate left in the tray goes back to the cabinet and new ones come in on the right.",
@@ -317,9 +327,10 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack }) {
   }
 
   return {
-    show(next, { fresh = false } = {}) {
+    show(next, { fresh = false, room = null } = {}) {
       run = next;
       clear();
+      ui.room = room;
       render();
       if (fresh) el.title.focus({ preventScroll: true });
     },

@@ -17,7 +17,7 @@ export function renderHub(content, view, { run, notes, closed, onSetOut, onResum
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: run ? `Expedition ${run.number} is under way` : "Ready when you are" }),
       closed ? html("p", { class: "card__text", text: `Expedition ${closed} couldn't continue in this version. Its plan is kept below.` }) : null,
-      html("p", { class: "card__text", text: run ? `◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : "An early test of the drafting alone: plain rooms, no story yet." }),
+      html("p", { class: "card__text", text: run ? `◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : "An early test. Tap the Vestibule on the plan to go in and look around." }),
       html("div", { class: "button-row" }, html("button", { type: "button", class: "button", text: run ? "Resume" : "Set out", onclick: run ? onResume : onSetOut })),
     ]),
     html("div", { class: "card" }, [

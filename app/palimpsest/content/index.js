@@ -1,5 +1,7 @@
 // Everything the engine is given to play with.
+import { DOCUMENTS } from "./documents.js";
 import { DEPARTMENTS, PLATES } from "./plates.js";
+import { SCENES } from "./scenes.js";
 
 export const CONTENT = {
   // Goes up when a plate changes in a way that could disturb an expedition.
@@ -9,6 +11,8 @@ export const CONTENT = {
   start: { plate: "vestibule", at: [2, 0], turn: 0 },
   plates: PLATES,
   departments: DEPARTMENTS,
+  scenes: SCENES,
+  documents: DOCUMENTS,
   rules: { coherence: 20, slips: 1, tray: 3, misfit: 1, change: 1, cut: 2 },
   // What still stands in the grass.
   survivals: [

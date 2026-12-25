@@ -1,5 +1,5 @@
 // The Palimpsest's saves, all in localStorage: the expedition under way, and
-// what lasts (for now, only past plans). They're written after every action.
+// what lasts (past plans, and which documents have been found). They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
 import { checkRun, checkSheet, goals, sheetOf } from "./engine/expedition.js";
@@ -40,7 +40,8 @@ function cleanPlan(content, raw) {
 
 export function cleanNotes(content, raw) {
   const plans = (Array.isArray(raw?.plans) ? raw.plans : []).map((p) => cleanPlan(content, p)).filter(Boolean).slice(-PLANS_KEPT);
-  return { v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans };
+  const found = [...new Map((Array.isArray(raw?.found) ? raw.found : []).filter((f) => Object.hasOwn(content.documents, f?.id)).map((f) => [f.id, { id: f.id, number: whole(f.number) }])).values()];
+  return { v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans, found };
 }
 
 export const loadNotes = (content) => cleanNotes(content, read(NOTES_KEY));
@@ -51,6 +52,9 @@ export function record(notes, plan) {
   const plans = [...notes.plans.filter((p) => p.number !== plan.number), plan].sort((a, b) => a.number - b.number).slice(-PLANS_KEPT);
   return { ...notes, expeditions: Math.max(notes.expeditions, plan.number), plans };
 }
+
+// Notes a document as found on an expedition. Doing it twice adds it once.
+export const find = (notes, id, number) => (notes.found.some((f) => f.id === id) ? notes : { ...notes, found: [...notes.found, { id, number }] });
 
 export const planOf = (content, run) => ({
   number: run.number,
@@ -63,8 +67,9 @@ export const planOf = (content, run) => ({
 
 // ---------- The expedition under way ----------
 
-// `open`: whether the plan was on screen, so the game comes back to it.
-export const saveRun = (run, open = true) => write(RUN_KEY, { ...run, open });
+// `open`: whether the expedition was on screen, so the game comes back to it;
+// `inside`: the room you were in, by its place in the sheet, or null.
+export const saveRun = (run, open = true, inside = null) => write(RUN_KEY, { ...run, open, inside });
 
 export function clearRun() {
   try {
@@ -74,13 +79,16 @@ export function clearRun() {
   }
 }
 
-// { run, open, closed }. A run that can't be played any more is dropped; if its
+// { run, open, inside, closed }. A run that can't be played any more is dropped; if its
 // plan can still be drawn it joins the past plans, and `closed` is its number.
 export function loadRun(content) {
   const raw = read(RUN_KEY);
-  if (!raw) return { run: null, open: false, closed: 0 };
+  if (!raw) return { run: null, open: false, inside: null, closed: 0 };
   const run = checkRun(content, raw);
-  if (run) return { run, open: raw.open === true, closed: 0 };
+  if (run) {
+    const place = sheetOf(content, run)[raw.inside];
+    return { run, open: raw.open === true, inside: place && content.scenes[place.plate] ? raw.inside : null, closed: 0 };
+  }
   let plan = null;
   try {
     plan = cleanPlan(content, { ...raw, sheet: raw.sheets?.[content.sheet], cut: raw.used?.cut });
@@ -89,7 +97,7 @@ export function loadRun(content) {
   }
   if (plan) saveNotes(record(loadNotes(content), plan));
   clearRun();
-  return { run: null, open: false, closed: plan ? plan.number : 0 };
+  return { run: null, open: false, inside: null, closed: plan ? plan.number : 0 };
 }
 
 export function endRun(content, run) {

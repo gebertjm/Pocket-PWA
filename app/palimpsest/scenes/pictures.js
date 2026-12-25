@@ -1,0 +1,51 @@
+// Drawings inside documents. Each returns an SVG with words for a screen reader.
+import { draw } from "../ui/dom.js";
+
+const text = (x, y, words, cls = "") => { const t = draw("text", { x, y, class: `pal-p-text ${cls}`.trim() }); t.textContent = words; return t; };
+
+function survey() {
+  const rooms = ["Vestibule", "Passage", "Crossing", "Furnace Room", "Dynamo Room", "Porter's Lodge", "Refectory", "Records Room", "Drawing Office", "Laboratory", null, "Darkroom"];
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": `The corner of a drawing. Survey of the Institute, February 1941. Drawn by C. Wray. One bay to five paces. Rooms: ${rooms.map((r) => r || "a line struck out").join(", ")}.` });
+  svg.append(
+    draw("path", { class: "pal-p-sheet", d: "M58 6H294V366H6V210L22 196L20 158L40 132L38 86L60 60Z" }),
+    // What is left of the plan along the cut.
+    draw("path", { class: "pal-p-faint", d: "M6 240H46V366M46 300H6M60 60L84 60M38 100H62M20 158H34" }),
+    draw("path", { class: "pal-p-line", d: "M84 22H280V352H84ZM84 100H280M88 26H276V96H88Z" }),
+    text(182, 48, "SURVEY OF THE INSTITUTE", "is-title"), text(182, 66, "as it stood, February 1941"), text(182, 85, "Drawn by C. Wray. One bay to five paces."),
+  );
+  rooms.forEach((r, i) => {
+    const y = 122 + i * 19.6;
+    if (r) svg.append(text(182, y, r, "is-hand"));
+    else svg.append(draw("path", { class: "pal-p-struck", d: `M112 ${y - 4}Q182 ${y - 7} 252 ${y - 4}M114 ${y - 3}Q170 ${y} 250 ${y - 5}M116 ${y - 6}Q190 ${y - 2} 249 ${y - 3}` }));
+  });
+  return svg;
+}
+
+// Handsome, symmetrical, and not what was there.
+function brochure() {
+  const rooms = [
+    ["Vestibule", 2, 0, 1, 1], ["Darkroom", 1, 0, 1, 1], ["Lodge", 3, 0, 1, 1], ["Drawing Office", 0, 1, 2, 1], ["Crossing", 2, 1, 1, 1], ["Passage", 3, 1, 2, 1],
+    ["Refectory", 0, 2, 2, 2], ["Passage", 2, 2, 1, 2], ["Furnace", 3, 2, 1, 2], ["Dynamo", 4, 2, 1, 2], ["Laboratory", 0, 4, 2, 2], ["Passage", 2, 4, 1, 2], ["Records", 3, 4, 2, 2],
+  ];
+  const u = 52;
+  const [x, y] = [(c) => 20 + c * u, (r, h) => 14 + (6 - r - h) * u];
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": "A symmetrical plan. Front row: Darkroom, Vestibule, Lodge. Behind: Drawing Office, Crossing, a Passage. Then Refectory on the west, a Passage, Furnace Room and Dynamo Room on the east. At the back: Laboratory, a Passage with a door in the north wall, Records Room." });
+  svg.append(draw("rect", { class: "pal-p-sheet", x: 4, y: 2, width: 292, height: 368 }), draw("path", { class: "pal-p-faint", d: `M${x(0)} ${y(0, 1)}h${u}v${u}h-${u}zM${x(4)} ${y(0, 1)}h${u}v${u}h-${u}z` }));
+  for (const [name, c, r, w, h] of rooms) {
+    svg.append(draw("rect", { class: "pal-p-room", x: x(c), y: y(r, h), width: w * u, height: h * u }));
+    const up = h > w;
+    const [cx, cy] = [x(c) + (w * u) / 2, y(r, h) + (h * u) / 2];
+    const label = text(up ? 0 : cx, up ? 3 : cy + 3, name, "is-small");
+    if (up) label.setAttribute("transform", `translate(${cx} ${cy}) rotate(-90)`);
+    svg.append(label);
+  }
+  // Doors, as gaps: up the middle and out to each side, the last through the
+  // north wall.
+  const gaps = [[2.5, 0], [2.5, 1], [2.5, 2], [2.5, 4], [2.5, 6]].map(([c, r]) => `M${20 + c * u - 9} ${14 + (6 - r) * u}h18`);
+  for (const [c, r] of [[2, 0.5], [3, 0.5], [2, 1.5], [3, 1.5], [2, 2.5], [3, 3], [4, 3], [2, 5], [3, 5]]) gaps.push(`M${20 + c * u} ${14 + (6 - r) * u - 9}v18`);
+  svg.append(draw("path", { class: "pal-p-gap", d: gaps.join("") }));
+  svg.append(draw("path", { class: "pal-p-line", d: "M262 344V330m-4 5l4 -6 4 6" }), text(262, 358, "N", "is-small"));
+  return svg;
+}
+
+export const PICTURES = { survey, brochure };

@@ -59,6 +59,16 @@ export function through(plan, { at, side }) {
   return room && hasOpening(room.doors, cell, opposite(side)) ? room : null;
 }
 
+// What is on the far side of a door: { kind: "room" | "wall" | "ground" | "edge", room }.
+export function behind(content, plan, door) {
+  const room = through(plan, door);
+  if (room) return { kind: "room", room };
+  const cell = beyond(door.at, door.side);
+  if (!inside(content, cell)) return { kind: "edge", room: null };
+  const other = plan.on(cell);
+  return other ? { kind: "wall", room: other } : { kind: "ground", room: null };
+}
+
 // Rooms that share a wall with this one.
 export function beside(plan, room) {
   const out = new Set();

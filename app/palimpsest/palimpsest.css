@@ -12,6 +12,18 @@
   --pal-gold: #865b06;
   --pal-red: #a83a24;
   --pal-ghost: #ecdcb4;
+  /* Thin washes of colour inside rooms. */
+  --pal-w-wall: #f7f0df;
+  --pal-w-side: #ece2cb;
+  --pal-w-floor: #f1e7d2;
+  --pal-w-tile: #d5c8ae;
+  --pal-w-wood: #d8b98a;
+  --pal-w-wood-dark: #bf9b68;
+  --pal-w-leaf: #a9bfae;
+  --pal-w-iron: #cfcabd;
+  --pal-w-brick: #d9a88e;
+  --pal-w-gloom: #4a3a1c;
+  --pal-w-gloom-by: 0.1;
 }
 
 :root[data-theme="dark"] {
@@ -26,6 +38,17 @@
   --pal-gold: #ffd36b;
   --pal-red: #ffa48a;
   --pal-ghost: #4a5a5e;
+  --pal-w-wall: #17395c;
+  --pal-w-side: #112c4a;
+  --pal-w-floor: #153453;
+  --pal-w-tile: #0f2742;
+  --pal-w-wood: #2f5478;
+  --pal-w-wood-dark: #24466a;
+  --pal-w-leaf: #2b5f73;
+  --pal-w-iron: #2a4c70;
+  --pal-w-brick: #5a4a5e;
+  --pal-w-gloom: #04101f;
+  --pal-w-gloom-by: 0.34;
 }
 
 .pal-open,
@@ -570,6 +593,218 @@
 .pal-dialog .pal-words li {
   border-color: var(--pal-grid);
 }
+
+/* ---------- Inside a room ---------- */
+.pal-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  --line: var(--pal-pencil);
+}
+
+.pal-scene.is-ink {
+  --line: var(--pal-ink);
+}
+
+.pal-scene path,
+.pal-scene ellipse,
+.pal-scene circle {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pal-s-wall { fill: var(--pal-w-wall); }
+.pal-s-wall-side { fill: var(--pal-w-side); }
+.pal-s-ceiling { fill: var(--pal-w-wall); }
+.pal-s-floor { fill: var(--pal-w-floor); }
+.pal-s-tile { fill: var(--pal-w-tile); }
+.pal-s-trim { fill: var(--pal-w-side); }
+.pal-s-leaf { fill: var(--pal-w-leaf); }
+.pal-s-brick { fill: var(--pal-w-brick); }
+.pal-s-wood,
+.pal-s-wood-top { fill: var(--pal-w-wood); }
+.pal-s-wood-side { fill: var(--pal-w-wood-dark); }
+.pal-s-iron { fill: var(--pal-w-iron); }
+.pal-s-iron-warm { fill: var(--pal-w-brick); }
+.pal-s-paper { fill: var(--pal-floor); }
+.pal-s-stone { fill: var(--pal-w-side); }
+
+.pal-s-brass,
+.pal-s-knob {
+  fill: var(--pal-gold);
+}
+
+.pal-s-line,
+.pal-s-bold,
+.pal-s-fine,
+.pal-s-faint,
+.pal-s-hatch,
+.pal-s-heat {
+  fill: none;
+  stroke: var(--line);
+}
+
+.pal-s-line { stroke-width: 1.1; }
+.pal-s-bold { stroke-width: 1.7; }
+.pal-s-fine { stroke-width: 0.7; }
+
+.pal-s-faint {
+  stroke-width: 0.6;
+  opacity: 0.5;
+}
+
+.pal-s-hatch {
+  stroke-width: 0.7;
+  opacity: 0.28;
+}
+
+.pal-s-heat {
+  stroke: var(--pal-red);
+  stroke-width: 1.4;
+}
+
+.pal-s-shade,
+.pal-s-bulb,
+.pal-s-umbrella {
+  fill: var(--pal-w-iron);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.pal-s-bulb.is-on {
+  fill: #ffe9a8;
+}
+
+.pal-s-beyond.is-dark { fill: var(--pal-w-gloom); opacity: 0.55; }
+.pal-s-beyond-floor.is-dark { fill: var(--pal-w-gloom); opacity: 0.25; }
+.pal-s-beyond.is-warm { fill: #f0a070; }
+.pal-s-beyond-floor.is-warm { fill: #d9794f; }
+.pal-s-beyond.is-powered { fill: #ffe7a6; }
+.pal-s-beyond-floor.is-powered { fill: #e6c67c; }
+.pal-s-beyond.is-lit { fill: #fff6d2; }
+.pal-s-beyond-floor.is-lit { fill: #f3dc98; }
+
+.pal-s-gloom {
+  fill: var(--pal-w-gloom);
+  opacity: var(--pal-w-gloom-by);
+}
+
+.pal-s-carved {
+  fill: var(--line);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 8px;
+  text-anchor: middle;
+}
+
+.pal-touch {
+  cursor: pointer;
+}
+
+.pal-touch:focus-visible {
+  outline-offset: -2px;
+}
+
+.pal-touch__hit {
+  fill: transparent;
+}
+
+.pal-touch__mark circle {
+  fill: var(--pal-paper);
+  stroke: var(--pal-gold);
+  stroke-width: 1.8;
+}
+
+.pal-touch__mark .pal-touch__dot {
+  fill: var(--pal-gold);
+  stroke: none;
+}
+
+.pal-touch__mark.is-seen {
+  opacity: 0.55;
+}
+
+.pal-touch__mark.is-seen .pal-touch__dot {
+  display: none;
+}
+
+.pal-purse--quiet {
+  color: var(--pal-soft);
+  font-size: 15px;
+}
+
+.pal-top__gap {
+  width: 6px;
+}
+
+.pal-exits {
+  padding-bottom: calc(var(--safe-bottom) + 10px);
+}
+
+.pal-exits .pal-button {
+  align-content: center;
+  min-height: 52px;
+  font-size: 14px;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+.pal-exits .pal-button small {
+  color: var(--pal-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pal-exits .pal-button--go small {
+  color: inherit;
+}
+
+.pal-exits .is-shut {
+  border-style: dashed;
+  color: var(--pal-soft);
+}
+
+/* ---------- Documents ---------- */
+.pal-doc {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.5;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pal-doc p {
+  margin: 0 0 12px;
+}
+
+.pal-doc__picture {
+  aspect-ratio: 300 / 372;
+  margin: 0 auto 14px;
+  max-width: 340px;
+}
+
+.pal-picture {
+  display: block;
+  width: 100%;
+}
+
+.pal-p-sheet { fill: var(--pal-floor); stroke: var(--pal-pencil); stroke-width: 1; }
+.pal-p-room { fill: var(--pal-w-wall); stroke: var(--pal-ink); stroke-width: 2; }
+.pal-p-gap { fill: none; stroke: var(--pal-w-wall); stroke-width: 4; }
+.pal-p-line { fill: none; stroke: var(--pal-ink); stroke-width: 1.2; }
+.pal-p-faint { fill: none; stroke: var(--pal-pencil); stroke-width: 0.8; }
+.pal-p-struck { fill: none; stroke: var(--pal-ink); stroke-width: 2.6; stroke-linecap: round; }
+
+.pal-p-text {
+  fill: var(--pal-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10.5px;
+  text-anchor: middle;
+}
+
+.pal-p-text.is-title { font-size: 13px; font-weight: 700; }
+.pal-p-text.is-hand { font-size: 13px; font-style: italic; }
+.pal-p-text.is-small { font-size: 10px; }
 
 /* ---------- The game's page and the summary ---------- */
 .pal-hub__back {

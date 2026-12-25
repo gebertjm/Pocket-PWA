@@ -83,8 +83,8 @@ folder is the whole site.
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
 - **The Palimpsest** (a preview, off by default: Settings → Preview): draw
   rooms from a cabinet of old plans and lay them on a lost building's empty
-  footprint. So far only the drafting, to find out whether it's worth
-  building. See [docs/palimpsest/](docs/palimpsest/README.md).
+  footprint, then go into the first of them and look around. Early and
+  unfinished. See [docs/palimpsest/](docs/palimpsest/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -161,7 +161,9 @@ the same way: Workers & Pages → Create → Pages → **Connect to Git**:
 | Build output directory | `app` |
 | Production branch | `main` |
 
-Every merge to `main` then deploys automatically. `app/_headers` sets the
+Check after a merge that the new version is live. The Worker may not build by
+itself: start a build of `main` from its Builds page (Claude does this after
+each release). `app/_headers` sets the
 security headers and keeps `sw.js` uncached. Optionally protect the site with
 Cloudflare Access (free tier) using an email allowlist.
 

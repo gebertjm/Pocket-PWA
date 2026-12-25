@@ -1501,12 +1501,12 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
   without the shapes, so the guide can say what each changed; a unit test
   holds each to its text.
 
-## The Palimpsest, a preview (1.28.0)
+## The Palimpsest, a preview (since 1.28.0)
 
 A fourth game in the making, about laying a lost building's rooms on its empty
-footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 is the
-drafting alone, with plain rooms and two goals for testing; whether it goes
-further is the owner's decision after playing it.
+footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 was the
+drafting alone; the owner passed it at gate 1. Stage 2 adds rooms to enter
+(1.29.0 has the first, the Vestibule).
 
 - **Behind a switch.** Settings → Preview, off by default, kept in
   `pocket-preview-v1` on the device and not in the backup. Off, its route shows
@@ -1519,10 +1519,21 @@ further is the owner's decision after playing it.
   expedition is plain data and `apply()` returns a new one. Costs, conditions
   and reachable rooms are worked out each time and never saved, so they can't
   disagree with the layout.
+- **Rooms are drawn by code, not stored as pictures.** `scenes/sketch.js` turns
+  positions in metres into a one-point perspective sketch, and each room is a
+  short file that says what stands where. So a door in the drawing opens on
+  whatever stands behind it on the plan, the radiator is warm when the room is,
+  and a new room costs a few kilobytes. The plan's own door order names the
+  doors, so a drawing is right whichever way its plate was turned. Drawings are
+  loaded on first entry.
+- **Things in a room** are listed in `content/scenes.js` and documents in
+  `content/documents.js`. A test checks that every part is drawn, every document
+  can be found, and none is over 120 words. Tap targets are sized from the
+  drawing and never under 44px.
 - **Nothing random after the shuffle.** Plates go back to the bottom of the
   cabinet, so a seed and a log replay an expedition exactly.
 - **Saves** are `pocket-palimpsest-run-v1` (written after every action) and
-  `pocket-palimpsest-notes-v1` (the last 40 plans). They use `localStorage`,
+  `pocket-palimpsest-notes-v1` (the last 40 plans and the documents found). They use `localStorage`,
   not the IndexedDB suggested under Storage below: together they are under
   60 KB, and writing at once is what lets the app close at any moment. An
   expedition that can't be read is closed and its plan kept. They join the
