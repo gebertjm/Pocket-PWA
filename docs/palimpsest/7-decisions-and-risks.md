@@ -37,6 +37,7 @@ decided.
 | D21 | What is the last ground? | 8.3 | One sheet where nothing ever stood: no wrong places, and a list of what seven people would like (1.45.0). See [10-act-three.md](10-act-three.md) |
 | D22 | Can a lay be undone? | 8.3 | On the last ground only, for ◇1. Elsewhere what was learned makes up for a bad expedition; there, only luck would |
 | D23 | What happens after the end? | 8.4 | Everything stays open, and the last sheet can be drawn and signed again. No endless modes |
+| D24 | An epilogue? | After the owner has played | **Open.** Planned and tested on paper, not built. See [11-epilogue.md](11-epilogue.md), which has no spoilers |
 
 ## 3. Where I departed from the brief
 

@@ -307,4 +307,5 @@ two questions to ask a player are in that document.
 **Stage 8 is done in 1.45.0** ([10-act-three.md](10-act-three.md)). There are no
 floors. Tests replay each of the four stories from its letter to its end, and the
 last sheet to its signature; nothing the player carries can be lost for good.
-That was the last stage of this plan.
+That was the last stage of this plan. An epilogue has a plan of its own
+([11-epilogue.md](11-epilogue.md)), and waits for the owner.
