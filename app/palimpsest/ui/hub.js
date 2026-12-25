@@ -1,6 +1,7 @@
 // The game's page under the Play tab: set out or resume, and past plans.
 import { stand } from "../engine/grid.js";
 import { facesOf, groundNamed, groundsOf } from "../engine/grounds.js";
+import { standing } from "../engine/middle.js";
 import { askLetters, canCarry, canPin, carry, chooseGround, entryOf, inHand, inkOn, lastingSheet, pinsOn, togglePin } from "../engine/ink.js";
 import { button, html } from "./dom.js";
 import { planPicture, planPrints, roomCount } from "./plan.js";
@@ -41,6 +42,8 @@ function inkPanels(content, world, change, options) {
   const faces = facesOf(content);
   return faces.flatMap((face) => { const panel = inkPanel(face, world, change, options); return panel ? [faces.length > 1 ? html("h4", { class: "pal-stays__sheet", text: face.sheet }) : null, panel] : []; }).filter(Boolean);
 }
+// The sheet with no plates, which has nothing to pin.
+const middlePanel = (middle, world) => { const sheet = standing(middle, world); return [html("h4", { class: "pal-stays__sheet", text: middle.sheet }), html("div", { class: "pal-stays" }, html("div", { class: "pal-stays__plan" }, planPicture(middle, { sheet, cut: [], ink: sheet.map((_, i) => i) }, `The sheet of ${middle.sheet}`)))]; };
 // The content of a plan's newer sheet, if it has one.
 const newerOf = (content, plan) => facesOf(groundNamed(content, plan.ground))[1] || null;
 
@@ -67,6 +70,7 @@ function toolPanel(content, world, change) {
 // Letters for a player who is stuck, if they want them. `letter` is a document.
 const letterText = (content, id) => `“We have heard nothing new from you, and there is no hurry. One of us has been through your papers and says that ‘${content.documents[id].title}’ is worth reading again. They won't say why. The Trustees”`;
 function letterPanel(content, letter, onJournal) {
+  if (letter.lines) return html("div", { class: "pal-letter" }, letter.lines.map((text) => html("p", { text })));
   return html("div", { class: "pal-letter" }, [html("p", { text: letterText(content, letter) }), button("Read it again", () => onJournal(`doc:${letter}`))]);
 }
 function lettersPanel(content, world, letter, change, onJournal) {
@@ -90,9 +94,9 @@ function groundPanel(content, grounds, onWorld, again) {
 
 // `content` is the ground chosen, and `grounds` those that have been found.
 // `again(id)` shows the page for another of them.
-export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, closed, onSetOut, onResume, onJournal, onWorld }) {
+export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, ended, middle, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
-  const ink = inkPanels(content, world, onWorld);
+  const ink = [...inkPanels(content, world, onWorld), ...(middle ? middlePanel(middle, world) : [])];
   const tools = toolPanel(content, world, onWorld);
   const house = world.signed && groundsOf(content).find((g) => g.blank);
   view.replaceChildren(

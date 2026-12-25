@@ -132,9 +132,9 @@ export const hidingOf = (content, run) => (content.beneath ? hollowsIn(content.b
 export const hollowOf = (content, run, room) => (run.other ? hollowSides(content.beneath ? hidingOf(content, run) : hollowsIn(content, sheetOf(content, run)), room) : []);
 
 // Whether a condition holds (engine/rules.js). `lasting` is what the run itself
-// doesn't know: { known, attested }, both sets of ids.
-export function so(content, run, when, { known = new Set(), attested = new Set() } = {}) {
-  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, hiding: hidingOf(content, run), hollow: (room) => hollowOf(content, run, room).length > 0 }, when);
+// doesn't know, or not from one sheet: { known, attested, inked }, sets of ids.
+export function so(content, run, when, { known = new Set(), attested = new Set(), inked = new Set() } = {}) {
+  return holds({ plan: look(content, run), pockets: [...run.pockets, ...run.tools], solved: (id) => isSolved(content, run, id), known, attested, inked, hiding: hidingOf(content, run), hollow: (room) => hollowOf(content, run, room).length > 0 }, when);
 }
 
 export const priceOf = (content, room, wrong) => room.cells.length + content.rules.misfit * wrong.length;

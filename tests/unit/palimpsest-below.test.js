@@ -2,6 +2,7 @@
 // older. Spoilers: this reads content/truth.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { EPILOGUE_DOCUMENTS } from "../../app/palimpsest/content/epilogue.js";
 import { BELOW, CONTENT } from "../../app/palimpsest/content/index.js";
 import { conditions, works } from "../../app/palimpsest/engine/conditions.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
@@ -262,7 +263,7 @@ test("the third story can be played through from its letter to its end", () => {
   act(`use supper send ${BELOW.puzzles.supper.form.answer.join(" ")}`);
   read();
   const later = new Set([...CONTENT.grounds.deep.papers, ...CONTENT.grounds.fair.papers]);
-  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).filter((id) => !later.has(id)).sort(), "every paper on every ground so far has been read");
+  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).filter((id) => !later.has(id) && !EPILOGUE_DOCUMENTS[id]).sort(), "every paper on every ground so far has been read");
   // Afterwards the room they are in stands at every start.
   const next = fresh({ solved: [...before.solved, "supper"] });
   assert.deepEqual(next.sheets[OLDER.sheet].map((r) => r.plate), ["vestibule", "boardroom"]);

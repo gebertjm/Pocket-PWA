@@ -1046,6 +1046,12 @@
 .pal-s-spark { fill: none; stroke: #ffd870; stroke-width: 1.6; }
 
 .pal-s-worn { fill: var(--pal-w-tile); opacity: 0.55; }
+.pal-s-ice-side,
+.pal-s-ice-top,
+.pal-s-ice { fill: var(--pal-w-sky); }
+.pal-s-dusk { fill: #f0a070; }
+.pal-s-haze { fill: none; stroke: var(--pal-w-iron); stroke-width: 7; stroke-linecap: round; opacity: 0.3; }
+.pal-s-hand { fill: none; stroke: var(--line); stroke-linecap: round; opacity: 0.55; }
 .pal-s-bucket { fill: #b5473c; stroke: var(--line); stroke-width: 1; }
 .pal-s-sand-side,
 .pal-s-sand-top,
@@ -1717,6 +1723,46 @@
 .is-other .pal-room__wall {
   stroke: var(--pal-pencil);
   stroke-width: 1.6;
+}
+
+/* What is known of the sheets on either side of the one with no plates. */
+.is-through {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.is-through .pal-room__floor {
+  fill: transparent;
+}
+
+.is-through .pal-room__wall {
+  stroke: #8a63cf;
+  stroke-width: 1.8;
+}
+
+.is-through.is-second .pal-room__wall {
+  stroke: #b8713c;
+  stroke-width: 4;
+  stroke-dasharray: 2 5;
+}
+
+/* A cell that was tapped, not come to by keyboard, needs no ring of its own. */
+.pal-stage--pencil [role="button"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.pal-tray--pencil {
+  grid-auto-columns: 84px;
+}
+
+.pal-tray--pencil .pal-card:disabled {
+  background: transparent;
+  color: var(--pal-soft);
+  cursor: default;
+}
+
+.pal-tray--pencil .pal-card:disabled .pal-plate {
+  opacity: 0.35;
 }
 
 .pal-plan__pipe {

@@ -9,6 +9,7 @@
 //   tool      the one to carry on the next expedition, or null
 //   letters   whether the Trustees may write when nothing new turns up
 //   ground    the ground to set out on, if it isn't the first
+//   pencil    rooms pencilled in on a sheet with no plates (middle.js), if any
 // It is one world for every ground (engine/grounds.js): names of true rooms,
 // puzzles and tools are never used twice. Pins are counted on each ground.
 //
@@ -141,8 +142,8 @@ export function cleanWorld(content, raw) {
   // [{ id, number }], each known id once.
   const dated = (list, all) => [...new Map((Array.isArray(list) ? list : []).filter((a) => typeof a?.id === "string" && Object.hasOwn(all, a.id)).map((a) => [a.id, { id: a.id, number: Number.isInteger(a.number) && a.number >= 0 ? a.number : 0 }])).values()];
   const every = (of) => Object.assign({}, ...groundsOf(content).map(of));
-  const attested = dated(raw?.attested, every((g) => g.truth[g.sheet]));
-  const wanted = [...new Set(Array.isArray(raw?.pins) ? raw.pins : [])].filter((id) => attested.some((a) => a.id === id) && canPin(homeOf(content, id), id));
+  const attested = dated(raw?.attested, every((g) => ({ ...g.truth[g.sheet], ...g.middle?.truth[g.middle.sheet] })));
+  const wanted = [...new Set(Array.isArray(raw?.pins) ? raw.pins : [])].filter((id) => attested.some((a) => a.id === id) && homeOf(content, id) && canPin(homeOf(content, id), id));
   const pins = groundsOf(content).flatMap((g) => here(g, wanted).slice(0, g.rules.pins));
   const tools = dated(raw?.tools, every(toolsOf));
   const ground = groundsOf(content).find((g) => g.id && g.id === raw?.ground);

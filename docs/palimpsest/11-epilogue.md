@@ -1,14 +1,14 @@
-# K. An epilogue: the plan
+# K. An epilogue: the plan, and how far it is
 
-> **No spoilers.** This says how much there would be and how it was tested, not
+> **No spoilers.** This says how much there is and how it was tested, not
 > what it is. It's safe to read before you play. The workings are in
 > [spoilers-epilogue.md](spoilers-epilogue.md), which gives away the ending of
 > the game as well as the epilogue.
 
-**Nothing is built yet.** The first stage, on paper, is done: every paper is written,
-and what is said below of layers 2 and 4 is checked by `npm run check:epilogue` and a unit
-test (decision D24). **That command prints answers.** Layer 3 was tried with a throwaway
-script, and gets its test when it's built.
+**Layers 1 to 3 are built** (1.46.0), behind a switch in Settings, under Preview, which
+starts off. **It stops after layer 3 for now:** what is found there has no use until E3.
+Layers 4 and 5 are written on paper only (decision D24). Unit tests and `npm run
+check:epilogue` check what is said below. **That command prints answers.**
 
 ## What it's for
 
@@ -24,11 +24,11 @@ Five layers. Each is found by the player, and none is announced.
 |---|---|---|---|
 | **1. Notice** | See that something doesn't add up | A moment's thought, or a week's | Nothing: what gives it away is mostly in the game already |
 | **2. Work out** | Answer one question from all four grounds together | The hardest deduction in the game | A new way of drafting, with no cabinet and no luck |
-| **3. Reach** | Make it stand, over several expeditions | Planning | Nine rooms, and new uses for old ones |
+| **3. Reach** | Make it stand, over several expeditions | Planning | Nine rooms and one more, and new uses for old ones |
 | **4. Make** | One last sheet, harder than the first. It depends on what you did before, so no two players have the same | The hardest drafting in the game | A tenth room, partly of your own choosing |
 | **5. Wonder** | One more thing, for whoever still isn't satisfied | One small act, if you see why | A closing of the circle |
 
-About ten new rooms, 13 papers and three puzzles, and something new in five rooms
+About ten new rooms, 13 papers and three puzzles, and something new in thirteen rooms
 you know. That is roughly the size of one of the four stories.
 
 **The nine rooms are a different take on ones you know.** They aren't recoloured
@@ -48,7 +48,8 @@ puzzle.
 
 ## What was tested
 
-On the game's own rules. The app wasn't touched.
+On the game's own rules, before any of it was built. Now that layers 1 to 3 are, unit
+tests check them on the app's own files.
 
 | Question | Result |
 |---|---|
@@ -59,6 +60,15 @@ On the game's own rules. The app wasn't touched.
 | **Can layer 4 be done by everybody?** This was the biggest risk | Yes, and it's proved, not sampled. What a player did before can put the challenge in 17 different places, and there are three ways to choose the tenth room. **All 51 have a solution** within the 34 coherence, each laid room by room with the game's own rules. The cheapest found cost 24 to 33, so the tightest has only 1 to spare |
 
 What this can't say is whether it's any fun, or whether people will notice layer 1.
+
+With layers 1 to 3 built, these are tested as well:
+
+- **With the switch off, the game is as it was,** even with a save that has reached
+  the epilogue. With it on, nothing shows before the last sheet is signed.
+- In layer 2, what isn't right is never accepted, and the game doesn't say what was wrong.
+- Everything in every new room can be tapped, in every state, on three screen sizes. The
+  rooms open offline. Layer 2 is played through in both themes.
+- A backup carries it to another phone (but not the switch), and older ones still open.
 
 ## Risks
 
@@ -76,16 +86,19 @@ What this can't say is whether it's any fun, or whether people will notice layer
 | Stage | What | Ends with |
 |---|---|---|
 | **E1. Paper** (done) | All clues and papers in words; the one answer, with every clue proved needed and doubled | A check that tries every arrangement |
-| **E2. Layers 1 to 3** | The new way of drafting; nine rooms | Playable behind a Preview switch, off by default |
+| **E2. Layers 1 to 3** (done, 1.46.0) | The new way of drafting; nine rooms | Playable behind a Preview switch, off by default |
 | **E3. Layers 4 and 5** | The last sheet, the tenth room, the second ending | The whole epilogue played by a test, for all 51 cases |
 | **E4. Release** | Every room in every state, three screen sizes, both themes, offline; backups; documents | One release. Half a mystery is worse than none |
 
-**Size:** about 60 to 70 KB more. The limit goes from 600 to 700 KB.
+**Size:** E2 added 78 KB, more than the 60 to 70 expected for the whole epilogue: ten
+drawings are 31, the words and the plan 22, the new screen and its rules 13, and changes
+to files that were there 11. The limit is 700 KB now and the files come to 668, so E3 has
+about 32.
 
 ## To decide
 
-1. **When to build the rest.** The owner asked for E1 on 25 December 2026. E2 is
-   recommended after they have played to the end: if layer 1 is noticed without help,
-   that is the best sign there could be.
+1. **When to build the rest.** The owner asked for E1 and then E2 on 25 December 2026.
+   E3 is recommended after they have played to the end, first with the switch off: if
+   layer 1 is noticed without help once it's on, that is the best sign there could be.
 2. **How hidden layer 5 is.** Recommended: completely. No help letter, no mark, no
    count of what is left.

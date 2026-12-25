@@ -6,6 +6,7 @@
 //   solved(id)  whether a puzzle is solved
 //   known       documents ever read
 //   attested    true rooms ever laid
+//   inked       true rooms standing now, on any sheet of the expedition
 //   hiding      hiding places an older sheet has left (engine/history.js)
 //   hollow(r)   whether a room has a hollow in one of its walls
 import { daylit } from "./conditions.js";
@@ -38,6 +39,7 @@ export const WORDS = {
   has: (facts, item) => facts.pockets.includes(item),
   knows: (facts, doc) => facts.known.has(doc),
   attested: (facts, id) => facts.attested.has(id),
+  ink: (facts, id) => facts.inked.has(id),
   solved: (facts, puzzle) => facts.solved(puzzle),
 };
 

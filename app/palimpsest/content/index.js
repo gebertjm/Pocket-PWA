@@ -1,6 +1,7 @@
 // Everything the engine is given to play with: one object for each piece of
 // ground (engine/grounds.js). Papers and tools are the same on all of them; the
 // rest is each ground's own.
+import { facesOf } from "../engine/grounds.js";
 import { ANNEXE_DOCUMENTS } from "./annexe-documents.js";
 import { ANNEXE_ITEMS, ANNEXE_PUZZLES } from "./annexe-puzzles.js";
 import { ANNEXE_SCENES } from "./annexe-scenes.js";
@@ -13,11 +14,14 @@ import { DEEP_DOCUMENTS } from "./deep-documents.js";
 import { DEEP_ITEMS, DEEP_PUZZLES } from "./deep-puzzles.js";
 import { DEEP_HOLLOW, DEEP_SCENES, OVER_SCENES } from "./deep-scenes.js";
 import { DEEP_DEPARTMENTS, DEEP_PLATES, OVER_PLATES } from "./deep.js";
+import { ALSO, EPILOGUE, EPILOGUE_DOCUMENTS } from "./epilogue.js";
 import { FAIR_DOCUMENTS } from "./fair-documents.js";
 import { FAIR_ITEMS, FAIR_PUZZLES } from "./fair-puzzles.js";
 import { FAIR_SCENES } from "./fair-scenes.js";
 import { FAIR_DEPARTMENTS, FAIR_PLATES, WISHES } from "./fair.js";
 import { DOCUMENTS } from "./documents.js";
+import { MIDDLE_SCENES } from "./middle-scenes.js";
+import { MIDDLE_PLATES, MIDDLE_TRUTH } from "./middle.js";
 import { DEPARTMENTS, OLDER, PLATES } from "./plates.js";
 import { ITEMS, PUZZLES } from "./puzzles.js";
 import { SCENES } from "./scenes.js";
@@ -38,7 +42,7 @@ export const CONTENT = {
   carries: ["warm", "powered"],
   older: OLDER,
   scenes: SCENES,
-  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS, ...BELOW_DOCUMENTS, ...DEEP_DOCUMENTS, ...FAIR_DOCUMENTS },
+  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS, ...BELOW_DOCUMENTS, ...DEEP_DOCUMENTS, ...FAIR_DOCUMENTS, ...EPILOGUE_DOCUMENTS },
   papers: Object.keys(DOCUMENTS), // the ones found on this ground
   puzzles: PUZZLES,
   items: ITEMS,
@@ -307,7 +311,22 @@ const OVER_1937 = {
   scenes: OVER_SCENES,
 };
 
-export const DEEP = { ...lowest, faces: { 1924: lowest, 1937: OVER_1937 } };
+// Between the two, once the last sheet is signed: a sheet that has no plates, and
+// isn't drafted (engine/middle.js). It is never one of the ground's `faces`.
+const SHEET_1931 = {
+  ...lowest,
+  sheet: "1931",
+  opens: { knows: "key-1931" },
+  beneath: lowest,
+  plates: MIDDLE_PLATES,
+  truth: { 1931: MIDDLE_TRUTH },
+  scenes: MIDDLE_SCENES,
+  puzzles: {},
+  gifts: {},
+  survivals: [],
+};
+
+export const DEEP = { ...lowest, faces: { 1924: lowest, 1937: OVER_1937 }, middle: SHEET_1931 };
 
 // On top of them all: one new sheet. Nothing ever stood on it, so whatever is
 // laid there is in ink (engine/ink.js), and there is nothing to find out.
@@ -355,3 +374,7 @@ export const FAIR = {
 
 // Shown in this order. The first is where the story starts.
 CONTENT.grounds = ANNEXE.grounds = BELOW.grounds = DEEP.grounds = FAIR.grounds = { institute: CONTENT, annexe: ANNEXE, below: BELOW, deep: DEEP, fair: FAIR };
+
+// What is added after the end (content/epilogue.js), on the sheet it's added to.
+CONTENT.epilogue = EPILOGUE;
+for (const [id, sheets] of Object.entries(ALSO)) for (const face of facesOf(CONTENT.grounds[id])) if (sheets[face.sheet]) face.also = sheets[face.sheet];

@@ -3,10 +3,13 @@
 > **Stop here if you want to play this.** It gives away the end of the game and all
 > of the epilogue. The plan without spoilers is [11-epilogue.md](11-epilogue.md).
 
-**Nothing here is built.** Every paper is written, in
-[`scripts/epilogue/papers.mjs`](../../scripts/epilogue/papers.mjs), and a check keeps the
-plan, the clues and the houses true while the game changes. Where this page and that
-file differ, the file is right.
+**Parts 1 to 3 are built** (1.46.0), behind the Preview switch: the words are in
+[`content/epilogue.js`](../../app/palimpsest/content/epilogue.js) and
+[`content/middle-scenes.js`](../../app/palimpsest/content/middle-scenes.js), the plan in
+[`content/middle.js`](../../app/palimpsest/content/middle.js). Parts 4 and 5 are on paper,
+in [`scripts/epilogue/papers.mjs`](../../scripts/epilogue/papers.mjs). A check keeps the
+plan, the clues and the houses true while the game changes. Where this page and those
+files differ, the files are right.
 
 ## The idea
 
@@ -131,7 +134,7 @@ Bare ground over a room counts as nothing in the way: 1937 has none over A5, A6,
 and C6. A good player should need four to six expeditions for all of it.
 
 **The rooms are caught halfway.** The hearth has been bricked up to make a
-wall for the Committee, and you can feel it's warm if the fire below is lit. The
+wall for the Reading Room, and you can feel it's warm if the fire below is lit. The
 Reading Room has three books. The Cloakroom has the clock's case, with coats in it.
 
 **The gap closes by itself** when the Committee Room, the Apparatus Room, the Passage
@@ -211,11 +214,20 @@ screen stands open.
 
 ## What building it takes
 
-- `engine/`: a sheet that is pencilled, judged when an expedition ends; a middle sheet
-  that reads one below and one above; a wish that names a place on the sheet beneath.
-  `history.js` stays the only door between sheets, and nothing goes down through it.
-  The pencil in the flap is a flag in the world, not an exception to that.
-- Saves: `world.pencil`, `world.over` (the second house) and the chosen plate. The first
-  house stays in `world.signed`. Backup version 32.
-- What is in `scripts/epilogue/` moves to `app/palimpsest/content/`, with its checks.
+Done in E2:
+
+- `engine/middle.js`: a sheet that is pencilled, judged when an expedition ends, and
+  that reads one sheet below and one above. `world.pencil` and `run.up`; backup version 32.
+- The words and the plan moved from `scripts/epilogue/` to `app/palimpsest/content/`.
+- **Until E3, the card in the gap is as far as it goes:** it names plate XLII, and there is
+  nothing to do with that yet.
+
+Left for E3:
+
+- A wish that names a place on the sheet beneath. `history.js` stays the only door between
+  sheets, and nothing goes down through it. The pencil in the flap is a flag in the
+  world, not an exception to that.
+- Saves: `world.over` (the second house) and the chosen plate. The first house stays in
+  `world.signed`. That needs a new backup version.
+- The rest of `scripts/epilogue/` moves to `app/palimpsest/content/`, with its checks.
 - The Vestibule's drawing needs its letter flap.

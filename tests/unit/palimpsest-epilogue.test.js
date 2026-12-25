@@ -1,5 +1,5 @@
-// The epilogue on paper: it isn't built, and these keep what it stands on true,
-// since it leans on plans and papers that are released. Spoilers.
+// That the epilogue can be solved, by the clues that are there to read, and that
+// the part of it still on paper goes on being possible. Spoilers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLACES, faults, pleases } from "../../scripts/epilogue/check.mjs";

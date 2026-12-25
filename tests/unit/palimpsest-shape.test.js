@@ -32,9 +32,9 @@ test("app.js loads the game only when it's opened", () => {
   assert.doesNotMatch(read("index.html"), /palimpsest\.css/);
 });
 
-test("the game stays within its 600 KB", () => {
+test("the game stays within its 700 KB", () => {
   const size = files.reduce((n, f) => n + statSync(`${app}palimpsest/${f}`).size, 0);
-  assert.ok(size < 600_000, `${size} bytes`);
+  assert.ok(size < 700_000, `${size} bytes`);
 });
 
 test("plates are sound: joined-up cells, openings on outside walls, one number each", () => {
@@ -62,8 +62,10 @@ test("plates are sound: joined-up cells, openings on outside walls, one number e
 test("rooms and documents fit together", async () => {
   usePaper();
   const css = read("palimpsest/palimpsest.css");
-  const opened = new Set();
-  for (const content of groundsOf(CONTENT).flatMap(facesOf)) for (const [plate, scene] of Object.entries(content.scenes)) {
+  const opened = new Set(Object.values(CONTENT.epilogue.slips));
+  const sheets = groundsOf(CONTENT).flatMap((g) => [...facesOf(g), g.middle].filter(Boolean));
+  assert.equal(sheets.length, 8);
+  for (const content of sheets) for (const [plate, scene] of Object.entries(content.scenes)) {
     assert.ok(content.plates[plate], plate);
     assert.ok(files.includes(`scenes/${plate}.js`), `${plate} has a drawing`);
     const drawing = read(`palimpsest/scenes/${plate}.js`);
@@ -75,6 +77,13 @@ test("rooms and documents fit together", async () => {
       assert.ok(part.name && [part.document, part.say, part.board].filter(Boolean).length === 1, `${plate}: ${key} has words, a document or a board`);
       for (const p of [part, ...(part.cases || [])]) for (const id of [p.document, p.reads].filter(Boolean)) opened.add(id);
     }
+  }
+  // What is added to a thing once the game has ended: it has words, on a thing
+  // that has words already, so that neither takes the other's place.
+  for (const face of sheets) for (const [plate, things] of Object.entries(face.also || {})) for (const [key, also] of Object.entries(things)) {
+    const part = face.scenes[plate].parts[key];
+    assert.ok(also.say && part.say && !part.reads && !part.cases?.some((c) => c.reads || c.document), `${face.sheet}, ${plate}: ${key} can have words added`);
+    if (also.reads) opened.add(also.reads);
   }
   // What a hollow in a wall holds, in any room of the newer of two sheets.
   for (const face of groundsOf(CONTENT).flatMap(facesOf).filter((f) => f.hollow)) assert.ok(face.hollow.name && face.hollow.say);

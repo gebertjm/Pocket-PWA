@@ -1721,16 +1721,27 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **The signed house is kept in the world** (`world.signed`: the expedition's
   number, its rooms and doorways). It is cleaned on reading like the rest, can be
   signed over, and marks the end of the story for the first screen.
-- **The game's files may come to 600 KB** (D19). They stay in one precache: files
+- **The game's files may come to 700 KB** (D19, D24). They stay in one precache: files
   fetched only when a ground is found would not be there offline.
 - **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
 - **Balance.** `npm run balance:palimpsest` rewrites
   [palimpsest/BALANCE.md](palimpsest/BALANCE.md) with bots, and a unit test
   runs a quick version.
-- **The epilogue is kept on paper first.** `scripts/epilogue/` has its plan, papers and
-  clues as data, outside `app/`, so none of it is deployed. It leans on released plans
-  and papers, so a unit test fails if a change to those breaks it. It moves into
-  `app/palimpsest/content/` when it's built (`docs/palimpsest/11-epilogue.md`).
+- **What comes after the end is behind a Preview switch** (1.46.0;
+  `docs/palimpsest/11-epilogue.md`). It is `pocket-palimpsest-preview-v1`, off unless it
+  says `on`, cleared by a reset, and left out of backups, because it's about this device
+  and not about the game. `main.js` asks one question, `after()`: is the switch on, and has
+  the last sheet been signed? With it off nothing reads the new content, and what a save
+  holds of it is kept.
+- **New words are added, never changed.** What a thing says as well is in `ALSO`
+  (`content/epilogue.js`), hung on the scenes as `also`, and said after what it says now.
+- **A third sheet with rules of its own** (spoiler: which) is `DEEP.middle`, with its rules
+  in `engine/middle.js` and its screen in `ui/middle.js`. It has no log: it is
+  `world.pencil`, judged by `settle` when an expedition ends, and it never writes to the
+  sheets of an expedition. `run.up` says that the player is on it. Backup version 32.
+- **The rest of the epilogue is kept on paper.** `scripts/epilogue/` has the papers and
+  houses of its last stages, outside `app/`, so they aren't deployed. The clues are checked
+  there against the app's own files, so a unit test fails if a change breaks them.
 
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.
@@ -1752,7 +1763,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 31, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 32, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

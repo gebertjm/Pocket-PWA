@@ -1,4 +1,4 @@
-// SPOILERS. Checks the epilogue on paper, before any of it is built:
+// SPOILERS. Checks the epilogue, and the part of it that is still on paper:
 //   node scripts/epilogue/check.mjs
 import { pathToFileURL } from "node:url";
 import { ANNEXE, BELOW, CONTENT, DEEP, FAIR } from "../../app/palimpsest/content/index.js";
@@ -10,9 +10,10 @@ import { CLUES } from "./clues.mjs";
 import { HOUSES } from "./houses.mjs";
 import { HELP, PAPERS, SIGNS } from "./papers.mjs";
 import { MIDDLE, PLANS, TRUE_ROOMS, arrangements, copied, reason } from "./search.mjs";
-import { MIDDLE_PLATES, YOURS } from "./sheet.mjs";
+import { YOURS } from "./sheet.mjs";
 
 const GROUNDS = { institute: CONTENT, annexe: ANNEXE, below: BELOW, deep: DEEP, fair: FAIR };
+const MIDDLE_PLATES = MIDDLE.plates;
 const released = Object.assign({}, ...Object.values(GROUNDS).map((g) => g.documents));
 const wordsOf = ([kind, id]) => ({ paper: () => PAPERS[id]?.lines.join("\n"), sign: () => SIGNS[id]?.say, document: () => released[id]?.lines.join("\n") })[kind]();
 const sorted = (rooms) => JSON.stringify(Object.entries(rooms).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -34,8 +35,8 @@ function sheet() {
 function words() {
   const out = [];
   for (const [id, { at }] of [...Object.entries(PAPERS), ...Object.entries(SIGNS)]) {
-    if (at.slip || at.ground === "middle") continue;
-    if (!facesOf(GROUNDS[at.ground]).concat(GROUNDS[at.ground]).some((face) => face.scenes?.[at.plate]?.parts[at.part])) out.push(`${id}: there's no ${at.part} in ${at.plate} on ${at.ground}`);
+    if (at?.slip || at?.ground === "middle") continue;
+    if (!at || !facesOf(GROUNDS[at.ground]).concat(GROUNDS[at.ground]).some((face) => (!at.sheet || face.sheet === at.sheet) && face.scenes?.[at.plate]?.parts[at.part])) out.push(`${id}: there's no ${at?.part} in ${at?.plate} on ${at?.ground}`);
   }
   for (const { text, from } of CLUES) {
     for (const [kind, id, quote] of from) if (!wordsOf([kind, id])?.includes(quote)) out.push(`"${text}": ${id} doesn't say "${quote}"`);

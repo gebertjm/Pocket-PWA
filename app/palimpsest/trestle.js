@@ -13,7 +13,8 @@ export const withTrestle = (notes, content, trestle) => { const { ground } = tag
 
 export const emptyTrestle = () => ({ rooms: [], under: false });
 
-const whole = (content, o) => stand(content, o).cells.every((c) => inside(content, c));
+// On the footprint, and clear of `taken`, where a sheet has ground that is settled.
+const whole = (content, o) => stand(content, o).cells.every((c) => inside(content, c) && !content.taken?.has(String(c)));
 const swap = (trestle, i, o) => ({ ...trestle, rooms: trestle.rooms.map((r, k) => (k === i ? o : r)) });
 
 // Every way to stand a plate, turned so, on the footprint.
@@ -30,7 +31,7 @@ export function pencil(content, trestle, plate) {
   const taken = new Set([content.start, ...trestle.rooms].flatMap((o) => stand(content, o).cells.map(String)));
   const all = spots(content, plate, 0);
   const free = all.find((o) => stand(content, o).cells.every((c) => !taken.has(String(c))));
-  return { ...trestle, rooms: [...trestle.rooms, free || all[0]] };
+  return free || all[0] ? { ...trestle, rooms: [...trestle.rooms, free || all[0]] } : trestle;
 }
 
 // Moves an outline so that its south-west corner is on a cell; if it would
@@ -39,7 +40,7 @@ export function move(content, trestle, i, cell) {
   const { plate, turn } = trestle.rooms[i];
   const far = (o) => Math.abs(o.at[0] - cell[0]) + Math.abs(o.at[1] - cell[1]);
   const all = spots(content, plate, turn).filter((o) => stand(content, o).cells.some((c) => String(c) === String(cell)));
-  return swap(trestle, i, all.sort((a, b) => far(a) - far(b))[0]);
+  return all.length ? swap(trestle, i, all.sort((a, b) => far(a) - far(b))[0]) : trestle;
 }
 
 // The next way round that looks different, nudged in from the edge.
@@ -51,7 +52,12 @@ export function turn(content, trestle, i) {
     if (signature(stand(content, o)) === signature(stand(content, now))) continue;
     const { cells } = stand(content, o);
     const over = (axis, size) => Math.max(0, Math.max(...cells.map((c) => c[axis])) - (size - 1));
-    return swap(trestle, i, { ...o, at: [o.at[0] - over(0, columns), o.at[1] - over(1, rows)] });
+    const next = { ...o, at: [o.at[0] - over(0, columns), o.at[1] - over(1, rows)] };
+    if (whole(content, next)) return swap(trestle, i, next);
+    // Something is in the way: the nearest place there is, if there is one.
+    const far = ({ at }) => Math.abs(at[0] - next.at[0]) + Math.abs(at[1] - next.at[1]);
+    const [near] = spots(content, now.plate, o.turn).sort((a, b) => far(a) - far(b));
+    if (near) return swap(trestle, i, near);
   }
   return trestle;
 }

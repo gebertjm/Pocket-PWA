@@ -30,10 +30,11 @@ export async function stand({ plate, pose, extra = null, ground = "institute", s
   const from = (path) => import(new URL(`palimpsest/${path}`, document.baseURI).href);
   const [{ CONTENT }, { newExpedition, turned }, { sceneScreen }, drawings] = await Promise.all([from("content/index.js"), from("engine/expedition.js"), from("ui/scene.js"), from(`scenes/${plate}.js`)]);
   const all = CONTENT.grounds[ground];
-  const here = all.faces?.[sheet] || all;
+  const here = all.faces?.[sheet] || (all.middle?.sheet === sheet ? all.middle : all);
   const content = extra ? { ...here, plates: { ...here.plates, [plate]: extra.plate }, scenes: { ...here.scenes, [plate]: extra.scene } } : here;
   let run = newExpedition(extra ? content : all, { seed: "K7M2QX" });
   if (run.other?.on === here.sheet) run = turned(run);
+  if (here === all.middle) run = { ...run, on: here.sheet, other: undefined };
   if (pose.done) Object.assign(run, { pockets: pose.pockets, from: { ...run.from, solved: Object.keys(content.puzzles) } });
   run.sheets = { ...run.sheets, [content.sheet]: [{ plate, at: [1, 1], turn: 0 }] };
   const nothing = () => {};
