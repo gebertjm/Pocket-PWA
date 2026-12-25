@@ -1,7 +1,10 @@
 // Everything the engine is given to play with: one object for each piece of
-// ground (engine/grounds.js). Documents and tools are the same on all of them;
-// the rest is each ground's own.
-import { ANNEXE_DEPARTMENTS, ANNEXE_PLATES, ANNEXE_PUZZLES } from "./annexe.js";
+// ground (engine/grounds.js). Papers and tools are the same on all of them; the
+// rest is each ground's own.
+import { ANNEXE_DOCUMENTS } from "./annexe-documents.js";
+import { ANNEXE_ITEMS, ANNEXE_PUZZLES } from "./annexe-puzzles.js";
+import { ANNEXE_SCENES } from "./annexe-scenes.js";
+import { ANNEXE_DEPARTMENTS, ANNEXE_PLATES } from "./annexe.js";
 import { DOCUMENTS } from "./documents.js";
 import { DEPARTMENTS, OLDER, PLATES } from "./plates.js";
 import { ITEMS, PUZZLES } from "./puzzles.js";
@@ -16,13 +19,15 @@ export const CONTENT = {
   sheet: "1941",
   footprint: { columns: 5, rows: 6 },
   start: { plate: "vestibule", at: [2, 0], turn: 0 },
+  stands: "the front door", // between expeditions
   plates: PLATES,
   departments: DEPARTMENTS,
   // What Passages and Crossings carry here.
   carries: ["warm", "powered"],
   older: OLDER,
   scenes: SCENES,
-  documents: DOCUMENTS,
+  documents: { ...DOCUMENTS, ...ANNEXE_DOCUMENTS },
+  papers: Object.keys(DOCUMENTS), // the ones found on this ground
   puzzles: PUZZLES,
   items: ITEMS,
   // What "How it works" explains, so no document has to.
@@ -79,8 +84,7 @@ export const CONTENT = {
   ],
 };
 
-// Behind the first. `opens` is when it's found (not yet: its rooms are still
-// to be drawn).
+// Behind the first: found once the first story is told.
 export const ANNEXE = {
   ...CONTENT,
   id: "annexe",
@@ -89,12 +93,16 @@ export const ANNEXE = {
   sheet: "1941-annexe",
   footprint: { columns: 5, rows: 6 },
   start: { plate: "gatehouse", at: [0, 1], turn: 0 },
-  opens: null,
+  stands: "the gate",
+  opens: { solved: "entry" },
+  after: "institute", // whose papers have been read by then
   plates: ANNEXE_PLATES,
   departments: ANNEXE_DEPARTMENTS,
   carries: ["wet", "aired"],
-  scenes: {},
+  scenes: ANNEXE_SCENES,
+  papers: Object.keys(ANNEXE_DOCUMENTS),
   puzzles: ANNEXE_PUZZLES,
+  items: ANNEXE_ITEMS,
   taught: ["water", "air"],
   how: [
     "Water goes through walls; air, light and people go through doors.",
@@ -114,9 +122,25 @@ export const ANNEXE = {
     { id: "tap", look: "tap", at: [2, 0], name: "a copper tap", say: "On a bit of pipe that sticks up out of the grass. It's dry, and polished with use." },
   ],
   first: "3CN7DG",
-  stays: {},
-  notices: [],
-  reread: [],
+  stays: { rest: ["vat"] },
+  notices: [
+    { when: { solved: "rest" }, say: "The Trustees have accepted your second entry. Both drawers of the cabinet are yours." },
+    { when: { all: [{ knows: "lifted-sheet" }, { attested: "vat" }] }, say: "Something has been pushed under the gate of the Annexe." },
+    { when: { all: [{ solved: "entry" }, { not: { knows: "annexe-letter" } }] }, say: "The Trustees have accepted your entry. They say there was a second building, behind the first, and that there's a letter for you at its gate." },
+  ],
+  reread: [
+    { document: "pump-log", until: { solved: "pump" } },
+    { document: "size-card", until: { solved: "size" } },
+    { document: "gate-book", until: { solved: "model" } },
+    { document: "listening-card", until: { solved: "cylinder" } },
+    { document: "glasshouse-card", until: { solved: "cress" } },
+    { document: "blotter", until: { attested: "glasshouse" } },
+    { document: "annexe-notice", until: { attested: "passage-annexe" } },
+    { document: "annexe-register", until: { attested: "vat" } },
+    { document: "fan-card", until: { knows: "lifted-sheet" } },
+    { document: "infirmary-book", until: { solved: "rest" } },
+    { document: "size-log", until: { solved: "rest" } },
+  ],
 };
 
 // Shown in this order. The first is where the story starts.

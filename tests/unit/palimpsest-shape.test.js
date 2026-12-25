@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CONTENT } from "../../app/palimpsest/content/index.js";
+import { ANNEXE, CONTENT } from "../../app/palimpsest/content/index.js";
+import { groundsOf } from "../../app/palimpsest/engine/grounds.js";
 import { parseHex } from "../../app/themes.js";
 import { playMany } from "../../scripts/palimpsest-bots.mjs";
 import { faults, starter, usePaper } from "../../scripts/palimpsest-paper.mjs";
@@ -31,27 +32,29 @@ test("app.js loads the game only when it's opened", () => {
   assert.doesNotMatch(read("index.html"), /palimpsest\.css/);
 });
 
-test("the game stays within its 400 KB", () => {
+test("the game stays within its 500 KB", () => {
   const size = files.reduce((n, f) => n + statSync(`${app}palimpsest/${f}`).size, 0);
-  assert.ok(size < 400_000, `${size} bytes`);
+  assert.ok(size < 500_000, `${size} bytes`);
 });
 
 test("plates are sound: joined-up cells, openings on outside walls, one number each", () => {
-  const all = Object.entries(CONTENT.plates);
-  assert.equal(all.filter(([, p]) => !p.lost).length, 11);
-  assert.equal(all.reduce((n, [, p]) => n + p.copies, 0), 15);
-  assert.equal(new Set(all.map(([, p]) => p.number)).size, all.length);
-  for (const [id, p] of all) if (p.lost) assert.equal(p.copies, 0, id);
-  const step = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
-  for (const [id, p] of all) {
-    assert.ok(p.doors.length || p.lost, id);
-    if (p.department) assert.ok(CONTENT.departments[p.department], id);
-    const cells = new Set(p.cells.map(String));
-    const openings = [...p.doors, ...p.windows];
-    assert.equal(new Set(openings.map(String)).size, openings.length, `${id}: one opening to a wall`);
-    for (const [cell, side] of openings) {
-      const [x, y] = p.cells[cell];
-      assert.ok(!cells.has(String([x + step[side][0], y + step[side][1]])), `${id}: ${cell}${side} is an outside wall`);
+  for (const [content, rooms, copies] of [[CONTENT, 11, 15], [ANNEXE, 12, 17]]) {
+    const all = Object.entries(content.plates);
+    assert.equal(all.filter(([, p]) => !p.lost).length, rooms);
+    assert.equal(all.reduce((n, [, p]) => n + p.copies, 0), copies);
+    assert.equal(new Set(all.map(([, p]) => p.number)).size, all.length);
+    for (const [id, p] of all) if (p.lost) assert.equal(p.copies, 0, id);
+    const step = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
+    for (const [id, p] of all) {
+      assert.ok(p.doors.length || p.lost, id);
+      if (p.department) assert.ok(content.departments[p.department], id);
+      const cells = new Set(p.cells.map(String));
+      const openings = [...p.doors, ...p.windows];
+      assert.equal(new Set(openings.map(String)).size, openings.length, `${id}: one opening to a wall`);
+      for (const [cell, side] of openings) {
+        const [x, y] = p.cells[cell];
+        assert.ok(!cells.has(String([x + step[side][0], y + step[side][1]])), `${id}: ${cell}${side} is an outside wall`);
+      }
     }
   }
 });
@@ -60,21 +63,21 @@ test("rooms and documents fit together", async () => {
   usePaper();
   const css = read("palimpsest/palimpsest.css");
   const opened = new Set();
-  for (const [plate, scene] of Object.entries(CONTENT.scenes)) {
-    assert.ok(CONTENT.plates[plate], plate);
+  for (const content of groundsOf(CONTENT)) for (const [plate, scene] of Object.entries(content.scenes)) {
+    assert.ok(content.plates[plate], plate);
     assert.ok(files.includes(`scenes/${plate}.js`), `${plate} has a drawing`);
     const drawing = read(`palimpsest/scenes/${plate}.js`);
     assert.ok(drawing.length < 20_000, `${plate}: ${drawing.length} bytes`);
     // Drawn in several states: every part, door and window is there, once, and
     // every line is where it should be.
-    assert.deepEqual(faults(CONTENT, plate, (await import(`../../app/palimpsest/scenes/${plate}.js`))[plate], css), [], plate);
+    assert.deepEqual(faults(content, plate, (await import(`../../app/palimpsest/scenes/${plate}.js`))[plate], css), [], plate);
     for (const [key, part] of Object.entries(scene.parts)) {
       assert.ok(part.name && [part.document, part.say, part.board].filter(Boolean).length === 1, `${plate}: ${key} has words, a document or a board`);
       for (const p of [part, ...(part.cases || [])]) for (const id of [p.document, p.reads].filter(Boolean)) opened.add(id);
     }
   }
   const pictures = read("palimpsest/scenes/pictures.js");
-  for (const p of Object.values(CONTENT.puzzles)) for (const id of p.order || p.place || p.form ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
+  for (const p of groundsOf(CONTENT).flatMap((g) => Object.values(g.puzzles))) for (const id of p.order || p.place || p.form ? p.give || [] : p.steps.flatMap((s) => s.give || [])) opened.add(id);
   for (const [id, doc] of Object.entries(CONTENT.documents)) {
     assert.ok(opened.has(id), `${id} can be found`);
     assert.ok(doc.lines.join(" ").split(/\s+/).length <= 120, `${id} is short`);

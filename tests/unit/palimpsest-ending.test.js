@@ -6,6 +6,7 @@ import * as E from "../../app/palimpsest/engine/expedition.js";
 import { look } from "../../app/palimpsest/engine/expedition.js";
 import * as I from "../../app/palimpsest/engine/ink.js";
 import { writable } from "../../app/palimpsest/engine/puzzles.js";
+import { groundsOf } from "../../app/palimpsest/engine/grounds.js";
 import { holds } from "../../app/palimpsest/engine/rules.js";
 import { letterFor, noticeOf, quietFor } from "../../app/palimpsest/letters.js";
 import { partOf } from "../../app/palimpsest/ui/scene.js";
@@ -125,7 +126,7 @@ test("a letter names something already read that still has something to give, an
     assert.equal(holds({ known: new Set(), attested: new Set(), solved: () => false }, until), false);
   }
   // At the end there's nothing left to reread for.
-  const all = { solved: Object.keys(CONTENT.puzzles).map((id) => ({ id, number: 1 })), attested: Object.keys(CONTENT.truth["1941"]).map((id) => ({ id, number: 1 })) };
+  const all = { solved: groundsOf(CONTENT).flatMap((g) => Object.keys(g.puzzles)).map((id) => ({ id, number: 1 })), attested: groundsOf(CONTENT).flatMap((g) => Object.keys(g.truth[g.sheet])).map((id) => ({ id, number: 1 })) };
   assert.equal(letterFor(CONTENT, notes(20, ...Object.keys(CONTENT.documents).map((id) => [id, 1])), world(all)), null);
 });
 

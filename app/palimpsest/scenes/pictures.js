@@ -76,4 +76,25 @@ function north() {
   return svg;
 }
 
-export const PICTURES = { survey: () => survey(), restored, brochure, struck, north };
+// What a sheet of blotting paper took from the Annexe's plan: the wrong way
+// round, and only the rooms whose lines were wet. Column and row from the
+// south-west of the paper: scripts/palimpsest-clues.mjs has the same cells.
+function blotter() {
+  const [u, left, top] = [48, 30, 40];
+  const at = (c, r, w, h) => ({ x: left + c * u, y: top + (6 - r - h) * u, width: w * u, height: h * u });
+  const svg = draw("svg", { class: "pal-picture", viewBox: "0 0 300 372", role: "img", "aria-label": "Stains on a sheet ruled five squares by six. Outlines without doors: one room of four squares in the top right corner. Below it, against the right-hand edge, a room two squares tall, with a small ring in its upper square. In the middle column, a room two squares tall, level with that one, and a single square under it. Another single square to the right of that. Between the two tall rooms is a gap as tall as they are. Along the top is some lettering that runs from right to left: Annexe." });
+  svg.append(draw("rect", { class: "pal-p-sheet", x: 4, y: 4, width: 292, height: 364, rx: 2 }));
+  let rule = "";
+  for (let i = 0; i <= 5; i++) rule += `M${left + i * u} ${top}v${6 * u}`;
+  for (let i = 0; i <= 6; i++) rule += `M${left} ${top + i * u}h${5 * u}`;
+  svg.append(draw("path", { class: "pal-p-faint", d: rule }));
+  for (const room of [[3, 4, 2, 2], [4, 2, 1, 2], [2, 2, 1, 2], [2, 1, 1, 1], [3, 1, 1, 1]]) svg.append(draw("rect", { class: "pal-p-room pal-p-blot", ...at(...room) }));
+  svg.append(draw("circle", { class: "pal-p-line", cx: left + 4.5 * u, cy: top + 2.5 * u, r: 9 }), draw("circle", { class: "pal-p-line", cx: left + 4.5 * u, cy: top + 2.5 * u, r: 5 }));
+  svg.append(draw("path", { class: "pal-p-stain", d: "M62 250q-26 -30 4 -62q34 -18 40 18q-4 46 -44 44zM96 92q16 -22 38 -4q8 22 -16 26q-24 0 -22 -22z" }));
+  const words = text(0, 0, "ANNEXE", "is-title");
+  words.setAttribute("transform", "translate(218 30) scale(-1 1)");
+  svg.append(words);
+  return svg;
+}
+
+export const PICTURES = { blotter, survey: () => survey(), restored, brochure, struck, north };

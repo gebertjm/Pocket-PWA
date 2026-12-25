@@ -145,7 +145,7 @@ test("the whole story can be played in one expedition from an empty save, and re
   // The survey they carried is back on the desk the next time, made good.
   run = E.newExpedition(CONTENT, { seed: "K7M2QX", number: 2, from: { solved: ["entry"] } });
   read();
-  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).sort(), "every document has been read");
+  assert.deepEqual([...known].sort(), [...CONTENT.papers].sort(), "every document here has been read");
 });
 
 test("starts of puzzles are states they can be in", () => {

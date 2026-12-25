@@ -21,6 +21,9 @@ function* wordsIn(when) {
   }
 }
 
+// Tools are the same on every ground, and are found on one of them.
+const foundHere = (content, id) => !content.items[id].tool || Object.hasOwn(content.plates, content.items[id].room);
+
 // What each word of a condition is about.
 const ABOUT = { hides: "plates", knows: "documents", has: "items", solved: "puzzles", attested: "truth" };
 
@@ -75,7 +78,7 @@ function references(content) {
     for (const b of p.panel || []) for (const s of b.down) if (!states.has(s)) out.push(`${id}: its ${b.name} switch is down in "${s}", which is no state of it.`);
     if (p.dial) for (const s of states) if (!Object.hasOwn(p.dial.at, s)) out.push(`${id}: its dial has no reading for "${s}".`);
   }
-  for (const [id, item] of Object.entries(content.items)) need(id, "plates", item.room);
+  for (const [id, item] of Object.entries(content.items)) if (foundHere(content, id)) need(id, "plates", item.room);
   for (const id of Object.keys(content.items)) if (has("documents", id)) out.push(`"${id}" is both an item and a document.`);
   return out;
 }
@@ -95,7 +98,8 @@ function could(content, when, got) {
 // Starts with nothing and keeps adding what can be reached until nothing
 // changes. `without` leaves one puzzle unsolved. `order` is puzzles as solved.
 function gather(content, without = null) {
-  const got = { documents: new Set(), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
+  // On a later ground, everything from the one before has been read.
+  const got = { documents: new Set(content.after ? content.grounds[content.after].papers : []), items: new Set(), puzzles: new Set(), met: new Set(), order: [] };
   const size = () => got.documents.size + got.items.size + got.puzzles.size + got.met.size;
   const give = (list) => { for (const g of list || []) (content.documents[g] ? got.documents : got.items).add(g); };
   for (let before = -1; before !== size();) {
@@ -179,8 +183,8 @@ function reachableContent(content) {
       loops.add(key);
     } else out.push(got.met.has(id) ? `${id}: it can't be solved.` : `${id}: nothing in any room leads to it.`);
   }
-  for (const id of Object.keys(content.documents)) if (!got.documents.has(id)) out.push(`${id}: this document can't be found.`);
-  for (const id of Object.keys(content.items)) if (!got.items.has(id)) out.push(`${id}: this item can't be picked up.`);
+  for (const id of content.papers) if (!got.documents.has(id)) out.push(`${id}: this document can't be found.`);
+  for (const id of Object.keys(content.items)) if (foundHere(content, id) && !got.items.has(id)) out.push(`${id}: this item can't be picked up.`);
   return out;
 }
 

@@ -94,7 +94,7 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
     html("div", { class: "card" }, [
       html("h3", { class: "card__title", text: run ? `Expedition ${run.number} is under way` : "Ready when you are" }),
       closed ? html("p", { class: "card__text", text: `Expedition ${closed} couldn't continue in this version. Its plan is kept below.` }) : null,
-      html("p", { class: "card__text", text: run ? `◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? "The ground is bare again, but for the front door." : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
+      html("p", { class: "card__text", text: run ? `${grounds.length > 1 ? `${content.name}: ` : ""}◇ ${run.coherence} coherence, ${run.log.length ? "just as you left it" : "not begun"}.` : notes.expeditions ? `The ground is bare${plans.some((p) => groundNamed(content, p.ground) === content) ? " again" : ""}, but for ${content.stands}.` : "The Trustees have sent you a letter, a cabinet of plans, and the way to an empty field." }),
       notice ? html("p", { class: "card__text", text: notice }) : null,
       run ? null : groundPanel(content, grounds, onWorld, again),
       html("div", { class: "button-row" }, [

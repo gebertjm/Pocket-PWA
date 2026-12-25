@@ -5,11 +5,15 @@ import assert from "node:assert/strict";
 import { ANNEXE, CONTENT } from "../../app/palimpsest/content/index.js";
 import { conditions, works } from "../../app/palimpsest/engine/conditions.js";
 import * as E from "../../app/palimpsest/engine/expedition.js";
-import { beyond, layout, misfits, reachable } from "../../app/palimpsest/engine/grid.js";
+import { beyond, cellName, layout, misfits, reachable } from "../../app/palimpsest/engine/grid.js";
 import { groundOfRun, groundsOf } from "../../app/palimpsest/engine/grounds.js";
 import * as I from "../../app/palimpsest/engine/ink.js";
-import { groundsFound } from "../../app/palimpsest/letters.js";
+import { endOf, writable } from "../../app/palimpsest/engine/puzzles.js";
+import { groundsFound, noticeOf } from "../../app/palimpsest/letters.js";
+import { partOf } from "../../app/palimpsest/ui/scene.js";
 import { build } from "../../scripts/palimpsest-bots.mjs";
+import { answers, arrangements, check } from "../../scripts/palimpsest-checks.mjs";
+import { ANNEXE_CLUES, ANNEXE_WHERE } from "../../scripts/palimpsest-clues.mjs";
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
@@ -145,12 +149,74 @@ test("which ground to set out on is kept, and the first needs no name", () => {
   assert.deepEqual(I.cleanWorld(CONTENT, { ...I.emptyWorld(), ground: "moon" }), I.emptyWorld());
 });
 
-test("nobody is told of the second ground yet", () => {
-  const all = { ...I.emptyWorld(), solved: Object.keys(CONTENT.puzzles).map((id) => ({ id, number: 1 })) };
-  assert.deepEqual(groundsFound(CONTENT, S.cleanNotes(CONTENT, null), all), [CONTENT]);
+test("the second ground is found once the first story is told, and not before", () => {
+  const world = (...ids) => ({ ...I.emptyWorld(), solved: ids.map((id) => ({ id, number: 1 })) });
+  const notes = S.cleanNotes(CONTENT, null);
+  const told = Object.keys(CONTENT.puzzles).filter((id) => id !== "entry");
+  assert.deepEqual(groundsFound(CONTENT, notes, world(...told)), [CONTENT]);
+  assert.deepEqual(groundsFound(CONTENT, notes, world("entry")), [CONTENT, ANNEXE]);
+  // The game's page says so until the letter there has been read, then nothing.
+  const heard = { ...notes, found: [{ id: "annexe-letter", number: 9 }] };
+  assert.match(noticeOf(CONTENT, notes, world("entry")), /second building/);
+  assert.doesNotMatch(noticeOf(CONTENT, heard, world("entry")), /second building/);
+  const near = { ...world("entry"), attested: [{ id: "vat", number: 9 }] };
+  assert.match(noticeOf(CONTENT, { ...heard, found: [...heard.found, { id: "lifted-sheet", number: 9 }] }, near), /under the gate/);
+  assert.match(noticeOf(CONTENT, heard, world("entry", "rest")), /second entry/);
 });
 
-test("the pump can be started from anywhere it can stand, in two turns at most", () => {
+test("its puzzles, papers and clues hold together, and each has one answer", () => {
+  assert.deepEqual(check(ANNEXE, ANNEXE_CLUES, ANNEXE_WHERE), []);
+  for (const [id, clues] of Object.entries(ANNEXE_CLUES)) assert.deepEqual(answers(ANNEXE.puzzles[id], clues, ANNEXE).map((a) => a.join(" ")), [endOf(ANNEXE.puzzles[id])], id);
+});
+
+test("the blotter read as it lies puts no room where it stood", () => {
+  // The stains, read without turning them round, against the true places.
+  const naive = arrangements(ANNEXE, { rooms: { glasshouse: "glasshouse" }, clues: [{ of: ["glasshouse"], holds: ({ glasshouse }) => glasshouse.cells.map(cellName).sort().join() === "D5,D6,E5,E6" }] });
+  assert.ok(naive.length && naive.every((all) => I.trueRooms(ANNEXE, [ANNEXE.start, { plate: "glasshouse", at: all.glasshouse.at, turn: all.glasshouse.turn }]).size === 0));
+});
+
+// One long expedition, with coherence to spare: findLayout() in the check above
+// shows that no single puzzle needs more than there is.
+test("the second story can be played through from its letter to its end", () => {
+  const rich = { ...ANNEXE, rules: { ...ANNEXE.rules, coherence: 60 } };
+  const every = Object.keys(TRUTH).filter((id) => id !== "vat");
+  let run = null;
+  for (let i = 1; !run && i < 400; i++) { const b = build(rich, i, every); if (b.won) ({ run } = b); }
+  assert.ok(run, "the whole Annexe can stand");
+  const known = new Set(CONTENT.papers);
+  const attested = () => new Set(I.trueRooms(rich, E.sheetOf(rich, run)).values());
+  const now = (plate, key) => partOf(rich, run, rich.scenes[plate].parts[key], { known, attested: attested() });
+  const read = () => { for (const { plate } of E.sheetOf(rich, run)) for (const key of Object.keys(rich.scenes[plate].parts)) { const part = now(plate, key); if (!part.gone && part.document) known.add(part.document); } };
+  const act = (line) => { const { grants, run: next } = E.outcome(rich, run, E.readAction(line), { known, attested: attested() }); run = next; for (const g of grants) if (g.type === "evidence") known.add(g.id); };
+  const sort = (id) => { const { answer, begin } = rich.puzzles[id].order; const list = [...begin]; answer.forEach((want, i) => { const k = list.indexOf(want); if (k !== i) { act(`use ${id} swap ${i} ${k}`); [list[i], list[k]] = [list[k], list[i]]; } }); };
+  read();
+  assert.ok(!known.has("size-log") && !known.has("surveys"));
+  assert.equal(now("gatehouse", "form").gone, true);
+  for (const item of ["seeds", "wax", "mould"]) act(`take ${item}`);
+  // Dry earth, and a cake in the vat, until the pump runs.
+  act("use cress with seeds");
+  act("use lift with mould");
+  assert.ok(!known.has("cress") && !run.pockets.includes("sheet"));
+  for (const on of ["left", "middle", "right"]) act(`use pump ${on}`);
+  for (const line of ["use cress with seeds", "use cylinder with wax", "use lift with mould", "use hang with sheet"]) act(line);
+  for (const id of ["cress", "cylinder", "lifted-sheet"]) assert.ok(known.has(id), id);
+  sort("size");
+  sort("model");
+  read();
+  assert.equal(now("gatehouse", "form").gone, false);
+  for (const blank of rich.puzzles.rest.form.blanks) assert.deepEqual(writable(rich, blank, known), Object.keys(blank.choices), `${blank.id}: everything can be written by now`);
+  act("use rest send sarr line sized");
+  read();
+  assert.deepEqual(E.replay(rich, run, run.log), run);
+  // Afterwards the lost room stands at every start, and what's worked out stays so.
+  run = E.newExpedition(ANNEXE, { seed: "K7M2QX", number: 2, from: { solved: ["rest", "pump"] } });
+  assert.deepEqual(E.sheetOf(ANNEXE, run).map((r) => r.plate), ["gatehouse", "vat"]);
+  assert.deepEqual(E.checkRun(ANNEXE, JSON.parse(JSON.stringify(run))), run);
+  read();
+  assert.deepEqual([...known].sort(), Object.keys(CONTENT.documents).sort(), "every paper on both grounds has been read");
+});
+
+test("the pump can be started from anywhere it can stand, in three turns at most", () => {
   const { steps, end } = ANNEXE.puzzles.pump;
   const to = (state, on) => steps.find((s) => s.from === state && s.on === on).to;
   for (let n = 0; n < 7; n++) {

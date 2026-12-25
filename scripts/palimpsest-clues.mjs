@@ -1,7 +1,7 @@
 // SPOILERS. The written clues to puzzles solved by putting things in order, as
 // tests on an arrangement, so that scripts/palimpsest-checks.mjs can try every
 // arrangement and find that exactly one fits.
-import { SIDES, beyond, opposite, stand } from "../app/palimpsest/engine/grid.js";
+import { SIDES, beyond, cellName, opposite, stand } from "../app/palimpsest/engine/grid.js";
 
 const at = (list, id) => list.indexOf(id);
 // Round the table: 0 the head, 1 and 2 the far pair (left, right), 3 and 4 the
@@ -87,5 +87,53 @@ export const WHERE = {
         return !next || door(next, c, opposite(d.side));
       })),
     },
+  ],
+};
+
+// ---------- The second ground ----------
+
+const PLACE = { gate: 0, infirmary: 1, kitchen: 2, vat: 3, away: 4 };
+
+export const ANNEXE_CLUES = {
+  size: [
+    { text: "Water before anything", holds: (l) => at(l, "water") === 0 },
+    { text: "The skins straight in after it", holds: (l) => at(l, "skins") === at(l, "water") + 1 },
+    { text: "Alum last", holds: (l) => at(l, "alum") === l.length - 1 },
+    { text: "Soap and alum never one after the other", holds: (l) => Math.abs(at(l, "soap") - at(l, "alum")) > 1 },
+  ],
+  model: [
+    { text: "Mr Wray is away until the 4th", holds: (l) => at(l, "wray") === PLACE.away },
+    { text: "Fenn keeps the gate till six", holds: (l) => at(l, "fenn") === PLACE.gate },
+    { text: "Dr Ellery does the nights in the Infirmary", holds: (l) => at(l, "ellery") === PLACE.infirmary },
+    { text: "Miss Pell has a pot on, and sleeps beside it", holds: (l) => at(l, "pell") === PLACE.kitchen },
+  ],
+  // Who put the plan in the vat, why, and what the paper lacked.
+  rest: [
+    { text: "The cut hand sent back the broth, for the salt. Dr Sarr takes no salt", holds: ([who]) => who === "sarr" },
+    { text: "She had left the tap running: not Mr Wray, who was away, nor Fenn, at the gate", holds: ([who]) => !["wray", "fenn"].includes(who) },
+    { text: "Look, it's lifting. Now come and have your supper, Lucan", holds: ([, why]) => why === "line" },
+    { text: "The violet is all gone from the sheet, and no other line has run", holds: ([, why]) => why === "line" },
+    { text: "A raw sheet goes back to what it was as soon as it's wet; the survey was not sized", holds: ([,, lacked]) => lacked === "sized" },
+  ],
+};
+
+// Where three rooms stood. The two squares on the blotter are both Crossings,
+// and with the three rooms they leave a gap for the one with no plate.
+// The blotter took these with the ink wet, so they are the wrong way round:
+// west is on its right. scenes/pictures.js draws the same.
+const BLOTTED = [["E3", "E4"], ["D5", "D6", "E5", "E6"], ["D2"], ["C3", "C4"], ["C2"]];
+const mirrored = (cells) => cells.map((c) => `${"EDCBA"["ABCDE".indexOf(c[0])]}${c.slice(1)}`).sort().join();
+const TAKEN = BLOTTED.map(mirrored);
+const named = (room) => room.cells.map(cellName).sort().join();
+
+export const ANNEXE_WHERE = {
+  rooms: { pump: "pump", glasshouse: "glasshouse", passage: "passage-annexe" },
+  clues: [
+    { text: "The well is under the pump's north end, and it's in the grass at A4", source: ["survival", "well"], of: ["pump"], holds: ({ pump }) => covers(pump, [0, 3]) && Math.max(...pump.cells.map(([, y]) => y)) === 3 && pump.cells.some(([, y]) => y < 3) },
+    { text: "One window in the Pump Room, and the setting sun comes in at it", source: ["document", "pump-log"], of: ["pump"], holds: ({ pump }) => pump.windows.every((w) => w.side === "W") },
+    { text: "Glass on the west and on the north", source: ["document", "glasshouse-card"], of: ["glasshouse"], holds: ({ glasshouse }) => glasshouse.windows.every((w) => ["W", "N"].includes(w.side)) },
+    { text: "In at the south door, from the pump", source: ["document", "glasshouse-card"], of: ["glasshouse", "pump"], holds: ({ glasshouse, pump }) => glasshouse.doors.some((d) => d.side === "S" && door(pump, beyond(d.at, "S"), "N")) },
+    { text: "The passage has doors south, east and north, and none on the west", source: ["document", "annexe-notice"], of: ["passage"], holds: ({ passage }) => ["S", "E", "N"].every((s) => passage.doors.some((d) => d.side === s)) },
+    { text: "The blotter, read from the back: every room lies on an outline of its size", source: ["document", "blotter"], of: ["pump", "glasshouse", "passage"], holds: (all) => Object.values(all).every((room) => TAKEN.includes(named(room))) },
   ],
 };

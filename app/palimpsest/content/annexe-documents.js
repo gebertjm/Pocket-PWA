@@ -1,0 +1,213 @@
+// Everything there is to read on the second ground, as in documents.js.
+export const ANNEXE_DOCUMENTS = {
+  "annexe-letter": {
+    title: "A second letter from the Trustees",
+    kind: "Letter",
+    lines: [
+      "To the Surveyor.",
+      "There was another building behind the first. We hadn't thought to mention it. The Annexe is where the Institute made its own paper, and it went on the same night.",
+      "Its plates have a drawer to themselves. So does its ground.",
+      "One man struck out one room, and we believe you about that. Tell us what took the rest.",
+      "The Trustees",
+    ],
+  },
+  "gate-book": {
+    title: "The gate book",
+    kind: "Book",
+    teaches: ["whereabouts"],
+    lines: [
+      "Mr Wray: out on the 1st at noon, with a bag. Back on the 4th.",
+      "2 March. Miss Pell in at four, and staying. She has a pot on in the Size Kitchen, and she sleeps beside it.",
+      "Half past ten, after my round. Dr Ellery in, for the Infirmary. She does the nights.",
+      "Ten to eleven. One more in, while I had my back to the gate. I heard shoes, wet ones, running. I saw something rolled up under an arm.",
+      "Nobody out. I'm here till six and I'll ask then.",
+      "T. Fenn",
+    ],
+  },
+  "annexe-register": {
+    title: "The register of the Annexe",
+    kind: "Register",
+    lines: [
+      "XIV Gatehouse. XV Pump Room. XVI Fan Room. XVII Glasshouse. XVIII Infirmary. XIX Rag Room. XX Drying Loft. XXI Model Room. XXII Listening Room. XXIII Size Kitchen.",
+      "Passages and Crossings are II and III here as they are in the house. A passage is a passage. C. Wray.",
+      "And lower down, in pencil: XXIV was the Vat Room. I can't find its plate. I don't believe I ever lost one before.",
+    ],
+  },
+  "pump-log": {
+    title: "The pump's card",
+    kind: "Card, in oil and pencil",
+    teaches: ["chain", "water"],
+    lines: [
+      "One chain round three wheels. Turn an end one and the middle one goes with it. Turn the middle one and they all go.",
+      "All three open, and she draws.",
+      "What shares a wall with this room is wet, and glad of it or sorry.",
+      "The well is under the north end. Mind the grating.",
+      "I've only the one window, and the sun comes in at it last thing before it sets.",
+    ],
+  },
+  "fan-card": {
+    title: "The fan's card",
+    kind: "Card",
+    teaches: ["air", "drying"],
+    lines: [
+      "Air isn't like heat. It won't go through a wall. It wants a door, and a door on the other side to meet it.",
+      "Passages and Crossings send it on. Any other room keeps what it gets.",
+      "The Loft wants air, and no water behind its walls. The Listening Room wants neither.",
+      "Don't put your hand in to see if it's going. It's going.",
+    ],
+  },
+  "glasshouse-card": {
+    title: "A card on a cane",
+    kind: "Label",
+    teaches: ["sowing"],
+    lines: [
+      "Glass on the west and on the north, for a light that doesn't scorch.",
+      "In at the south door, from the pump. The beds drink through that wall: when she's drawing they're wet by themselves, and when she isn't, nothing I do with a can will help.",
+      "Seed goes on wet earth. Not before.",
+    ],
+  },
+  "annexe-notice": {
+    title: "A fire notice",
+    kind: "Printed notice",
+    lines: [
+      "IN CASE OF FIRE",
+      "Leave your work. Paper burns faster than you walk.",
+      "This passage has three doors. South, for the Gatehouse. East, for the Loft. North, for the Listening Room: knock, as they won't have heard the bell.",
+      "There is no door on the west. Please stop looking for it.",
+    ],
+  },
+  "rag-book": {
+    title: "The rag book",
+    kind: "Book",
+    lines: [
+      "What came in, by the sack.",
+      "Shirts. Sailcloth. Hospital sheets, boiled.",
+      "Old drawings. The Doctor sends me each survey of the house when they've done with it. Good rag makes good paper, and it goes round again.",
+      "January 1941. The survey of 1937, in the sack, for the new one. All but one sheet that she wouldn't part with.",
+      "Nan Pell",
+    ],
+  },
+  "size-card": {
+    title: "How to make size",
+    kind: "Card, spattered",
+    teaches: ["recipe"],
+    lines: [
+      "Water before anything.",
+      "The skins straight in after it, and then you wait.",
+      "Alum last. Put it in sooner and it curdles the lot.",
+      "Don't let the soap and the alum go in one after the other. They fight.",
+      "The vinegar goes where there's room for it.",
+      "N.P.",
+    ],
+  },
+  "size-log": {
+    title: "The size book",
+    kind: "Log",
+    teaches: ["size"],
+    lines: [
+      "Size is what makes paper hold. A sheet that has been sized can be washed, and hung up, and drawn on again. A raw one goes back to what it was as soon as it's wet.",
+      "1 March. Mr Wray's new survey, wrapped. Drawn on both sides, the house and the Annexe, to save a sheet. Not sized. He says the ink wants three days first, and he'll do it himself on the 4th.",
+      "I've written NOT TO BE WETTED on the wrapper. Twice.",
+      "2 March. Pot on, to be ready for him.",
+      "Nan Pell",
+    ],
+  },
+  "ink-test": {
+    title: "Two inks",
+    kind: "Card, stained",
+    teaches: ["inks"],
+    lines: [
+      "Tried in a saucer of water, on good sized paper.",
+      "Mr Wray's black. One week. No change.",
+      "Mr Hale's violet. Gone inside a minute, and the paper as clean as if nobody had ever touched it.",
+      "Told Dr Sarr, who asked. She said it was a comfort to know.",
+    ],
+  },
+  "infirmary-book": {
+    title: "The Infirmary's book",
+    kind: "Book",
+    lines: [
+      "2 March, eleven at night. M. Ellery, for want of a nurse.",
+      "One cut, across the ball of the thumb. A blade drawn towards the hand that held the paper. Clean edges.",
+      "I washed it. There was violet on the fingers as well as blood, and it ran.",
+      "Gave broth. It came straight back, because there was salt in it.",
+      "I was asked not to write down a name, and I haven't. She wouldn't sit. She said she had left the tap running.",
+    ],
+  },
+  blotter: {
+    title: "A sheet of blotting paper",
+    kind: "Stained",
+    picture: "blotter",
+    lines: [
+      "It was laid on a drawing while the ink was wet, and it took part of it: some walls, a small ring, and a line of lettering.",
+      "There are no doors on it. They must have been drawn first, and were dry.",
+    ],
+  },
+  "listening-card": {
+    title: "Before you listen",
+    kind: "Card",
+    teaches: ["listening"],
+    lines: [
+      "Shut the door. Take off your shoes.",
+      "If there's air coming in, you will hear the house and nothing else. If there's water behind the wall, the wax sweats and the needle won't hold.",
+      "The machine cuts a cylinder whenever it's left on. Please don't leave it on.",
+      "It has once or twice played back something that hadn't been said yet. Write those down.",
+    ],
+  },
+  cylinder: {
+    title: "What the cylinder plays",
+    kind: "Heard once, and written down",
+    lines: [
+      "Quick steps on stone. A tap, and then water, for a long time.",
+      "A woman, out of breath and close to: “There. Look, it's lifting. Every bit of it.”",
+      "Water.",
+      "“Now come and have your supper, Lucan.”",
+      "Then something very soft, like wet bread coming apart. It goes on and on. She says, “Oh.”",
+      "The needle runs to the end. There's no sound of a room in it after that.",
+    ],
+  },
+  cress: {
+    title: "What came up in the bed",
+    kind: "Written in cress",
+    lines: [
+      "The seed has come up in lines, and the lines are letters. The hand is one you know.",
+      "NOT GONE. ONE SHEET DOWN.",
+      "TELL O. IT WASN'T HER.",
+      "IT WAS THE PAPER.",
+      "It's already going yellow at the edges.",
+    ],
+  },
+  surveys: {
+    title: "A list of surveys",
+    kind: "From the drawer under the model",
+    lines: [
+      "The house has been drawn four times.",
+      "1924. Pulped, for the sheet of 1931.",
+      "1931. Pulped, for the sheet of 1937.",
+      "1937. Pulped, for the sheet of 1941.",
+      "And under that, in Dr Sarr's hand: Every time we draw it, we draw it on itself. Casimir says that's thrift. I should like to know what else it is.",
+    ],
+  },
+  "lifted-sheet": {
+    title: "The sheet you made",
+    kind: "New paper",
+    lines: [
+      "It has dried thick and grey, and it isn't quite blank.",
+      "Mr Wray's black is all still in it, in specks: a house and an Annexe, stirred. Not one speck has run.",
+      "There is no violet anywhere. Whoever washed this got out the line that they wanted out. It was the sheet that wouldn't bear it.",
+      "Hold it to the light and there's another plan underneath, much fainter. It isn't this house. It's very like it.",
+    ],
+  },
+  "annexe-reply": {
+    title: "The Trustees' second reply",
+    kind: "Letter",
+    lines: [
+      "To the Surveyor.",
+      "Accepted, and entered. We had been looking for an enemy. We didn't think of somebody who wanted a man to come to his supper.",
+      "You say the sheet was made from the one before it, and that from the one before. We have looked in the cabinet, behind the drawers. There's a gap there, as deep as one more.",
+      "A second pair of shoes has been left at the gate, beside the first. Small ones, and wet.",
+      "We'll write again when we have worked out how it opens.",
+      "The Trustees",
+    ],
+  },
+};

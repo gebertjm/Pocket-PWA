@@ -13,7 +13,7 @@
 const SPOTS = [0, 1, 2, 3].flatMap((turn) => Array.from({ length: turn % 2 ? 24 : 25 }, (_, i) => { const w = turn % 2 ? 4 : 5; return `${"ABCDE"[i % w]}${Math.floor(i / w) + 1} ${turn}`; }));
 
 // People and days, each offered once something read mentions it.
-const PEOPLE = {
+export const PEOPLE = {
   sarr: { text: "Dr Sarr", mentions: "Sarr" },
   wray: { text: "Mr Wray", mentions: "Wray" },
   ellery: { text: "Dr Ellery", mentions: "Ellery" },

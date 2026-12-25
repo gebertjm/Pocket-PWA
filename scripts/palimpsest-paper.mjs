@@ -35,12 +35,12 @@ export function poses(content, plate) {
   const puzzles = (done) => Object.fromEntries(Object.entries(content.puzzles).map(([id, p]) => [id, done ? endOf(p) : startOf(p)]));
   const items = parts.flatMap(([, part]) => [part, ...(part.cases || [])]).map((part) => part.take).filter(Boolean);
   const first = new Set(parts.filter(([, part]) => !part.gone).map(([key]) => key));
-  const none = { spill: null, pockets: [], puzzles: puzzles(false), there: first, warm: false, powered: false, lit: false };
+  const none = { spill: null, pockets: [], puzzles: puzzles(false), there: first, warm: false, powered: false, lit: false, wet: false, aired: false };
   return {
     empty: { ...none, doors: each(doors, "door", () => ({ kind: "shut" })), windows: each(windows, "window", () => "wall") },
-    alive: { ...none, doors: each(doors, "door", (i) => ({ kind: "room", light: lights[i % 4], number: "VII" })), windows: each(windows, "window", () => "day"), spill: doors.length ? "door-0" : null, warm: true, powered: true, lit: true },
+    alive: { ...none, doors: each(doors, "door", (i) => ({ kind: "room", light: lights[i % 4], number: "VII" })), windows: each(windows, "window", () => "day"), spill: doors.length ? "door-0" : null, warm: true, powered: true, lit: true, wet: true, aired: true },
     bricks: { ...none, doors: each(doors, "door", () => ({ kind: "wall" })), windows: each(windows, "window", () => "day"), lit: windows.length > 0 },
-    after: { ...none, doors: each(doors, "door", (i) => ({ kind: "room", light: lights[(i + 2) % 4], number: "IV" })), windows: each(windows, "window", () => "day"), spill: doors.length > 1 ? "door-1" : null, done: true, pockets: items, puzzles: puzzles(true), there: new Set(parts.map(([key]) => key)), powered: true, lit: true },
+    after: { ...none, doors: each(doors, "door", (i) => ({ kind: "room", light: lights[(i + 2) % 4], number: "IV" })), windows: each(windows, "window", () => "day"), spill: doors.length > 1 ? "door-1" : null, done: true, wet: true, pockets: items, puzzles: puzzles(true), there: new Set(parts.map(([key]) => key)), powered: true, lit: true },
   };
 }
 

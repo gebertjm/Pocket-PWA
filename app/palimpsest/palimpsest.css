@@ -834,6 +834,53 @@
 .pal-hook__peg { fill: var(--pal-ink); }
 .pal-hook__peg.is-worn { fill: var(--pal-gold); stroke: var(--pal-floor); stroke-width: 1.4; }
 
+.pal-panel--jars {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  padding: 14px 4px;
+}
+
+.pal-panel--jars .pal-swap {
+  padding-inline: 0;
+}
+
+.pal-swap .pal-swap__name {
+  font-size: 12px;
+}
+
+.pal-jar {
+  width: min(44px, 100%);
+}
+
+.pal-jar__glass { fill: var(--pal-floor); stroke: var(--pal-ink); stroke-width: 1.6; }
+.pal-jar__cork { fill: var(--pal-w-wood); stroke: var(--pal-ink); stroke-width: 1.4; }
+.pal-jar__fill { fill: var(--pal-w-sky); }
+.pal-jar__fill.is-skins { fill: var(--pal-w-brick); }
+.pal-jar__fill.is-soap { fill: var(--pal-w-wood); }
+.pal-jar__fill.is-vinegar { fill: #c98552; }
+.pal-jar__fill.is-alum { fill: var(--pal-w-side); }
+
+.pal-panel--figures {
+  gap: 4px;
+}
+
+.pal-panel--figures .pal-swap {
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  justify-items: start;
+  max-width: 340px;
+  text-align: start;
+}
+
+.pal-pawn {
+  width: 24px;
+}
+
+.pal-wheel__rim { fill: none; stroke: var(--pal-ink); stroke-width: 5; }
+.pal-wheel__spoke { fill: none; stroke: var(--pal-ink); stroke-width: 2; }
+.pal-wheel__chain { fill: none; stroke: var(--pal-soft); stroke-width: 3; stroke-dasharray: 5 3; }
+
 .pal-place {
   width: 72px;
 }
@@ -892,7 +939,9 @@
 .pal-s-fire { fill: #f08a4b; }
 .pal-s-flame { fill: #ffd870; }
 .pal-s-pipe { fill: none; stroke: var(--pal-w-iron); }
-.pal-s-book { fill: var(--pal-w-leaf); }
+.pal-s-book,
+.pal-s-book-side,
+.pal-s-book-top { fill: var(--pal-w-leaf); }
 .pal-s-book-red { fill: var(--pal-w-brick); }
 .pal-s-china { fill: var(--pal-floor); stroke: var(--line); stroke-width: 0.8; }
 
@@ -984,6 +1033,8 @@
 .pal-s-beyond-floor.is-lit { fill: #f3dc98; }
 
 .pal-s-edge { stroke: var(--line); }
+.pal-s-copper-side,
+.pal-s-copper-top,
 .pal-s-copper { fill: #c98552; stroke: var(--line); stroke-width: 0.8; }
 .pal-s-belt { fill: none; stroke: var(--pal-w-coal); stroke-width: 4; }
 .pal-s-spark { fill: none; stroke: #ffd870; stroke-width: 1.6; }
@@ -1009,6 +1060,10 @@
 .pal-s-chalk { fill: none; stroke: #e9ebe2; stroke-width: 1.1; }
 .pal-s-chalk.is-rubbed { opacity: 0.3; }
 .pal-s-glass { fill: var(--pal-w-sky); fill-opacity: 0.5; stroke: var(--line); stroke-width: 0.9; }
+.pal-s-copperline { fill: none; stroke: #c98552; stroke-width: 5.4; }
+.pal-s-honey { fill: #e8b04a; }
+.pal-s-sprout { fill: none; stroke: #3f8f4a; stroke-width: 1.6; stroke-linecap: round; }
+.pal-s-purpleline { fill: none; stroke: #8a63cf; stroke-width: 1.8; }
 .pal-s-violet { fill: #a884ff; opacity: 0.42; }
 .pal-s-purple { fill: #7a56b8; stroke: var(--line); stroke-width: 1; }
 .pal-s-shine { fill: none; stroke: #e6d2ff; stroke-width: 2.4; }
@@ -1190,6 +1245,8 @@
 }
 
 .pal-p-sheet { fill: var(--pal-floor); stroke: var(--pal-pencil); stroke-width: 1; }
+.pal-p-room.pal-p-blot { stroke-width: 3.4; stroke-opacity: 0.55; }
+.pal-p-stain { fill: var(--pal-ink); opacity: 0.06; }
 .pal-p-room { fill: var(--pal-w-wall); stroke: var(--pal-ink); stroke-width: 2; }
 .pal-p-gap { fill: none; stroke: var(--pal-w-wall); stroke-width: 4; }
 .pal-p-line { fill: none; stroke: var(--pal-ink); stroke-width: 1.2; }

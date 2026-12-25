@@ -1,5 +1,5 @@
-// The second ground's plates and puzzles, as in plates.js and puzzles.js. Its
-// cabinet has Passages and Crossings of its own. SPOILERS, further down.
+// The second ground's plates, as in plates.js. Its cabinet has Passages and
+// Crossings of its own.
 import { PLATES } from "./plates.js";
 
 const SQUARE = [[0, 0], [1, 0], [0, 1], [1, 1]];
@@ -24,28 +24,3 @@ export const ANNEXE_PLATES = {
 };
 
 export const ANNEXE_DEPARTMENTS = { works: "Works", paper: "Paper", research: "Research", house: "House", circulation: "Circulation" };
-
-// Three wheels on one chain, as bits: which are open. An end wheel turns itself
-// and the middle one; the middle one turns all three.
-const TURNS = { left: 0b110, middle: 0b111, right: 0b011 };
-const wheels = (n) => n.toString(2).padStart(3, "0");
-const open = (bit) => Array.from({ length: 8 }, (_, n) => wheels(n)).filter((s) => s[bit] === "1");
-
-export const ANNEXE_PUZZLES = {
-  pump: {
-    room: "pump",
-    scope: "forever",
-    uses: ["chain"],
-    start: "101",
-    end: "111",
-    look: "wheels",
-    panel: [{ on: "left", name: "Draw", down: open(0) }, { on: "middle", name: "Prime", down: open(1) }, { on: "right", name: "Main", down: open(2) }],
-    steps: Object.entries(TURNS).flatMap(([on, bits]) => [
-      { from: "111", on, say: "It's drawing. Best leave it be." },
-      ...Array.from({ length: 7 }, (_, n) => ({
-        from: wheels(n), on, to: wheels(n ^ bits),
-        say: (n ^ bits) === 0b111 ? "The chain goes round, and all three stand open. Under the floor something coughs, and catches, and draws." : "The chain goes round. The pump sucks at nothing.",
-      })),
-    ]),
-  },
-};
