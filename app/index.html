@@ -87,6 +87,10 @@
         <a class="game-switch__item" href="#/lattice">Lattice</a>
         <a class="game-switch__item" href="#/fold">Fold</a>
       </nav>
+      <a class="card preview-entry" id="preview-entry" href="#/palimpsest" hidden>
+        <strong>The Palimpsest</strong> <span class="tag">Preview</span>
+        <span class="card__text card__text--small">Lay a lost building's plans on empty ground.</span>
+      </a>
       <h2 class="view__title" id="play-title">Stash &amp; Dash</h2>
       <p class="view__lead">Pick up one piece of the level, carry it, and put it down somewhere better.</p>
 
@@ -187,6 +191,9 @@
       </div>
     </section>
 
+    <!-- The Palimpsest builds its own page when it is first opened. -->
+    <section class="view" data-view="palimpsest" aria-label="The Palimpsest" hidden></section>
+
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
       <h2 class="view__title" id="settings-title">Settings</h2>
 
@@ -222,6 +229,18 @@
           <span>Vibration <span class="card__text--inline">(Android)</span></span>
           <input type="checkbox" class="switch" id="game-vibrate">
         </label>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">Preview</h3>
+        <p class="card__text card__text--small">An unfinished game to try. It will change, and its progress isn't in backups yet.</p>
+        <label class="switch-row">
+          <span>The Palimpsest</span>
+          <input type="checkbox" class="switch" id="preview-palimpsest">
+        </label>
+        <div class="button-row" id="preview-open" hidden>
+          <a class="button button--ghost" href="#/palimpsest">Open The Palimpsest</a>
+        </div>
       </div>
 
       <div class="card">
@@ -263,6 +282,8 @@
       <span>Settings</span>
     </a>
   </nav>
+
+  <div class="pal" id="palimpsest" role="region" aria-label="The Palimpsest, expedition" hidden></div>
 
   <div class="game" id="game" hidden>
     <canvas class="game__canvas" id="game-canvas" aria-label="Game"></canvas>

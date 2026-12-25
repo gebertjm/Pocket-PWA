@@ -1,6 +1,10 @@
 # The Palimpsest: planning documents
 
-**Status: approved; stage 1 is under way.** On 2026-12-25 the owner accepted
+**Status: stage 1 is built (1.28.0) and waits at gate 1:** the owner plays at
+least five expeditions, and it goes on only if they would play a sixth. Turn it
+on under Settings → Preview. [BALANCE.md](BALANCE.md) has what the bots found.
+
+On 2026-12-25 the owner accepted
 the four recommendations needed before stage 1 (the drafting system,
 `localStorage`, a list of games in the Play tab, and a Preview switch).
 Everything after stage 1 still waits for its gate.
@@ -22,6 +26,7 @@ what is open.
 | [5-vertical-slice.md](5-vertical-slice.md) | The first release: rooms, puzzles, what is left out | Puzzle structure |
 | [6-roadmap.md](6-roadmap.md) | Stages, tests, acceptance criteria | None |
 | [7-decisions-and-risks.md](7-decisions-and-risks.md) | Open decisions, risks, assumptions | Light |
+| [BALANCE.md](BALANCE.md) | Generated: how the bots fare under the drafting rules | None |
 | [spoilers-slice.md](spoilers-slice.md) | The true plan, the proof and the ending | **Everything** |
 
 ## Summary

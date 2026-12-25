@@ -1,0 +1,118 @@
+// Bots that play The Palimpsest's drafting, to see what the rules allow. They
+// can't say whether it's fun. scripts/palimpsest-balance.mjs writes a report
+// from them; a unit test runs a few quickly.
+//
+//   careless   sees the board but not what rooms do: likes going north, dislikes cost
+//   skilled    looks two lays ahead, using only plates it has already seen
+import { canChange, canCut, canSlip, changeCost, cuttable, goals, look, newExpedition, options, sheetOf, apply } from "../app/palimpsest/engine/expedition.js";
+import { works } from "../app/palimpsest/engine/conditions.js";
+import { SIDES, beyond, inside } from "../app/palimpsest/engine/grid.js";
+import { seedFrom, stream } from "../app/palimpsest/engine/rng.js";
+
+// How good a layout is for one purpose: "door" or "lab".
+function value(content, run, goal) {
+  const plan = look(content, run);
+  const open = plan.doorways;
+  let v = run.coherence * 0.35 + Math.min(open.length, 4) * 1.2 + run.slips;
+  if (!open.length) v -= 25;
+  if (goal === "door") {
+    const { at } = content.goals.find((g) => g.id === "door").opens;
+    v += Math.max(...[...plan.reach].flatMap((r) => r.cells.map((c) => c[1]))) * 1.5;
+    if (goals(content, run).find((g) => g.id === "door").met) v += 60;
+    v -= Math.min(9, ...open.map((d) => Math.abs(d.at[0] - at[0]) + Math.abs(d.at[1] - at[1]))) * 2;
+    return v;
+  }
+  const has = (id) => plan.rooms.find((r) => r.plate === id);
+  const [furnace, dynamo, lab] = ["furnace", "dynamo", "laboratory"].map(has);
+  const room = (rooms) => rooms.reduce((n, r) => n + r.cells.reduce((m, c) => m + SIDES.filter((s) => inside(content, beyond(c, s)) && !plan.on(beyond(c, s))).length, 0), 0);
+  const carrying = (from, source) => plan.rooms.filter((r) => r === source || (from.has(r) && content.plates[r.plate].conducts));
+  if (furnace) v += 8;
+  if (dynamo) v += works(content, plan.now, dynamo) ? 18 : -2;
+  if (lab) v += 6 + (works(content, plan.now, lab) && plan.reach.has(lab) ? 60 : 0);
+  // Ground left beside the chain for what is still to come.
+  if (furnace && !dynamo) v += Math.min(6, room(carrying(plan.now.warm, furnace)));
+  if (dynamo && !lab && works(content, plan.now, dynamo)) v += Math.min(8, room(carrying(plan.now.powered, dynamo)) * 1.3);
+  return v;
+}
+
+const layAct = (o) => ({ type: "lay", slot: o.slot, at: o.at, turn: o.turn });
+
+// A lay without the new plates it would bring, which a player can't see.
+function imagine(content, run, o) {
+  const gain = content.plates[o.plate].onLay || {};
+  return {
+    ...run,
+    sheets: { ...run.sheets, [content.sheet]: [...sheetOf(content, run), { plate: o.plate, at: o.at, turn: o.turn }] },
+    coherence: run.coherence - o.cost + (gain.coherence || 0),
+    slips: run.slips + (gain.slips || 0),
+    tray: run.tray.filter((_, i) => i !== o.slot).slice(1),
+  };
+}
+
+const WIDTH = 8; // first lays worth a second look
+
+function choose(content, run, bot, goal, all, next) {
+  if (bot === "careless") {
+    const weight = all.map((o) => Math.exp((Math.max(...o.cells.map((c) => c[1])) * 0.6 - o.cost * 0.35 + o.doors.length * 0.5) / 0.9));
+    let t = next() * weight.reduce((a, b) => a + b, 0);
+    return all.find((_, i) => (t -= weight[i]) <= 0) || all.at(-1);
+  }
+  const first = all.map((o) => { const after = imagine(content, run, o); return { o, after, v: value(content, after, goal) }; }).sort((a, b) => b.v - a.v).slice(0, WIDTH);
+  let best = null;
+  for (const f of first) {
+    let { v } = f;
+    for (const o of options(content, f.after)) v = Math.max(v, value(content, imagine(content, f.after, o), goal) * 0.97);
+    if (!best || v > best.v) best = { o: f.o, v };
+  }
+  return best.o;
+}
+
+const met = (content, run, goal) => goals(content, run).find((g) => g.id === goal).met;
+
+// Plays one expedition. `numbers`: whether it knows plate numbers for its slips.
+// `held`: a plate carried over from the last expedition, added to the tray.
+export function play(content, n, bot, goal, { numbers = false, held = null } = {}) {
+  let run = newExpedition(content, { seed: seedFrom(n * 7919 + 13), number: 1 });
+  if (held && run.cabinet.includes(held)) {
+    const k = run.cabinet.indexOf(held);
+    run = { ...run, tray: [...run.tray, held], cabinet: run.cabinet.filter((_, i) => i !== k) };
+  }
+  const next = stream(run.seed, "bot");
+  const tally = { laid: 0, choices: 0, stuck: false, kept: 0 };
+  let fresh = 0;
+  for (let step = 0; step < 80 && !met(content, run, goal); step++) {
+    if (!look(content, run).doorways.length) {
+      if (canCut(content, run)) { tally.stuck = run.coherence > 0; break; }
+      const [wall] = cuttable(content, run).sort((a, b) => b.at[1] - a.at[1]);
+      run = apply(content, run, { type: "cut", ...wall });
+      continue;
+    }
+    if (changeCost(content, run) === 0) {
+      if (canChange(content, run) || ++fresh > 8) { tally.stuck = true; break; }
+      run = apply(content, run, { type: "change" });
+      continue;
+    }
+    if (bot === "skilled" && numbers && goal === "lab") {
+      const standing = sheetOf(content, run).map((r) => r.plate);
+      const need = ["furnace", "dynamo", "laboratory"].find((id) => !standing.includes(id) && !run.tray.includes(id));
+      const slip = need && { type: "slip", number: content.plates[need].number };
+      if (slip && !canSlip(content, run, slip)) { run = apply(content, run, slip); continue; }
+    }
+    const all = options(content, run);
+    if (!all.length) {
+      if (bot === "skilled" && run.coherence >= 2 && !canChange(content, run)) { run = apply(content, run, { type: "change" }); continue; }
+      break;
+    }
+    const pick = choose(content, run, bot, goal, all, next);
+    tally.laid++;
+    tally.choices += all.length;
+    run = apply(content, run, layAct(pick));
+  }
+  return { ...tally, won: met(content, run, goal), door: met(content, run, "door"), left: run.coherence };
+}
+
+export function playMany(content, count, bot, goal, how) {
+  const all = Array.from({ length: count }, (_, i) => play(content, i + 1, bot, goal, how));
+  const mean = (f) => all.reduce((n, r) => n + Number(f(r)), 0) / count;
+  return { count, won: mean((r) => r.won), door: mean((r) => r.door), stuck: mean((r) => r.stuck), laid: mean((r) => r.laid), choices: all.reduce((n, r) => n + r.choices, 0) / Math.max(1, all.reduce((n, r) => n + r.laid, 0)), left: mean((r) => r.left) };
+}

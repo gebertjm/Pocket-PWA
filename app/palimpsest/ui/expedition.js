@@ -1,0 +1,328 @@
+// The drafting screen: the plan, a line about what you're looking at, a row of
+// actions, and the tray. Nothing here decides a rule; it asks the engine.
+import { apply, can, canCut, canLay, canSlip, changeCost, cuttable, finished, goals, look, placements } from "../engine/expedition.js";
+import { beyond, cellName, parseCell } from "../engine/grid.js";
+import { button, html, openDialog } from "./dom.js";
+import { drawPlan, drawPlate } from "./plan.js";
+import { doorsOf, doorwayWords, layWords, list, roomWords, sideName, where } from "./words.js";
+
+// A second tap that lands just after a lay mustn't spend anything.
+const SETTLE = 350;
+
+export function expeditionScreen(content, root, { onChange, onLeave, onBack }) {
+  let run = null;
+  let ui = {};
+  let settled = 0;
+  const clear = (say = "") => { ui = { slot: null, cell: null, way: 0, room: null, cutting: false, wall: 0, say }; };
+  clear();
+
+  const el = {
+    title: html("h2", { class: "pal-top__title", tabindex: "-1" }),
+    purse: html("p", { class: "pal-purse" }),
+    plan: html("div", { class: "pal-stage" }),
+    say: html("div", { class: "pal-say", "aria-live": "polite" }),
+    row: html("div", { class: "pal-row" }),
+    tray: html("div", { class: "pal-tray", role: "group", "aria-label": "Tray" }),
+  };
+  root.replaceChildren(
+    html("header", { class: "pal-top" }, [
+      button("‹", () => onBack(), { cls: "pal-button--icon", "aria-label": "Back" }),
+      el.title,
+      el.purse,
+      button("≡", menu, { cls: "pal-button--icon", "aria-label": "Menu" }),
+    ]),
+    el.plan, el.say, el.row, el.tray,
+  );
+
+  // ---------- Choosing ----------
+
+  // Cheapest first, so Turn starts at the best fit.
+  const ways = (slot, cell) => placements(content, run, run.tray[slot], cell).sort((a, b) => a.cost - b.cost);
+  const doorwayCells = () => [...new Map(look(content, run).doorways.map((d) => [cellName(d.at), d.at])).values()];
+  const current = () => (ui.slot === null || !ui.cell ? null : ways(ui.slot, ui.cell)[ui.way] || null);
+
+  function chooseSlot(slot) {
+    if (ui.slot === slot) { clear(); return render(); }
+    let { cell } = ui;
+    let say = "";
+    if (!cell || !ways(slot, cell).length) {
+      const other = doorwayCells().find((c) => ways(slot, c).length);
+      if (cell && other) say = `It doesn't fit at ${cellName(cell)}, so here it is at ${cellName(other)}.`;
+      cell = other || null;
+      if (!cell) say = `The ${content.plates[run.tray[slot]].name} doesn't fit at any open doorway.`;
+    }
+    clear(say);
+    Object.assign(ui, { slot, cell });
+    render();
+  }
+
+  function chooseCell(cell) {
+    const again = ui.cell && cellName(ui.cell) === cellName(cell);
+    if (ui.slot !== null && again) return turn();
+    if (ui.slot !== null && !ways(ui.slot, cell).length) {
+      ui.say = `The ${content.plates[run.tray[ui.slot]].name} doesn't fit at ${cellName(cell)}.`;
+      return render();
+    }
+    const { slot } = ui;
+    clear();
+    Object.assign(ui, { slot, cell: slot === null && again ? null : cell });
+    render();
+  }
+
+  function turn() {
+    const n = ways(ui.slot, ui.cell).length;
+    ui.way = (ui.way + 1) % n;
+    ui.say = n > 1 ? "" : "It only fits this way here.";
+    render();
+  }
+
+  // ---------- Doing ----------
+
+  function act(action, say) {
+    if (performance.now() < settled) return;
+    const no = can(content, run, action);
+    if (no) { ui.say = no; return render(); }
+    const before = goals(content, run);
+    run = apply(content, run, action);
+    settled = performance.now() + SETTLE;
+    const met = goals(content, run).filter((g, i) => g.met && !before[i].met).map((g) => `Done: ${g.text}.`);
+    clear([say, ...met].filter(Boolean).join(" "));
+    if (!onChange(run)) ui.say += " This couldn't be saved. Storage may be full or blocked.";
+    render();
+  }
+
+  function lay() {
+    const way = current();
+    if (!way) return;
+    act({ type: "lay", slot: ui.slot, at: way.at, turn: way.turn }, `Laid the ${content.plates[way.plate].name} at ${where(way)}.`);
+    el.tray.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  // ---------- Drawing ----------
+
+  function render() {
+    const plan = look(content, run);
+    const way = current();
+    const walls = ui.cutting ? cuttable(content, run) : null;
+    const wall = walls ? walls[ui.wall] : null;
+    el.title.textContent = `Expedition ${run.number}`;
+    el.purse.replaceChildren(
+      html("span", { role: "img", "aria-label": `${run.coherence} coherence`, text: `◇ ${run.coherence}` }),
+      html("span", { text: `${run.slips} ${run.slips === 1 ? "slip" : "slips"}` }),
+    );
+    const room = ui.room === null ? null : plan.rooms[ui.room];
+    const focused = document.activeElement?.closest?.(".pal-plan [data-cell], .pal-plan [data-room]");
+    const key = focused && (focused.dataset.cell ? `[data-cell="${focused.dataset.cell}"]` : `[data-room="${focused.dataset.room}"]`);
+    el.plan.replaceChildren(drawPlan(content, plan, { run, ghost: way, cell: ui.cell, wall, walls, chosen: room }));
+    if (key) el.plan.querySelector(key)?.focus({ preventScroll: true });
+    renderSay(plan, way, room, wall);
+    renderRow(way, walls, wall);
+    el.tray.replaceChildren(...run.tray.map((plate, slot) => {
+      const p = content.plates[plate];
+      const on = ui.slot === slot;
+      const leaving = run.tray.length > 1 && slot === (ui.slot === 0 ? 1 : 0);
+      return html("button", {
+        type: "button", class: `pal-card${on ? " is-on" : ""}`, "aria-pressed": String(on), "data-slot": slot, onclick: () => chooseSlot(slot),
+        "aria-label": `${p.name}, plate ${p.number}, ${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}${leaving && !on ? ", goes back next" : ""}`,
+      }, [html("i", { class: "pal-card__number", text: leaving && !on ? `${p.number} · leaves` : p.number }), drawPlate(content, plate, on && way ? way.turn : 0), html("b", { text: p.short || p.name }), html("small", { text: `${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}` })]);
+    }));
+  }
+
+  function renderSay(plan, way, room, wall) {
+    const lines = [];
+    if (ui.say) lines.push(html("p", { class: "pal-say__news", text: ui.say }));
+    if (way) {
+      const w = layWords(content, run, way);
+      const n = ways(ui.slot, ui.cell).length;
+      lines.push(html("p", {}, [html("b", { text: w.title }), html("span", { text: `, ${w.doors}${n > 1 ? ` (${ui.way + 1} of ${n})` : ""}. ${w.notes.join(" ")}` })]));
+      if (w.wrong.length) lines.push(html("p", { class: "pal-say__wrong", text: `+${w.wrong.length * content.rules.misfit}: ${w.wrong.join(" ")}` }));
+    } else if (ui.cutting) {
+      lines.push(html("p", { text: wall ? `Cut the ${sideName(wall.side)} wall at ${cellName(wall.at)}, onto ${cellName(beyond(wall.at, wall.side))}. Tap other ground to move it.` : "" }));
+    } else if (room) {
+      lines.push(html("p", {}, [html("b", { text: `${content.plates[room.plate].name}, ${where(room)}` }), html("span", { text: `, ${doorsOf(room)}. ${roomWords(content, run, room)}` })]));
+    } else if (ui.cell) {
+      lines.push(html("p", { text: `${doorwayWords(content, plan, ui.cell)} Now choose a plate.` }));
+    } else if (!ui.say || run.log.length === 0) {
+      lines.push(html("p", { text: finished(content, run) ? "Nothing more can be laid. Leave from the menu." : "Choose a plate, then tap a doorway to move it." }));
+      lines.push(goalList());
+    }
+    el.say.replaceChildren(...lines);
+  }
+
+  const goalList = () => html("p", { class: "pal-goals", text: goals(content, run).map((g) => `${g.met ? "✓" : "○"} ${g.text}`).join("   ") });
+
+  function renderRow(way, walls, wall) {
+    if (ui.slot !== null) {
+      const no = way ? canLay(content, run, { slot: ui.slot, at: way.at, turn: way.turn }) : "It doesn't fit.";
+      const n = ui.cell ? ways(ui.slot, ui.cell).length : 0;
+      el.row.replaceChildren(
+        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
+        button("Turn", turn, { disabled: n < 2 }),
+        button(way ? `Lay ◇${way.cost}` : "Lay", lay, { cls: "pal-button--go", disabled: Boolean(no), "aria-label": way ? `Lay it for ${way.cost} coherence` : "Lay" }),
+      );
+      if (way && no) el.say.append(html("p", { class: "pal-say__wrong", text: no }));
+      return;
+    }
+    if (ui.cutting) {
+      el.row.replaceChildren(
+        button("Cancel", () => { clear(); render(); }, { cls: "pal-button--quiet" }),
+        button("Next wall", () => { ui.wall = (ui.wall + 1) % walls.length; render(); }, { disabled: walls.length < 2 }),
+        button(`Cut ◇${content.rules.cut}`, () => act({ type: "cut", at: wall.at, side: wall.side }, `Cut a doorway onto ${cellName(beyond(wall.at, wall.side))}.`), { cls: "pal-button--go" }),
+      );
+      return;
+    }
+    const cost = changeCost(content, run);
+    el.row.replaceChildren(
+      button(cost ? `New tray ◇${cost}` : "New tray, free", () => act({ type: "change" }, "A new tray."), { disabled: Boolean(can(content, run, { type: "change" })) }),
+      button("Use a slip", slips, { disabled: run.slips < 1 }),
+      button(`Cut ◇${content.rules.cut}`, () => { clear(); ui.cutting = true; render(); }, { disabled: Boolean(canCut(content, run)), "aria-label": `Cut a doorway for ${content.rules.cut} coherence` }),
+    );
+  }
+
+  el.plan.addEventListener("click", press);
+  el.plan.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    press(event);
+  });
+  function press(event) {
+    const node = event.target.closest?.("[data-cell], [data-room]");
+    if (!node) return;
+    if (ui.cutting) {
+      if (!node.dataset.cell) return;
+      const walls = cuttable(content, run);
+      const here = walls.map((w, i) => [w, i]).filter(([w]) => cellName(beyond(w.at, w.side)) === node.dataset.cell).map(([, i]) => i);
+      ui.wall = here[(here.indexOf(ui.wall) + 1) % here.length];
+      return render();
+    }
+    if (node.dataset.cell) return chooseCell(parseCell(node.dataset.cell));
+    const room = Number(node.dataset.room);
+    const same = ui.room === room;
+    clear();
+    ui.room = same ? null : room;
+    render();
+  }
+
+  // ---------- Dialogs ----------
+
+  function slips() {
+    clear();
+    render();
+    openDialog(root, "Requisition slip", (close) => {
+      const error = html("p", { class: "pal-say__wrong", role: "alert" });
+      const send = (what) => {
+        const no = canSlip(content, run, what);
+        if (no) { error.textContent = no; return; }
+        settled = 0;
+        close();
+        act({ type: "slip", ...what }, "");
+        ui.say = `The slip brought the ${content.plates[run.tray.at(-1)].name}.`;
+        render();
+      };
+      const number = html("input", { class: "pal-input", id: "pal-number", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "6", enterkeyhint: "send" });
+      return [
+        html("p", { text: "It adds one plate to the tray. Fill in one box." }),
+        html("h3", { text: "Department" }),
+        html("div", { class: "pal-choices" }, Object.entries(content.departments).map(([department, text]) => button(text, () => send({ department })))),
+        html("form", { onsubmit: (event) => { event.preventDefault(); send({ number: number.value.trim().toUpperCase() }); } }, [
+          html("label", { for: "pal-number", text: "Number" }),
+          html("div", { class: "pal-choices pal-choices--form" }, [number, html("button", { type: "submit", class: "pal-button", text: "Send" })]),
+        ]),
+        error,
+      ];
+    });
+  }
+
+  function cabinet() {
+    openDialog(root, "The cabinet", () => {
+      const count = {};
+      for (const id of run.cabinet) count[id] = (count[id] || 0) + 1;
+      const rows = Object.keys(content.plates).filter((id) => count[id]).map((id) => {
+        const p = content.plates[id];
+        return html("li", {}, [drawPlate(content, id), html("span", {}, [html("b", { text: p.name }), html("small", { text: `${count[id]} left. ${about(id)}` })])]);
+      });
+      return [html("p", { text: `${run.cabinet.length} plates left, in no order you can see.` }), html("ul", { class: "pal-list" }, rows)];
+    });
+  }
+
+  function about(id) {
+    const p = content.plates[id];
+    const out = [`${p.cells.length} ${p.cells.length > 1 ? "cells" : "cell"}, ${p.doors.length} ${p.doors.length > 1 ? "doors" : "door"}.`];
+    if (p.emits === "warm") out.push("Warms its neighbours.");
+    if (p.needs === "warm") out.push("Makes power when warm.");
+    if (p.needs === "powered") out.push("Needs power.");
+    if (p.needs === "dark") out.push("Needs dark.");
+    if (p.conducts) out.push("Carries warmth and power.");
+    if (p.onLay?.coherence) out.push(`Gives ◇${p.onLay.coherence}.`);
+    if (p.onLay?.slips) out.push("Gives a slip.");
+    if (p.moreTray) out.push("One more tray plate by daylight.");
+    return out.join(" ");
+  }
+
+  // The plan in words, and every lay as a button: the whole game without the drawing.
+  function asList() {
+    openDialog(root, "The plan as a list", (close) => {
+      const plan = look(content, run);
+      const pick = (slot, cell, way) => { clear(); Object.assign(ui, { slot, cell, way }); close(); render(); el.row.querySelector(".pal-button--go")?.focus(); };
+      const lays = run.tray.map((plate, slot) => {
+        const seen = new Set();
+        const items = doorwayCells().flatMap((cell) => ways(slot, cell).map((w, i) => ({ w, i, cell }))).filter(({ w }) => {
+          const key = `${where(w)} ${doorsOf(w)} ${w.cost}`;
+          return !seen.has(key) && seen.add(key);
+        });
+        return html("li", {}, [html("b", { text: content.plates[plate].name }), items.length
+          ? html("div", { class: "pal-choices" }, items.map(({ w, i, cell }) => button(`${where(w)}, ${doorsOf(w)}, ◇${w.cost}`, () => pick(slot, cell, i))))
+          : html("small", { text: "Doesn't fit anywhere." })]);
+      });
+      return [
+        html("h3", { text: "Standing" }),
+        html("ul", { class: "pal-words" }, plan.rooms.map((r) => html("li", { text: `${content.plates[r.plate].name}, ${where(r)}, ${doorsOf(r)}. ${roomWords(content, run, r)}` }))),
+        html("h3", { text: "Open doorways" }),
+        html("p", { text: list(doorwayCells().map((c) => doorwayWords(content, plan, c).replace(/\.$/, ""))) || "None." }),
+        html("h3", { text: "What could be laid" }),
+        html("ul", { class: "pal-words" }, lays),
+      ];
+    });
+  }
+
+  function rules() {
+    openDialog(root, "How it works", () => [html("ul", { class: "pal-words" }, [
+      "Lay plates from any open doorway of any room you can reach. The rooms stand until you leave.",
+      "A lay costs ◇1 for each cell, and ◇1 for each misfit: a door that meets a wall or the edge, or a window that gets covered.",
+      "After a lay, the leftmost plate left in the tray goes back to the cabinet and new ones come in on the right.",
+      "Pipes and wires go through walls; light and people go through doors.",
+      "The Furnace Room warms the rooms it shares a wall with. The Dynamo Room makes power once it is warm. Passages and Crossings carry both on.",
+      "Light comes in by a window onto open ground, and spills through a door into the next room, but no further.",
+      "A slip adds a plate to the tray, by department or by number.",
+      "If nothing in the tray fits, a new tray is free. Once an expedition you can cut a doorway in a plain wall.",
+    ].map((text) => html("li", { text })))]);
+  }
+
+  function menu() {
+    clear();
+    render();
+    openDialog(root, `Expedition ${run.number}`, (close) => {
+      const go = (fn) => () => { close(); fn(); };
+      const leave = button("Leave", () => {
+        if (leave.dataset.sure) { close(); return onLeave(run); }
+        leave.dataset.sure = "1";
+        leave.textContent = "Tap again to leave";
+      }, { cls: "pal-button--go" });
+      return [
+        goalList(),
+        html("div", { class: "pal-menu" }, [button("The cabinet", go(cabinet)), button("The plan as a list", go(asList)), button("How it works", go(rules)), leave]),
+        html("p", { class: "pal-note", text: `Leaving ends the expedition: the rooms are lost, and the plan is kept. You can close the app at any time instead and come back to it. Seed ${run.seed}.` }),
+      ];
+    });
+  }
+
+  return {
+    show(next, { fresh = false } = {}) {
+      run = next;
+      clear();
+      render();
+      if (fresh) el.title.focus({ preventScroll: true });
+    },
+    run: () => run,
+  };
+}

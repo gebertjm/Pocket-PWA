@@ -1224,6 +1224,25 @@ body.in-game {
   outline-offset: 2px;
 }
 
+/* The Palimpsest's way in, while it is a preview (1.28.0). */
+.preview-entry {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.preview-entry .card__text {
+  display: block;
+}
+
+#preview-open .button {
+  text-decoration: none;
+}
+
+.preview-entry[hidden] {
+  display: none;
+}
+
 /* ---------- Lattice ---------- */
 /* Light: inked lines on parchment. Dark: a glowing web in deep space. */
 .lattice {

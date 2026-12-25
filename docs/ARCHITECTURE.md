@@ -1501,16 +1501,41 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
   without the shapes, so the guide can say what each changed; a unit test
   holds each to its text.
 
-## Planned: The Palimpsest (stage 1 under way)
+## The Palimpsest, a preview (1.28.0)
 
-A plan for a fourth game, a mystery about reconstructing a lost building by
-laying its rooms on an empty footprint. It is documents only, in
-[palimpsest/](palimpsest/README.md): an assessment of this app, the game and
-technical designs, a played example, the first release, a roadmap and the
-decisions, with those the owner has made (2026-12-25). One affects this
-document: its saves use `localStorage`, not the IndexedDB suggested under
-Storage below. For it, CI runs the browser tests as one job per device, side by
-side, because a single job had come close to its time limit.
+A fourth game in the making, about laying a lost building's rooms on its empty
+footprint. The plan is in [palimpsest/](palimpsest/README.md). Stage 1 is the
+drafting alone, with plain rooms and two goals for testing; whether it goes
+further is the owner's decision after playing it.
+
+- **Behind a switch.** Settings → Preview, off by default, kept in
+  `pocket-preview-v1` on the device and not in the backup. Off, its route shows
+  Home. On, a card leads to it from the Play tab.
+- **Loaded when opened.** `app.js` imports `palimpsest/main.js` and adds its
+  stylesheet the first time the route is visited, so the start of the app does
+  no more work than before. Its files are still precached for offline use.
+- **Three layers.** `engine/` is pure and imports only itself (a unit test
+  checks this); `content/` is data; `ui/` asks the engine and draws. An
+  expedition is plain data and `apply()` returns a new one. Costs, conditions
+  and reachable rooms are worked out each time and never saved, so they can't
+  disagree with the layout.
+- **Nothing random after the shuffle.** Plates go back to the bottom of the
+  cabinet, so a seed and a log replay an expedition exactly.
+- **Saves** are `pocket-palimpsest-run-v1` (written after every action) and
+  `pocket-palimpsest-notes-v1` (the last 40 plans). They use `localStorage`,
+  not the IndexedDB suggested under Storage below: together they are under
+  60 KB, and writing at once is what lets the app close at any moment. An
+  expedition that can't be read is closed and its plan kept. They join the
+  backup in stage 4; until then Settings says they aren't in it.
+- **Taps just after a lay are ignored** for a third of a second, so a double
+  tap can't spend anything.
+- **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
+- **Balance.** `npm run balance:palimpsest` rewrites
+  [palimpsest/BALANCE.md](palimpsest/BALANCE.md) with bots, and a unit test
+  runs a quick version.
+
+CI runs the browser tests as one job per device, side by side, because a single
+job had come close to its time limit.
 
 ## Why no build step
 

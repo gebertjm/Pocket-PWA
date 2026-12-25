@@ -16,9 +16,9 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
-  const ROUTES = ["home", "play", "lattice", "loom", "fold", "settings"];
+  const ROUTES = ["home", "play", "lattice", "loom", "fold", "palimpsest", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { lattice: "play", loom: "play", fold: "play" };
+  const TAB_OF = { lattice: "play", loom: "play", fold: "play", palimpsest: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -104,6 +104,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
+    if (name === "palimpsest" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -116,6 +117,79 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     });
     window.scrollTo(0, 0);
     if (focus) $("#main").focus({ preventScroll: true });
+    if (route === "palimpsest") openPalimpsest();
+    else palimpsest?.exit();
+  }
+
+  // ---------- The Palimpsest, a preview ----------
+  // Unlike the other games it is fetched the first time it's opened, so it
+  // doesn't slow the start of the app. Until it is finished it hides behind a
+  // switch in Settings, kept on this device only.
+
+  const PREVIEW_KEY = "pocket-preview-v1";
+  let palimpsest = null;
+
+  function previewOn() {
+    try {
+      return localStorage.getItem(PREVIEW_KEY) === "on";
+    } catch {
+      return false;
+    }
+  }
+
+  function renderPreview() {
+    const on = previewOn();
+    $("#preview-palimpsest").checked = on;
+    $("#preview-open").hidden = !on;
+    $("#preview-entry").hidden = !on;
+  }
+
+  $("#preview-palimpsest").addEventListener("change", (event) => {
+    try {
+      if (event.target.checked) localStorage.setItem(PREVIEW_KEY, "on");
+      else localStorage.removeItem(PREVIEW_KEY);
+    } catch {
+      toast("Couldn't save. Storage may be full or blocked.");
+    }
+    renderPreview();
+  });
+
+  function loadStyles(href) {
+    return new Promise((resolve, reject) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.addEventListener("load", resolve);
+      link.addEventListener("error", () => { link.remove(); reject(new Error(href)); });
+      document.head.append(link);
+    });
+  }
+
+  let loading = null;
+  async function openPalimpsest() {
+    const fresh = !palimpsest;
+    try {
+      loading ||= Promise.all([import("./palimpsest/main.js"), loadStyles("palimpsest/palimpsest.css")]);
+      [palimpsest] = await loading;
+    } catch {
+      loading = null;
+      toast("Couldn't open The Palimpsest. Try again when you're online.");
+      return;
+    }
+    // They may have gone elsewhere while it loaded.
+    if (currentRoute() === "palimpsest") palimpsest.enter(location.hash.split("/")[2], { fresh });
+  }
+
+  // Clears its saves whether or not it has been opened.
+  function resetPalimpsest() {
+    try {
+      localStorage.removeItem(PREVIEW_KEY);
+      for (const key of Object.keys(localStorage)) if (key.startsWith("pocket-palimpsest-")) localStorage.removeItem(key);
+    } catch {
+      // Ignore, as above.
+    }
+    palimpsest?.forget();
+    renderPreview();
   }
 
   window.addEventListener("hashchange", () => renderRoute({ focus: true }));
@@ -463,6 +537,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearLattice();
     clearLoom();
     clearFold();
+    resetPalimpsest();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");
@@ -483,6 +558,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   $("[data-greeting]").textContent = greeting();
   applyPrefs();
+  renderPreview();
   renderRoute();
   renderInstall();
   renderOnline();

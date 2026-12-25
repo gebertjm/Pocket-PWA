@@ -81,6 +81,10 @@ folder is the whole site.
   in-game guide (home view, the board's ?
   button, or the tutorial) explains every rule, with worked folds. See
   [docs/FOLD_PLAN.md](docs/FOLD_PLAN.md).
+- **The Palimpsest** (a preview, off by default: Settings → Preview): draw
+  rooms from a cabinet of old plans and lay them on a lost building's empty
+  footprint. So far only the drafting, to find out whether it's worth
+  building. See [docs/palimpsest/](docs/palimpsest/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -140,6 +144,10 @@ Fold: `npm run balance:fold` (`node scripts/fold-styles.mjs [--seeds N]
 `docs/FOLD_BALANCE.md`. It takes a few seconds; rerun it after changing
 Fold's rules, costs or generator.
 
+The Palimpsest: `npm run balance:palimpsest` rewrites
+`docs/palimpsest/BALANCE.md` in under a minute; rerun it after changing its
+rules or plates.
+
 ## Deploy (Cloudflare, free)
 
 The live copy is a Cloudflare **Worker with static assets**, connected to this
@@ -160,6 +168,6 @@ Cloudflare Access (free tier) using an email allowlist.
 Any static host works (GitHub Pages, Netlify): serve the `app/` folder over
 HTTPS.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works. A fourth
-game, The Palimpsest, is planned but not built: see
-[docs/palimpsest/](docs/palimpsest/README.md) (its spoilers are marked).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works. The plan
+for The Palimpsest is in [docs/palimpsest/](docs/palimpsest/README.md) (its
+spoilers are marked).

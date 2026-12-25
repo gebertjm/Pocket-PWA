@@ -1,0 +1,282 @@
+import { test, expect } from "@playwright/test";
+import { CONTENT } from "../../app/palimpsest/content/index.js";
+import { apply, changeCost, newExpedition, options, readAction } from "../../app/palimpsest/engine/expedition.js";
+
+const problems = new WeakMap();
+const fetched = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  const found = [];
+  const files = [];
+  problems.set(page, found);
+  fetched.set(page, files);
+  page.on("pageerror", (error) => found.push(error.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
+  });
+  page.on("request", (r) => { if (r.url().includes("/palimpsest/") && !r.serviceWorker()) files.push(r.url()); });
+});
+test.afterEach(async ({ page }) => {
+  expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
+});
+
+const RUN = "pocket-palimpsest-run-v1";
+const preview = (page, run = null) => page.addInitScript(([key, save]) => {
+  if (sessionStorage.getItem("seeded")) return;
+  sessionStorage.setItem("seeded", "1");
+  localStorage.setItem("pocket-preview-v1", "on");
+  if (save) localStorage.setItem(key, JSON.stringify(save));
+}, [RUN, run && { ...run, open: true }]);
+const saved = (page) => page.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); if (s) delete s.open; return s; }, RUN);
+const game = (page) => page.locator("#palimpsest");
+const card = (page, slot) => game(page).locator(`[data-slot="${slot}"]`);
+const lay = (page) => game(page).getByRole("button", { name: /^Lay/ });
+const settle = (page) => page.waitForTimeout(380); // see SETTLE in ui/expedition.js
+
+const fresh = (over = {}) => ({ ...newExpedition(CONTENT, { seed: "K7M2QX" }), ...over });
+// The example expedition's cabinet (docs/palimpsest/4-example-expedition.md).
+const example = () => fresh({ tray: ["passage", "furnace", "darkroom"], cabinet: ["crossing", "crossing", "laboratory", "passage", "passage", "lodge", "refectory", "records", "drawing", "passage", "crossing", "dynamo"] });
+
+test("a switch in Settings, off at first, opens the game; its files load only then", async ({ page }) => {
+  await page.goto("./#/palimpsest");
+  await expect(page.locator("#home-title")).toBeVisible();
+  await page.goto("./#/play");
+  await expect(page.locator("#preview-entry")).toBeHidden();
+  await page.goto("./#/settings");
+  const toggle = page.getByRole("checkbox", { name: "The Palimpsest" });
+  await expect(toggle).not.toBeChecked();
+  expect(fetched.get(page)).toEqual([]);
+  await toggle.check();
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  expect(fetched.get(page)).toEqual([]);
+  await page.getByRole("link", { name: "Open The Palimpsest" }).click();
+  await expect(page.getByRole("heading", { name: /The Palimpsest/ })).toBeVisible();
+  expect(fetched.get(page).length).toBeGreaterThan(5);
+  await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
+  await page.goto("./#/settings");
+  await toggle.uncheck();
+  await page.goto("./#/palimpsest");
+  await expect(page.locator("#home-title")).toBeVisible();
+});
+
+test("set out, lay a room by tapping, and see what it will cost first", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest");
+  await expect(page).toHaveURL(/#\/palimpsest\/plan$/); // it was on screen when last closed
+  await card(page, 1).click();
+  await expect(lay(page)).toHaveText("Lay ◇2");
+  await expect(game(page).locator(".is-ghost")).toBeVisible();
+  await game(page).locator('[data-cell="B1"]').click();
+  await expect(game(page).locator(".pal-say")).toContainText("Furnace Room, B1–B2");
+  // Tapping the same doorway again turns the plate, as Turn does.
+  const say = game(page).locator(".pal-say");
+  await card(page, 0).click();
+  await expect(say).toContainText(/Passage, .*\(1 of 2\)/);
+  await game(page).locator('[data-cell="B1"]').click();
+  await expect(say).toContainText("(2 of 2)");
+  await game(page).getByRole("button", { name: "Turn" }).click();
+  await expect(say).toContainText("(1 of 2)");
+  await card(page, 1).click();
+  await lay(page).click();
+  await expect(game(page).getByRole("img", { name: "18 coherence" })).toBeVisible();
+  await expect(game(page).locator(".pal-say")).toContainText("Laid the Furnace Room at B1–B2.");
+  await expect(card(page, 0)).toContainText("Darkroom");
+  // Tap a standing room to ask about it.
+  await game(page).locator('[data-room="1"]').first().click();
+  await expect(game(page).locator(".pal-say")).toContainText("Furnace Room, B1–B2");
+});
+
+test("a double tap on Lay spends nothing extra", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await card(page, 1).click();
+  await lay(page).dblclick();
+  await settle(page);
+  expect((await saved(page)).log).toHaveLength(1);
+});
+
+test("the example expedition can be played on screen, and every step survives a reload", async ({ page }) => {
+  test.setTimeout(60_000);
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  let run = example();
+  const steps = ["lay 1 furnace B1 0", "lay 1 crossing C2 2", "lay 2 passage C3 0", "lay 0 laboratory D3 1", "slip works", "lay 3 dynamo D2 3"];
+  for (const line of steps) {
+    const action = readAction(line);
+    if (action.type === "slip") {
+      await game(page).getByRole("button", { name: "Use a slip" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Works" }).click();
+    } else {
+      await card(page, action.slot).click();
+      const cell = line.split(" ")[3];
+      const plate = run.tray[action.slot];
+      // The doorway this lay stands on, and Turn until it is this way round.
+      const want = options(CONTENT, run).find((o) => o.plate === plate && o.turn === action.turn && line.includes(` ${String.fromCharCode(65 + o.at[0])}${o.at[1] + 1} `));
+      expect(want, line).toBeTruthy();
+      const doorway = await game(page).locator("[data-cell]").evaluateAll((all) => all.map((n) => n.dataset.cell));
+      const over = want.cells.map(([x, y]) => String.fromCharCode(65 + x) + (y + 1)).find((c) => doorway.includes(c));
+      if (!(await game(page).locator(`[data-cell="${over}"].is-on`).count())) await game(page).locator(`[data-cell="${over}"]`).click();
+      const name = CONTENT.plates[plate].name;
+      for (let i = 0; i < 4; i++) {
+        const text = await game(page).locator(".pal-say").innerText();
+        if (text.includes(`${name}, ${cell}`) && (await lay(page).innerText()) === `Lay ◇${want.cost}`) break;
+        await game(page).getByRole("button", { name: "Turn" }).click();
+      }
+      await settle(page);
+      await lay(page).click();
+    }
+    run = apply(CONTENT, run, action);
+    const now = await saved(page);
+    expect(now.coherence, line).toBe(run.coherence);
+    expect(now.tray, line).toEqual(run.tray);
+    await page.reload();
+    await expect(game(page).getByRole("img", { name: `${run.coherence} coherence` })).toBeVisible();
+    expect(await saved(page), line).toEqual(now);
+  }
+  await game(page).getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog")).toContainText("✓ Power the Laboratory");
+});
+
+test("the whole game can be played from the list, with the keyboard", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await game(page).getByRole("button", { name: "Menu" }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "The plan as a list" }).press("Enter");
+  const list = page.getByRole("dialog");
+  await expect(list).toContainText("Vestibule, C1");
+  await list.getByRole("button", { name: /^B1–B2, .*◇2$/ }).first().press("Enter");
+  await expect(list).toBeHidden();
+  await expect(lay(page)).toBeFocused();
+  await lay(page).press("Enter");
+  expect((await saved(page)).log).toHaveLength(1);
+});
+
+test("a new tray, a slip by number, and a cut doorway", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await game(page).getByRole("button", { name: "New tray ◇1" }).click();
+  await expect(game(page).getByRole("img", { name: "19 coherence" })).toBeVisible();
+  await game(page).getByRole("button", { name: "Use a slip" }).click();
+  const box = page.getByRole("dialog").getByLabel("Number");
+  await box.fill("XII");
+  await box.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("no plate with that number");
+  await box.fill("v");
+  await box.press("Enter");
+  await expect(card(page, 3)).toContainText("Dynamo");
+  await settle(page);
+  // Lay the Dynamo Room, which has a plain wall to cut.
+  await card(page, 3).click();
+  await lay(page).click();
+  await settle(page);
+  await game(page).getByRole("button", { name: /^Cut a doorway/ }).click();
+  const before = (await saved(page)).coherence;
+  await game(page).getByRole("button", { name: "Cut ◇2", exact: true }).click();
+  const after = await saved(page);
+  expect(after.coherence).toBe(before - 2);
+  expect(after.used.cut).toBeTruthy();
+  await expect(game(page).getByRole("button", { name: /^Cut a doorway/ })).toBeDisabled();
+});
+
+test("leaving keeps the plan, then the next expedition begins", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await card(page, 1).click();
+  await lay(page).click();
+  await game(page).getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Leave" }).click();
+  await page.getByRole("button", { name: "Tap again to leave" }).click();
+  await expect(game(page).getByRole("heading", { name: "Expedition 1 is over" })).toBeVisible();
+  await expect(game(page)).toContainText("1 room laid, ◇ 18 left.");
+  await game(page).getByRole("button", { name: "Set out again" }).click();
+  await expect(game(page).getByRole("heading", { name: "Expedition 2" })).toBeVisible();
+  await game(page).getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Expedition 2 is under way" })).toBeVisible();
+  await page.getByRole("button", { name: /^Expedition 1, 1 room/ }).click();
+  await expect(page.getByRole("dialog").locator(".pal-plan")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  // Away from the plan when it closed, so it opens here again.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expect(game(page)).toBeHidden();
+});
+
+test("a damaged expedition closes with a message and the app goes on", async ({ page }) => {
+  await preview(page, { ...example(), tray: ["ballroom"] });
+  await page.goto("./#/palimpsest");
+  await expect(page.getByText("couldn't continue in this version")).toBeVisible();
+  await page.getByRole("button", { name: "Set out" }).click();
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+});
+
+test("back leaves the plan, and other tabs and games are unharmed", async ({ page }) => {
+  await preview(page);
+  await page.goto("./#/play");
+  await page.getByRole("link", { name: /The Palimpsest/ }).click();
+  await page.getByRole("button", { name: "Set out" }).click();
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+  await page.goBack();
+  await expect(game(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#play-title")).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe("hidden");
+});
+
+test("it opens and plays offline", async ({ page, context }) => {
+  await preview(page);
+  await page.goto("./");
+  await expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
+  await context.setOffline(true);
+  await page.goto("./#/palimpsest");
+  await page.reload();
+  await page.getByRole("button", { name: "Set out" }).click();
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+  await page.reload();
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+  await context.setOffline(false);
+});
+
+test("resetting the app clears the game", async ({ page }) => {
+  await preview(page, example());
+  await page.goto("./#/palimpsest/plan");
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+  await page.goto("./#/settings");
+  await expect(game(page)).toBeHidden();
+  page.on("dialog", (d) => d.accept());
+  await page.locator("#reset-data").click();
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => /palimpsest|preview/.test(k)))).toEqual([]);
+});
+
+test("the inspector starts from a seed and replays a log", async ({ page }) => {
+  await preview(page);
+  await page.goto("./#/palimpsest/inspect");
+  await page.locator("#pal-i-seed").fill("K7M2QX");
+  let run = fresh();
+  while (changeCost(CONTENT, run) !== 1) run = apply(CONTENT, run, { type: "change" });
+  await page.getByRole("textbox", { name: "Log" }).fill("change");
+  await page.getByRole("button", { name: "Replay log" }).click();
+  await expect(game(page).getByRole("img", { name: "19 coherence" })).toBeVisible();
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 375, height: 553 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
+  test(`everything fits at ${size.width}×${size.height}, and is big enough to tap`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await preview(page, example());
+    await page.goto("./#/palimpsest/plan");
+    await card(page, 1).click();
+    const shape = await page.evaluate(() => {
+      const root = document.querySelector("#palimpsest");
+      const box = (n) => n.getBoundingClientRect();
+      return {
+        across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight, page: document.documentElement.scrollWidth - innerWidth,
+        small: [...root.querySelectorAll("button")].filter((b) => box(b).height < 43.5 || box(b).width < 43.5).map((b) => b.textContent),
+        cell: Math.min(...[...root.querySelectorAll(".pal-way__hit")].map((n) => box(n).height)),
+        cut: [...root.querySelectorAll(".pal-button, .pal-card b")].filter((b) => b.scrollWidth > b.clientWidth + 1 && b.clientWidth).map((b) => b.textContent),
+      };
+    });
+    expect(shape).toMatchObject({ across: 0, down: 0, page: 0, small: [], cut: [] });
+    // On its side the plan is as tall as the screen allows; the list view has full-size buttons.
+    expect(shape.cell).toBeGreaterThanOrEqual(size.height > size.width ? 43.5 : 32);
+  });
+}

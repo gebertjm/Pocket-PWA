@@ -1,0 +1,109 @@
+// The Palimpsest's saves, all in localStorage: the expedition under way, and
+// what lasts (for now, only past plans). They're written after every action.
+// When an expedition ends, what lasts is written first, so closing the app
+// between the two writes can repeat a plan but never lose one.
+import { checkRun, checkSheet, goals, sheetOf } from "./engine/expedition.js";
+
+export const RUN_KEY = "pocket-palimpsest-run-v1";
+export const NOTES_KEY = "pocket-palimpsest-notes-v1";
+export const PLANS_KEPT = 40;
+
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+// False if the browser wouldn't keep it (storage full or blocked).
+function write(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- What lasts ----------
+
+const whole = (n, max = 1e6) => (Number.isInteger(n) && n >= 0 && n <= max ? n : 0);
+
+function cleanPlan(content, raw) {
+  const sheet = checkSheet(content, raw?.sheet);
+  if (!sheet || !whole(raw.number)) return null;
+  const c = raw.cut;
+  const cut = Array.isArray(c?.at) && c.at.length === 2 && c.at.every(Number.isInteger) && ["N", "E", "S", "W"].includes(c.side) ? { at: [...c.at], side: c.side } : null;
+  return { number: raw.number, seed: String(raw.seed ?? "").slice(0, 12), sheet, cut, coherence: whole(raw.coherence, 999), met: content.goals.map((g) => g.id).filter((id) => Array.isArray(raw.met) && raw.met.includes(id)) };
+}
+
+export function cleanNotes(content, raw) {
+  const plans = (Array.isArray(raw?.plans) ? raw.plans : []).map((p) => cleanPlan(content, p)).filter(Boolean).slice(-PLANS_KEPT);
+  return { v: 1, expeditions: Math.max(whole(raw?.expeditions), ...plans.map((p) => p.number)), plans };
+}
+
+export const loadNotes = (content) => cleanNotes(content, read(NOTES_KEY));
+export const saveNotes = (notes) => write(NOTES_KEY, notes);
+
+// Adds a finished plan. Doing it twice adds it once.
+export function record(notes, plan) {
+  const plans = [...notes.plans.filter((p) => p.number !== plan.number), plan].sort((a, b) => a.number - b.number).slice(-PLANS_KEPT);
+  return { ...notes, expeditions: Math.max(notes.expeditions, plan.number), plans };
+}
+
+export const planOf = (content, run) => ({
+  number: run.number,
+  seed: run.seed,
+  sheet: sheetOf(content, run),
+  cut: run.used.cut,
+  coherence: run.coherence,
+  met: goals(content, run).filter((g) => g.met).map((g) => g.id),
+});
+
+// ---------- The expedition under way ----------
+
+// `open`: whether the plan was on screen, so the game comes back to it.
+export const saveRun = (run, open = true) => write(RUN_KEY, { ...run, open });
+
+export function clearRun() {
+  try {
+    localStorage.removeItem(RUN_KEY);
+  } catch {
+    // Nothing was kept, so there is nothing to clear.
+  }
+}
+
+// { run, open, closed }. A run that can't be played any more is dropped; if its
+// plan can still be drawn it joins the past plans, and `closed` is its number.
+export function loadRun(content) {
+  const raw = read(RUN_KEY);
+  if (!raw) return { run: null, open: false, closed: 0 };
+  const run = checkRun(content, raw);
+  if (run) return { run, open: raw.open === true, closed: 0 };
+  let plan = null;
+  try {
+    plan = cleanPlan(content, { ...raw, sheet: raw.sheets?.[content.sheet], cut: raw.used?.cut });
+  } catch {
+    // Too damaged to draw.
+  }
+  if (plan) saveNotes(record(loadNotes(content), plan));
+  clearRun();
+  return { run: null, open: false, closed: plan ? plan.number : 0 };
+}
+
+export function endRun(content, run) {
+  const plan = planOf(content, run);
+  const kept = saveNotes(record(loadNotes(content), plan));
+  if (kept) clearRun();
+  return { plan, kept };
+}
+
+export function clearPalimpsest() {
+  clearRun();
+  try {
+    localStorage.removeItem(NOTES_KEY);
+  } catch {
+    // As above.
+  }
+}
