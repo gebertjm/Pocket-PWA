@@ -25,13 +25,13 @@ const put = (run) => store.set(S.RUN_KEY, JSON.stringify({ ...run, open: true })
 test("a run comes back exactly, with whether it was on screen", () => {
   const run = played();
   assert.equal(S.saveRun(run), true);
-  assert.deepEqual(S.loadRun(CONTENT), { run, open: true, closed: 0 });
+  assert.deepEqual(S.loadRun(CONTENT), { run, open: true, inside: null, closed: 0 });
   S.saveRun(run, false);
   assert.equal(S.loadRun(CONTENT).open, false);
 });
 
 test("with nothing saved, or rubbish, there is no run and no error", () => {
-  assert.deepEqual(S.loadRun(CONTENT), { run: null, open: false, closed: 0 });
+  assert.deepEqual(S.loadRun(CONTENT), { run: null, open: false, inside: null, closed: 0 });
   for (const bad of ["{", "null", "[]", "7", '"x"', "{}", '{"v":1}', '{"v":1,"seed":"K7M2QX","sheets":null}']) {
     store.set(S.RUN_KEY, bad);
     assert.equal(S.loadRun(CONTENT).run, null, bad);
@@ -49,7 +49,7 @@ test("a run that can't be played is closed, its plan kept and other plans untouc
   let number = 2;
   for (const [what, harm] of Object.entries(damage)) {
     put(harm(played(number)));
-    assert.deepEqual(S.loadRun(CONTENT), { run: null, open: false, closed: number }, what);
+    assert.deepEqual(S.loadRun(CONTENT), { run: null, open: false, inside: null, closed: number }, what);
     assert.equal(S.loadNotes(CONTENT).plans.length, number, what);
     assert.equal(store.has(S.RUN_KEY), false);
     number++;
@@ -65,6 +65,32 @@ test("a run from older content is brought up to date if every room still fits", 
   const run = played();
   put({ ...run, content: 0 });
   assert.deepEqual(S.loadRun(CONTENT).run, run);
+});
+
+test("the room you were in comes back, if it is a room you can be in", () => {
+  const run = played();
+  S.saveRun(run, true, 0);
+  assert.equal(S.loadRun(CONTENT).inside, 0);
+  for (const bad of [99, -1, "0x", {}, null, 1.5]) {
+    S.saveRun(run, true, bad);
+    assert.equal(S.loadRun(CONTENT).inside, null, String(bad));
+  }
+  assert.equal(S.loadRun(CONTENT).run.inside, undefined, "it isn't part of the expedition");
+});
+
+test("documents found are kept once, and unknown ones dropped", () => {
+  let notes = S.loadNotes(CONTENT);
+  notes = S.find(S.find(notes, "commission", 1), "commission", 2);
+  assert.deepEqual(notes.found, [{ id: "commission", number: 1 }]);
+  S.saveNotes({ ...notes, found: [...notes.found, { id: "nonsense", number: 1 }, null, { id: "brochure", number: "x" }, { id: "constructor" }] });
+  assert.deepEqual(S.loadNotes(CONTENT).found, [{ id: "commission", number: 1 }, { id: "brochure", number: 0 }]);
+  // Leaving keeps them.
+  S.endRun(CONTENT, played(2));
+  assert.equal(S.loadNotes(CONTENT).found.length, 2);
+  // Notes from 1.28.0 have none.
+  store.set(S.NOTES_KEY, JSON.stringify({ v: 1, expeditions: 1, plans: [S.planOf(CONTENT, played(1))] }));
+  assert.deepEqual(S.loadNotes(CONTENT).found, []);
+  assert.equal(S.loadNotes(CONTENT).plans.length, 1);
 });
 
 test("leaving writes the plan before it clears the run, and twice is once", () => {

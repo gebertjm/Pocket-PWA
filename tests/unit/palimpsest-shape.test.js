@@ -53,6 +53,28 @@ test("plates are sound: joined-up cells, openings on outside walls, one number e
   }
 });
 
+test("rooms and documents fit together", () => {
+  const main = read("palimpsest/main.js");
+  const opened = new Set();
+  for (const [plate, scene] of Object.entries(CONTENT.scenes)) {
+    assert.ok(CONTENT.plates[plate], plate);
+    assert.ok(files.includes(`scenes/${plate}.js`) && main.includes(`./scenes/${plate}.js`), `${plate} has a drawing`);
+    const drawing = read(`palimpsest/scenes/${plate}.js`);
+    assert.ok(drawing.length < 20_000, `${plate}: ${drawing.length} bytes`);
+    for (const [key, part] of Object.entries(scene.parts)) {
+      assert.ok(drawing.includes(`"data-part": "${key}"`), `${plate}: ${key} is drawn`);
+      assert.ok(part.name && Boolean(part.document) !== Boolean(part.say), `${plate}: ${key} has words or a document`);
+      if (part.document) opened.add(part.document);
+    }
+  }
+  const pictures = read("palimpsest/scenes/pictures.js");
+  for (const [id, doc] of Object.entries(CONTENT.documents)) {
+    assert.ok(opened.has(id), `${id} can be found`);
+    assert.ok(doc.lines.join(" ").split(/\s+/).length <= 120, `${id} is short`);
+    if (doc.picture) assert.ok(pictures.includes(`function ${doc.picture}(`), `${id}: ${doc.picture} is drawn`);
+  }
+});
+
 test("its colours are readable in light and dark", () => {
   const css = read("palimpsest/palimpsest.css");
   const block = (selector) => { const at = css.indexOf(`${selector} {`); return Object.fromEntries([...css.slice(at, css.indexOf("}", at)).matchAll(/--pal-([\w-]+):\s*(#\w+)/g)].map((m) => [m[1], m[2]])); };

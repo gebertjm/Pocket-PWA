@@ -35,7 +35,7 @@ default, so ordinary use of the app doesn't change (decision D6).
 
 **Goal:** find out whether laying rooms is enjoyable by itself.
 
-**Built in 1.28.0; gate 1 is open.** What the bots say ([BALANCE.md](BALANCE.md)):
+**Built in 1.28.0; gate 1 passed on 2026-12-25.** What the bots say ([BALANCE.md](BALANCE.md)):
 
 - Stay at 20 coherence. A skilled bot powers the Laboratory 76% of the time and
   a careless one almost never, with about 2% stuck. At 18 it is 70%, at 22 it
@@ -117,6 +117,10 @@ default, so ordinary use of the app doesn't change (decision D6).
 ## Stage 2: rooms worth entering
 
 **Goal:** find out whether noticing things is enjoyable.
+
+**Under way.** 1.29.0 has the scene view, the exits strip, documents and one
+finished room, the Vestibule. The other four rooms wait for the owner to
+approve its look (D2) and the names (D3).
 
 ### 2.1 Room scenes
 

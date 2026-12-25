@@ -2,21 +2,29 @@
 // is opened, and calls enter() for each of its routes:
 //   #/palimpsest            the game's page
 //   #/palimpsest/plan       the expedition under way
+//   #/palimpsest/room       inside one of its rooms
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
 import { newExpedition } from "./engine/expedition.js";
 import { seedFrom } from "./engine/rng.js";
-import { clearPalimpsest, endRun, loadNotes, loadRun, saveRun } from "./save.js";
+import { clearPalimpsest, endRun, find, loadNotes, loadRun, saveNotes, saveRun } from "./save.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
+import { sceneScreen } from "./ui/scene.js";
 
 const HUB = "#/palimpsest";
 const PLAN = "#/palimpsest/plan";
+const ROOM = "#/palimpsest/room";
+
+// Each room's drawing, fetched when it is first entered.
+const DRAWINGS = {
+  vestibule: () => import("./scenes/vestibule.js").then((m) => m.vestibule),
+};
 
 const view = document.querySelector('[data-view="palimpsest"]');
 const root = document.querySelector("#palimpsest");
 
-let { run, open, closed } = loadRun(CONTENT);
+let { run, open, inside, closed } = loadRun(CONTENT);
 let screen = null;
 let ended = null; // the plan just finished, while its summary shows
 
@@ -28,6 +36,7 @@ function setOut() {
   ended = null;
   closed = 0;
   screen = null;
+  inside = null;
   saveRun(run);
   go(PLAN);
 }
@@ -40,40 +49,74 @@ function leave(last) {
   enter("plan");
 }
 
+async function showRoom() {
+  const index = inside;
+  screen = null; // the plan is built again on the way out
+  saveRun(run, true, index);
+  const { plate } = run.sheets[CONTENT.sheet][index];
+  let drawing;
+  try {
+    drawing = await DRAWINGS[plate]();
+  } catch {
+    location.replace(PLAN);
+    return;
+  }
+  // They may have walked on, or out, while it loaded.
+  if (inside !== index || root.hidden) return;
+  sceneScreen(CONTENT, root, {
+    run, index, drawing,
+    seen: new Set(loadNotes(CONTENT).found.map((f) => f.id)),
+    onWalk: (next) => { inside = next; showRoom(); },
+    onPlan: () => { location.hash = PLAN; },
+    onRead: (id) => { const notes = loadNotes(CONTENT); const next = find(notes, id, run.number); if (next !== notes) saveNotes(next); },
+  });
+}
+
 // Shows one of the game's screens. `fresh` is true when it was just loaded.
 export function enter(sub, { fresh = false } = {}) {
   if (fresh && !sub && run && open) {
-    location.replace(PLAN);
+    location.replace(inside === null ? PLAN : ROOM);
     return;
   }
   if (sub === "plan" && !run && !ended) {
     location.replace(HUB);
     return;
   }
-  const full = sub === "plan";
+  if (sub === "room" && (!run || inside === null)) {
+    location.replace(run ? PLAN : HUB);
+    return;
+  }
+  const full = sub === "plan" || sub === "room";
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
   if (full && ended) {
     renderSummary(CONTENT, root, ended.plan, { kept: ended.kept, onAgain: setOut, onDone: () => { ended = null; location.hash = HUB; } });
     return;
   }
+  if (sub === "room") {
+    showRoom();
+    return;
+  }
   if (full) {
+    const room = inside; // just walked out of, by a button or the phone's back
+    inside = null;
     if (!screen) {
       screen = expeditionScreen(CONTENT, root, {
         onChange: (next) => { run = next; return saveRun(run); },
         onLeave: leave,
         onBack: () => { location.hash = HUB; },
+        onEnter: (index) => { inside = index; location.hash = ROOM; },
       });
     }
     saveRun(run);
-    screen.show(run, { fresh: true });
+    screen.show(run, { fresh: true, room });
     return;
   }
   ended = null;
-  if (run) saveRun(run, false);
+  if (run) saveRun(run, false, inside);
   if (sub === "inspect") {
     import("./ui/inspector.js").then(({ renderInspector }) => renderInspector(CONTENT, view, {
-      run, number: loadNotes(CONTENT).expeditions + 1, onUse: (next) => { run = next; screen = null; saveRun(run); location.hash = PLAN; },
+      run, number: loadNotes(CONTENT).expeditions + 1, onUse: (next) => { run = next; inside = null; screen = null; saveRun(run); location.hash = PLAN; },
     }));
     return;
   }
@@ -85,7 +128,7 @@ export function exit() {
   if (root.hidden) return;
   root.hidden = true;
   document.documentElement.classList.remove("pal-open");
-  if (run) saveRun(run, false);
+  if (run) saveRun(run, false, inside);
   ended = null;
 }
 
@@ -95,5 +138,6 @@ export function forget() {
   run = null;
   screen = null;
   ended = null;
+  inside = null;
   closed = 0;
 }

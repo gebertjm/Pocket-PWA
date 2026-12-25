@@ -35,6 +35,7 @@ app/palimpsest/
     puzzles.js     runs puzzle state machines
     expedition.js  newExpedition, apply, the can-functions
     history.js     carries lasting things from an older sheet (stage 4)
+  scenes/          sketch.js (the perspective kit), pictures.js, one file a room
   content/
     plates.js  documents.js  puzzles.js  scenes.js  truth.js
   ui/
@@ -207,8 +208,9 @@ D4).
 - **The plan** is one SVG, redrawn per action. 30 cells need no optimising.
 - **Doors, windows and walls** come from plate data, so the picture can't
   disagree with the rules.
-- **Room scenes** are hand-made SVG fragments of about 10 to 20 KB each, with
-  named parts to touch. They load when first opened. Sizes are checked by a
+- **Room scenes** are drawn by code from a shared perspective kit, a few KB
+  each, with named parts to touch. (The first plan was hand-made SVG of 10 to
+  20 KB; code keeps doors, light and warmth true to the plan.) They load when first opened. Sizes are checked by a
   test.
 - **Budget for the slice:** 400 KB for all the game's files, before
   compression. This grows the app's download by about a quarter.

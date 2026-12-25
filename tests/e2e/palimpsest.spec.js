@@ -259,6 +259,64 @@ test("the inspector starts from a seed and replays a log", async ({ page }) => {
   await expect(game(page).getByRole("img", { name: "19 coherence" })).toBeVisible();
 });
 
+test("go into the Vestibule, look, read, and come back to the same room after closing", async ({ page }) => {
+  // The Furnace Room to the west, the Drawing Office to the east with its light.
+  const run = example();
+  await preview(page, { ...run, tray: ["passage", "darkroom", "crossing"], cabinet: run.cabinet.filter((p) => p !== "drawing").slice(1).concat("crossing").slice(0, 10), sheets: { 1941: [...run.sheets[1941], { plate: "furnace", at: [1, 0], turn: 0 }, { plate: "drawing", at: [3, 0], turn: 0 }] } });
+  await page.goto("./#/palimpsest/plan");
+  await game(page).locator('[data-room="0"]').first().click();
+  await game(page).getByRole("button", { name: "Go into the Vestibule" }).click();
+  await expect(page).toHaveURL(/#\/palimpsest\/room$/);
+  const say = game(page).locator(".pal-say");
+  const touch = (key) => game(page).locator(`[data-touch="${key}"]`);
+  await expect(say).toContainText("Light comes in from the Drawing Office.");
+  await touch("radiator").click();
+  await expect(say).toContainText("Warm.");
+  await touch("lamp").click();
+  await expect(say).toContainText("Dead.");
+  await touch("door-0").click();
+  await expect(say).toContainText("The north door is shut. Nothing stands behind it yet.");
+  await game(page).getByRole("button", { name: /open on the Furnace Room/ }).last().click();
+  await expect(say).toContainText("hasn't been drawn yet");
+  await touch("letter").press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("To the Surveyor.");
+  await page.keyboard.press("Escape");
+  await touch("survey").click();
+  await expect(page.getByRole("dialog").getByRole("img", { name: /a line struck out, Darkroom/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket-palimpsest-notes-v1")).found)).toEqual([{ id: "commission", number: 1 }, { id: "survey-1941", number: 1 }]);
+  await page.reload();
+  await expect(game(page).getByRole("heading", { name: "Vestibule" })).toBeVisible();
+  await expect(touch("letter").locator(".is-seen")).toHaveCount(1);
+  await expect(touch("brochure").locator(".is-seen")).toHaveCount(0);
+  await game(page).getByRole("button", { name: "back to The plan", exact: true }).click();
+  await expect(game(page).locator('[data-room="0"].is-chosen')).toHaveCount(1);
+  await page.reload();
+  await expect(game(page).locator(".pal-plan")).toBeVisible();
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
+  test(`inside a room at ${size.width}×${size.height}, each thing can be tapped`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await preview(page, { ...example(), inside: 0 });
+    await page.goto("./#/palimpsest");
+    await expect(game(page).locator(".pal-scene")).toBeVisible();
+    const shape = await page.evaluate(() => {
+      const root = document.querySelector("#palimpsest");
+      const box = (n) => n.getBoundingClientRect();
+      const things = [...root.querySelectorAll("[data-touch]")];
+      return {
+        across: root.scrollWidth - innerWidth, down: root.scrollHeight - innerHeight,
+        small: [...things.map((n) => n.querySelector("rect")), ...root.querySelectorAll("button")].filter((n) => box(n).width < 43.5 || box(n).height < 43.5).map((n) => n.outerHTML.slice(0, 90)),
+        // A tap on a thing's mark must reach that thing and not its neighbour.
+        wrong: things.filter((n) => n.querySelector(".pal-touch__mark")).filter((n) => { const b = box(n.querySelector(".pal-touch__mark")); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-touch]") !== n; }).map((n) => n.dataset.touch),
+        reach: things.filter((n) => !n.querySelector(".pal-touch__mark")).length,
+      };
+    });
+    expect(shape).toEqual({ across: 0, down: 0, small: [], wrong: [], reach: 3 });
+  });
+}
+
 for (const size of [{ width: 320, height: 568 }, { width: 375, height: 553 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
   test(`everything fits at ${size.width}×${size.height}, and is big enough to tap`, async ({ page }) => {
     await page.setViewportSize(size);
