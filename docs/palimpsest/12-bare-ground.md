@@ -4,9 +4,9 @@
 > answers, and nothing of the story. Those are in
 > [spoilers-bare-ground.md](spoilers-bare-ground.md), which also gives away the first game.
 
-**Status: on paper only** (stage B1, decision D25). Nothing of it is in the app. The name is
-a working title. `npm run check:bareground` and a unit test keep what is said below true.
-**That command prints answers.**
+**Status: all of it is designed, on paper only** (stages B1 and B2, decision D25). Nothing
+of it is in the app. The name is a working title. `npm run check:bareground` and a unit test
+keep what is said below true. **That command prints answers.**
 
 ## The idea
 
@@ -31,9 +31,10 @@ it's needed.
 1. **Lift any room that you can walk to,** if every other can still be walked to
    afterwards. A place without doors is stepped into over a wall, once there's bare ground
    beside it.
-2. **Some rooms have a last job.** The room goes when the job can be done, and that depends
-   on what is true of the room at that moment: heat, power, light and so on. These are the
-   first game's own rules, unchanged. The room says what its job is, and why.
+2. **Some rooms have a last job.** The room goes when the job can be done. That depends on
+   what is true of the room at that moment (heat, power, light and so on), or on whether
+   another room still stands. These are the first game's own rules, unchanged. The room says
+   what its job is, and why.
 3. **Weather.** After each lift, every doorway that stands open on nothing counts one.
 4. **Any lift can be taken back,** as often as you like. In the first game a lay can't be,
    because it shows you new plates. Here nothing is hidden, so there's nothing to protect.
@@ -42,55 +43,101 @@ it's needed.
 no other. If they allow more, the game shows one that you didn't mean, and leaves it on the
 table for you to look at.
 
+**A machine** that took several moves to start takes several to shut down, and going back the
+way it was started doesn't do. There are three. Its room goes when it's shut.
+
+## What there is to do
+
+| Part | Rooms | Last jobs | Cards | Machine |
+|---|---|---|---|---|
+| The house of 1941 | 13 | 6 | 2 | 1 |
+| The Annexe | 14 | 5 | 2 | 1 |
+| The house of 1937 | 13 | 7 | 1 | none |
+| The house of 1924 | 14 | 5 | 1 | 1 |
+| Your own house | 10 to 14 | none | none | none |
+
+**The end is your own house,** the one that you designed and signed in the first game, so no
+two players have quite the same one. Taking it down is easy, and always possible. The puzzle
+comes after that. Each room leaves one paper, which says what was through its doors. **You
+choose the few that somebody else would need to find where every room was.** Then you watch
+the next surveyor try. They never guess. If they get stuck, you see how far they got and
+which room they can't place.
+
+Nothing happens to the house that you signed. How that can be is in the story.
+
 ## What was tested
 
-One building of 13 rooms, with six last jobs, and two cards. Only 821 positions can come
-up, so the building was tried whole and not sampled. The players are simulated.
+**The buildings.** Each has so few positions that it was tried whole and not sampled. The
+players are simulated.
 
-| Player | Empties the field | And within the weather allowed |
-|---|---|---|
-| Lifts anything it can | 0.8% | 0.2% |
-| Always the cheapest lift | 0% | 0% |
-| Breaks nothing that is still needed | 14% | 0.4% |
-| Looks five lifts ahead | 0% | 0% |
-| **Asks of each room: "could this one still go, one day?"** | **100%** | 2% |
-| The same, and takes the cheapest lift | 100% | 34% |
-| The same, and looks three lifts ahead | 100% | 100% |
+| Player | 1941 | Annexe | 1937 | 1924 |
+|---|---|---|---|---|
+| Lifts anything it can | 1.6% | 0.1% | 0.3% | 1.0% |
+| Breaks nothing that is still needed | 13% | 20% | 4% | 1.4% |
+| Looks five lifts ahead | 0% | 100% | 0% | 0% |
+| **Asks of each room: "could this one still go, one day?"** | **100%** | **100%** | **100%** | **100%** |
+
+That is how often each empties the field. The weather is a second matter:
+
+| Doorways open to the weather | 1941 | Annexe | 1937 | 1924 |
+|---|---|---|---|---|
+| The best order to the worst | 42 to 71 | 38 to 80 | 61 to 89 | 41 to 78 |
+| Allowed | 54 | 42 | 64 | 64 |
+| Asks of each room, and lifts anything that's safe | 0.3% | 0.3% | 2% | 0.3% |
+| The same, and takes the cheapest lift | 36% | 26% | 100% | 30% |
+| The same, and looks three lifts ahead | 100% | 100% | 100% | 100% |
 
 **That is the result to hope for.** One line of thought, asked of one room at a time, always
-works, so nobody has to guess. Luck, a simple habit and trying things out don't. Then the
-weather is there for whoever wants to do it well: from 42 doorways for the best order to 71
-for the worst, with 54 allowed.
+works, so nobody has to guess. Luck and a simple habit don't. The weather is there for
+whoever wants to do it well.
+
+**The Annexe is the soft spot.** Looking ahead is enough there, and a careful player who also
+takes the cheapest lift gets through half the time. It comes second, where a rest does no
+harm.
+
+**The end.** I tried it on 113 houses: the 17 that the first game's own checks use, and 96
+that a simulated player designed.
+
+| Question | Result |
+|---|---|
+| Can the next surveyor always work it out? | Yes, from all the papers, in every house. For 4 of the 113 the grass has to show one or two more rooms than usual, and the game sees to that by itself |
+| How many papers are needed? | Two in 10 houses, three in 65, four in 32, five in 6, out of 10 to 14 |
+| Will any do? | No. With the fewest possible, picking blind works less than 2% of the time. There's room for one more than that, and then it's 7%, and 22% in the easiest house |
+| How many tries does it take? | A player who only swaps a paper for one about the room that couldn't be placed needs about 16, or 9 with the one to spare. Somebody who thinks should need far fewer |
+| Can it be done quickly enough? | Yes. Trying a set of papers takes up to 0.03 seconds here, and finding the fewest takes about 0.3 at worst. A phone may take five times as long |
+| Is what the surveyor puts down always right? | Yes. A second program, which doesn't use the surveyor's reasoning, tried every arrangement of two small houses with every set of papers, and agreed each time |
+
+**The rest.**
 
 | Question | Result |
 |---|---|
 | **Is it enough to play the first game backwards?** | No. With no last jobs, any order at all works. The jobs are the puzzle |
-| **Will any jobs do?** | No. I tried 221,184 sets on this building. 126,072 can be done, and in six out of ten of those the habit of breaking nothing wins more than nine times in ten. Jobs have to be chosen by measuring |
+| **Will any jobs do?** | No. I tried 221,184 sets on the house of 1941. 126,072 can be done, and in six out of ten of those the habit of breaking nothing wins more than nine times in ten. Jobs have to be chosen by measuring |
 | **Should a doorway be paid for once, or after every lift?** | After every lift. Paid once, every order costs exactly the same (15), and there's nothing to decide |
-| **Is choosing clues a puzzle?** | Yes. Each card has one right choice in 126, and taking the strongest-looking lines each time gets both wrong |
-| **Does being shown a wrong order help?** | Yes. A player who does no more than rule out what they've been shown needs about 18 tries on one card and 9 on the other. A guesser needs about 90 |
-| **Can the other three buildings do this too?** | It seems so. Of 1,500 random sets of jobs for each, between 283 and 373 beat the habit, and every one of those can be reasoned out. One building has only three rooms that a job can matter to, so it will be a small one |
-| **Can the game tell whether what you leave is enough?** | Yes, in 13 thousandths of a second here, where the first way of asking took up to 14 seconds |
-| **Are there papers enough for the ending?** | **No.** Three of the first story's five are enough, and 3 of the 10 ways to choose three work. That's a guess and not an ending |
+| **Is choosing clues a puzzle?** | Yes. Each of the six cards has one right choice in 126, and taking the strongest-looking lines each time gets every one of them wrong |
+| **Does being shown a wrong order help?** | Yes. A player who does no more than rule out what they've been shown needs between 8 and 18 tries, depending on the card. A guesser needs 80 to 100 |
+| **Is the house of 1937 too small?** | It was, with heat and light alone: only three of its rooms could have a job that mattered. Letting a job depend on another room fixed that, and it's now the second hardest |
+| **Can your own house have last jobs too?** | No. I tried a full set, and not one house could then be taken down. With the hardest left out, about half could. So nothing stops you there. How well it went is noted, as the weather is elsewhere |
 
-**What this corrects.** Before this test I said that random play finished the first building
-3% of the time, which was true of the rules I had then and made them sound hard. With
-those, somebody with the simple habit finished 53% of the time. The jobs above bring that to
-14%.
+**What this corrects.** In B1 I said that random play finished the first building 0.8% of the
+time. That was a sample. Worked out exactly it's 1.6%. The Annexe, 1937 and 1924 were
+expected to work from random sets of jobs, and they do with chosen ones. The ending that B1
+tried, with papers from the first story, didn't have enough of them, and is gone.
 
 **What it can't say** is whether it's any fun. No person has played it, and a simulated
 player who asks the right question each time isn't a person who has to think of it.
 
 ## What follows from it
 
-- **The weather should be a mark, not a wall.** Emptying the field always counts. Staying
-  within the weather is for those who want it.
+- **The weather is a mark, not a wall.** Emptying the field always counts.
 - **The first building teaches one thing at a time:** first walking, then jobs, then
   weather.
-- **The end needs work before it can be built:** about ten papers to choose from, some of
-  them true and no use. That's the first thing to do next.
-- **Machines are the weak spot.** Only three take more than one move in the first game. Those
-  three get a way to be shut down. The rest become last jobs.
+- **The fewest papers is a mark too.** There's room for one more than the fewest, so nobody
+  has to find the very best answer to see the end.
+- **Something is found in every building** that couldn't be got at while it stood: a line
+  when each room goes, and one paper in each.
+- **All the words are written:** the letters, the last jobs, the cards, what is found and
+  the end. They want reading aloud before they're built.
 
 ## What stays as it is
 
@@ -102,8 +149,9 @@ player who asks the right question each time isn't a person who has to think of 
 
 | Risk | Response |
 |---|---|
-| It's homework: all logic and no discovery | Something is found in taking a room away that couldn't be while it stood. If that can't be made good on paper, stop |
-| A dead end shows long after the mistake | It does, by five or six lifts. Any lift can be taken back, and the game says which room can't go any more, once it's asked |
+| It's homework: all logic and no discovery | Something is found in taking a room away that couldn't be while it stood. It's written now. If it doesn't read well to somebody who has finished the first game, stop |
+| A dead end shows long after the mistake | It does, by six to eight lifts. Any lift can be taken back, and the game says which room can't go any more, once it's asked |
+| Rebuilding the player's own house on screen is slow or hard to follow | One room at a time, in the order that the surveyor worked it out. It can be skipped |
 | Choosing clues feels like trying combinations | Show the wrong order. It turns "no" into something to think about |
 | It takes away from the ending | It's offered as another way to play, not as what happened next. Read them together before release |
 | It gives away the epilogue | It never mentions it |
@@ -113,19 +161,19 @@ player who asks the right question each time isn't a person who has to think of 
 | Stage | What | Ends with |
 |---|---|---|
 | **B1. Paper: one building** (done) | The rules, one building, two cards | The tables above |
-| **B2. Paper: all of it** | The end first; then the other three buildings, the rest of the cards, three machines, and every word | A check that all of it can be done, and reasoned out |
+| **B2. Paper: all of it** (done) | The end, the other three buildings, the rest of the cards, three machines, and every word | The tables above, and a check that all of it can be done, and reasoned out |
 | **B3. One building to play** | The first building and its cards, behind a Preview switch | Somebody who has finished the first game plays it. Go on only if they want more |
 | **B4. The rest, and release** | The other buildings and the end; every screen size, both themes, offline, backups | One release |
 
-**Size:** the rules and words for one building come to about 9 KB as they stand. With a
-screen, four buildings and an end I expect 40 to 60 KB, which is a guess. The game is
-within 1 KB of its 700 KB limit, so B3 needs a higher one.
+**Size:** the rules, the buildings and the words come to about 55 KB as they stand, more than
+I guessed after B1. With a screen for it I expect 75 to 90 KB. The game is within 1 KB of
+its 700 KB limit, so B3 needs a higher one, and 800 KB would be just enough.
 
 ## To decide
 
-1. **When to go on.** I recommend B2 now and B3 after the owner has played the first game to
-   its end. Which puzzles were liked decides which are worth turning round, and only
-   somebody who has solved them can say whether this is any good.
+1. **When to go on.** I recommend B3 only after the owner has played the first game to its
+   end. Which puzzles were liked decides which are worth turning round, and only somebody
+   who has solved them can say whether this is any good.
 2. **Where the room comes from.** I recommend a limit of 800 KB. A separate download is more
    to go wrong when there's no connection, and an update already fetches only what changed.
 3. **When it can be played.** I recommend from the first ending on, openly, as another way to

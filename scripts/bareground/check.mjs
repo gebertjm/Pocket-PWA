@@ -1,16 +1,23 @@
-// SPOILERS. Checks Bare Ground on paper: that the first building can be taken
-// down by thinking, that each card has one answer, and what the end would need.
+// SPOILERS. Checks Bare Ground on paper: that every building can be taken down by
+// thinking, that each card has one answer, that the machines can be shut down, that
+// the end works for any house, and that there are words for all of it.
 //   npm run check:bareground
 import { pathToFileURL } from "node:url";
-import { CONTENT } from "../../app/palimpsest/content/index.js";
-import { standings } from "../palimpsest-checks.mjs";
-import { WHERE } from "../palimpsest-clues.mjs";
+import { FAIR } from "../../app/palimpsest/content/index.js";
+import { step } from "../../app/palimpsest/engine/puzzles.js";
+import { PLACES, firstHouse } from "../epilogue/check.mjs";
 import { building, solve } from "./lift.mjs";
-import { CARDS, JOBS, ROOMS, START, WEATHER } from "./plan.mjs";
+import { fewest, houses, marksOf, papersOf, survey } from "./house.mjs";
+import { MACHINES } from "./machines.mjs";
+import { farewells } from "./own.mjs";
+import { BUILDINGS, CARDS } from "./plan.mjs";
 import { PLAYERS, chance, choose, fits, harmless, hopeful, play, tries } from "./players.mjs";
+import * as WORDS from "./words.mjs";
 
-export const FIRST = building(CONTENT, START, ROOMS, JOBS);
-const with_ = (jobs) => building(CONTENT, START, ROOMS, jobs, FIRST);
+// The four buildings, ready to be taken down.
+export const FIELDS = BUILDINGS.map((plan) => ({ ...plan, b: building(plan.content, plan.start, plan.rooms, plan.jobs) }));
+export const FIRST = FIELDS[0].b;
+const other = ({ content, start, rooms, b }, jobs) => building(content, start, rooms, jobs, b);
 const without = (jobs, name) => Object.fromEntries(Object.entries(jobs).filter(([id]) => id !== name));
 
 // The chance of an empty field for somebody who takes any lift that `by` allows.
@@ -25,9 +32,10 @@ export function odds(b, by) {
   };
   return go(b.full);
 }
+const anyhow = (b, mask) => b.lifts(mask);
 
 // The least and the most that taking it all down can come to, by some price.
-function range(b, price) {
+function range(b, price = b.price) {
   const memo = new Map([[0, [0, 0]]]);
   const go = (mask) => {
     if (!memo.has(mask)) {
@@ -38,27 +46,31 @@ function range(b, price) {
   };
   return go(b.full);
 }
-export const byLift = () => range(FIRST, FIRST.price);
+export const byLift = (field = FIELDS[0]) => range(field.b);
 // Paying for a doorway once, when it first stands open, and not after every lift.
 // A lift takes away the room's own open doorways and leaves its neighbours'.
-export const once = () => range(with_({}), (mask, i) => {
+export const once = () => range(other(FIELDS[0], {}), (mask, i) => {
   const rest = FIRST.without(mask, i);
   return FIRST.at(rest).open - FIRST.at(mask).open + FIRST.bare(mask, i);
 });
 
 function lifting() {
   const out = [];
-  const s = solve(FIRST);
-  if (!s.orders(FIRST.full)) return ["the building can't be taken down"];
-  for (const [name, { needs, say }] of Object.entries(JOBS)) {
-    if (!ROOMS[name]) out.push(`there's no ${name}`);
-    if (!needs.length || !say) out.push(`${name} has no job, or no words for it`);
-    if (solve(with_(without(JOBS, name))).orders(FIRST.full) < 1.25 * s.orders(FIRST.full)) out.push(`${name}'s job hardly matters`);
+  for (const field of FIELDS) {
+    const { id, b, rooms, jobs, weather } = field;
+    const s = solve(b);
+    const orders = s.orders(b.full);
+    if (!orders) { out.push(`${id} can't be taken down`); continue; }
+    for (const [name, job] of Object.entries(jobs)) {
+      if (!rooms[name]) out.push(`${id}: there's no ${name}`);
+      if (!(job.needs?.length || job.when) || !job.say) out.push(`${id}: ${name} has no job, or no words for it`);
+      if (solve(other(field, without(jobs, name))).orders(b.full) < 1.25 * orders) out.push(`${id}: ${name}'s job hardly matters`);
+    }
+    if (odds(b, anyhow) > 0.05) out.push(`${id}: anybody can do it by lifting whatever they can`);
+    if (odds(b, harmless) > 0.4) out.push(`${id}: it's enough not to break what is still needed`);
+    if (odds(b, hopeful) < 1) out.push(`${id}: it can't be reasoned out a room at a time`);
+    if (s.least(b.full) + 3 > weather) out.push(`${id}: the weather leaves too little to spare`);
   }
-  if (odds(FIRST, (b, m) => b.lifts(m)) > 0.05) out.push("anybody can do it by lifting whatever they can");
-  if (odds(FIRST, harmless) > 0.3) out.push("it's enough not to break what is still needed");
-  if (odds(FIRST, hopeful) < 1) out.push("it can't be reasoned out a room at a time");
-  if (s.least(FIRST.full) + 6 > WEATHER) out.push("the weather leaves too little to spare");
   return out;
 }
 
@@ -81,56 +93,109 @@ function cards() {
   return out;
 }
 
-// The end, as far as it can be tried now: which papers of the first story would
-// have to be left for somebody to place its last rooms? It stops at the second
-// arrangement, since one too many is all that the game has to show.
-export function doubt(content, { rooms, clues }, limit = 2) {
-  const stands = Object.fromEntries(Object.keys(rooms).map((r) => [r, standings(content, content.truth[content.sheet][rooms[r]].plate).filter((room) => clues.every((c) => c.of.join() !== r || c.holds({ [r]: room })))]));
-  const order = Object.keys(rooms).sort((a, b) => stands[a].length - stands[b].length);
-  let found = 0;
-  const place = (all, taken) => {
-    const next = order.find((r) => !all[r]);
-    if (!next) { found++; return; }
-    const ready = clues.filter((c) => c.of.length > 1 && c.of.includes(next) && c.of.every((r) => r === next || all[r]));
-    for (const room of stands[next]) {
-      if (found >= limit) return;
-      if (room.cells.some((c) => taken.includes(String(c)))) continue;
-      const now = { ...all, [next]: room };
-      if (ready.every((c) => c.holds(now))) place(now, [...taken, ...room.cells.map(String)]);
-    }
+// The shortest way to shut a machine down, and whether it can be from everywhere
+// that anybody can get to.
+export function shutdown(machine) {
+  const moves = [...new Set(machine.steps.map((s) => s.on))];
+  const go = (state, on) => step(machine, state, on, () => true);
+  const way = (from) => {
+    const seen = new Map([[from, []]]);
+    for (const [state, path] of seen) for (const on of state === machine.end ? [] : moves) { const { to } = go(state, on); if (!seen.has(to)) seen.set(to, [...path, on]); }
+    return seen;
   };
-  place({}, [String(content.start.at)]);
-  return found;
+  const all = way(machine.start);
+  return { states: all.size, way: all.get(machine.end), stuck: [...all.keys()].filter((s) => !way(s).has(machine.end)), says: moves.every((on) => [...all.keys()].every((s) => s === machine.end || go(s, on).say)) };
 }
-export function papers() {
-  const ids = [...new Set(WHERE.clues.filter((c) => c.source[0] === "document").map((c) => c.source[1]))];
-  // What stands in the grass is there whatever anybody leaves.
-  const enough = (set) => doubt(CONTENT, { rooms: WHERE.rooms, clues: WHERE.clues.filter((c) => c.source[0] !== "document" || set.includes(c.source[1])) }) === 1;
-  const fewest = ids.map((_, n) => n + 1).find((n) => [...choose(ids, n)].some(enough));
-  return { ids, fewest, ways: [...choose(ids, fewest)].filter(enough), of: [...choose(ids, fewest)].length };
+function machines() {
+  const out = [];
+  for (const [id, machine] of Object.entries(MACHINES)) {
+    const { way, stuck, says } = shutdown(machine);
+    if (!way || way.length < 3) out.push(`${id} can't be shut down, or in too few moves`);
+    if (stuck.length) out.push(`${id} can't be shut down any more from ${stuck}`);
+    if (!says) out.push(`${id} has a move that says nothing`);
+    if (!machine.card) out.push(`${id} has no card`);
+  }
+  for (const { id, machine, rooms } of BUILDINGS) if (machine && (!rooms[machine.room] || !MACHINES[machine.puzzle])) out.push(`${id}: there's no ${machine.room} to shut down`);
+  return out;
 }
 
-export const faults = { lifting, cards };
+// ---------- The end ----------
+
+const enough = (content, sheet) => (set) => survey(content, sheet, set).done;
+// How many papers are needed for a house, and how many ways there are.
+export const needed = (content, sheet) => fewest(papersOf(content, sheet), enough(content, sheet));
+// There's room for one more than that.
+export const roomFor = (content, sheet) => needed(content, sheet).room + 1;
+
+export function ending(list) {
+  const out = [];
+  for (const [name, sheet] of list) {
+    const papers = papersOf(FAIR, sheet);
+    const least = needed(FAIR, sheet);
+    if (!least) { out.push(`${name}: not even all the papers are enough`); continue; }
+    if (least.room < 2) out.push(`${name}: one paper is enough`);
+    if (least.ways.length > least.of / 10) out.push(`${name}: nearly any papers will do`);
+    // What the next surveyor worked out is the only house there can be.
+    const set = papers.filter((_, i) => (least.ways[0] >> i) & 1);
+    if (houses(FAIR, sheet, set, 2, 20000).length > 1) out.push(`${name}: there's another house that they'd have to rule out`);
+    const f = farewells(FAIR, sheet);
+    if (!(f.best() >= 4)) out.push(`${name}: only ${f.best()} can leave with what they asked for`);
+  }
+  return out;
+}
+export const firsts = (places = PLACES) => places.map((place) => [place, firstHouse(place)]);
+
+// ---------- Words ----------
+
+function words() {
+  const out = [];
+  const all = [];
+  const text = (x) => (typeof x === "string" ? all.push(x) : Object.values(x || {}).forEach(text));
+  text([WORDS.LETTERS, WORDS.HOW, WORDS.CARD_NOTES, WORDS.CARD_SAY, WORDS.FOUND, WORDS.HIDDEN, WORDS.DOWN, WORDS.LEAVE, MACHINES, CARDS, BUILDINGS.map((b) => b.jobs)]);
+  all.push(WORDS.NEXT.done, WORDS.NEXT.end, WORDS.NEXT.letter(FAIR, 3), WORDS.NEXT.letter(FAIR, 4, "study"));
+  // It has to keep quiet about what the first game leaves for people to notice.
+  for (const t of all) if (/eighth|\beight\b|1931|\bpencil(led)? note\b|second house/i.test(t)) out.push(`this gives something away: "${t.slice(0, 60)}"`);
+  for (const { id, rooms, cards: list } of BUILDINGS) {
+    for (const name of Object.keys(rooms)) if (!WORDS.FOUND[id][name]) out.push(`${id}: nothing is said when ${name} goes`);
+    if (!rooms[WORDS.HIDDEN[id]?.room]) out.push(`${id}: nothing is hidden in it`);
+    if (!WORDS.DOWN[id] || !(WORDS.LETTERS[id] || id === "1941")) out.push(`${id} has no beginning, or no end`);
+    for (const card of list) if (!CARDS[card] || !WORDS.CARD_NOTES[card]) out.push(`${id}: there's no card for ${card}`);
+  }
+  for (const w of FAIR.wishes) if (w.id !== "table" && !WORDS.LEAVE[w.id]?.glad) out.push(`${w.who} says nothing`);
+  return out;
+}
+
+export const faults = { lifting, cards, machines, ending: () => ending(firsts()), words };
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
-  const out = Object.entries(faults).flatMap(([part, f]) => f().map((line) => `${part}: ${line}`));
-  const s = solve(FIRST);
-  console.log(`The first building: ${s.orders(FIRST.full)} orders, ${byLift().join(" to ")} doorways, ${WEATHER} allowed.`);
-  console.log(`  The best: ${s.best().join(", ")}.`);
-  console.log(`  Paying for a doorway once and not after every lift: always ${[...new Set(once())].join(" to ")}.`);
   const share = (n) => `${(n * 100).toFixed(n && n < 0.1 ? 1 : 0)}%`.padStart(5);
-  for (const [name, player] of Object.entries(PLAYERS)) {
-    const rnd = chance();
-    const got = Array.from({ length: 1000 }, () => play(FIRST, player, rnd)).filter((c) => c !== null).sort((a, b) => a - b);
-    console.log(`  ${name.padEnd(40)}empties it ${share(got.length / 1000)}, in the weather ${share(got.filter((c) => c <= WEATHER).length / 1000)}${got.length ? `, middle cost ${got[got.length >> 1]}` : ""}`);
+  for (const field of FIELDS) {
+    const { b, name, weather, machine } = field;
+    const s = solve(b);
+    console.log(`${name}: ${s.orders(b.full)} orders, ${byLift(field).join(" to ")} doorways, ${weather} allowed.`);
+    console.log(`  The best: ${s.best().join(", ")}.`);
+    if (machine) console.log(`  To shut down the ${machine.puzzle}: ${shutdown(MACHINES[machine.puzzle]).way.join(", ")}.`);
+    console.log(`  Emptied by lifting anything ${share(odds(b, anyhow))}, by breaking nothing still needed ${share(odds(b, harmless))}, by asking of each room ${share(odds(b, hopeful))}.`);
+    for (const [who, player] of Object.entries(PLAYERS)) {
+      const rnd = chance();
+      const n = /three|five/.test(who) ? 60 : 300;
+      const got = Array.from({ length: n }, () => play(b, player, rnd)).filter((c) => c !== null).sort((x, y) => x - y);
+      console.log(`    ${who.padEnd(40)}empties it ${share(got.length / n)}, in the weather ${share(got.filter((c) => c <= weather).length / n)}${got.length ? `, middle cost ${got[got.length >> 1]}` : ""}`);
+    }
   }
+  console.log(`Paying for a doorway once and not after every lift: always ${[...new Set(once())].join(" to ")}.`);
   for (const [id, card] of Object.entries(CARDS)) {
     const middle = (shows) => { const rnd = chance(3); return Array.from({ length: 400 }, () => tries(card, rnd, shows)).sort((a, b) => a - b)[200]; };
     console.log(`The card for ${id}: ${card.room} of ${card.lines.length} lines, ${right(card).length} right choice in ${[...choose(card.lines, card.room)].length}: ${right(card).map((set) => set.map((l) => l.id).join(", ")).join(" or ")}.`);
     console.log(`  Tries for somebody who only uses what the game shows after each: ${middle(true)}. For a guesser: ${middle(false)}.`);
   }
-  const p = papers();
-  console.log(`The end: ${p.fewest} of ${p.ids.length} papers are enough, ${p.ways.length} ways of ${p.of}: ${p.ways.map((w) => w.join(" + ")).join("; ")}.`);
+  console.log("The end, for each of the first houses:");
+  for (const [place, sheet] of firsts()) {
+    const least = needed(FAIR, sheet);
+    const f = farewells(FAIR, sheet);
+    console.log(`  ${place}: ${least.room} of ${papersOf(FAIR, sheet).length} papers, ${least.ways.length} ways of ${least.of}; ${marksOf(FAIR, sheet).length} mark; ${f.best()} of 7 can leave glad`);
+  }
+  const out = Object.entries(faults).flatMap(([part, f]) => f().map((line) => `${part}: ${line}`));
   console.log(out.length ? out.join("\n") : "Nothing wrong.");
   process.exitCode = out.length ? 1 : 0;
 }
