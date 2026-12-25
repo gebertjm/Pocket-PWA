@@ -1,6 +1,6 @@
 // The drafting screen: the plan, a line about what you're looking at, a row of
 // actions, and the tray. Nothing here decides a rule; it asks the engine.
-import { ahead, apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goesBack, look, placements, sheetOf, stampsLeft, toolOf } from "../engine/expedition.js";
+import { ahead, apply, can, canCut, canLay, canSlip, changeCost, cuttable, cutting, finished, goesBack, look, placements, sheetOf, stampsLeft, toolOf, withdrawnOf } from "../engine/expedition.js";
 import { beyond, cellName, parseCell, stand } from "../engine/grid.js";
 import { inHand, trueRooms } from "../engine/ink.js";
 import { button, html, openDialog } from "./dom.js";
@@ -161,6 +161,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
   function renderSay(plan, way, room, wall) {
     el.say.classList.toggle("pal-say--scene", ui.relic !== null); // room for a description
     const lines = [];
+    const next = ahead(content, run);
     if (ui.say) lines.push(html("p", { class: "pal-say__news", text: ui.say }));
     if (ui.wet !== null) lines.push(html("p", { class: "visually-hidden", text: wetWords() }));
     if (way) {
@@ -179,16 +180,18 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
       lines.push(html("p", {}, [html("b", { text: `${s.name[0].toUpperCase()}${s.name.slice(1)}, ${s.between || cellName(s.at)}. ` }), html("span", { text: s.say })]));
     } else if (ui.cell) {
       lines.push(html("p", { text: `${doorwayWords(content, plan, ui.cell)} Now choose a plate.` }));
+    } else if (next.length && !finished(content, run)) {
+      // In place of the hint, and on one line with any news: a small phone has
+      // room for no more.
+      lines.push(html("span", { class: "pal-say__next", text: nextWords(next) }));
     } else if (!ui.say || run.log.length === 0) {
       lines.push(html("p", { text: finished(content, run) ? "Nothing more can be laid. Leave from the menu." : guide() }));
     }
-    const next = ahead(content, run);
-    if (next.length && !way && !ui.cutting && !room && !ui.relic && !ui.cell) lines.push(html("p", { class: "pal-say__next", text: nextWords(next) }));
     el.say.replaceChildren(...lines);
   }
 
   // What the card index shows.
-  const nextWords = (next) => `Next in the cabinet: ${next.map((id) => content.plates[id].name).join(", then ")}.`;
+  const nextWords = (next) => `Next up: ${next.map((id) => content.plates[id].short || content.plates[id].name).join(", ")}.`;
 
   // What to do next. On the very first expedition, the three things there are
   // to know: laying, going in, and leaving.
@@ -312,7 +315,7 @@ export function expeditionScreen(content, root, { onChange, onLeave, onBack, onE
         const p = content.plates[id];
         return html("li", {}, [drawPlate(content, id), html("span", {}, [html("b", { text: p.name }), html("small", { text: `${count[id]} left. ${about(id)}` })])]);
       });
-      return [html("p", { text: `${run.cabinet.length} plates left, in no order you can see.` }), ahead(content, run).length ? html("p", { text: nextWords(ahead(content, run)) }) : null, html("ul", { class: "pal-list" }, rows)];
+      return [html("p", { text: `${run.cabinet.length} plates left, in no order you can see.` }), ahead(content, run).length ? html("p", { text: nextWords(ahead(content, run)) }) : null, withdrawnOf(run).length ? html("p", { text: `Withdrawn until next time: ${list(withdrawnOf(run).map((id) => content.plates[id].name))}.` }) : null, html("ul", { class: "pal-list" }, rows)];
     });
   }
 

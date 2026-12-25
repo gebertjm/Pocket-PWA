@@ -104,10 +104,11 @@ Cost isn't stored; it follows from the number of cells.
   sheets: { 1941: [{ plate: "vestibule", at: [2, 0], turn: 0 }, …] },
   coherence: 6, slips: 0, tray: ["crossing", "passage", "darkroom", "crossing"],
   cabinet: ["lodge", "records", …],
-  pockets: ["negative-19"], tool: "paperweight",
+  pockets: ["negative-19"], tool: "paperweight", // and `second`, if two go along
   machines: { "dynamo-start": "running" },
   tools: ["paperweight"], held: 0, // the tray place under the paperweight, or null
   used: { cut: [] },               // doorways cut: a list since 1.35.0
+                                   // and `withdrawn`, plates stamped, if any
   log: ["lay 1 furnace B1 0", "slip works", "change", "hold 1", "cut B2 N", …]
 }
 ```

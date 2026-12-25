@@ -289,8 +289,8 @@ test("the stamp and the card index: found there, and used on either ground, two 
   await expect(tool("stamp")).toHaveAttribute("aria-pressed", "true");
   await expect(tool("index")).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Set out" }).click();
-  const next = (await saved(page, "run")).cabinet.slice(0, 3).map((id) => CONTENT.plates[id].name);
-  await expect(game(page).locator(".pal-say__next")).toHaveText(`Next in the cabinet: ${next.join(", then ")}.`);
+  const next = (await saved(page, "run")).cabinet.slice(0, 3).map((id) => CONTENT.plates[id].short || CONTENT.plates[id].name);
+  await expect(game(page).locator(".pal-say__next")).toHaveText(`Next up: ${next.join(", ")}.`);
   const shape = () => page.evaluate((wide) => {
     const n = document.querySelector("#palimpsest");
     n.style.fontFamily = wide;
@@ -298,6 +298,11 @@ test("the stamp and the card index: found there, and used on either ground, two 
     const small = [...n.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5).map((b) => b.textContent);
     return { across: n.scrollWidth - innerWidth, down: n.scrollHeight - innerHeight, cut, small };
   }, WIDE);
+  expect(await shape()).toEqual({ across: 0, down: 0, cut: [], small: [] });
+  // After a new tray there is news to tell as well.
+  await game(page).getByRole("button", { name: /^New tray/ }).click();
+  await expect(game(page).locator(".pal-say")).toContainText("A new tray.");
+  await expect(cards.locator("b")).toHaveText(next);
   expect(await shape()).toEqual({ across: 0, down: 0, cut: [], small: [] });
   // The fullest row there is: the paperweight and the stamp.
   await page.evaluate(() => { const key = "pocket-palimpsest-run-v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), tool: "stamp", second: "paperweight" })); });

@@ -398,6 +398,11 @@
   font-weight: 650;
 }
 
+.pal-say .pal-say__news:has(~ .pal-say__next) {
+  display: inline;
+  margin-right: 0.4em;
+}
+
 .pal-row {
   display: grid;
   grid-auto-flow: column;

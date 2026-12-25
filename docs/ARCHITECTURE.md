@@ -1610,6 +1610,14 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
   `scripts/palimpsest-clues.mjs` has each clue as a test, with the document or
   thing it is learned from; `npm run check:palimpsest` fails if one can't be
   read, or if they leave more than one arrangement.
+- **Tools over the cabinet, and two at a time (1.43.0).** `withdraw` in a tool
+  lets the `withdraw` action take a tray plate out of the expedition, and
+  `ahead` shows the cabinet's next plates (`ahead()`; the inspector already
+  had them). Withdrawn plates are kept in `used.withdrawn`, because a saved
+  expedition is refused unless every plate is somewhere exactly once. Once the
+  puzzle in `rules.two` is solved, a second tool goes along: `second`, beside
+  `tool` and not a list in its place, so older saves read as they are and a
+  save without one hasn't changed. `toolOf` joins what the two do.
 - **Pins and tools are changed from what is saved,** not from the page's copy, so
   two panels on one page can't undo each other.
 - **Puzzles about order are proved by trying every arrangement.** Their clues
@@ -1704,7 +1712,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 28, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 29, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

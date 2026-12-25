@@ -1,6 +1,6 @@
 # The Palimpsest: planning documents
 
-**Status: stage 6 is under way.** Gates 1 to 3 passed, and the slice is released.
+**Status: stage 6 is done.** Gates 1 to 3 passed, and the slice is released.
 What is left is the owner's: the five questions in the
 [slice document](5-vertical-slice.md#10-how-well-know). The
 owner approved the look and the names that day. 1.30.0 has the five rooms you
@@ -12,7 +12,8 @@ last room, 1.38.0 a beginning and an ending, and 1.39.0 brings it
 out of Preview and into backups. It is in the Play tab. Stage 5 makes room
 to grow: updates that download only what changed (1.40.0), and
 `npm run room` for making rooms (1.41.0). Stage 6 is new content: a second
-ground with eleven rooms and a second story in 1.42.0 ([8-act-one.md](8-act-one.md)). [BALANCE.md](BALANCE.md) has what
+ground with eleven rooms and a second story in 1.42.0, and two more tools in 1.43.0
+([8-act-one.md](8-act-one.md)). Stage 7 waits for the owner. [BALANCE.md](BALANCE.md) has what
 the bots found.
 
 On 2026-12-25 the owner accepted
