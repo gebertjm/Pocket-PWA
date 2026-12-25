@@ -1501,15 +1501,16 @@ see `docs/FOLD_PLAN.md`), all in `sim.js` and all pure.
   without the shapes, so the guide can say what each changed; a unit test
   holds each to its text.
 
-## Planned: The Palimpsest (not built)
+## Planned: The Palimpsest (stage 1 under way)
 
 A plan for a fourth game, a mystery about reconstructing a lost building by
 laying its rooms on an empty footprint. It is documents only, in
 [palimpsest/](palimpsest/README.md): an assessment of this app, the game and
 technical designs, a played example, the first release, a roadmap and the
-decisions the owner needs to make. No file in `app/` changed for it. One open
-decision affects this document: the plan recommends `localStorage` for its
-saves, not the IndexedDB suggested under Storage below.
+decisions, with those the owner has made (2026-12-25). One affects this
+document: its saves use `localStorage`, not the IndexedDB suggested under
+Storage below. For it, CI runs the browser tests as one job per device, side by
+side, because a single job had come close to its time limit.
 
 ## Why no build step
 

@@ -1,9 +1,11 @@
 # The Palimpsest: planning documents
 
-**Status: a plan. Nothing here is built, and nothing in `app/` has changed.**
-Every rule and number below is a recommendation until the owner approves it.
-[7-decisions-and-risks.md](7-decisions-and-risks.md) lists what needs a
-decision.
+**Status: approved; stage 1 is under way.** On 2026-12-25 the owner accepted
+the four recommendations needed before stage 1 (the drafting system,
+`localStorage`, a list of games in the Play tab, and a Preview switch).
+Everything after stage 1 still waits for its gate.
+[7-decisions-and-risks.md](7-decisions-and-risks.md) lists what is decided and
+what is open.
 
 > **Spoilers.** You will probably want to play this. Documents 2, 4 and 5
 > explain hidden rules that a player is meant to find. The solution, the

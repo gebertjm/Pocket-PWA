@@ -1,11 +1,13 @@
 # G. Decisions and risks
 
-Nothing here is final. *Recommended* means I would do it unless told
-otherwise.
+*Recommended* means I would do it unless told otherwise. Only section 1 is
+decided.
 
 ## 1. Decisions needed before stage 1
 
-| # | Question | Recommended | Alternative | Cost of changing later |
+**Decided 2026-12-25:** the owner accepted the recommended answer to all four.
+
+| # | Question | Recommended (accepted) | Alternative | Cost of changing later |
 |---|---|---|---|---|
 | **D1** | Is the drafting system right: shaped plates, a tray of three, any open doorway? | Yes; test it in stage 1 | One-cell rooms, which are simpler and look more alike | High after stage 2 |
 | **D4** | Where are saves kept? | `localStorage`, as in the other games, within 300 KB | IndexedDB, as `ARCHITECTURE.md` says: more room, more code, less certain when the app is suspended | Medium |
