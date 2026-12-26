@@ -130,13 +130,14 @@ export function soundsOf(town, plan) {
   ];
 }
 
-// What reaches one place, in order: { bell, voice, time, gone }. `gone` is the
-// place in the list of the sound it cancels with, or null if it is heard.
+// What reaches one place, in order: { bell, voice, time, faint, gone }. `faint`
+// is how much of its reach it has used up, and `gone` the place in the list of
+// the sound it cancels with, or null if it is heard.
 export function hear(maps, sounds, place) {
   const list = sounds
     .map(({ map, bell, voice, late, reach }) => ({ bell, voice, far: at(maps[map], place), late, reach }))
     .filter(({ far, reach }) => far <= reach)
-    .map(({ bell, voice, far, late }) => ({ bell, voice, time: far + late, gone: null }))
+    .map(({ bell, voice, far, late, reach }) => ({ bell, voice, time: far + late, faint: far / reach, gone: null }))
     .sort((a, b) => a.time - b.time || b.voice - a.voice);
   const of = (voice) => list.flatMap((s, i) => (s.voice === voice ? [i] : []));
   const high = of(HIGH);
@@ -157,11 +158,12 @@ export function wakes(maps, sounds, place) {
   return first ? first.time : null;
 }
 
-// Whether each house has what it needs: quiet if asleep, a sound if awake.
+// Whether each house has what it needs: quiet if asleep, a sound if awake, and
+// anything at all if they're out.
 export function judge(town, maps, plan) {
   const sounds = soundsOf(town, plan);
-  return town.houses.map(({ place, asleep }) => {
+  return town.houses.map(({ place, asleep, out }) => {
     const time = wakes(maps, sounds, place);
-    return { time, right: (time === null) === asleep };
+    return { time, right: Boolean(out) || (time === null) === asleep };
   });
 }

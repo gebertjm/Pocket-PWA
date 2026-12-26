@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
+import { REPORTS, SLIPS } from "../../app/quiet/story.js";
 import { TOWN, TOWNS } from "../../app/quiet/towns.js";
 
 const problems = new WeakMap();
@@ -42,16 +43,23 @@ const tap = async (page, [x, y]) => {
   const box = await town.boundingBox();
   await town.click({ position: { x: (x / 7) * box.width, y: (y / 9) * box.height } });
 };
-const hang = async (page, town, answer = town.answer) => {
-  for (const [i, [tower, late]] of answer.entries()) {
+const hang = async (page, town) => {
+  for (const [i, [tower, ...lates]] of town.answer.entries()) {
     if (town.bells.length > 1) await game(page).locator(".qh-bell").nth(i).click();
     await tap(page, town.towers[tower]);
-    for (let n = 0; n < late * 2; n++) await later(page).click();
+    for (const [h, late] of lates.flat().entries()) {
+      if (town.hours) await hour(page, h).click();
+      for (let n = 0; n < late * 2; n++) await later(page).click();
+    }
   }
 };
+const hour = (page, h) => game(page).locator(".qh-hour").nth(h);
+const slip = (page) => game(page).getByRole("dialog");
+// Opens a puzzle, and puts its slip away if it is there.
 const open = async (page, id) => {
   await page.goto(`./#/quiet/${id}`);
   await expect(game(page).locator(".qh-town")).toBeVisible();
+  if (await slip(page).count()) await slip(page).getByRole("button", { name: "To work" }).click();
 };
 
 test("Quiet Hours is off until Preview is switched on, and loads only when it's opened", async ({ page }) => {
@@ -73,7 +81,7 @@ test("Quiet Hours is off until Preview is switched on, and loads only when it's 
   await expect(page.locator("#quiet-title")).toHaveText("Quiet Hours");
   expect(fetched.get(page).length).toBeGreaterThan(5);
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".qh-tile")).toHaveCount(18);
+  await expect(page.locator(".qh-tile")).toHaveCount(8);
   await expect(page.locator("a.qh-tile")).toHaveCount(3);
 
   // Off again, and it stays as the switch was left.
@@ -90,6 +98,7 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
   await page.goto("./#/quiet");
   await page.getByRole("link", { name: "1 One window" }).click();
   const town = TOWN["one-window"];
+  await slip(page).getByRole("button", { name: "To work" }).click();
   await expect(go(page)).toBeDisabled();
   await expect(slider(page)).toHaveAttribute("aria-disabled", "true");
   await tap(page, town.towers[0]);
@@ -97,7 +106,7 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
 
   const bed = town.houses.find((h) => h.asleep);
   await tap(page, bed.place);
-  await expect(say(page)).toHaveText("The baker, asleep. Hears the low bell and the clock.");
+  await expect(say(page)).toHaveText("Bram the baker, asleep. Hears the low bell and the clock.");
   // Drag the bell's mark along the strip, from where it arrives to later.
   const late = town.answer[0][1];
   const art = await game(page).locator(".qh-strip__art").boundingBox();
@@ -108,7 +117,7 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
   await page.mouse.move(from + ((late + 0.1) * 24 * art.width) / 272, art.y + art.height / 2, { steps: 6 });
   await page.mouse.up();
   await expect(slider(page)).toHaveAttribute("aria-valuenow", String(late));
-  await expect(say(page)).toHaveText("The baker, asleep. The sounds cancel out, so it’s quiet here.");
+  await expect(say(page)).toHaveText("Bram the baker, asleep. The sounds cancel out, so it’s quiet here.");
 
   await go(page).click();
   await expect(go(page)).toHaveText("Skip");
@@ -120,10 +129,11 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
   expect(await saved(page)).toEqual({ done: { "one-window": { first: true } }, tries: {}, listened: ["one-window"], last: "one-window" });
   await go(page).click();
   await expect(game(page).getByRole("heading")).toContainText("2. The other tower");
+  await slip(page).getByRole("button", { name: "To work" }).click();
   await game(page).getByRole("link", { name: "All puzzles" }).click();
   await expect(page.locator("#quiet-title")).toBeVisible();
   await expect(page.locator("a.qh-tile")).toHaveCount(4);
-  await expect(page.locator(".qh-tally")).toContainText("1 of 18 solved.");
+  await expect(page.locator(".qh-tally")).toContainText("1 of 19 solved.");
 });
 
 test("a strike that goes wrong says who woke, and costs only the second star", async ({ page }) => {
@@ -133,7 +143,7 @@ test("a strike that goes wrong says who woke, and costs only the second star", a
   await tap(page, town.towers[0]);
   await go(page).click();
   await go(page).click(); // Skip
-  await expect(say(page)).toHaveText("The baker woke up.");
+  await expect(say(page)).toHaveText("Bram woke up.");
   await expect(go(page)).toHaveText("Strike again");
   await expect(game(page).locator(".qh-top__sub")).toContainText("1 strike");
   // The bells stay as they are over a reload, and so does the count.
@@ -212,9 +222,9 @@ test("it can be played from the keyboard, and says what it shows", async ({ page
   await game(page).getByRole("button", { name: /^Tower 1,/ }).focus();
   await page.keyboard.press("Enter");
   await expect(game(page).getByRole("button", { name: /^Tower 1,.*low bell/ })).toBeFocused();
-  await game(page).getByRole("button", { name: /^The baker, asleep/ }).focus();
+  await game(page).getByRole("button", { name: /^Bram the baker, asleep/ }).focus();
   await page.keyboard.press("Space");
-  await expect(game(page).getByRole("button", { name: /^The baker/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(game(page).getByRole("button", { name: /^Bram the baker/ })).toHaveAttribute("aria-pressed", "true");
   await expect(game(page).locator(".qh-panel")).toContainText(/The clock arrives at \d\.\d\./);
   await slider(page).focus();
   for (let n = 0; n < TOWN["one-window"].answer[0][1] * 2; n++) await page.keyboard.press("ArrowRight");
@@ -223,7 +233,7 @@ test("it can be played from the keyboard, and says what it shows", async ({ page
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(say(page)).toContainText("Solved on the first strike.");
-  await expect(game(page).getByRole("button", { name: /^The baker.*heard nothing/ })).toHaveCount(1);
+  await expect(game(page).getByRole("button", { name: /^Bram the baker.*heard nothing/ })).toHaveCount(1);
 });
 
 test("a puzzle that isn't open yet, or isn't one, leads back to the list", async ({ page }) => {
@@ -236,20 +246,257 @@ test("a puzzle that isn't open yet, or isn't one, leads back to the list", async
   }
 });
 
+test("a slip comes with each new puzzle, goes at a tap, and can be read again", async ({ page }) => {
+  await seed(page);
+  await page.goto("./#/quiet");
+  await expect(page.locator(".qh-letter")).toContainText("To the new bell-hanger");
+  await page.goto("./#/quiet/one-window");
+  await expect(slip(page)).toContainText(SLIPS["one-window"].slip);
+  await expect(slip(page).getByRole("button")).toBeFocused();
+  await page.mouse.click(5, 5); // anywhere will do
+  await expect(slip(page)).toHaveCount(0);
+  expect((await saved(page)).tries, "that wasn't a move").toEqual({});
+  const read = game(page).getByRole("button", { name: "Read the slip" });
+  await read.click();
+  await expect(slip(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(slip(page)).toHaveCount(0);
+
+  // Not again once there's a try under way, and then what came of it.
+  await hang(page, TOWN["one-window"]);
+  await page.reload();
+  await expect(go(page)).toBeEnabled();
+  await expect(slip(page)).toHaveCount(0);
+  await expect(game(page).locator(".qh-after")).toBeHidden();
+  await go(page).click();
+  await go(page).click();
+  await expect(game(page).locator(".qh-after")).toHaveText(SLIPS["one-window"].after);
+  // Listening at a window brings the strip back.
+  await tap(page, TOWN["one-window"].houses[0].place);
+  await expect(game(page).locator(".qh-after")).toBeHidden();
+  await expect(slider(page)).toBeVisible();
+
+  await page.goto("./#/quiet");
+  await expect(page.locator(".qh-letter")).toHaveCount(0);
+  await page.getByText("The winter so far").click();
+  await expect(page.locator(".qh-winter .qh-slip")).toHaveCount(2);
+  await expect(page.locator(".qh-winter")).toContainText(SLIPS["one-window"].after);
+});
+
+test("a whole night: bells hung once, three hours, and then somebody has heard something", async ({ page }) => {
+  const night = TOWN["the-first-night"];
+  await seed(page, { done: Object.fromEntries(TOWNS.slice(0, -1).map((t) => [t.id, { first: false }])) });
+  await page.goto("./#/quiet");
+  await expect(page.locator("#quiet-reports")).toHaveCount(0);
+  await page.goto("./#/quiet/reports");
+  await expect(page).toHaveURL(/#\/quiet$/);
+
+  await open(page, night.id);
+  await hang(page, night);
+  // The last bell a tick out at three, and only then.
+  const was = (await saved(page)).tries[night.id].bells;
+  expect(was).toEqual(night.answer.map(([tower, lates]) => [tower, ...lates]));
+  await later(page).click();
+  await later(page).click();
+  await go(page).click();
+  await expect(say(page)).toHaveText("The clock strikes. It’s eleven.");
+  await expect(hour(page, 2)).toBeDisabled();
+  await go(page).click(); // Skip
+  await expect(say(page)).toHaveText(/^At three, .* woke up\./);
+  await expect(hour(page, 0)).toHaveAccessibleName("Eleven, went well");
+  await expect(hour(page, 2)).toHaveAccessibleName("Three, went wrong");
+  await expect(hour(page, 2)).toHaveAttribute("aria-pressed", "true");
+  // The other hours can be looked at, with their own people and times.
+  await hour(page, 0).click();
+  await expect(game(page).getByRole("button", { name: /^Bram the baker, asleep.*heard nothing/ })).toHaveCount(1);
+  await hour(page, 1).click();
+  await expect(game(page).getByRole("button", { name: /^Bram the baker, out/ })).toHaveCount(1);
+  await tap(page, night.houses[0].place);
+  await expect(say(page)).toHaveText("Bram the baker, out for now. Nothing here can wake them.");
+
+  // Everything is as it was left, and one change puts it right.
+  await page.reload();
+  await expect(game(page).locator(".qh-top__sub")).toContainText("1 strike");
+  await hour(page, 2).click();
+  await game(page).locator(".qh-bell").nth(1).click();
+  const sooner = game(page).getByRole("button", { name: "Ring half a tick sooner" });
+  await sooner.click();
+  await sooner.click();
+  expect((await saved(page)).tries[night.id].bells).toEqual(was);
+  await go(page).click();
+  await go(page).click();
+  await expect(say(page)).toHaveText("Three hours went by, and nobody lost a wink. Solved in 2 strikes.");
+  await expect(go(page)).toHaveText("What Ines heard");
+  await go(page).click();
+  await expect(page.locator("#quiet-reports")).toBeFocused();
+  await expect(page.locator("#quiet-reports")).toBeInViewport();
+  await expect(page.locator(".qh-report")).toHaveCount(REPORTS.length);
+  await expect(page.locator(".qh-map__ear")).toHaveCount(REPORTS.length);
+});
+
+test("a night is struck an hour at a time, and ends by itself", async ({ page }) => {
+  test.slow();
+  const night = TOWN["the-first-night"];
+  await seed(page, { done: ALL, tries: { [night.id]: { bells: night.answer.map(([tower, lates]) => [tower, ...lates]), strikes: 0, hints: 0 } } });
+  await open(page, night.id);
+  await go(page).click();
+  for (const name of ["eleven", "one", "three"]) await expect(say(page)).toHaveText(`The clock strikes. It’s ${name}.`, { timeout: 12_000 });
+  await expect(say(page)).toHaveText("Three hours went by, and nobody lost a wink. Solved on the first strike.", { timeout: 12_000 });
+});
+
+test("the map chooses a part of town, and goes dark as it's solved", async ({ page }) => {
+  await seed(page, { done: Object.fromEntries(TOWNS.slice(0, 8).map((t) => [t.id, { first: true }])) });
+  await page.goto("./#/quiet");
+  const part = (name) => page.locator("button.qh-map__part", { hasText: name });
+  // It starts where the next puzzle is.
+  await expect(part("Church Row")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".qh-tile")).toHaveCount(11);
+  await expect(page.locator(".qh-map .is-lit")).toHaveCount(9);
+  await expect(page.locator(".qh-map .is-dark")).toHaveCount(9);
+  await part("High Street").click();
+  await expect(part("High Street")).toBeFocused();
+  await expect(part("High Street")).toHaveAccessibleName("High Street, 8 of 8 solved");
+  await expect(page.locator(".qh-tile")).toHaveCount(8);
+  await expect(page.locator("button.qh-map__part")).toHaveCount(2);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    const sizes = await page.locator("button.qh-map__part").evaluateAll((all) => all.map((n) => { const b = n.getBoundingClientRect(); return Math.min(b.width, b.height); }));
+    expect(Math.min(...sizes), `${width}: big enough to tap`).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
+test("a look is chosen on the map, and every one of them can be played", async ({ page }) => {
+  await seed(page, { done: ALL });
+  await page.goto("./#/quiet");
+  const looks = page.getByRole("radiogroup", { name: "Look and sound" });
+  await expect(looks.getByRole("radio")).toHaveCount(3);
+  await expect(looks.getByRole("radio", { name: "Lamplight" })).toBeChecked();
+  const seen = new Set();
+  for (const name of ["Engraved", "Cut paper", "Lamplight"]) {
+    await page.goto("./#/quiet");
+    await looks.getByRole("radio", { name }).check({ force: true });
+    await open(page, "one-window");
+    seen.add(await game(page).getAttribute("data-look"));
+    await hang(page, TOWN["one-window"]);
+    await go(page).click();
+    await expect(say(page)).toHaveText("The clock strikes.");
+    await go(page).click();
+    await expect(say(page)).toContainText("Solved on the first strike.");
+  }
+  expect(seen.size).toBe(3);
+  await page.goto("./#/quiet");
+  await looks.getByRole("radio", { name: "Engraved" }).check({ force: true });
+  await page.reload();
+  await expect(looks.getByRole("radio", { name: "Engraved" })).toBeChecked();
+});
+
+test("the bells are heard as the town hears them, and the Sound switch is everybody's", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.rung = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.rung++; return start.apply(this, args); };
+  });
+  await seed(page);
+  await open(page, "one-window");
+  const town = TOWN["one-window"];
+  const rung = async (fn, wait = 0) => { await page.evaluate(() => { window.rung = 0; }); await fn(); if (wait) await page.waitForTimeout(wait); return page.evaluate(() => window.rung); };
+  await tap(page, town.towers[0]); // the first tap wakes the sound
+  await tap(page, town.houses[0].place);
+  await expect.poll(() => page.evaluate(() => window.rung), "the bell and the clock, at the window").toBeGreaterThan(0);
+  const both = await rung(async () => { await tap(page, town.houses[0].place); await tap(page, town.houses[0].place); }, 300);
+  // Slid until they cancel, the window is quiet, and so is a strike heard from it.
+  for (let n = 0; n < town.answer[0][1] * 2; n++) await later(page).click();
+  await page.waitForTimeout(500);
+  expect(await rung(async () => { await tap(page, town.houses[0].place); await tap(page, town.houses[0].place); }, 300)).toBe(0);
+  expect(await rung(() => go(page).click(), 200)).toBe(0);
+  await go(page).click();
+  // At the other window there's still something.
+  const one = await rung(() => tap(page, town.houses[1].place), 300);
+  expect(one).toBeGreaterThan(0);
+  expect(one).toBeLessThanOrEqual(both);
+
+  await page.goto("./#/quiet");
+  await page.getByRole("checkbox", { name: "Sound, in every game" }).uncheck();
+  await page.goto("./#/settings");
+  await expect(page.locator("#game-sound")).not.toBeChecked();
+  await page.goto("./#/quiet/one-window");
+  expect(await rung(async () => { await hang(page, town); await go(page).click(); }, 300)).toBe(0);
+});
+
+test("the words on the strip keep clear of its marks, at every window", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const hung = ["the-first-night", "church-row", "the-far-bed"].map((id) => TOWN[id]);
+  await seed(page, { done: ALL, tries: Object.fromEntries(hung.map((t) => [t.id, { bells: t.answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
+  const covered = [];
+  let far = 0;
+  for (const town of hung) {
+    await open(page, town.id);
+    for (const [b] of town.bells.entries()) {
+      await game(page).locator(".qh-bell").nth(b).click();
+      for (const { place, who } of town.houses) {
+        await tap(page, place);
+        const seen = await game(page).locator(".qh-strip__art").evaluate((art) => {
+          const words = art.querySelector(".qh-strip__late");
+          const w = words.getBoundingClientRect();
+          const over = [...art.querySelectorAll(".qh-strip__mark:not(.is-mine)")].filter((n) => { const m = n.getBoundingClientRect(); return m.left < w.right - 1 && m.right > w.left + 1 && m.top < w.bottom - 3 && m.bottom > w.top + 3; });
+          return { over: over.length, text: words.textContent };
+        });
+        if (/carry/.test(seen.text)) far++;
+        if (seen.over) covered.push(`${town.id}, ${who.name}, bell ${b + 1}: ${seen.text}`);
+        await tap(page, place);
+      }
+    }
+  }
+  expect(far, "some are out of a bell's reach").toBeGreaterThan(3);
+  expect(covered).toEqual([]);
+});
+
+test("closing a window just after sliding a bell stops what was about to be heard there", async ({ page }) => {
+  await seed(page);
+  await open(page, "one-window");
+  const town = TOWN["one-window"];
+  await tap(page, town.towers[0]);
+  await tap(page, town.houses[0].place);
+  await later(page).click();
+  await tap(page, [0.6, 8.6]); // open ground
+  await expect(game(page).getByRole("button", { name: /^Bram the baker/ })).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(600); // afterEach finds any error
+});
+
+test("sound switched off here is off in a game that was already open, and stays off when that saves", async ({ page }) => {
+  await seed(page);
+  await page.goto("./#/play"); // Stash & Dash keeps its progress in memory
+  await expect(page.locator('[data-view="play"]')).toBeVisible();
+  await page.goto("./#/quiet");
+  await page.getByRole("checkbox", { name: "Sound, in every game" }).uncheck();
+  // It hears of it the way it hears of a change in Settings.
+  const told = await page.evaluate(() => new Promise((done) => {
+    window.addEventListener("pocket:progress", () => done(true), { once: true });
+    document.querySelector("#quiet-sound").click();
+    setTimeout(() => done(false), 300);
+  }));
+  expect(told).toBe(true);
+  await page.getByRole("checkbox", { name: "Sound, in every game" }).uncheck();
+  await page.goto("./#/settings");
+  await expect(page.locator("#game-sound")).not.toBeChecked();
+});
+
 test("everything fits, on small phones, on their sides and on a tablet, in both modes", async ({ page }) => {
   test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await seed(page, { done: ALL });
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [430, 932], [568, 320], [852, 393], [834, 1112]]) {
     await page.setViewportSize({ width, height });
-    for (const colorScheme of ["light", "dark"]) {
+    for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"]]) {
       await page.emulateMedia({ colorScheme });
-      await open(page, "church-row");
-      const at = `${width}×${height} ${colorScheme}`;
+      await open(page, id);
+      await expect(game(page).getByRole("heading")).toContainText(TOWN[id].name);
+      const at = `${width}×${height} ${id} ${colorScheme}`;
       const seen = await page.evaluate(() => {
         const root = document.querySelector("#quiet");
-        const boxes = [...root.querySelectorAll(".qh-top > *, .qh-town, .qh-say, .qh-strip > *, .qh-bell, .qh-go")].map((n) => n.getBoundingClientRect());
-        const small = [...root.querySelectorAll("button:not(.qh-tap), .qh-top a")].filter((n) => { const b = n.getBoundingClientRect(); return b.width < 43.5 || b.height < 43.5; }).map((n) => n.getAttribute("aria-label") || n.textContent);
+        const boxes = [...root.querySelectorAll(".qh-top > *, .qh-town, .qh-hours:not([hidden]) > *, .qh-say, .qh-strip > *, .qh-bell, .qh-go")].map((n) => n.getBoundingClientRect());
+        const small = [...root.querySelectorAll("button:not(.qh-tap), .qh-top a")].filter((n) => n.offsetParent).filter((n) => { const b = n.getBoundingClientRect(); return b.width < 43.5 || b.height < 43.5; }).map((n) => n.getAttribute("aria-label") || n.textContent);
         const town = root.querySelector(".qh-town").getBoundingClientRect();
         return { out: boxes.filter((b) => b.left < -0.5 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5).length, small, step: town.width / 7, square: town.height / 9 / (town.width / 7), sideways: document.documentElement.scrollWidth > innerWidth };
       });
@@ -265,14 +512,14 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
 });
 
 test("a backup carries it to another phone, an older one leaves it alone, and a reset clears it", async ({ page }) => {
-  const save = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5]], strikes: 3, hints: 1 } }, listened: ["one-window"], last: "two-beds" };
+  const save = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5]], strikes: 3, hints: 1 }, "the-first-night": { bells: [[0, 1, 2, 0.5], [null, 0, 0, 0]], strikes: 0, hints: 2 } }, listened: ["one-window"], last: "two-beds" };
   await seed(page, save);
   await open(page, "one-window"); // loaded, so that an import has to reach it
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const kept = { ...save, last: "one-window" };
-  expect(JSON.parse(text)).toMatchObject({ version: 37, data: { quiet: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 38, data: { quiet: kept } });
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
@@ -289,15 +536,19 @@ test("a backup carries it to another phone, an older one leaves it alone, and a 
   expect(await saved(page)).toEqual(kept);
   await importing({ format: "pocket-backup", version: 36, data: { preferences: {} } });
   expect(await saved(page)).toEqual(kept);
+  // One from the first Quiet Hours is taken as it is.
+  const old = { ...kept, tries: { "two-beds": kept.tries["two-beds"] } };
+  await importing({ format: "pocket-backup", version: 37, data: { quiet: old } });
+  expect(await saved(page)).toEqual(old);
   await page.getByRole("checkbox", { name: "Quiet Hours" }).check();
   await page.goto("./#/quiet");
-  await expect(page.locator(".qh-tally")).toContainText("1 of 18 solved.");
+  await expect(page.locator(".qh-tally")).toContainText("1 of 19 solved.");
 });
 
 test("a damaged save is read as far as it can be, and a full phone is told so", async ({ page }) => {
   await seed(page, { done: { "one-window": 1, "other-tower": { first: "x" } }, tries: { "one-window": { bells: [[9, 0]], strikes: 1 } }, listened: 4 });
   await page.goto("./#/quiet");
-  await expect(page.locator(".qh-tally")).toContainText("1 of 18 solved.");
+  await expect(page.locator(".qh-tally")).toContainText("1 of 19 solved.");
   await open(page, "one-window");
   await expect(go(page)).toBeDisabled();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
