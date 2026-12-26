@@ -38,7 +38,7 @@ decided.
 | D22 | Can a lay be undone? | 8.3 | On the last ground only, for ◇1. Elsewhere what was learned makes up for a bad expedition; there, only luck would |
 | D23 | What happens after the end? | 8.4 | Everything stays open, and the last sheet can be drawn and signed again. No endless modes |
 | D24 | An epilogue? | E1, on paper, now. The rest after the owner has played | **All of it asked for and done** (25 December 2026; built in 1.46.0 and 1.47.0 behind a Preview switch, released in 1.48.0 without one). The size limit went to 700 KB, and the files come to just under it. See [11-epilogue.md](11-epilogue.md), which has no spoilers |
-| D25 | A second way through, the other way round? | B1 and B2, on paper. Nothing built until the owner has played the first game | **B1 and B2 asked for and done** (25 December 2026), **and then B3**, its first building, behind a Preview switch that does nothing before the first ending (26 December 2026, 1.49.0). The size limit went to 800 KB. The rest (B4) should wait until B3 has been played. See [12-bare-ground.md](12-bare-ground.md), which has no spoilers |
+| D25 | A second way through, the other way round? | B1 and B2, on paper. Nothing built until the owner has played the first game | **B1 and B2 asked for and done** (25 December 2026), **and then B3**, its first building, behind a Preview switch that does nothing before the first ending (26 December 2026, 1.49.0). The size limit went to 800 KB. **B4 was asked for before B3 had been played,** so it's being built: the other three buildings are in 1.50.0, and the end comes next. See [12-bare-ground.md](12-bare-ground.md), which has no spoilers |
 
 ## 3. Where I departed from the brief
 

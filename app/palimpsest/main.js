@@ -6,7 +6,7 @@
 //   #/palimpsest/bare       Bare Ground, once the first game is finished
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
-import { fieldOf } from "./engine/bare.js";
+import { fieldOf, openHouses } from "./engine/bare.js";
 import { apply, newExpedition, outcome } from "./engine/expedition.js";
 import { stand } from "./engine/grid.js";
 import { facesOf, facing, groundNamed, groundOfRun, over } from "./engine/grounds.js";
@@ -172,9 +172,14 @@ function middleOver(middle) {
 }
 
 // Bare Ground is for whoever has signed the last sheet and, until it's finished,
-// has turned it on in Settings. It has one building so far.
-const field = () => (previewOn() && loadWorld(CONTENT).signed ? fieldOf(CONTENT, CONTENT.bare.houses[0]) : null);
-const bareCard = (at) => { const record = loadBare(CONTENT).houses[at.id]; return { bare: CONTENT.bare, field: at, record, run: standing(at, at.b.after(record.lifted).mask), onOpen: () => { location.hash = BARE; } }; };
+// has turned it on in Settings. The building in hand is the one its record names.
+const field = () => (previewOn() && loadWorld(CONTENT).signed ? fieldOf(CONTENT, CONTENT.bare.houses.find((h) => h.id === loadBare(CONTENT).on)) : null);
+const choose = (id) => saveBare({ ...loadBare(CONTENT), on: id });
+function bareCard(at) {
+  const all = loadBare(CONTENT);
+  const record = all.houses[at.id];
+  return { bare: CONTENT.bare, field: at, record, open: openHouses(CONTENT, all), run: standing(at, at.b.after(record.lifted).mask), onOpen: () => { location.hash = BARE; }, onChoose: (id) => { choose(id); enter(); view.querySelector(`[data-house="${id}"]`)?.focus({ preventScroll: true }); } };
+}
 
 // Closes whatever is open over a screen. The phone's back leaves the screen
 // underneath, and a dialog hidden with it would still hold every tap.
@@ -213,7 +218,7 @@ export function enter(sub, { fresh = false } = {}) {
     ended = null;
     screen = null; // the plan is built again
     if (run) saveRun(run, false, inside, up);
-    bareScreen(CONTENT.bare, at, root, { get: () => loadBare(CONTENT), set: saveBare, drawing: drawingOf, onBack: () => { location.hash = HUB; } });
+    bareScreen(CONTENT, at, root, { get: () => loadBare(CONTENT), set: saveBare, drawing: drawingOf, onBack: () => { location.hash = HUB; }, onNext: (id) => { choose(id); enter("bare"); } });
     return;
   }
   if (full && ended) {

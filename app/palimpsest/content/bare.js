@@ -1,5 +1,8 @@
 // SPOILERS. Bare Ground: the first game the other way round (engine/bare.js has its
-// rules). It keeps a record of its own, and never mentions the epilogue.
+// rules). It keeps a record of its own, and never mentions the epilogue. The first
+// building is here, with what all of them have in common, and content/bare-rest.js has
+// the other three.
+import { REST } from "./bare-rest.js";
 
 const needs = (...kinds) => ({ needs: kinds });
 const FLASH = "A blue flash, and all three switches slam shut again. The needle swings back to where it was.";
@@ -8,10 +11,24 @@ const FLASH = "A blue flash, and all three switches slam shut again. The needle 
 // that takes: something that is true of the room, or something else
 // (engine/rules.js). A room that isn't there has none. `machine` has to be shut down
 // first, and its room goes with it. `weather`: the doorways that may stand open,
-// counted after every lift. `found` is said as each room goes, and `hidden` is a
-// paper that couldn't be got at while its room stood.
+// counted after every lift. `letter` is read on the way in, `found` is said as each
+// room goes, and `hidden` is a paper that couldn't be got at while its room stood.
+// `rules` go under "How it works", after those of the ground it stands on, unless
+// they're `alone`.
 const INSTITUTE = {
-  id: "1941", name: "The house of 1941", weather: 54,
+  id: "1941", name: "The house of 1941", short: "1941", weather: 54,
+  rules: ["While it runs, the Dynamo Room shakes the rooms it shares a wall with."],
+  letter: {
+    title: "A letter from Mr Wray",
+    lines: [
+      "To the Surveyor.",
+      "The old houses are still down there. Nobody lives in them now, and nobody has turned anything off.",
+      "The last time one was taken down, it went in the water with the pot on and the beds made, and you know what came of that. I should like these to be done properly: a room at a time, and everything seen to. Then Miss Pell can have them for the sack.",
+      "You'll know your way about. You put them up.",
+      "One thing more. What you find out stays found out, but only for you. Somebody will come after us, and they'll have it all to do again. So would you leave word as you go? Not everything. Enough.",
+      "C. Wray",
+    ],
+  },
   jobs: {
     laboratory: { ...needs("powered"), say: "The purple lamp has to be run until it's cool in the hand. It wants current to do it." },
     records: { ...needs("powered"), say: "Somebody has to look along every shelf, to the back, with the lamp on." },
@@ -24,7 +41,7 @@ const INSTITUTE = {
   // do: with the lamps off it runs away, and the main can't be opened on that.
   machine: {
     id: "dynamo", room: "dynamo", name: "The dynamo", say: "The dynamo has to be shut down before the room can go.",
-    left: "You close it all up again, and leave it running.",
+    does: "Shut it down", leave: "Leave it running", left: "You close it all up again, and leave it running.",
     card: [
       "To whoever has the shovel, going the other way.",
       "Lamps first. You'll have to do the rest by feel.",
@@ -116,17 +133,6 @@ export const BARE = {
   name: "Bare Ground",
   // Offered as another way to play, and not as what happened next.
   about: "The same house, the other way round. It's all standing, and you take it down, a room at a time, and leave word for whoever comes next. Nothing that you've done is changed by it.",
-  letter: {
-    title: "A letter from Mr Wray",
-    lines: [
-      "To the Surveyor.",
-      "The old houses are still down there. Nobody lives in them now, and nobody has turned anything off.",
-      "The last time one was taken down, it went in the water with the pot on and the beds made, and you know what came of that. I should like these to be done properly: a room at a time, and everything seen to. Then Miss Pell can have them for the sack.",
-      "You'll know your way about. You put them up.",
-      "One thing more. What you find out stays found out, but only for you. Somebody will come after us, and they'll have it all to do again. So would you leave word as you go? Not everything. Enough.",
-      "C. Wray",
-    ],
-  },
   // Each is said by itself at first, one after each of the first lifts, and all of
   // them are under "How it works".
   how: [
@@ -136,14 +142,15 @@ export const BARE = {
     "Every doorway that opens on nothing lets the weather in. It's counted after each lift. It never stops you: it's for those who'd like to do it well.",
     "There are cards to leave as well. On a card every line is true, and there's only room for some. Leave the ones that nobody could take two ways.",
   ],
-  shakes: "While it runs, the Dynamo Room shakes the rooms it shares a wall with.",
   card: {
     right: "There's only one way to take that.",
     wrong: "Somebody could take that another way. They've left you theirs, to look at.",
     again: "Somebody could still take that this way, which you've seen before.",
     full: "There's no more room on the card.",
   },
-  end: "Both cards are under a stone by the front door, where somebody will see them.",
-  soon: "The other houses aren't ready yet.",
-  houses: [INSTITUTE],
+  // Once its cards are written: one, or two.
+  end: ["The card is under a stone by the front door, where somebody will see it.", "Both cards are under a stone by the front door, where somebody will see them."],
+  // Once all of them are down: what is still to be done, and what comes of it.
+  last: { words: "Once every card is written, there's one more after this.", soon: "All four are down, and every card is written. There's one more to come, and it isn't ready yet." },
+  houses: [INSTITUTE, ...REST],
 };

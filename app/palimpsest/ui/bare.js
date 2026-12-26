@@ -1,14 +1,14 @@
 // Bare Ground: the plan of a building that stands, to be taken down a room at a
 // time, and cards to leave for whoever comes next. Everything it says of a room is
 // worked out from the rules (engine/bare.js).
-import { cardOf, otherwise } from "../engine/bare.js";
+import { cardOf, openHouses, otherwise, unwritten } from "../engine/bare.js";
 import { look, newExpedition } from "../engine/expedition.js";
 import { beyond, stand } from "../engine/grid.js";
 import { step } from "../engine/puzzles.js";
 import { HIGH, WIDE } from "../scenes/sketch.js";
 import { panel } from "./board.js";
 import { UNSAVED, button, draw, html, openDialog, pin } from "./dom.js";
-import { draughtMark, drawPlan } from "./plan.js";
+import { draughtMark, drawPlan, planPicture } from "./plan.js";
 import { paint } from "./scene.js";
 import { list, needWord, roomWords, the, where } from "./words.js";
 
@@ -28,17 +28,42 @@ export function standing(field, mask) {
   return { ...bases.get(field.id), sheets: { [content.sheet]: [start, ...b.names.filter((_, i) => (mask >> i) & 1).map((name) => rooms[name])] } };
 }
 
-// How a card's order looks: in a row, or round a table.
+// How a card's order looks: in a row, or round a table, or in which room.
 function orderOf(field, card, order, title, on = false) {
-  const { names } = field.content.puzzles[card.id];
-  const name = (id) => names?.[id] || field.content.plates[id].short || field.content.plates[id].name;
-  return html("figure", { class: `pal-order pal-order--${card.look}${on ? " is-on" : ""}` }, [html("figcaption", { text: title }), html("ol", {}, order.map((id) => html("li", { text: name(id) })))]);
+  const { plates, puzzles } = field.content;
+  const name = (id) => puzzles[card.id].names?.[id] || plates[id].short || plates[id].name;
+  const place = (i) => (card.places ? html("small", { text: `${card.places[i] ? plates[card.places[i]].short || plates[card.places[i]].name : card.away}: ` }) : null);
+  return html("figure", { class: `pal-order pal-order--${card.look}${on ? " is-on" : ""}` }, [html("figcaption", { text: title }), html("ol", {}, order.map((id, i) => html("li", {}, [place(i), name(id)])))]);
+}
+// The rooms that a card is about, as they are on the plan, and in words.
+function placesOf({ content, start, rooms }, { places }) {
+  const sheet = places.map((plate) => [start, ...Object.values(rooms)].find((r) => r.plate === plate));
+  const words = places.map((plate) => { const { doors, windows } = content.plates[plate]; return `${cap(the(content, plate))}: ${doors.length === 1 ? "one door" : `${doors.length} doors`}, ${windows.length ? "and a window" : "and no window"}.`; });
+  const east = [...sheet].sort((a, b) => a.at[0] - b.at[0]).map((r) => the(content, r.plate));
+  return html("figure", { class: "pal-places" }, [planPicture(content, { sheet, cut: [], ink: sheet.map((_, i) => i) }, `${words.join(" ")} From west to east: ${list(east)}.`), html("figcaption", { text: "The rooms as they stood. West is on the left, a door is a gap, and a window is two thin lines." })]);
 }
 
+// The fire, by how it's burning. Its damper is the bar across the top.
+const FLAMES = [[42, 1.5], [60, 2.3], [78, 1.6]];
+const fire = (state) => draw("svg", { class: "pal-dial", viewBox: "-10 0 140 84", "aria-hidden": "true" }, [
+  draw("path", { class: "pal-lever__plate", d: "M6 80V6H114V80H98V34q-38 -20 -76 0V80Z" }),
+  draw("path", { class: "pal-fire__damper", d: state === "out" ? "M36 20H84" : "M76 20H124" }),
+  ...(state === "lit" ? FLAMES.map(([x, k]) => draw("path", { class: "pal-fire__flame", d: "M0 -7C6 -1 5 6 0 6C-5 6 -6 0 -2 -3C-2 -1 0 -1 0 -7Z", transform: `translate(${x} ${74 - 6 * k}) scale(${k})` })) : []),
+  ...(state === "raked" ? FLAMES.map(([x]) => draw("path", { class: "pal-fire__ember", d: `M${x - 7} 74q7 -10 14 0z` })) : []),
+  ...(state === "banked" || state === "out" ? [draw("path", { class: "pal-fire__ash", d: "M30 74q12 -16 30 -14t30 14z" })] : []),
+  draw("path", { class: "pal-dial__tick", d: "M24 74.5H96" }),
+]);
+
+// What a last job waits for, as the plan marks it: something that has to be so of
+// the room, or another that has to be there still, or to have gone.
+const markOf = (job) => job.needs?.[0] ?? (job.when.not ? "gone" : "stands");
+
 // `bare` is what the whole of it has in common (content/bare.js), and `field` the
-// building (fieldOf). `get` and `set` read and write its record; `set` gives whether
-// it could be kept. `drawing` fetches a room's drawing.
-export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
+// building (fieldOf). `get` and `set` read and write the record of all of them; `set`
+// gives whether it could be kept. `drawing` fetches a room's drawing, and `onNext`
+// goes to another building.
+export function bareScreen(content, field, root, { get, set, drawing, onBack, onNext }) {
+  const { bare } = content;
   const { content: face, b } = field;
   const mine = () => get().houses[field.id];
   let chosen = null; // the room in hand, by its place in b.names
@@ -54,7 +79,10 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     run = standing(field, now.mask);
     plan = look(face, run);
   }
-  const keep = (fn) => { const all = get(); const kept = set({ ...all, houses: { ...all.houses, [field.id]: fn(all.houses[field.id]) } }); read(); return kept; };
+  const keep = (fn) => { const all = get(); const kept = set({ ...all, on: field.id, houses: { ...all.houses, [field.id]: fn(all.houses[field.id]) } }); read(); return kept; };
+  // The building after this one, once it's open.
+  const next = () => openHouses(content, get())[bare.houses.findIndex((h) => h.id === field.id) + 1];
+  const named = ({ name }) => name.replace(/^The/, "the");
   read();
 
   const el = {
@@ -79,17 +107,33 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     const why = b.why(now.mask, i);
     const lines = [job ? job.say : roomWords(face, run, room)];
     if (field.machine?.room === b.names[i]) lines.push(field.machine.say);
-    if (job) lines.push((job.needs || []).map((kind) => needWord(face, plan, plan.now, room, kind)).join(" "));
+    if (job) lines.push(job.when ? waits(job.when) : job.needs.map((kind) => needWord(face, plan, plan.now, room, kind)).join(" "));
     if (why === "no way in") lines.unshift("There's no door to it. You could step over its wall from bare ground, once there's some beside it.");
     if (why === "cuts off") lines.unshift(`Without it there'd be no way to ${list(b.cutOff(now.mask, i).map(theRoom))}.`);
     if (!why) { const n = b.price(now.mask, i); lines.push(n ? `${some(n, "doorway")} would stand open.` : "No doorway would stand open."); }
     return { title: `${face.plates[room.plate].name}, ${where(room)}`, lines: lines.filter(Boolean), why };
   }
+  // The room that a last job waits for.
+  function waits(when) {
+    const plate = when.stands ?? when.not?.stands ?? when.beside[1];
+    return `${cap(the(face, plate))} ${plan.rooms.some((r) => r.plate === plate) ? "still stands" : "has gone"}.`;
+  }
   function idle() {
-    if (!now.mask) return [field.down, now.cost > field.weather ? `The weather got in by ${now.cost} doorways. ${field.weather} would be a tidy job.` : `The weather got in by ${now.cost} doorways. That's a tidy job.`, ...(Object.values(one.cards).every((c) => c.done) ? [`${bare.end} ${bare.soon}`] : ["There's still word to leave."])];
+    if (!now.mask) return [field.down, now.cost > field.weather ? `The weather got in by ${now.cost} doorways. ${field.weather} would be a tidy job.` : `The weather got in by ${now.cost} doorways. That's a tidy job.`, ...word()];
     if (!b.lifts(now.mask).length) return ["Nothing else can go now. Something has to be put back."];
-    if (one.best === null && now.lifted.length < 4) return [bare.how[now.lifted.length]];
+    // The first building says how it all works, and any other what is new there.
+    const lessons = field.id === bare.houses[0].id ? bare.how.slice(0, 4) : field.rules.slice(0, 1);
+    if (one.best === null && lessons[now.lifted.length]) return [lessons[now.lifted.length]];
     return [`${some(b.names.length - now.lifted.length, "room")} still standing.`];
+  }
+  // Whether word has been left, here and anywhere else.
+  function word() {
+    const left = unwritten(content, get());
+    const cards = Object.values(one.cards);
+    const here = cards.every((c) => c.done) ? bare.end[cards.length - 1] : "There's still word to leave.";
+    if (field.id !== bare.houses.at(-1).id) return [here];
+    const others = left.filter((h) => h.id !== field.id).map(named);
+    return [here, left.length ? `${others.length ? `There's a card to write for ${list(others)}. ` : ""}${bare.last.words}` : bare.last.soon];
   }
 
   // ---------- The screen ----------
@@ -101,7 +145,7 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     const drawn = drawPlan(face, plan, {
       run, walls: [], ink: new Set(plan.rooms.keys()), draughts: open, chosen: chosen === null ? null : plan.rooms[placeOf(chosen)], label: `${field.name}, as it stands`,
       other: last ? { rooms: [stand(face, field.rooms[last])] } : null,
-      tasks: names.filter((n) => b.jobs[n]).map((n) => ({ room: plan.rooms[placeOf(b.names.indexOf(n))], kind: b.jobs[n].needs[0], on: b.ready(now.mask, b.names.indexOf(n)) })),
+      tasks: names.filter((n) => b.jobs[n]).map((n) => ({ room: plan.rooms[placeOf(b.names.indexOf(n))], kind: markOf(b.jobs[n]), on: b.ready(now.mask, b.names.indexOf(n)) })),
       words: (k) => { if (!k) return `${face.plates[face.start.plate].name}, ${where(plan.rooms[0])}. It stays.`; const { title, lines, why } = about(b.names.indexOf(names[k - 1])); return `${title}. ${lines.join(" ")}${why ? "" : " It can go."}`; },
     });
     // The new plan has the focus before the old one goes, so a tap shows no ring.
@@ -118,10 +162,11 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     el.row.replaceChildren(...(it ? [
       button("Cancel", () => { const was = placeOf(chosen); chosen = null; render(`[data-room="${was}"]`); }, { cls: "pal-button--quiet", "data-do": "cancel" }),
       face.scenes[plateOf(chosen)] ? button("Look in", () => lookIn(chosen), { "data-do": "look", "aria-label": `Look into ${theRoom(chosen)}` }) : null,
-      button(machine ? "Shut it down" : "Lift it", () => (machine ? shutDown(chosen) : lift(chosen)), { cls: "pal-button--go", "data-do": "lift", disabled: Boolean(it.why), "aria-label": machine ? `Shut down ${field.machine.name.replace("The", "the")}` : `Lift ${theRoom(chosen)}` }),
+      button(machine ? field.machine.does : "Lift it", () => (machine ? shutDown(chosen) : lift(chosen)), { cls: "pal-button--go", "data-do": "lift", disabled: Boolean(it.why), "aria-label": machine ? field.machine.does.replace(" it", ` ${named(field.machine)}`) : `Lift ${theRoom(chosen)}` }),
     ] : [
       button("Put back", putBack, { "data-do": "back", disabled: !last, "aria-label": last ? `Put back ${theRoom(b.names.indexOf(last))}` : "Put back" }),
-      now.mask ? button("Can all still go?", ask, { "data-do": "ask", disabled: !last }) : button("Stand it up again", again, { "data-do": "again" }),
+      now.mask ? button("Can all still go?", ask, { "data-do": "ask", disabled: !last }) : button("Start again", again, { "data-do": "again" }),
+      !now.mask && next() ? button(`${next().short} ›`, () => onNext(next().id), { cls: "pal-button--go", "data-do": "next", "aria-label": `On to ${named(next())}` }) : null,
     ]).filter(Boolean));
     el.tray.replaceChildren(...Object.keys(field.cards).map((id) => {
       const card = one.cards[id];
@@ -204,9 +249,11 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     const box = html("div");
     const fill = (on) => {
       const done = state === machine.end;
-      box.replaceChildren(panel({ puzzles: { [machine.id]: machine } }, { machines: { [machine.id]: state }, from: { solved: [] } }, machine.id, act));
+      box.replaceChildren(...(machine.choices
+        ? [fire(state), html("div", { class: "pal-choices" }, machine.choices.map(([key, text]) => button(text, () => act(key), { "data-on": key })))]
+        : [panel({ puzzles: { [machine.id]: machine } }, { machines: { [machine.id]: state }, from: { solved: [] } }, machine.id, act)]));
       for (const key of box.querySelectorAll("button")) key.disabled = done;
-      out.textContent = done ? "Let it go" : "Leave it running";
+      out.textContent = done ? "Let it go" : machine.leave;
       if (on) (done ? out : box.querySelector(`[data-on="${on}"]`)).focus({ preventScroll: true });
       // Its switches and what they did, on a screen too short for the card as well.
       if (on) dialog.scrollTop = dialog.scrollHeight;
@@ -250,7 +297,7 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     }
     function fill(newest = null) {
       const { on, shown, done } = mine().cards[id];
-      strip.replaceChildren(orderOf(field, card, card.answer, "As it goes"), ...[...shown].reverse().map((o, k) => orderOf(field, card, o, `Another way, ${shown.length - k}`, String(o) === String(newest))));
+      strip.replaceChildren(orderOf(field, card, card.answer, card.as || "As it goes"), ...[...shown].reverse().map((o, k) => orderOf(field, card, o, `Another way, ${shown.length - k}`, String(o) === String(newest))));
       if (newest) { strip.scrollLeft = strip.querySelector(".is-on").offsetLeft - strip.firstElementChild.offsetWidth - 24; }
       lines.replaceChildren(...card.lines.filter((l) => !done || on.includes(l.id)).map((l) => pin(on.includes(l.id), { "data-line": l.id, disabled: done, onclick: () => toggle(l.id) }, html("span", { text: l.text }))));
       count.textContent = done ? "This is the card you left." : `${on.length} of ${card.room} lines`;
@@ -258,7 +305,7 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
       leave.disabled = !on.length;
     }
     const count = html("p", { class: "pal-lines__count" });
-    const dialog = openDialog(root, `A card: ${card.name}`, () => [html("article", { class: "pal-doc" }, paragraphs([card.note])), strip, lines, html("div", { class: "pal-lines__foot" }, [say, html("div", {}, [count, leave])])]);
+    const dialog = openDialog(root, `A card: ${card.name}`, () => [html("article", { class: "pal-doc" }, paragraphs([card.note])), card.places ? placesOf(field, card) : null, strip, lines, html("div", { class: "pal-lines__foot" }, [say, html("div", {}, [count, leave])])]);
     dialog.classList.add("pal-dialog--card");
     dialog.addEventListener("close", () => { if (el.stage.isConnected && !root.hidden) { news = []; render(`[data-card="${id}"]`); } });
     fill();
@@ -266,7 +313,7 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
 
   // ---------- Papers ----------
 
-  const found = () => [bare.letter, ...(one.lifted.includes(field.hidden.room) || one.best !== null ? [field.hidden] : [])];
+  const found = () => [field.letter, ...(one.lifted.includes(field.hidden.room) || one.best !== null ? [field.hidden] : [])];
   function paper({ title, name, lines }) {
     openDialog(root, title || name, () => [html("article", { class: "pal-doc" }, paragraphs(lines))]).classList.add("pal-dialog--doc");
   }
@@ -274,12 +321,12 @@ export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
     openDialog(root, "Papers", (close) => [html("div", { class: "pal-entries" }, found().map((p) => html("button", { type: "button", class: "pal-entry", onclick: () => { close(); paper(p); } }, html("b", { text: p.title || p.name }))))]);
   }
   function how() {
-    openDialog(root, "How it works", () => [...paragraphs(bare.how), html("h3", { text: "As before" }), ...paragraphs([...face.how, bare.shakes])]);
+    openDialog(root, "How it works", () => [...paragraphs(bare.how), html("h3", { text: "As before" }), ...paragraphs([...(field.alone ? [] : face.how), ...field.rules])]);
   }
 
   render();
   el.title.focus({ preventScroll: true });
-  if (!get().read) { set({ ...get(), read: true }); paper(bare.letter); }
+  if (!one.read) { keep((h) => ({ ...h, read: true })); paper(field.letter); }
 }
 
 // A card with this many of its lines written.

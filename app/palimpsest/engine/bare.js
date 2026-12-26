@@ -116,8 +116,8 @@ export function fieldOf(content, house) {
 // ---------- Cards ----------
 // A card has lines that are all true of an order, and room for some of them. What
 // a line says is written as data, and each word below is one kind of thing to say.
-// An order is a row, or five places round a table: 0 the head, 1 and 2 the far pair,
-// 3 and 4 the near pair, each pair left then right.
+// An order is a row, or rooms of a building, or five places round a table: 0 the head,
+// 1 and 2 the far pair, 3 and 4 the near pair, each pair left then right.
 const ACROSS = [null, 2, 1, 4, 3];
 const LEFT = [2, 0, 4, 1, null];
 const RIGHT = [1, 3, 0, null, 2];
@@ -125,12 +125,16 @@ const at = (order, x) => order.indexOf(x);
 const apart = (order, a, b) => Math.abs(at(order, a) - at(order, b));
 const SAYS = {
   all: (order, list) => list.every((so) => says(order, so)),
+  one: (order, list) => list.filter((so) => says(order, so)).length === 1,
   not: (order, so) => !says(order, so),
   next: (order, [a, b]) => apart(order, a, b) === 1,
   between: (order, [a, b, n]) => apart(order, a, b) === n + 1,
+  amid: (order, [a, b, c]) => (at(order, b) - at(order, a)) * (at(order, c) - at(order, a)) < 0,
   before: (order, [a, b]) => at(order, a) < at(order, b),
   end: (order, a) => at(order, a) === 0 || at(order, a) === order.length - 1,
   from: (order, [a, n]) => at(order, a) >= n,
+  at: (order, [a, ...places]) => places.includes(at(order, a)),
+  west: (order, [a, b, east]) => east[at(order, a)] < east[at(order, b)], // never so of a place that isn't on the plan
   across: (order, [a, b]) => ACROSS[at(order, a)] === at(order, b),
   beside: (order, [a, b]) => LEFT[at(order, a)] === at(order, b) || RIGHT[at(order, a)] === at(order, b),
   faced: (order, a) => ACROSS[at(order, a)] !== null, // by somebody
@@ -162,10 +166,11 @@ export function otherwise(card, chosen, shown = [], orders = fits(card, card.lin
 }
 
 // ---------- What is kept ----------
-// { v, read, houses: { id: { lifted, best, cards: { id: { on, shown, done } } } } }:
-// the rooms lifted, in order; the fewest doorways that a building has been taken
-// down with; and of each card, the lines on it, the wrong orders shown, and whether
-// it has been left. What isn't so any more is dropped.
+// { v, on, houses: { id: { read, lifted, best, cards: { id: { on, shown, done } } } } }:
+// the building in hand; and of each, whether its letter has been read, the rooms
+// lifted, in order, and the fewest doorways that it has been taken down with. Of a
+// card, the lines on it, the wrong orders shown, and whether it has been left. What
+// isn't so any more is dropped.
 
 function cleanCard(card, raw) {
   const on = card.lines.map((l) => l.id).filter((id) => raw?.on?.includes?.(id)).slice(0, card.room);
@@ -174,12 +179,20 @@ function cleanCard(card, raw) {
   return { on, shown, done: raw?.done === true && !otherwise(card, on) };
 }
 export function cleanBare(content, raw) {
-  const houses = Object.fromEntries(content.bare.houses.map((house) => {
+  const all = content.bare.houses;
+  const houses = Object.fromEntries(all.map((house) => {
     const field = fieldOf(content, house);
     const old = raw?.houses?.[house.id];
     const best = Number.isInteger(old?.best) && old.best > 0 && old.best < 1000 ? old.best : null;
-    return [house.id, { lifted: field.b.after(Array.isArray(old?.lifted) ? old.lifted : []).lifted, best, cards: Object.fromEntries(Object.keys(field.cards).map((id) => [id, cleanCard(cardOf(field, id), old?.cards?.[id])])) }];
+    // In 1.49.0 there was one letter for all of it.
+    const read = old?.read === true || (house === all[0] && raw?.read === true);
+    return [house.id, { read, lifted: field.b.after(Array.isArray(old?.lifted) ? old.lifted : []).lifted, best, cards: Object.fromEntries(Object.keys(field.cards).map((id) => [id, cleanCard(cardOf(field, id), old?.cards?.[id])])) }];
   }));
-  return { v: 1, read: raw?.read === true, houses };
+  return { v: 1, on: openHouses(content, { houses }).find((h) => h.id === raw?.on)?.id ?? all[0].id, houses };
 }
 
+// The first building is open, and any other once the one before it has been taken
+// down. That lasts, whatever is stood up again.
+export const openHouses = (content, { houses }) => content.bare.houses.filter((_, i, all) => !i || houses[all[i - 1].id].best !== null);
+// The buildings where there's still a card to write.
+export const unwritten = (content, { houses }) => content.bare.houses.filter((h) => Object.values(houses[h.id].cards).some((c) => !c.done));

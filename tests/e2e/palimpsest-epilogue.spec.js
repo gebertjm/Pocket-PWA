@@ -333,7 +333,7 @@ test("a backup carries it to another phone, and an older one still opens", async
   // From before there was any of this.
   await page.goto("./#/settings");
   const old = JSON.parse(buffer.toString());
-  expect(old.version).toBe(34);
+  expect(old.version).toBe(35);
   old.version = 31;
   old.data.palimpsest.run = null;
   delete old.data.palimpsest.world.pencil;

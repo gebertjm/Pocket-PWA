@@ -1,13 +1,14 @@
-// Bare Ground on screen: a building taken down, put back and finished, its machine
-// and its cards, and that there's none of it before it's turned on or before the
+// Bare Ground on screen: its buildings taken down, put back and finished, their
+// machines and cards, and that there's none of it before it's turned on or before the
 // end of the first game. What needs no screen is in
 // tests/unit/palimpsest-bare.test.js. Spoilers.
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { EPILOGUE_DOCUMENTS } from "../../app/palimpsest/content/epilogue.js";
 import { CONTENT, FAIR } from "../../app/palimpsest/content/index.js";
-import { cardOf, fieldOf } from "../../app/palimpsest/engine/bare.js";
+import { cardOf, cleanBare, fieldOf, fits } from "../../app/palimpsest/engine/bare.js";
 import { newExpedition } from "../../app/palimpsest/engine/expedition.js";
+import { solve } from "../../scripts/bareground/lift.mjs";
 import { layAll } from "../../scripts/palimpsest-checks.mjs";
 import { FAIR_WHERE } from "../../scripts/palimpsest-clues.mjs";
 import { WIDE } from "../../scripts/palimpsest-measure.mjs";
@@ -28,6 +29,12 @@ const { b } = field;
 const BEST = ["darkroom", "laboratory", "records", "twelfth", "dynamo", "furnace", "crossing", "passage-north", "passage-south", "refectory", "lodge", "drawing", "yard"];
 const SHUT = ["lamps", "field", "main"];
 const ROUND = ["pair", "late", "three", "two", "before"];
+// The other buildings, and how each machine is shut.
+const REST = CONTENT.bare.houses.slice(1);
+const WAYS = { dynamo: SHUT, pump: ["left", "right", "middle", "left", "right"], fire: ["rake", "ash", "damper"] };
+const pick = (from, n) => (n ? from.flatMap((x, i) => pick(from.slice(i + 1), n - 1).map((r) => [x, ...r])) : [[]]);
+// The five for a card, found by trying: no more than the game shows.
+const five = (at, id) => { const card = cardOf(at, id); return pick(card.lines.map((l) => l.id), card.room).find((on) => fits(card, card.lines.filter((l) => on.includes(l.id))).length === 1); };
 const PREVIEW = "pocket-palimpsest-bare-preview-v1";
 
 const game = (page) => page.locator("#palimpsest");
@@ -36,15 +43,19 @@ const does = (page, what) => game(page).locator(`.pal-row [data-do="${what}"]`);
 const weather = (page) => game(page).locator(".pal-weather");
 const dialog = (page) => page.locator("dialog[open]");
 // A room by its name: its place in the plan is its place among those standing.
-const room = async (page, name) => {
-  const lifted = (await saved(page))?.houses[HOUSE.id].lifted || [];
-  return game(page).locator(`[data-room="${1 + b.names.filter((n) => !lifted.includes(n)).indexOf(name)}"]`);
+const room = async (page, name, house = HOUSE) => {
+  const lifted = (await saved(page))?.houses[house.id]?.lifted || [];
+  return game(page).locator(`[data-room="${1 + fieldOf(CONTENT, house).b.names.filter((n) => !lifted.includes(n)).indexOf(name)}"]`);
 };
 const at = (ids, number = 1) => ids.map((id) => ({ id, number }));
 const signed = { number: 11, sheet: layAll(FAIR, FAIR_WHERE.plan).sheets.new, cut: [] };
 const notes = { v: 1, expeditions: 11, plans: [], found: at(Object.keys(CONTENT.documents).filter((id) => !EPILOGUE_DOCUMENTS[id])), notes: [], links: [] };
 const world = { v: 1, attested: [], pins: [], dry: 0, solved: at(["dynamo", "entry", "rest", "supper", "first"]), tools: [], tool: null, letters: false, ground: "fair", signed };
-const record = (house = {}, more = {}) => ({ v: 1, read: true, houses: { [HOUSE.id]: { lifted: [], best: null, cards: {}, ...house } }, ...more });
+// A record with this of the first building, or of another: then those before it are down.
+const record = (part = {}, house = HOUSE) => {
+  const before = CONTENT.bare.houses.slice(0, CONTENT.bare.houses.indexOf(house));
+  return cleanBare(CONTENT, { on: house.id, houses: { ...Object.fromEntries(before.map((h) => [h.id, { read: true, best: h.weather }])), [house.id]: { read: true, ...part } } });
+};
 const seed = (page, { on = true, ...save } = {}) => page.addInitScript(([parts, key]) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
@@ -52,9 +63,9 @@ const seed = (page, { on = true, ...save } = {}) => page.addInitScript(([parts, 
   for (const [name, part] of Object.entries(parts)) if (part) localStorage.setItem(`pocket-palimpsest-${name}-v1`, JSON.stringify(part));
 }, [{ notes, world, ...save }, on && PREVIEW]);
 const saved = (page, key = "bare") => page.evaluate((k) => JSON.parse(localStorage.getItem(`pocket-palimpsest-${k}-v1`)), key);
-const open = async (page, bare = record()) => { await seed(page, { bare }); await page.goto("./#/palimpsest/bare"); await expect(game(page).getByRole("heading", { name: HOUSE.name })).toBeVisible(); };
-const shutDown = async (page) => { for (const on of SHUT) await dialog(page).locator(`[data-on="${on}"]`).click(); await dialog(page).locator('[data-do="out"]').click(); };
-const lift = async (page, name) => { await (await room(page, name)).press("Enter"); await does(page, "lift").click(); if (name === HOUSE.machine.room) await shutDown(page); };
+const open = async (page, bare = record(), house = HOUSE) => { await seed(page, { bare }); await page.goto("./#/palimpsest/bare"); await expect(game(page).getByRole("heading", { name: house.name })).toBeVisible(); };
+const shutDown = async (page, { machine } = HOUSE) => { for (const on of WAYS[machine.id]) await dialog(page).locator(`[data-on="${on}"]`).click(); await dialog(page).locator('[data-do="out"]').click(); await expect(dialog(page)).toHaveCount(0); };
+const lift = async (page, name, house = HOUSE) => { await (await room(page, name, house)).press("Enter"); await does(page, "lift").click(); if (name === house.machine?.room) await shutDown(page, house); };
 
 test("there's nothing of it until it's turned on, and nothing until the last sheet is signed", async ({ page }) => {
   await seed(page, { on: false });
@@ -89,7 +100,7 @@ for (const colorScheme of ["light", "dark"]) {
     await seed(page);
     await page.goto("./#/palimpsest");
     await page.getByRole("button", { name: "Begin Bare Ground" }).click();
-    await expect(dialog(page).getByRole("heading", { name: CONTENT.bare.letter.title })).toBeVisible();
+    await expect(dialog(page).getByRole("heading", { name: HOUSE.letter.title })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(says(page)).toHaveText(CONTENT.bare.how[0]);
     await expect(does(page, "back")).toBeDisabled();
@@ -107,7 +118,7 @@ for (const colorScheme of ["light", "dark"]) {
     expect((await saved(page)).houses[HOUSE.id]).toMatchObject({ lifted: BEST, best: cost });
     // The page stays among the papers, and the hub says how it went.
     await game(page).getByRole("button", { name: "Papers" }).click();
-    await expect(dialog(page).locator(".pal-entry")).toHaveText([CONTENT.bare.letter.title, HOUSE.hidden.name]);
+    await expect(dialog(page).locator(".pal-entry")).toHaveText([HOUSE.letter.title, HOUSE.hidden.name]);
     await page.keyboard.press("Escape");
     await does(page, "again").click();
     await expect(game(page).locator("[data-room]")).toHaveCount(1 + b.names.length);
@@ -118,6 +129,67 @@ for (const colorScheme of ["light", "dark"]) {
     // Nothing else has been touched.
     expect(await saved(page, "world")).toEqual(world);
     expect(await saved(page, "notes")).toEqual(notes);
+  });
+}
+
+for (const [n, house] of REST.entries()) {
+  test(`${house.name} is taken down in its turn`, async ({ page }) => {
+    const at = fieldOf(CONTENT, house);
+    const best = solve(at.b).best();
+    // From the building before it, which has just gone.
+    const before = CONTENT.bare.houses[n];
+    await open(page, record({ best: before.weather, lifted: solve(fieldOf(CONTENT, before).b).best() }, before), before);
+    await does(page, "next").click();
+    await expect(game(page).getByRole("heading", { name: house.name })).toBeVisible();
+    await expect(dialog(page).getByRole("heading", { name: house.letter.title })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(says(page)).toHaveText(house.rules[0]);
+    // A ring for each last job, filled in for those that can be done now.
+    const jobs = Object.keys(house.jobs);
+    await expect(game(page).locator(".pal-wish")).toHaveCount(jobs.length);
+    await expect(game(page).locator(".pal-wish.is-met")).toHaveCount(jobs.filter((name) => at.b.ready(at.b.full, at.b.names.indexOf(name))).length);
+    for (const name of best) {
+      await lift(page, name, house);
+      if (name === house.hidden.room) { await expect(dialog(page)).toContainText(house.hidden.lines[0]); await page.keyboard.press("Escape"); }
+      await expect(says(page)).toContainText(house.found[name]);
+    }
+    const { cost } = at.b.after(best);
+    await expect(weather(page)).toContainText(`${cost} / ${house.weather}`);
+    await expect(says(page)).toContainText(house.down);
+    await expect(says(page)).toContainText("There's still word to leave.");
+    expect((await saved(page)).houses[house.id]).toMatchObject({ read: true, lifted: best, best: cost });
+    await expect(does(page, "next")).toHaveCount(n < 2 ? 1 : 0);
+    if (n === 2) await expect(says(page)).toContainText(`There's a card to write for the house of 1941, the Annexe and the house of 1937. ${CONTENT.bare.last.words}`);
+    // The hub has all that are open, and any of them can be gone back to.
+    await game(page).getByRole("button", { name: "Back", exact: true }).click();
+    const which = page.locator(".pal-bare [data-house]");
+    await expect(which).toHaveCount(Math.min(4, n + 3));
+    await expect(page.locator(`.pal-bare [data-house="${house.id}"]`)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".pal-bare")).toContainText("it's down");
+    await which.first().click();
+    await expect(which.first()).toBeFocused();
+    await expect(page.locator(".pal-bare")).toContainText(`${HOUSE.name}:`);
+    await page.locator(".pal-bare .button-row button").click();
+    await expect(game(page).getByRole("heading", { name: HOUSE.name })).toBeVisible();
+  });
+
+  test(`${house.name}: each room can be looked into, and says why it can't go`, async ({ page }) => {
+    const { b: its, content, rooms } = fieldOf(CONTENT, house);
+    await open(page, record({}, house), house);
+    for (const [i, name] of its.names.entries()) {
+      await (await room(page, name, house)).press("Enter");
+      const why = its.why(its.full, i);
+      await expect(does(page, "lift")).toBeEnabled({ enabled: !why });
+      if (house.jobs[name]) await expect(says(page)).toContainText(house.jobs[name].say);
+      const { when } = house.jobs[name] || {};
+      if (when) await expect(says(page)).toContainText(/ still stands\.$|would stand open\.$/);
+      if (!content.scenes[rooms[name].plate]) { await expect(does(page, "look")).toHaveCount(0); continue; }
+      await does(page, "look").click();
+      await expect(dialog(page).locator(".pal-scene path").first()).toBeAttached();
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+      await does(page, "cancel").click();
+    }
   });
 }
 
@@ -190,6 +262,30 @@ test("the machine has to be shut down properly, and goes back to running if it's
   expect((await saved(page)).houses[HOUSE.id].lifted).toEqual([HOUSE.machine.room]);
 });
 
+test("the pump and the fire say what they do, and stay as they were if they're left", async ({ page }) => {
+  for (const [n, house, say, state] of [[1, REST[0], "The chain goes round.", "closed"], [0, REST[2], "It falls into three pieces", null]]) {
+    if (n) await open(page, record({}, house), house);
+    else { await page.evaluate(([key, r]) => localStorage.setItem(key, JSON.stringify(r)), ["pocket-palimpsest-bare-v1", record({}, house)]); await page.reload(); }
+    // With nothing in the way of it.
+    const { machine } = house;
+    const at = fieldOf(CONTENT, house);
+    const best = solve(at.b).best();
+    const until = best.slice(0, best.indexOf(machine.room));
+    await page.evaluate(([key, r]) => localStorage.setItem(key, JSON.stringify(r)), ["pocket-palimpsest-bare-v1", record({ lifted: until }, house)]);
+    await page.reload();
+    await (await room(page, machine.room, house)).press("Enter");
+    await expect(does(page, "lift")).toHaveText(machine.does);
+    await does(page, "lift").click();
+    const [first] = WAYS[machine.id];
+    await dialog(page).locator(`[data-on="${first}"]`).click();
+    await expect(dialog(page).locator(".pal-board__say")).toContainText(say);
+    if (state) await expect(dialog(page).locator(`[data-on="${first}"]`)).toHaveAccessibleName(new RegExp(`${state}$`));
+    await dialog(page).getByRole("button", { name: machine.leave }).click();
+    await expect(says(page)).toContainText(machine.left);
+    expect((await saved(page)).houses[house.id].lifted).toEqual(until);
+  }
+});
+
 test("a card is tried, shown another way to take it, put right and left", async ({ page }) => {
   await open(page, record({ lifted: BEST, best: 60 }));
   const card = cardOf(field, "keys");
@@ -224,23 +320,32 @@ test("a card is tried, shown another way to take it, put right and left", async 
   await expect(says(page)).toContainText("There's still word to leave.");
 });
 
-test("with the building down and both cards left, that's the end of it so far", async ({ page }) => {
-  const seats = field.cards.seats.lines.map((l) => l.id);
-  await open(page, record({ lifted: BEST, best: 42, cards: { keys: { on: ROUND, shown: [], done: true } } }));
-  // Whichever five it takes, found by trying: no more than the game shows.
-  const { fits } = await import("../../app/palimpsest/engine/bare.js");
-  const card = cardOf(field, "seats");
-  const pick = (from, n) => (n ? from.flatMap((x, i) => pick(from.slice(i + 1), n - 1).map((r) => [x, ...r])) : [[]]);
-  const five = pick(seats, card.room).find((on) => fits(card, card.lines.filter((l) => on.includes(l.id))).length === 1);
-  await game(page).locator('[data-card="seats"]').click();
-  for (const id of five) await dialog(page).locator(`[data-line="${id}"]`).click();
+test("the model's card shows the rooms it's about, and is taken by who was in which", async ({ page }) => {
+  const [house] = REST;
+  await open(page, record({}, house), house);
+  await game(page).locator('[data-card="model"]').click();
+  await expect(dialog(page).locator(".pal-places svg")).toHaveAccessibleName("The Gatehouse: 3 doors, and no window. The Infirmary: one door, and a window. The Size Kitchen: 2 doors, and a window. The Vat Room: one door, and no window. From west to east: the Gatehouse, the Vat Room, the Size Kitchen and the Infirmary.");
+  await expect(dialog(page).locator(".pal-order li")).toHaveText(["Gate: Fenn", "Infirmary: Dr Ellery", "Size: Miss Pell", "Vat: Dr Sarr", "Away: Mr Wray"]);
+  for (const id of five(fieldOf(CONTENT, house), "model")) await dialog(page).locator(`[data-line="${id}"]`).click();
   await dialog(page).locator('[data-do="leave"]').click();
   await expect(dialog(page)).toContainText(CONTENT.bare.card.right);
+});
+
+test("with every building down and every card left, that's the end of it so far", async ({ page }) => {
+  // All but the last of them, which is written here.
+  const down = Object.fromEntries(CONTENT.bare.houses.map((h) => { const at = fieldOf(CONTENT, h); return [h.id, { read: true, lifted: solve(at.b).best(), best: h.weather, cards: Object.fromEntries(Object.keys(h.cards).filter((id) => id !== "pegs").map((id) => [id, { on: five(at, id), shown: [], done: true }])) }]; }));
+  const last = REST[2];
+  await open(page, cleanBare(CONTENT, { on: last.id, houses: down }), last);
+  await expect(says(page)).toContainText("There's still word to leave.");
+  await expect(says(page)).toContainText(CONTENT.bare.last.words);
+  await game(page).locator('[data-card="pegs"]').click();
+  for (const id of five(fieldOf(CONTENT, last), "pegs")) await dialog(page).locator(`[data-line="${id}"]`).click();
+  await dialog(page).locator('[data-do="leave"]').click();
   await page.keyboard.press("Escape");
-  await expect(says(page)).toContainText(CONTENT.bare.end);
-  await expect(says(page)).toContainText(CONTENT.bare.soon);
+  await expect(says(page)).toContainText(CONTENT.bare.end[0]);
+  await expect(says(page)).toContainText(CONTENT.bare.last.soon);
   await game(page).getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.locator(".pal-bare")).toContainText("it's down. Cards written: 2 of 2.");
+  await expect(page.locator(".pal-bare")).toContainText("it's down. Cards written: 1 of 1.");
 });
 
 test("an expedition under way is waiting where it was", async ({ page }) => {
@@ -265,7 +370,7 @@ test("a backup carries it, one from before it leaves it as it is, and a reset cl
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const backup = JSON.parse((await readFile(await download.path())).toString());
-  expect(backup.version).toBe(34);
+  expect(backup.version).toBe(35);
   expect(backup.data.palimpsest.bare).toEqual(bare);
   const reset = async () => {
     page.once("dialog", (d) => d.accept());
@@ -303,9 +408,12 @@ test("it plays offline", async ({ page, context }) => {
 });
 
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { width: 844, height: 390 }]) {
-  test(`all of it fits at ${size.width}×${size.height}`, async ({ page }) => {
+  for (const house of CONTENT.bare.houses) test(`all of ${house.short} fits at ${size.width}×${size.height}`, async ({ page }) => {
+    const at = fieldOf(CONTENT, house);
+    const best = solve(at.b).best();
+    const until = house.machine ? best.slice(0, best.indexOf(house.machine.room)) : [];
     await page.setViewportSize(size);
-    await open(page);
+    await open(page, record({ lifted: until }, house), house);
     const wide = () => game(page).evaluate((n, font) => { n.style.fontFamily = font; }, WIDE);
     const screen = () => page.evaluate(() => {
       const n = document.querySelector("#palimpsest");
@@ -324,15 +432,17 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
     // The plan doesn't move when a room is tapped.
     const plan = () => game(page).locator(".pal-plan").evaluate((n) => { const r = n.getBoundingClientRect(); return [r.top, r.height]; });
     const before = await plan();
-    await (await room(page, HOUSE.machine.room)).press("Enter");
+    await (await room(page, house.machine?.room || best[0], house)).press("Enter");
     expect(await plan()).toEqual(before);
     expect(await screen()).toEqual({ ...good, down: 0 });
-    await does(page, "lift").click();
-    expect(await box()).toEqual(good);
-    await dialog(page).locator('[data-on="lamps"]').click();
-    expect(await box()).toEqual(good);
-    await page.keyboard.press("Escape");
-    for (const id of Object.keys(HOUSE.cards)) {
+    if (house.machine) {
+      await does(page, "lift").click();
+      expect(await box()).toEqual(good);
+      await dialog(page).locator("[data-on]").first().click();
+      expect(await box()).toEqual(good);
+      await page.keyboard.press("Escape");
+    }
+    for (const id of Object.keys(house.cards)) {
       await game(page).locator(`[data-card="${id}"]`).click();
       await dialog(page).locator("[data-line]").first().click();
       await dialog(page).locator('[data-do="leave"]').click();
@@ -343,7 +453,7 @@ for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }, { 
     await expect(page.locator(".pal-bare")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     // Taken down, everything there is to say of it is in view.
-    await page.evaluate(([key, r]) => localStorage.setItem(key, JSON.stringify(r)), ["pocket-palimpsest-bare-v1", record({ lifted: BEST, best: 42 })]);
+    await page.evaluate(([key, r]) => localStorage.setItem(key, JSON.stringify(r)), ["pocket-palimpsest-bare-v1", record({ lifted: best, best: house.weather }, house)]);
     await page.goto("./#/palimpsest/bare");
     await expect(says(page)).toContainText("There's still word to leave.");
     expect(await screen()).toEqual({ ...good, down: 0 });
