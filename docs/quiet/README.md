@@ -94,9 +94,9 @@ so you hang bells whose sound meets it and cancels it over the beds.
   wrong if they stood still, and snow where it would be wrong without the snow.
   Heavy sleepers seldom settle a puzzle: what they add is a bed that may be left
   noisy.
-- **The river is quick because it's frozen.** Water would slow nothing down in a
-  way that anybody could picture, and ice you can hear ring. It also makes the
-  river the opposite of snow, so the two explain each other.
+- **The river is quick because it's frozen.** Nobody expects open water
+  to hurry a sound along, but ice rings. It also makes the river the
+  opposite of snow, so the two explain each other.
 - **Two o'clock was left out.** The plan had the clock strike twice at two. A part
   of town brings in two new ideas at most, the Far Bank has the second clock and
   the echo, and two strokes from one clock would have been the third way there to
