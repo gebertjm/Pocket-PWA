@@ -1,8 +1,8 @@
 // SPOILERS. Taking down the player's own house, on paper. Nothing in it has to be
 // done in any order, so it can always be done. But each of the seven leaves when
 // their room goes, and it's noted whether what they had asked for was still so.
+import { building } from "../../app/palimpsest/engine/bare.js";
 import { holds } from "../../app/palimpsest/engine/rules.js";
-import { building } from "./lift.mjs";
 
 // `sheet`: the house as it's saved. Rooms of one kind are numbered.
 export function farewells(content, sheet) {

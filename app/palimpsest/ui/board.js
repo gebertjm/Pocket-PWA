@@ -30,24 +30,26 @@ function wheel(open) {
   ]);
 }
 
-function dial(name, at) {
+function dial({ name, red }, at) {
   const a = (-60 + 120 * at) * (Math.PI / 180);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => { const b = (-60 + 120 * k) * (Math.PI / 180); return `M${60 + Math.sin(b) * 44} ${62 - Math.cos(b) * 44}L${60 + Math.sin(b) * 50} ${62 - Math.cos(b) * 50}`; }).join("");
+  // From there to the end of the scale, as the needle goes.
+  const arc = (from) => { const [p, q] = [from, 1].map((k) => { const b = (-60 + 120 * k) * (Math.PI / 180); return `${60 + Math.sin(b) * 49} ${66 - Math.cos(b) * 49}`; }); return `M${p}A49 49 0 0 1 ${q}`; };
   const label = draw("text", { class: "pal-dial__name", x: 60, y: 54 });
   label.textContent = name.toUpperCase();
-  return draw("svg", { class: "pal-dial", viewBox: "0 0 120 74", role: "img", "aria-label": `${name}: ${at === 0 ? "nothing" : at < 0.5 ? "under half" : at < 0.75 ? "over half" : "steady, and high"}` }, [
-    draw("path", { class: "pal-dial__face", d: "M10 70V62A50 50 0 0 1 110 62V70Z" }), draw("path", { class: "pal-dial__tick", d: ticks }), label,
+  return draw("svg", { class: "pal-dial", viewBox: "0 0 120 74", role: "img", "aria-label": `${name}: ${at === 0 ? "nothing" : at < 0.5 ? "under half" : at < 0.75 ? "over half" : at > red ? "in the red" : "steady, and high"}` }, [
+    draw("path", { class: "pal-dial__face", d: "M10 70V62A50 50 0 0 1 110 62V70Z" }), red ? draw("path", { class: "pal-dial__red", d: arc(red) }) : null, draw("path", { class: "pal-dial__tick", d: ticks }), label,
     draw("path", { class: "pal-dial__needle", d: `M60 66L${60 + Math.sin(a) * 42} ${66 - Math.cos(a) * 42}` }), draw("circle", { class: "pal-lever__pin", cx: 60, cy: 66, r: 4 }),
   ]);
 }
 
-function panel(content, run, id, act) {
+export function panel(content, run, id, act) {
   const puzzle = content.puzzles[id];
   const state = stateOf(content, run, id);
   const { dial: d } = puzzle;
   const turns = puzzle.look === "wheels";
   return html("div", { class: "pal-panel" }, [
-    d ? dial(d.name, so(content, run, d.when) ? d.at[state] : 0) : null,
+    d ? dial(d, !d.when || so(content, run, d.when) ? d.at[state] : 0) : null,
     html("div", { class: "pal-panel__row" }, puzzle.panel.map(({ on, name, down }) => {
       const is = down.includes(state);
       return html("button", { type: "button", class: "pal-switch", "data-on": on, "aria-pressed": String(is), "aria-label": `${name}, ${is === turns ? "open" : "closed"}`, onclick: () => act(on) }, [(turns ? wheel : lever)(is), html("b", { text: name })]);

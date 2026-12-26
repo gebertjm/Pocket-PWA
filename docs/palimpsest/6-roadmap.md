@@ -311,6 +311,7 @@ That was the last stage of this plan. An epilogue has a plan of its own
 ([11-epilogue.md](11-epilogue.md)), and that is done too: on paper, then
 built behind a switch in 1.46.0 and 1.47.0, and released in 1.48.0.
 
-**Bare Ground** is an idea for a second way through, the other way round
-([12-bare-ground.md](12-bare-ground.md)). All of it has been designed and tried on paper, and
-nothing is built.
+**Bare Ground** is a second way through, the other way round
+([12-bare-ground.md](12-bare-ground.md)). All of it has been designed and tried on paper. Its
+first building came out behind a Preview switch in 1.49.0, and the rest waits until somebody
+who has finished the first game has played that.

@@ -6,6 +6,7 @@ import { ANNEXE_DOCUMENTS } from "./annexe-documents.js";
 import { ANNEXE_ITEMS, ANNEXE_PUZZLES } from "./annexe-puzzles.js";
 import { ANNEXE_SCENES } from "./annexe-scenes.js";
 import { ANNEXE_DEPARTMENTS, ANNEXE_PLATES } from "./annexe.js";
+import { BARE } from "./bare.js";
 import { BELOW_DOCUMENTS } from "./below-documents.js";
 import { BELOW_ITEMS, BELOW_PUZZLES } from "./below-puzzles.js";
 import { ABOVE_SCENES, BELOW_SCENES, HOLLOW } from "./below-scenes.js";
@@ -378,6 +379,9 @@ CONTENT.grounds = ANNEXE.grounds = BELOW.grounds = DEEP.grounds = FAIR.grounds =
 // What is added after the end (content/epilogue.js), on the sheet it's added to.
 CONTENT.epilogue = EPILOGUE;
 for (const [id, sheets] of Object.entries(ALSO)) for (const face of facesOf(CONTENT.grounds[id])) if (sheets[face.sheet]) face.also = sheets[face.sheet];
+
+// The first game the other way round, for once it has been finished.
+CONTENT.bare = BARE;
 
 // The last ground again, drawn over the house that was signed there first, once the
 // player has a plate of their own: one for each way that plate can be inked

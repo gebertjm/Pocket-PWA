@@ -66,11 +66,19 @@ export const partOf = (content, run, part, lasting) => ({ ...part, ...part.cases
 // { say, reads, take, turn }, or null.
 export const alsoOf = (content, run, plate, key, lasting) => { const also = lasting.after && content.also?.[plate]?.[key]; return also && so(content, run, also.when, lasting) ? also : null; };
 
-// `drawing` is the room's function from scenes/. `lasting()` gives what the
-// player has learned for good (see main.js). `onAct` does something and gives
-// { run, say, kept }. `onKeep` lets the player choose something to keep, and gives
-// back what came of it in words. Walking somewhere builds a new screen; doing
-// something draws this one again.
+// A room as it is now: what its drawing needs to know, with the parts that are
+// `there`, and the drawing itself. `drawing` is its function from scenes/.
+export function paint(content, run, room, drawing, lasting) {
+  const scene = content.scenes[room.plate];
+  const state = { ...sceneState(content, run, room), there: new Set(Object.keys(scene.parts).filter((key) => !partOf(content, run, scene.parts[key], lasting).gone)) };
+  const gloom = !state.lit && !state.powered && !scene.glows;
+  return { state, art: [...drawing(state), ...(gloom ? [draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 })] : [])] };
+}
+
+// `lasting()` gives what the player has learned for good (see main.js). `onAct`
+// does something and gives { run, say, kept }. `onKeep` lets the player choose
+// something to keep, and gives back what came of it in words. Walking somewhere
+// builds a new screen; doing something draws this one again.
 export function sceneScreen(content, root, { run, index, drawing, lasting, onWalk, onPlan, onRead, onJournal, onAct, onKeep }) {
   let plan = look(content, run);
   let room = plan.rooms[index];
@@ -225,11 +233,10 @@ export function sceneScreen(content, root, { run, index, drawing, lasting, onWal
   function fill() {
     plan = look(content, run);
     room = plan.rooms[index];
-    // `there`: the parts that are in the room just now.
-    state = { ...sceneState(content, run, room), there: new Set(Object.keys(scene.parts).filter((key) => !now(key).gone)) };
+    const painted = paint(content, run, room, drawing, lasting());
+    state = painted.state;
     const focused = hits.contains(document.activeElement) ? document.activeElement.dataset.touch : null;
-    art.replaceChildren(...drawing(state));
-    if (!state.lit && !state.powered && !scene.glows) art.append(draw("rect", { class: "pal-s-gloom", x: -WIDE, y: -HIGH, width: WIDE * 3, height: HIGH * 3 }));
+    art.replaceChildren(...painted.art);
     hits.replaceChildren();
     room.doors.forEach((door, i) => { if (!door.cut) target(`door-${i}`, doorWords(content, plan, door), () => walk(door)); });
     rings = {};

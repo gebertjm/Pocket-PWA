@@ -1,34 +1,14 @@
 // SPOILERS. Shutting down the three machines that take more than one move to
 // start. They're written as the game writes its own (content/puzzles.js), so the
-// engine can work them as they stand. When a machine is shut, its room goes.
+// engine can work them as they stand. When a machine is shut, its room goes. The
+// first is in the app (content/bare.js), and comes from there.
+import { BARE } from "../../app/palimpsest/content/bare.js";
 
-const FLASH = "A blue flash, and all three switches slam shut again. The needle swings back to where it was.";
+const [{ machine }] = BARE.houses;
 const BOUNCE = "There's nowhere for the water to go. The chain jumps out of your hand, and the wheels run back.";
 
 export const MACHINES = {
-  // It was started field, main, lamps. Going straight back the way it came doesn't
-  // do: with the lamps off it runs away, and the main can't be opened on that.
-  dynamo: {
-    card: "To whoever has the shovel, going the other way. / Lamps first. You'll have to do the rest by feel. / Never open the main with the needle in the red. She'll shut the lot in your face. / It's the field that keeps her up.",
-    start: "running", end: "stopped",
-    panel: [
-      { on: "main", name: "Main", down: ["running", "racing", "sinking"] },
-      { on: "lamps", name: "Lamps", down: ["running"] },
-      { on: "field", name: "Field", down: ["running", "racing"] },
-    ],
-    dial: { name: "Volts", at: { running: 0.82, racing: 1, sinking: 0.3, stopped: 0 } },
-    steps: [
-      { from: "running", on: "lamps", to: "racing", say: "Every lamp in the house goes out. The casing begins to whine, and the needle climbs into the red." },
-      { from: "running", on: "main", say: FLASH },
-      { from: "running", on: "field", say: FLASH },
-      { from: "racing", on: "main", to: "running", say: FLASH },
-      { from: "racing", on: "lamps", to: "running", say: "You close it again. The lamps come up, and the whine drops to a hum." },
-      { from: "racing", on: "field", to: "sinking", say: "The whine runs down the scale like somebody going downstairs. The needle comes out of the red, and keeps coming." },
-      { from: "sinking", on: "field", to: "racing", say: "You close it again, and off she goes." },
-      { from: "sinking", on: "lamps", to: "running", say: FLASH },
-      { from: "sinking", on: "main", to: "stopped", say: "A heavy clunk, and that's all. The flywheel goes round a few more times for the look of it. You had stopped hearing it days ago, and now you hear that it isn't there." },
-    ],
-  },
+  dynamo: { ...machine, card: machine.card.join(" / ") },
   // The same three wheels on the same chain. All three are to be shut, but never
   // all at once, and never the main while the draw is open.
   pump: {

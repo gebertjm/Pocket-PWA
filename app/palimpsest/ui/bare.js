@@ -1,0 +1,290 @@
+// Bare Ground: the plan of a building that stands, to be taken down a room at a
+// time, and cards to leave for whoever comes next. Everything it says of a room is
+// worked out from the rules (engine/bare.js).
+import { cardOf, otherwise } from "../engine/bare.js";
+import { look, newExpedition } from "../engine/expedition.js";
+import { beyond, stand } from "../engine/grid.js";
+import { step } from "../engine/puzzles.js";
+import { HIGH, WIDE } from "../scenes/sketch.js";
+import { panel } from "./board.js";
+import { UNSAVED, button, draw, html, openDialog, pin } from "./dom.js";
+import { draughtMark, drawPlan } from "./plan.js";
+import { paint } from "./scene.js";
+import { list, needWord, roomWords, the, where } from "./words.js";
+
+const paragraphs = (lines) => lines.map((text) => html("p", { text }));
+const some = (n, one, many = `${one}s`) => `${["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][n] || n} ${n === 1 ? one : many}`;
+const cap = (text) => text[0].toUpperCase() + text.slice(1);
+
+// A run with these rooms standing and everything in them started, which is what the
+// game's own drawings and words are made from.
+const bases = new Map();
+export function standing(field, mask) {
+  const { content, start, rooms, b } = field;
+  if (!bases.has(field.id)) {
+    const base = newExpedition(content, { seed: "BARE", number: 1 });
+    bases.set(field.id, { ...base, from: { ...base.from, solved: Object.keys(content.puzzles) } });
+  }
+  return { ...bases.get(field.id), sheets: { [content.sheet]: [start, ...b.names.filter((_, i) => (mask >> i) & 1).map((name) => rooms[name])] } };
+}
+
+// How a card's order looks: in a row, or round a table.
+function orderOf(field, card, order, title, on = false) {
+  const { names } = field.content.puzzles[card.id];
+  const name = (id) => names?.[id] || field.content.plates[id].short || field.content.plates[id].name;
+  return html("figure", { class: `pal-order pal-order--${card.look}${on ? " is-on" : ""}` }, [html("figcaption", { text: title }), html("ol", {}, order.map((id) => html("li", { text: name(id) })))]);
+}
+
+// `bare` is what the whole of it has in common (content/bare.js), and `field` the
+// building (fieldOf). `get` and `set` read and write its record; `set` gives whether
+// it could be kept. `drawing` fetches a room's drawing.
+export function bareScreen(bare, field, root, { get, set, drawing, onBack }) {
+  const { content: face, b } = field;
+  const mine = () => get().houses[field.id];
+  let chosen = null; // the room in hand, by its place in b.names
+  let news = []; // what has just happened, until something else does
+  let one, now, run, plan; // the record, and what follows from it
+
+  const plateOf = (i) => field.rooms[b.names[i]].plate;
+  const theRoom = (i) => `${the(face, plateOf(i))}${b.names.some((_, k) => k !== i && plateOf(k) === plateOf(i)) ? ` at ${where(stand(face, field.rooms[b.names[i]]))}` : ""}`;
+  const placeOf = (i) => 1 + b.names.slice(0, i).filter((_, k) => (now.mask >> k) & 1).length;
+  function read() {
+    one = mine();
+    now = b.after(one.lifted);
+    run = standing(field, now.mask);
+    plan = look(face, run);
+  }
+  const keep = (fn) => { const all = get(); const kept = set({ ...all, houses: { ...all.houses, [field.id]: fn(all.houses[field.id]) } }); read(); return kept; };
+  read();
+
+  const el = {
+    title: html("h2", { class: "pal-top__title", tabindex: "-1", text: field.name }),
+    weather: html("p", { class: "pal-purse pal-purse--quiet pal-weather" }),
+    stage: html("div", { class: "pal-stage pal-stage--pencil" }),
+    say: html("div", { class: "pal-say pal-say--bare", "aria-live": "polite" }),
+    row: html("div", { class: "pal-row" }),
+    tray: html("div", { class: "pal-tray", role: "group", "aria-label": "Cards and papers" }),
+  };
+  root.replaceChildren(
+    html("header", { class: "pal-top" }, [button("‹", onBack, { cls: "pal-button--icon", "aria-label": "Back" }), el.title, el.weather, button("?", how, { cls: "pal-button--icon", "aria-label": "How it works" })]),
+    el.stage, el.say, el.row, el.tray,
+  );
+
+  // ---------- Words ----------
+
+  // What there is to say of a room, and why it can't go, or null.
+  function about(i) {
+    const room = plan.rooms[placeOf(i)];
+    const job = b.jobs[b.names[i]];
+    const why = b.why(now.mask, i);
+    const lines = [job ? job.say : roomWords(face, run, room)];
+    if (field.machine?.room === b.names[i]) lines.push(field.machine.say);
+    if (job) lines.push((job.needs || []).map((kind) => needWord(face, plan, plan.now, room, kind)).join(" "));
+    if (why === "no way in") lines.unshift("There's no door to it. You could step over its wall from bare ground, once there's some beside it.");
+    if (why === "cuts off") lines.unshift(`Without it there'd be no way to ${list(b.cutOff(now.mask, i).map(theRoom))}.`);
+    if (!why) { const n = b.price(now.mask, i); lines.push(n ? `${some(n, "doorway")} would stand open.` : "No doorway would stand open."); }
+    return { title: `${face.plates[room.plate].name}, ${where(room)}`, lines: lines.filter(Boolean), why };
+  }
+  function idle() {
+    if (!now.mask) return [field.down, now.cost > field.weather ? `The weather got in by ${now.cost} doorways. ${field.weather} would be a tidy job.` : `The weather got in by ${now.cost} doorways. That's a tidy job.`, ...(Object.values(one.cards).every((c) => c.done) ? [`${bare.end} ${bare.soon}`] : ["There's still word to leave."])];
+    if (!b.lifts(now.mask).length) return ["Nothing else can go now. Something has to be put back."];
+    if (one.best === null && now.lifted.length < 4) return [bare.how[now.lifted.length]];
+    return [`${some(b.names.length - now.lifted.length, "room")} still standing.`];
+  }
+
+  // ---------- The screen ----------
+
+  function render(focus = null) {
+    const open = plan.rooms.flatMap((room) => room.doors.filter((d) => !plan.on(beyond(d.at, d.side))));
+    const last = one.lifted.at(-1);
+    const names = b.names.filter((_, i) => (now.mask >> i) & 1);
+    const drawn = drawPlan(face, plan, {
+      run, walls: [], ink: new Set(plan.rooms.keys()), draughts: open, chosen: chosen === null ? null : plan.rooms[placeOf(chosen)], label: `${field.name}, as it stands`,
+      other: last ? { rooms: [stand(face, field.rooms[last])] } : null,
+      tasks: names.filter((n) => b.jobs[n]).map((n) => ({ room: plan.rooms[placeOf(b.names.indexOf(n))], kind: b.jobs[n].needs[0], on: b.ready(now.mask, b.names.indexOf(n)) })),
+      words: (k) => { if (!k) return `${face.plates[face.start.plate].name}, ${where(plan.rooms[0])}. It stays.`; const { title, lines, why } = about(b.names.indexOf(names[k - 1])); return `${title}. ${lines.join(" ")}${why ? "" : " It can go."}`; },
+    });
+    // The new plan has the focus before the old one goes, so a tap shows no ring.
+    const old = [...el.stage.children];
+    el.stage.append(drawn);
+    if (focus) drawn.querySelector(focus)?.focus({ preventScroll: true });
+    for (const o of old) o.remove();
+    el.weather.replaceChildren(draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" }, draughtMark()), html("span", { "aria-hidden": "true", text: `${now.cost} / ${field.weather}` }), html("span", { class: "visually-hidden", text: `Weather: ${some(now.cost, "doorway")} so far. ${field.weather} would be a tidy job.` }));
+    const it = chosen === null ? null : about(chosen);
+    el.say.replaceChildren(...(it ? [html("p", { class: "pal-say__news", text: `${it.title}.` }), ...paragraphs(it.lines)] : [...news.map((text) => html("p", { class: "pal-say__news", text })), ...paragraphs(idle())]));
+    el.say.classList.toggle("is-down", !now.mask);
+    el.say.scrollTop = 0;
+    const machine = it && field.machine?.room === b.names[chosen];
+    el.row.replaceChildren(...(it ? [
+      button("Cancel", () => { const was = placeOf(chosen); chosen = null; render(`[data-room="${was}"]`); }, { cls: "pal-button--quiet", "data-do": "cancel" }),
+      face.scenes[plateOf(chosen)] ? button("Look in", () => lookIn(chosen), { "data-do": "look", "aria-label": `Look into ${theRoom(chosen)}` }) : null,
+      button(machine ? "Shut it down" : "Lift it", () => (machine ? shutDown(chosen) : lift(chosen)), { cls: "pal-button--go", "data-do": "lift", disabled: Boolean(it.why), "aria-label": machine ? `Shut down ${field.machine.name.replace("The", "the")}` : `Lift ${theRoom(chosen)}` }),
+    ] : [
+      button("Put back", putBack, { "data-do": "back", disabled: !last, "aria-label": last ? `Put back ${theRoom(b.names.indexOf(last))}` : "Put back" }),
+      now.mask ? button("Can all still go?", ask, { "data-do": "ask", disabled: !last }) : button("Stand it up again", again, { "data-do": "again" }),
+    ]).filter(Boolean));
+    el.tray.replaceChildren(...Object.keys(field.cards).map((id) => {
+      const card = one.cards[id];
+      const { name, room } = field.cards[id];
+      return html("button", { type: "button", class: "pal-card", "data-card": id, "aria-label": `A card: ${name}. ${card.done ? "Written" : `${card.on.length} of ${room} lines`}`, onclick: () => write(id) }, [picture(card.on.length, room, card.done), html("b", { text: name }), html("small", { text: card.done ? "written" : `${card.on.length} of ${room}` })]);
+    }), html("button", { type: "button", class: "pal-card", "data-papers": "", onclick: papers }, [envelope(), html("b", { text: "Papers" }), html("small", { text: String(found().length) })]));
+    if (focus && !el.stage.contains(document.activeElement)) (root.querySelector(`${focus}:not(:disabled)`) || el.title).focus({ preventScroll: true });
+  }
+
+  function press(event) {
+    const k = event.target.closest?.("[data-room]")?.dataset.room;
+    if (k === undefined) return;
+    news = [];
+    if (k === "0") { chosen = null; news = [`${cap(the(face, face.start.plate))} stays. It's how you came in, and how they will.`]; render('[data-room="0"]'); return; }
+    const i = b.names.indexOf(b.names.filter((_, n) => (now.mask >> n) & 1)[k - 1]);
+    chosen = chosen === i ? null : i;
+    render(`[data-room="${k}"]`);
+  }
+  el.stage.addEventListener("click", press);
+  el.stage.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(event); } });
+
+  // ---------- What can be done ----------
+
+  function lift(i) {
+    const name = b.names[i];
+    chosen = null;
+    let kept = keep((h) => ({ ...h, lifted: [...h.lifted, name] }));
+    if (!now.mask && (one.best === null || now.cost < one.best)) kept = keep((h) => ({ ...h, best: now.cost }));
+    news = [field.found[name], ...(kept ? [] : [UNSAVED])];
+    render('[data-do="back"]');
+    if (name === field.hidden.room) paper(field.hidden);
+  }
+  function putBack() {
+    const name = one.lifted.at(-1);
+    const kept = keep((h) => ({ ...h, lifted: h.lifted.slice(0, -1) }));
+    news = [`${cap(theRoom(b.names.indexOf(name)))} is back where it was.`, ...(kept ? [] : [UNSAVED])];
+    render('[data-do="back"]');
+  }
+  function again() {
+    const kept = keep((h) => ({ ...h, lifted: [] }));
+    news = kept ? [] : [UNSAVED];
+    render('[data-room="0"]');
+  }
+  // It says which rooms can't go any more, and not which lift did it.
+  function ask() {
+    const lost = b.hopeless(now.mask).map(theRoom);
+    news = [lost.length ? `${cap(list(lost))} can't go any more, whatever you lift next. Something has to be put back.` : "Every room could still go, one day."];
+    render('[data-do="ask"]');
+  }
+
+  // A room as it is now, once more.
+  async function lookIn(i) {
+    const room = plan.rooms[placeOf(i)];
+    const plate = face.plates[room.plate];
+    const then = run;
+    let made;
+    try {
+      made = await drawing(room.plate, plate.drawn);
+    } catch {
+      news = ["Couldn't open the door. Try again when you're online."];
+      chosen = null;
+      render('[data-do="ask"]');
+      return;
+    }
+    if (chosen !== i || run !== then || !el.stage.isConnected || root.querySelector("dialog[open]")) return;
+    const { art } = paint(face, run, room, made, {});
+    const job = b.jobs[b.names[i]];
+    const dialog = openDialog(root, plate.name, () => [
+      draw("svg", { class: "pal-scene is-ink", viewBox: `0 0 ${WIDE} ${HIGH}`, role: "img", "aria-label": `Inside ${theRoom(i)}` }, art),
+      html("p", { text: roomWords(face, run, room) }), ...paragraphs(job ? [job.say] : []),
+    ]);
+    dialog.classList.add("pal-dialog--look");
+  }
+
+  // The machine, close up. Left before it's shut, it goes back to how it was.
+  function shutDown(i) {
+    const { machine } = field;
+    let state = machine.start;
+    const say = html("p", { class: "pal-board__say", "aria-live": "polite" });
+    const box = html("div");
+    const fill = (on) => {
+      const done = state === machine.end;
+      box.replaceChildren(panel({ puzzles: { [machine.id]: machine } }, { machines: { [machine.id]: state }, from: { solved: [] } }, machine.id, act));
+      for (const key of box.querySelectorAll("button")) key.disabled = done;
+      out.textContent = done ? "Let it go" : "Leave it running";
+      if (on) (done ? out : box.querySelector(`[data-on="${on}"]`)).focus({ preventScroll: true });
+      // Its switches and what they did, on a screen too short for the card as well.
+      if (on) dialog.scrollTop = dialog.scrollHeight;
+    };
+    const act = (on) => { const done = step(machine, state, on, () => true); state = done.to; say.textContent = done.say; fill(on); };
+    const out = button("", () => dialog.close(), { cls: "pal-button--go", "data-do": "out" });
+    const dialog = openDialog(root, machine.name, () => [html("article", { class: "pal-doc" }, paragraphs(machine.card)), box, html("div", { class: "pal-lines__foot" }, [say, html("div", {}, out)])]);
+    dialog.classList.add("pal-dialog--board");
+    dialog.addEventListener("close", () => {
+      if (!el.stage.isConnected || root.hidden) return;
+      if (state === machine.end) { lift(i); return; }
+      if (state !== machine.start) { chosen = null; news = [machine.left]; }
+      render(state === machine.start ? '[data-do="lift"]' : '[data-do="ask"]');
+    });
+    fill();
+  }
+
+  // ---------- Cards ----------
+
+  function write(id) {
+    const card = cardOf(field, id);
+    const strip = html("div", { class: "pal-orders", tabindex: "0", role: "group", "aria-label": "The order, and how others have taken it" });
+    const lines = html("div", { class: "pal-lines", role: "group", "aria-label": "Lines that are all true" });
+    const say = html("p", { class: "pal-board__say", "aria-live": "polite" });
+    const leave = button("Leave the card", () => {
+      const { on, shown } = mine().cards[id];
+      const other = otherwise(card, on, shown);
+      const kept = keep((h) => ({ ...h, cards: { ...h.cards, [id]: { on, shown: other && !other.again ? [...shown, other.order] : shown, done: !other } } }));
+      say.textContent = `${bare.card[other ? (other.again ? "again" : "wrong") : "right"]}${kept ? "" : ` ${UNSAVED}`}`;
+      fill(other?.order);
+      if (!other) dialog.querySelector(".pal-dialog__head button").focus({ preventScroll: true });
+    }, { cls: "pal-button--go", "data-do": "leave" });
+    function toggle(line) {
+      const { on } = mine().cards[id];
+      const is = on.includes(line);
+      if (!is && on.length >= card.room) { say.textContent = bare.card.full; return; }
+      const kept = keep((h) => ({ ...h, cards: { ...h.cards, [id]: { ...h.cards[id], on: is ? on.filter((x) => x !== line) : [...on, line] } } }));
+      say.textContent = kept ? "" : UNSAVED;
+      fill();
+      lines.querySelector(`[data-line="${line}"]`).focus({ preventScroll: true });
+    }
+    function fill(newest = null) {
+      const { on, shown, done } = mine().cards[id];
+      strip.replaceChildren(orderOf(field, card, card.answer, "As it goes"), ...[...shown].reverse().map((o, k) => orderOf(field, card, o, `Another way, ${shown.length - k}`, String(o) === String(newest))));
+      if (newest) { strip.scrollLeft = strip.querySelector(".is-on").offsetLeft - strip.firstElementChild.offsetWidth - 24; }
+      lines.replaceChildren(...card.lines.filter((l) => !done || on.includes(l.id)).map((l) => pin(on.includes(l.id), { "data-line": l.id, disabled: done, onclick: () => toggle(l.id) }, html("span", { text: l.text }))));
+      count.textContent = done ? "This is the card you left." : `${on.length} of ${card.room} lines`;
+      leave.hidden = done;
+      leave.disabled = !on.length;
+    }
+    const count = html("p", { class: "pal-lines__count" });
+    const dialog = openDialog(root, `A card: ${card.name}`, () => [html("article", { class: "pal-doc" }, paragraphs([card.note])), strip, lines, html("div", { class: "pal-lines__foot" }, [say, html("div", {}, [count, leave])])]);
+    dialog.classList.add("pal-dialog--card");
+    dialog.addEventListener("close", () => { if (el.stage.isConnected && !root.hidden) { news = []; render(`[data-card="${id}"]`); } });
+    fill();
+  }
+
+  // ---------- Papers ----------
+
+  const found = () => [bare.letter, ...(one.lifted.includes(field.hidden.room) || one.best !== null ? [field.hidden] : [])];
+  function paper({ title, name, lines }) {
+    openDialog(root, title || name, () => [html("article", { class: "pal-doc" }, paragraphs(lines))]).classList.add("pal-dialog--doc");
+  }
+  function papers() {
+    openDialog(root, "Papers", (close) => [html("div", { class: "pal-entries" }, found().map((p) => html("button", { type: "button", class: "pal-entry", onclick: () => { close(); paper(p); } }, html("b", { text: p.title || p.name }))))]);
+  }
+  function how() {
+    openDialog(root, "How it works", () => [...paragraphs(bare.how), html("h3", { text: "As before" }), ...paragraphs([...face.how, bare.shakes])]);
+  }
+
+  render();
+  el.title.focus({ preventScroll: true });
+  if (!get().read) { set({ ...get(), read: true }); paper(bare.letter); }
+}
+
+// A card with this many of its lines written.
+function picture(n, of, done) {
+  const lines = Array.from({ length: of }, (_, i) => draw("path", { class: i < n ? "is-written" : null, d: `M11 ${13 + i * 5}H${i < n ? 33 : 16}` }));
+  return draw("svg", { class: `pal-plate pal-leaf${done ? " is-left" : ""}`, viewBox: "0 0 44 44", "aria-hidden": "true" }, [draw("rect", { x: 6, y: 6, width: 32, height: 33, rx: 2 }), ...lines]);
+}
+const envelope = () => draw("svg", { class: "pal-plate pal-leaf", viewBox: "0 0 44 44", "aria-hidden": "true" }, [draw("rect", { x: 5, y: 11, width: 34, height: 23, rx: 2 }), draw("path", { class: "is-written", d: "M5 12l17 13l17 -13" })]);

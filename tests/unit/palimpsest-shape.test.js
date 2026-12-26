@@ -32,9 +32,9 @@ test("app.js loads the game only when it's opened", () => {
   assert.doesNotMatch(read("index.html"), /palimpsest\.css/);
 });
 
-test("the game stays within its 700 KB", () => {
+test("the game stays within its 800 KB", () => {
   const size = files.reduce((n, f) => n + statSync(`${app}palimpsest/${f}`).size, 0);
-  assert.ok(size < 700_000, `${size} bytes`);
+  assert.ok(size < 800_000, `${size} bytes`);
 });
 
 test("plates are sound: joined-up cells, openings on outside walls, one number each", () => {

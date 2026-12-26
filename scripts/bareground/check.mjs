@@ -4,14 +4,15 @@
 //   npm run check:bareground
 import { pathToFileURL } from "node:url";
 import { FAIR } from "../../app/palimpsest/content/index.js";
+import { building, fits } from "../../app/palimpsest/engine/bare.js";
 import { step } from "../../app/palimpsest/engine/puzzles.js";
 import { PLACES, firstHouse } from "../epilogue/check.mjs";
-import { building, solve } from "./lift.mjs";
+import { solve } from "./lift.mjs";
 import { fewest, houses, marksOf, papersOf, survey } from "./house.mjs";
 import { MACHINES } from "./machines.mjs";
 import { farewells } from "./own.mjs";
 import { BUILDINGS, CARDS } from "./plan.mjs";
-import { PLAYERS, chance, choose, fits, harmless, hopeful, play, tries } from "./players.mjs";
+import { PLAYERS, chance, choose, harmless, hopeful, play, tries } from "./players.mjs";
 import * as WORDS from "./words.mjs";
 
 // The four buildings, ready to be taken down.

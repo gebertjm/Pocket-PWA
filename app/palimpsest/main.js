@@ -3,8 +3,10 @@
 //   #/palimpsest            the game's page
 //   #/palimpsest/plan       the expedition under way
 //   #/palimpsest/room       inside one of its rooms
+//   #/palimpsest/bare       Bare Ground, once the first game is finished
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
+import { fieldOf } from "./engine/bare.js";
 import { apply, newExpedition, outcome } from "./engine/expedition.js";
 import { stand } from "./engine/grid.js";
 import { facesOf, facing, groundNamed, groundOfRun, over } from "./engine/grounds.js";
@@ -13,7 +15,8 @@ import { beginning, keptOf, lastingSheet } from "./engine/ink.js";
 import { inkIn, upThere } from "./engine/middle.js";
 import { begun, factsOf, groundsFound, letterFor, middleFound, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
-import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadNotes, loadRun, loadWorld, saveNotes, saveRun, saveWorld } from "./save.js";
+import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadBare, loadNotes, loadRun, loadWorld, previewOn, saveBare, saveNotes, saveRun, saveWorld } from "./save.js";
+import { bareScreen, standing } from "./ui/bare.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
 import { documentBody } from "./ui/document.js";
@@ -27,6 +30,7 @@ import { trestleOf } from "./trestle.js";
 const HUB = "#/palimpsest";
 const PLAN = "#/palimpsest/plan";
 const ROOM = "#/palimpsest/room";
+const BARE = "#/palimpsest/bare";
 
 // A room's drawing, fetched when it is first entered: scenes/<plate>.js, or the
 // file that the plate names.
@@ -167,6 +171,11 @@ function middleOver(middle) {
   });
 }
 
+// Bare Ground is for whoever has signed the last sheet and, until it's finished,
+// has turned it on in Settings. It has one building so far.
+const field = () => (previewOn() && loadWorld(CONTENT).signed ? fieldOf(CONTENT, CONTENT.bare.houses[0]) : null);
+const bareCard = (at) => { const record = loadBare(CONTENT).houses[at.id]; return { bare: CONTENT.bare, field: at, record, run: standing(at, at.b.after(record.lifted).mask), onOpen: () => { location.hash = BARE; } }; };
+
 // Closes whatever is open over a screen. The phone's back leaves the screen
 // underneath, and a dialog hidden with it would still hold every tap.
 const shut = () => { for (const host of [root, view]) for (const dialog of host.querySelectorAll("dialog[open]")) dialog.close(); };
@@ -192,9 +201,21 @@ export function enter(sub, { fresh = false } = {}) {
     location.replace(run ? PLAN : HUB);
     return;
   }
-  const full = sub === "plan" || sub === "room";
+  const at = field();
+  if (sub === "bare" && !at) {
+    location.replace(HUB);
+    return;
+  }
+  const full = ["plan", "room", "bare"].includes(sub);
   root.hidden = !full;
   document.documentElement.classList.toggle("pal-open", full);
+  if (sub === "bare") {
+    ended = null;
+    screen = null; // the plan is built again
+    if (run) saveRun(run, false, inside, up);
+    bareScreen(CONTENT.bare, at, root, { get: () => loadBare(CONTENT), set: saveBare, drawing: drawingOf, onBack: () => { location.hash = HUB; } });
+    return;
+  }
   if (full && ended) {
     renderSummary(ended.ground, root, ended.plan, { kept: ended.kept, laid: ended.laid, world: loadWorld(CONTENT), letter: letterFor(CONTENT, loadNotes(CONTENT), loadWorld(CONTENT), after()), onWorld: change, onAgain: setOut, onJournal: (at) => journal(root, at), onDone: () => { ended = null; location.hash = HUB; } });
     return;
@@ -237,7 +258,7 @@ export function enter(sub, { fresh = false } = {}) {
   const [notes, world] = [loadNotes(CONTENT), loadWorld(CONTENT)];
   renderHub(here(), view, {
     grounds: found(), again: (id) => { enter(); view.querySelector(`[data-ground="${id}"]`)?.focus({ preventScroll: true }); },
-    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world, after()), letter: letterFor(CONTENT, notes, { ...world, letters: true }, after()), middle: between(),
+    run, notes, world, closed, notice: noticeOf(CONTENT, notes, world, after()), letter: letterFor(CONTENT, notes, { ...world, letters: true }, after()), middle: between(), bare: at && bareCard(at),
     onWorld: change, onSetOut: setOut, onResume: () => go(PLAN), onJournal: (at) => journal(view, at),
   });
 }
