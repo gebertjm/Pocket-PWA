@@ -56,9 +56,11 @@ const STROKES = { clock: 0.24, second: 0.24, echo: 0.13 };
 // While planning: a faint ring for each tick of the clock and of the bell in the
 // hand, and the calm between that bell and the sounds it can hide. With `twos`,
 // also the swell: where it rings together with another of its own voice.
-// `hand` is its entry in `sounds`, or undefined.
-function planner(maps, sounds, hand, twos) {
-  const clocks = sounds.filter((s) => STROKES[s.by]);
+// `hand` is its entry in `sounds`, or undefined. With the clock away, `ghost` is
+// the stroke that would have come: the calm is then where the bell comes in on it,
+// and `hush` where it hides another bell.
+function planner(maps, sounds, hand, twos, ghost) {
+  const clocks = [...(ghost ? [ghost] : []), ...sounds].filter((s) => STROKES[s.by]);
   const mine = hand && maps[hand.map];
   const foes = hand ? sounds.filter((s) => s.voice !== hand.voice) : [];
   const friends = hand && twos ? sounds.filter((s) => s !== hand && s.voice === hand.voice) : [];
@@ -75,7 +77,9 @@ function planner(maps, sounds, hand, twos) {
   const ring = (d) => { const f = Math.abs(d - Math.round(d)); return f < 0.09 && d > 0.4 ? 1 - f / 0.09 : 0; };
   return {
     height: (i) => clocks.reduce((sum, s) => (maps[s.map][i] < s.reach ? sum + STROKES[s.by] * ring(maps[s.map][i]) : sum), 0) + (mine && mine[i] < hand.reach ? 0.36 * hand.voice * ring(mine[i]) : 0),
-    calm: (i) => meets(foes, i),
+    calm: (i) => meets(ghost ? [ghost] : foes, i),
+    hush: (i) => (ghost && foes.length ? meets(foes, i) : 0),
+    hides: Boolean(ghost && foes.length),
     swell: (i) => (friends.length ? meets(friends, i) : 0),
   };
 }
@@ -111,21 +115,26 @@ function painted(canvas, paint) {
   const height = new Float32Array(PW * PH);
   const loudest = new Float32Array(PW * PH);
   const calm = new Float32Array(PW * PH);
-  const swell = new Float32Array(PW * PH);
+  const striped = new Float32Array(PW * PH);
   let maps = [];
   let twos = false;
   const put = () => ctx.putImageData(image, 0, 0);
   return {
     load(raw) { maps = all(raw, UP); },
     light(town) { twos = town.houses.some((h) => h.two); paint.light?.(town, PW, PH); },
-    plan(sounds, hand) {
-      const p = planner(maps, sounds, hand, twos);
+    plan(sounds, hand, ghost) {
+      const p = planner(maps, sounds, hand, twos, ghost);
       for (let i = 0; i < px.length; i++) { height[i] = p.height(i); calm[i] = p.calm(i); }
       paint.plan(px, height, calm);
       // The swell is striped, so that it isn't told from the calm by colour alone.
       if (twos) {
-        for (let i = 0; i < px.length; i++) swell[i] = p.swell(i) * (((i % PW) + ((i / PW) | 0)) % 9 < 5 ? 1 : 0.25);
-        paint.swell(px, swell);
+        for (let i = 0; i < px.length; i++) striped[i] = p.swell(i) * (((i % PW) + ((i / PW) | 0)) % 9 < 5 ? 1 : 0.25);
+        paint.swell(px, striped);
+      }
+      // So is the hush, across the other way.
+      if (p.hides) {
+        for (let i = 0; i < px.length; i++) striped[i] = p.hush(i) * (((i / PW) | 0) % 8 < 4 ? 1 : 0.2);
+        paint.hush(px, striped);
       }
       put();
     },
@@ -147,7 +156,7 @@ function painted(canvas, paint) {
 }
 
 // The same as engraved lines across the town, that the sound lifts.
-function engraved(canvas, { ground, ink, dim, calm: hot, swell: gold }) {
+function engraved(canvas, { ground, ink, dim, calm: hot, swell: gold, hush: blue }) {
   const K = 10; // canvas pixels to a cell
   canvas.width = W * K;
   canvas.height = H * K;
@@ -180,17 +189,18 @@ function engraved(canvas, { ground, ink, dim, calm: hot, swell: gold }) {
   return {
     load(raw) { maps = all(raw, 1); },
     light(town) { twos = town.houses.some((h) => h.two); },
-    plan(sounds, hand) {
-      const p = planner(maps, sounds, hand, twos);
+    plan(sounds, hand, ghost) {
+      const p = planner(maps, sounds, hand, twos, ghost);
       // A cell is an eighth of a step, so the rings are drawn wider than on water.
       const wide = (d, reach) => (d < reach && d > 0.4 ? Math.max(0, 1 - Math.abs(d - Math.round(d)) / 0.16) : 0);
       const mine = hand && maps[hand.map];
-      const lift = (i) => sounds.reduce((sum, s) => (STROKES[s.by] ? sum + 21 * STROKES[s.by] * wide(maps[s.map][i], s.reach) : sum), 0) + (mine ? 7 * hand.voice * wide(mine[i], hand.reach) : 0);
+      const lift = (i) => [...(ghost ? [ghost] : []), ...sounds].reduce((sum, s) => (STROKES[s.by] ? sum + 21 * STROKES[s.by] * wide(maps[s.map][i], s.reach) : sum), 0) + (mine ? 7 * hand.voice * wide(mine[i], hand.reach) : 0);
       const calm = Uint8Array.from({ length: W * H }, (_, i) => (p.calm(i) > 0.5 ? 1 : 0));
       clear();
       lines(lift, dim, 1.6, (i) => !calm[i]);
       lines(() => 0, hot, 6, (i) => calm[i] === 1);
       if (twos) lines((i) => (i % 2 ? 3 : -3), gold, 3.4, (i) => p.swell(i) > 0.5);
+      if (p.hides) lines(() => 0, blue, 6, (i) => p.hush(i) > 0.5 && (i % W) % 4 < 2);
     },
     begin() { loudest.fill(0); },
     hurry(sounds, end) { hurry(loudest, height, maps, sounds, end); },

@@ -16,6 +16,9 @@ export const PARTS = [
 
 // The last part, which the map only has once it's found. In its place, near enough.
 export const LATER = { id: "the-thaw", name: "The Thaw", at: [7.9, 1.2], roofs: [[7.5, 0.95], [8.25, 1.45], [7.65, 1.5]] };
+// And what the map has once that's over: where the clock stands. It's drawn over
+// the kiln, which nobody has to find by then.
+export const AFTER = { id: "the-square", name: "The Square", at: [1.4, 1.4], roofs: [[1.05, 1.15], [1.8, 1.13], [1.1, 1.7], [1.75, 1.65]] };
 // Whose windows light up again as each of its puzzles is solved.
 export const LIGHTS = { "no-clock": ["the-far-bank"], "sound-asleep": ["high-street"], "put-it-elsewhere": ["the-lanes"], "a-good-dog": ["the-waterside"], "the-thaw": ["church-row", "midwinter"] };
 

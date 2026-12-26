@@ -13,9 +13,10 @@ import { PEOPLE } from "./people.js";
 // A `river` runs `through` those places, `second` is where the second clock is, and
 // `cliff` the rock face, given as a wall is. A `flood` is a river that comes over
 // its banks, and one that's `real` isn't a rehearsal. The dog lives wherever `button` does.
-const town = (id, name, bells, rest) => ({
+// With `stand`, the clock is away, and `clock` is where it stood.
+export const town = (id, name, bells, rest) => ({
   id, name, ...rest,
-  houses: rest.houses.map((h) => ({ ...h, who: PEOPLE[h.who], two: Boolean(PEOPLE[h.who].two), ...(PEOPLE[h.who].dog && { dog: true }), ...(h.walk && { walk: [h.place, ...h.walk] }) })),
+  houses: rest.houses.map((h) => ({ ...h, id: h.who, who: PEOPLE[h.who], two: Boolean(PEOPLE[h.who].two), ...(PEOPLE[h.who].dog && { dog: true }), ...(h.walk && { walk: [h.place, ...h.walk] }) })),
   bells: [...bells].map((letter) => ({ voice: letter === "H" ? HIGH : LOW, reach: bells.length > 2 ? 4.25 : 4.75 })),
 });
 
@@ -950,6 +951,138 @@ export const TOWNS = [
     ],
     answer: [[3, 1], [4, 0.5], [1, 0]],
   }),
+  // SPOILERS: the Square, with the clock away and the bells standing in for it.
+  town("on-the-hour", "On the hour", "L", {
+    stand: true,
+    walls: [[3, 1.75, 1.75, 0.5], [5.75, 1.75, 0.5, 2.75]],
+    clock: [5, 6.25],
+    towers: [[2.5, 4.5], [1.25, 7.25], [3, 6.5], [1.5, 2.25]],
+    houses: [
+      { place: [4, 1], asleep: false, who: "ines" },
+      { place: [3.75, 2.75], asleep: false, who: "bram" },
+    ],
+    answer: [[0, 1.5]],
+    tip: "Everybody awake has to hear the hour just when the clock used to bring it. Orange is where your bell does.",
+  }),
+  town("turned-round", "Turned round", "L", {
+    stand: true,
+    walls: [[2, 7.25, 0.5, 1.75], [4.5, 5.25, 0.5, 2], [6.25, 4, 0.5, 2.75]],
+    clock: [1.25, 3.75],
+    towers: [[2.75, 5.5], [6.25, 3.25], [4, 8.25], [4.25, 1.25], [4.75, 3.75]],
+    houses: [
+      { place: [0.5, 7], asleep: true, who: "teale" },
+      { place: [5.75, 2.25], asleep: false, who: "hettie" },
+      { place: [5.25, 4.75], asleep: false, who: "dunnock" },
+    ],
+    answer: [[4, 3]],
+  }),
+  town("share-and-share", "Share and share", "LL", {
+    stand: true,
+    walls: [[2.5, 4.75, 0.5, 1.75], [1.25, 4.75, 1.25, 0.5]],
+    clock: [3.75, 1.75],
+    towers: [[3.75, 5.75], [6.5, 7.5], [6, 2], [5.75, 4.5]],
+    houses: [
+      { place: [1, 6.25], asleep: false, who: "lorne" },
+      { place: [4.75, 4], asleep: false, who: "abel" },
+      { place: [6.5, 3], asleep: false, who: "osk" },
+    ],
+    answer: [[0, 2.5], [3, 1.5]],
+  }),
+  town("having-a-rest", "Having a rest", "LL", {
+    stand: true,
+    walls: [[1.25, 3.25, 0.5, 1.75], [0, 4.5, 1.25, 0.5], [5.25, 3.5, 0.5, 2.25]],
+    clock: [2.5, 2.75],
+    towers: [[0.75, 7.75], [2.25, 4.5], [0.5, 5.5], [5.5, 7], [6.5, 3]],
+    houses: [
+      { place: [1, 2.5], asleep: true, who: "twins" },
+      { place: [3.25, 7.25], asleep: false, who: "posy" },
+      { place: [6.25, 4.5], asleep: false, who: "quill" },
+      { place: [4.75, 5.75], asleep: false, who: "ines" },
+      { place: [6.5, 1.75], asleep: false, who: "bram" },
+    ],
+    answer: [[3, 2.5], [4, 3]],
+  }),
+  town("the-lamp-round", "The lamp round", "LL", {
+    stand: true,
+    walls: [[4.75, 6, 0.5, 2.5], [1.5, 3.25, 3, 0.5]],
+    clock: [2.5, 2],
+    towers: [[0.5, 2.5], [0.75, 5.25], [0.5, 8], [6, 3.5], [4.25, 5.75]],
+    houses: [
+      { place: [2.75, 6.75], asleep: false, who: "wick", walk: [[2.75, 4.5], [5, 4.5]] },
+      { place: [0.75, 1.25], asleep: false, who: "abel" },
+      { place: [6.5, 2], asleep: false, who: "mabb" },
+      { place: [1.75, 4.25], asleep: false, who: "lorne" },
+    ],
+    answer: [[0, 0.5], [3, 2.5]],
+  }),
+  town("the-empty-tower", "The empty tower", "LL", {
+    stand: true,
+    walls: [[0.5, 0.5, 0.5, 2.25], [1, 2.25, 1.75, 0.5], [2, 0, 0.5, 1.25]],
+    clock: [3.25, 6],
+    towers: [[1, 5], [1.25, 3.25], [6, 7.5], [5.75, 5.5], [5.75, 1.5]],
+    houses: [
+      { place: [4.25, 1], asleep: false, who: "harrow" },
+      { place: [2.75, 3.5], asleep: false, who: "osk" },
+      { place: [3.75, 2.25], asleep: false, who: "hettie" },
+      { place: [6.5, 2.5], asleep: false, who: "teale" },
+    ],
+    answer: [[1, 1], [4, 3.5]],
+  }),
+  town("theirs-still-goes", "Theirs still goes", "LL", {
+    stand: true,
+    walls: [[0.75, 6.75, 0.5, 1.25], [1.25, 6.75, 1.25, 0.5]],
+    second: [1, 6],
+    clock: [5, 5.5],
+    towers: [[0.5, 1.75], [0.5, 3.75], [2.75, 4], [3.5, 2.5], [3.25, 7]],
+    houses: [
+      { place: [6.5, 0.75], asleep: true, who: "osk" },
+      { place: [4.5, 8.25], asleep: false, who: "tam" },
+      { place: [4, 1.5], asleep: false, who: "quill" },
+      { place: [1.75, 5.25], asleep: false, who: "mabb" },
+    ],
+    answer: [[1, 0], [4, 1]],
+  }),
+  town("a-word-from-button", "A word from Button", "LL", {
+    stand: true,
+    walls: [[3.75, 0.25, 0.5, 1.25], [2.75, 5.5, 0.5, 2.5]],
+    clock: [4, 6.75],
+    towers: [[6.25, 6], [1.25, 3.25], [4.25, 3], [1.5, 7.25]],
+    houses: [
+      { place: [1.75, 2], asleep: false, who: "tam" },
+      { place: [4.75, 2], asleep: false, who: "wick" },
+      { place: [3, 8.5], asleep: false, who: "ines" },
+      { place: [6.5, 8.5], asleep: false, who: "posy" },
+      { place: [1, 5], asleep: true, who: "button" },
+    ],
+    answer: [[0, 0.5], [3, 0]],
+  }),
+  town("one-of-each", "One of each", "LH", {
+    stand: true,
+    walls: [[0.75, 5.25, 0.5, 1.5], [2.25, 4, 0.5, 1.75]],
+    second: [3.25, 6.5],
+    clock: [2.25, 3.25],
+    towers: [[3.75, 8.5], [4.25, 4.75], [2, 0.75], [1.75, 7.25], [5.25, 2.75]],
+    houses: [
+      { place: [0.5, 0.75], asleep: true, who: "sedge" },
+      { place: [6.5, 3], asleep: false, who: "dunnock" },
+      { place: [1.75, 5.75], asleep: false, who: "hettie" },
+      { place: [6.5, 6.5], asleep: false, who: "mabb" },
+    ],
+    answer: [[1, 1.5], [0, 2]],
+  }),
+  town("until-its-back", "Until it’s back", "LLH", {
+    stand: true,
+    walls: [[4.25, 5.25, 1.5, 0.5], [4.25, 5.75, 0.5, 1.25], [3.5, 8.25, 2.75, 0.5]],
+    clock: [5.5, 4.25],
+    towers: [[1.75, 5], [3, 2], [1.5, 3], [3, 6], [6.5, 3]],
+    houses: [
+      { place: [5, 2.25], asleep: false, who: "harrow" },
+      { place: [1, 1.5], asleep: true, who: "twins" },
+      { place: [2, 6.5], asleep: false, who: "ines" },
+      { place: [3.25, 4], asleep: false, who: "bram" },
+    ],
+    answer: [[1, 0], [4, 0.5], [2, 0.5]],
+  }),
 ];
 
 export const CHAPTERS = [
@@ -960,6 +1093,7 @@ export const CHAPTERS = [
   { id: "the-waterside", name: "The Waterside", from: 41, to: 52 },
   { id: "the-far-bank", name: "The Far Bank", from: 52, to: 63 },
   { id: "the-thaw", name: "The Thaw", from: 63, to: 68 },
+  { id: "the-square", name: "The Square", from: 68, to: 78 },
 ];
 
 // One hour of a town, as a town of its own. Most have just the one.

@@ -8,7 +8,10 @@ const rgb = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const over = (o, c, t) => rgb(mix(o & 255, c[0], t), mix((o >> 8) & 255, c[1], t), mix((o >> 16) & 255, c[2], t));
 const EMBER = [255, 157, 122];
 const GOLD = [255, 222, 120];
-const swell = (px, much) => { for (let i = 0; i < px.length; i++) if (much[i] > 0) px[i] = over(px[i], GOLD, much[i] * 0.8); };
+const BLUE = [172, 176, 255];
+const tinted = (colour) => (px, much) => { for (let i = 0; i < px.length; i++) if (much[i] > 0) px[i] = over(px[i], colour, much[i] * 0.8); };
+const swell = tinted(GOLD);
+const hush = tinted(BLUE);
 // Which way the water leans there, for lighting it from the top left.
 const lean = (h, i, wide) => { const by = 2 + 2 * wide; return i < by || i + by >= h.length ? 0 : h[i - by] - h[i + by]; };
 
@@ -94,6 +97,7 @@ function paper(low, mid, top) {
     frame(px, h, wide) { for (let i = 0; i < px.length; i++) px[i] = ink(h[i] * 0.5 - lean(h, i, wide) * 0.55); },
     after(px, loud) { for (let i = 0; i < px.length; i++) px[i] = ink(-0.62 + loud[i] * 0.95); },
     swell,
+    hush,
   };
 }
 const SHADE = "#0b2228";
@@ -175,6 +179,7 @@ function lamplit({ far, near, lamp, crest }) {
     },
     after(px, loud) { for (let i = 0; i < px.length; i++) px[i] = loud[i] > 0.5 ? over(ground[i], crest, (loud[i] - 0.5) * 0.56) : over(ground[i], TROUGH, (0.5 - loud[i]) * 1.1); },
     swell,
+    hush,
   };
 }
 const lampArt = ({ lit, dim, face, tile }) => ({
@@ -246,7 +251,7 @@ const engravedArt = (ground, ink) => ({
   },
 });
 
-const engraving = (ground, ink, dim) => ({ lines: { ground, ink, dim, calm: "#ff9d7a", swell: "#ffde78" }, art: engravedArt(ground, ink) });
+const engraving = (ground, ink, dim) => ({ lines: { ground, ink, dim, calm: "#ff9d7a", swell: "#ffde78", hush: "#acb0ff" }, art: engravedArt(ground, ink) });
 
 // ---------- The looks, each with a light for a part of town ----------
 export const LOOKS = [
@@ -260,6 +265,7 @@ export const LOOKS = [
       "the-waterside": { paint: lamplit({ far: [16, 38, 60], near: [28, 54, 74], lamp: [236, 200, 132], crest: [210, 236, 240] }), art: lampArt({ lit: "#7f98a0", dim: "#566e7a", face: "#2b3d4a", tile: "#3b505e" }) },
       "the-far-bank": { paint: lamplit({ far: [38, 30, 54], near: [58, 44, 64], lamp: [248, 186, 110], crest: [238, 224, 236] }), art: lampArt({ lit: "#a08a84", dim: "#6f5e64", face: "#3f3442", tile: "#524450" }) },
       "the-thaw": { paint: lamplit({ far: [44, 48, 68], near: [70, 70, 86], lamp: [250, 214, 164], crest: [246, 236, 224] }), art: lampArt({ lit: "#9a9298", dim: "#6b6672", face: "#3d3a49", tile: "#504d5d" }), flood: { tint: [30, 62, 98, 205], foam: [214, 230, 244, 235] } },
+      "the-square": { paint: lamplit({ far: [22, 42, 56], near: [52, 66, 74], lamp: [250, 206, 136], crest: [236, 240, 220] }), art: lampArt({ lit: "#a99a78", dim: "#766a56", face: "#403a35", tile: "#544c42" }) },
     },
   },
   {
@@ -272,6 +278,7 @@ export const LOOKS = [
       "the-waterside": { paint: paper([10, 44, 56], [46, 104, 122], [230, 244, 240]), art: paperArt },
       "the-far-bank": { paint: paper([46, 28, 48], [112, 84, 108], [246, 236, 228]), art: paperArt },
       "the-thaw": { paint: paper([44, 52, 62], [108, 118, 126], [248, 242, 228]), art: paperArt, flood: { tint: [23, 65, 79, 215], foam: [240, 247, 246, 255] } },
+      "the-square": { paint: paper([26, 46, 34], [78, 118, 98], [246, 246, 222]), art: paperArt },
     },
   },
   {
@@ -284,6 +291,7 @@ export const LOOKS = [
       "the-waterside": engraving("#122a36", "#dceff0", "#62808c"),
       "the-far-bank": engraving("#2a1f30", "#f3e2da", "#85707f"),
       "the-thaw": { ...engraving("#25282e", "#f0ece2", "#7d7e82"), flood: { tint: [240, 236, 226, 200], foam: [255, 255, 255, 255], rows: true } },
+      "the-square": engraving("#28251d", "#f6ecd0", "#837a63"),
     },
   },
 ];

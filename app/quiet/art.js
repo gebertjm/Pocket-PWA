@@ -35,6 +35,11 @@ const dry = (last, x) => `<g transform="translate(${Math.max(-33, 26 - x * 100)}
 // Over a house that the water would get to first.
 const WET = `<path d="M-24 -46q6 -9 12 0t12 0t12 0t12 0M-24 -58q6 -9 12 0t12 0t12 0t12 0" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 
+// Over somebody who was told the hour, but not on it.
+const off = (says) => `<g transform="translate(0 -62)"><rect x="-37" y="-17" width="74" height="33" rx="9" fill="${PALE}"/><text y="8" text-anchor="middle" class="qh-twice">${says}</text></g>`;
+// Round the tower while the clock is at the mender's.
+const SCAFFOLD = `<path d="M-37 44V-52M37 44V-52M-43 -34H43M-43 -4H43M-43 26H43M-37 26L37 -4M37 -4L-37 -34" fill="none" stroke="#1b2438" stroke-width="7" stroke-linecap="round"/><path d="M-37 44V-52M37 44V-52M-43 -34H43M-43 -4H43M-43 26H43M-37 26L37 -4M37 -4L-37 -34" fill="none" stroke="${PALE}" stroke-width="3" stroke-linecap="round"/>`;
+
 // A walk: a dot for each tick of it, and a ring where it ends.
 function trail({ walk, out }) {
   const long = walk.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - walk[i][0], p[1] - walk[i][1]), 0);
@@ -50,7 +55,7 @@ const caught = (walk, sounds, bells, hand) => sounds.map((s) => {
 
 // Everything over the water. Only numbers and our own shapes go into it.
 // `heard` is null while planning, and afterwards whether a sound reached each
-// house; `hints` has a label for each tower that a hint has lit. `here` is what
+// house, or "early" or "late" for somebody told the hour at the wrong time; `hints` has a label for each tower that a hint has lit. `here` is what
 // arrives at the window we listen at, and `now` the moment, for people walking.
 export function townArt(town, { plan, hand, heard, listening, hints, here = [], now = 0 }, draw) {
   const walks = town.houses.filter((h) => h.walk);
@@ -71,14 +76,14 @@ export function townArt(town, { plan, hand, heard, listening, hints, here = [], 
       const line = b < 0 ? null : b === hand ? HAND : PALE;
       return `<g ${at(place)}>${ring}${draw.tower(line)}${line ? `<g fill="${line}">${bellShape(town.bells[b].voice)}</g>` : ""}</g>`;
     }),
-    `<g ${at(town.clock)}>${draw.clock}</g>`,
+    `<g ${at(town.clock)}>${town.stand ? `<g opacity=".6">${draw.clock}</g>${SCAFFOLD}` : draw.clock}</g>`,
     town.second ? `<g ${at(town.second)}>${draw.second}</g>` : "",
     whose?.walk && !whose.out ? caught(whose.walk, here, town.bells, hand) : "",
     ...town.houses.map(({ place, asleep, out, two, walk, dog, last }, i) => {
       const h = heard && heard[i];
       const ring = listening === i ? `<circle r="50" cy="-4" fill="#0f2a30" fill-opacity=".35" stroke="${PALE}" stroke-width="5"/>` : "";
       // In a flood `heard` is null for whoever still has time.
-      const over = out ? "" : town.flood ? (h ? WOKEN : h === false ? WET : dog ? "" : MOON) : asleep ? (h ? WOKEN : MOON) : h ? HEARD : "";
+      const over = out ? "" : town.flood ? (h ? WOKEN : h === false ? WET : dog ? "" : MOON) : asleep ? (h ? WOKEN : MOON) : h === "early" || h === "late" ? off(h) : h ? HEARD : "";
       if (dog) return `<g ${at(place)}>${ring}${draw.dog(Boolean(h))}${last === undefined ? "" : `${h === false ? WET : ""}${dry(last, place[0])}`}</g>`;
       if (walk && out) return `<g ${at(place)}>${ring}<g opacity=".35">${draw.walker({ asleep: true, heard: null })}</g></g>`;
       if (walk) return `<g class="qh-walker" data-house="${i}" ${at(along(walk, now))}>${ring}${draw.walker({ asleep, heard: h })}${over}</g>`;

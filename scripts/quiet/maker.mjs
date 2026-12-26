@@ -395,12 +395,13 @@ export function rate(t, bells, plans, { p, hs }) {
 }
 
 // Somebody who never reasons: changes one thing at a time, and keeps what is no
-// worse. How many strikes until it's solved (the middle of `runs`).
-export function fiddler(r, t, bells, { hs }, runs = 5, cap = 5000) {
+// worse. How many strikes until it's solved (the middle of `runs`). `rule` is for
+// a town where something else than `suits` is right.
+export function fiddler(r, t, bells, { hs }, runs = 5, cap = 5000, rule = suits) {
   const T = t.towers.length;
   const once = () => {
     const seen = new Set();
-    const wrong = (q) => hs.reduce((n, x) => n + !suits(t, bells, q, x), 0);
+    const wrong = (q) => hs.reduce((n, x) => n + !rule(t, bells, q, x), 0);
     const fresh = () => shuffled(r, t.towers.map((_, i) => i)).slice(0, bells.length).flatMap((a) => [a, LATE[Math.floor(r() * LATE.length)]]);
     let p = fresh();
     let q = p;

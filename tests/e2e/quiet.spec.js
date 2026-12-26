@@ -1,10 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { CHOICES, FOUND, MORNING, REPORTS, SLIPS, STRAY } from "../../app/quiet/story.js";
-import { FIND, THAW, doubt } from "../../app/quiet/stray.js";
+import { LEDGER } from "../../app/quiet/after.js";
+import { pageTown } from "../../app/quiet/almanac.js";
+import { INTRO, LASTPAGE, NOTES, slipFor } from "../../app/quiet/later.js";
+import { FIND, PAGES, SQUARE, THAW, doubt } from "../../app/quiet/stray.js";
 import { PLACES } from "../../app/quiet/tolling.js";
 import { CHAPTERS, TOWN, TOWNS } from "../../app/quiet/towns.js";
 
+const townOf = (id) => TOWN[id] ?? LEDGER.find((t) => t.id === id);
 const problems = new WeakMap();
 const fetched = new WeakMap();
 test.beforeEach(async ({ page }) => {
@@ -23,8 +27,9 @@ test.afterEach(async ({ page }) => {
 });
 
 const KEY = "pocket-quiet-v1";
-const EMPTY = { done: {}, tries: {}, listened: [], last: null, choice: null };
-const ALL = Object.fromEntries([...TOWNS.map((t) => t.id), FIND].map((id) => [id, { first: false }]));
+const EMPTY = { done: {}, tries: {}, listened: [], last: null, choice: null, streak: { last: null, run: 0, best: 0 } };
+const STORY = TOWNS.slice(0, 68);
+const ALL = Object.fromEntries([...TOWNS.map((t) => t.id), ...PAGES, FIND].map((id) => [id, { first: false }]));
 // A save, once: a reload keeps what the page wrote.
 const seed = (page, save = null) => page.addInitScript(([key, text]) => {
   if (sessionStorage.getItem("seeded")) return;
@@ -82,9 +87,12 @@ test("Quiet Hours is under Play with the others, loads only when it's opened, an
   await expect(page.locator(".qh-tile")).toHaveCount(8);
   await expect(page.locator("a.qh-tile")).toHaveCount(3);
   // The last part isn't on the map until it's found, and has no address either.
-  await expect(page.locator("button.qh-map__part")).toHaveCount(CHAPTERS.length - 1);
-  await page.goto(`./#/quiet/${CHAPTERS.at(-1).id}`);
-  await expect(page).toHaveURL(/#\/quiet$/);
+  await expect(page.locator("button.qh-map__part")).toHaveCount(CHAPTERS.length - 2);
+  await expect(page.locator(".qh-tonight")).toHaveCount(0);
+  for (const id of ["the-thaw", "the-square", SQUARE[0], PAGES[0], "d-0101"]) {
+    await page.goto(`./#/quiet/${id}`);
+    await expect(page).toHaveURL(/#\/quiet$/);
+  }
 });
 
 test("the first puzzle, by finger: hang the bell, listen, slide it, and strike", async ({ page }) => {
@@ -120,14 +128,14 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
   await expect(say(page)).toHaveText("Everyone slept, and everyone awake heard the hour. Solved on the first strike.", { timeout: 10_000 });
   await expect(game(page).locator(".qh-top .qh-stars .is-on")).toHaveCount(2);
   await expect(go(page)).toHaveText("Next: The other tower");
-  expect(await saved(page)).toEqual({ done: { "one-window": { first: true } }, tries: {}, listened: ["one-window"], last: "one-window", choice: null });
+  expect(await saved(page)).toEqual({ done: { "one-window": { first: true } }, tries: {}, listened: ["one-window"], last: "one-window", choice: null, streak: EMPTY.streak });
   await go(page).click();
   await expect(game(page).getByRole("heading")).toContainText("2. The other tower");
   await slip(page).getByRole("button", { name: "To work" }).click();
   await game(page).getByRole("link", { name: "All puzzles" }).click();
   await expect(page.locator("#quiet-title")).toBeVisible();
   await expect(page.locator("a.qh-tile")).toHaveCount(4);
-  await expect(page.locator(".qh-tally")).toContainText(`1 of ${TOWNS.length} solved.`);
+  await expect(page.locator(".qh-tally")).toContainText(`1 of ${STORY.length} solved.`);
 });
 
 test("a strike that goes wrong says who woke, and costs only the second star", async ({ page }) => {
@@ -179,17 +187,17 @@ test("a hint warns first, then gives one fact at a time", async ({ page }) => {
 
 for (const [name, from, to] of [["High Street", 0, 8], ["Church Row, first half", 8, 13], ["Church Row, second half", 13, 18],
   ["The Lanes, first half", 19, 24], ["The Lanes, second half", 24, 30], ["The Market, first half", 30, 36], ["The Market, second half", 36, 41],
-  ["The Waterside, first half", 41, 46], ["The Waterside, second half", 46, 52], ["The Far Bank, first half", 52, 57], ["The Far Bank, second half", 57, 63], ["the last part", 63, 68]]) {
+  ["The Waterside, first half", 41, 46], ["The Waterside, second half", 46, 52], ["The Far Bank, first half", 52, 57], ["The Far Bank, second half", 57, 63], ["the last part", 63, 68], ["the extra part, first half", 68, 73], ["the extra part, second half", 73, 78], ["the first half of the ledger", 78, 84], ["the second half of the ledger", 84, 90]]) {
   test(`every puzzle on ${name} can be solved by hand`, async ({ page }) => {
     test.slow();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await seed(page, { done: ALL });
-    for (const town of TOWNS.slice(from, to)) {
+    for (const town of [...TOWNS, ...LEDGER].slice(from, to)) {
       await open(page, town.id);
       await expect(game(page).getByRole("heading")).toContainText(town.name);
       await hang(page, town);
       await go(page).click();
-      await expect(say(page), town.id).toHaveText(`${town.flood ? (town.real ? "Everybody is up, and out of doors." : "That would get everybody up in time.") : town.hours ? "Three hours went by, and nobody lost a wink." : "Everyone slept, and everyone awake heard the hour."} Solved on the first strike.`);
+      await expect(say(page), town.id).toHaveText(`${town.flood ? (town.real ? "Everybody is up, and out of doors." : "That would get everybody up in time.") : town.stand ? `They all had the hour when it was due${town.houses.some((h) => h.asleep && !h.dog) ? ", and the rest slept" : ""}.` : town.hours ? "Three hours went by, and nobody lost a wink." : "Everyone slept, and everyone awake heard the hour."} Solved on the first strike.`);
     }
   });
 }
@@ -334,7 +342,7 @@ test("a save from before The Lanes goes on there, and more reports come in after
   await seed(page, { done: Object.fromEntries(TOWNS.slice(0, 19).map((t) => [t.id, { first: true }])), last: "the-first-night" });
   await page.goto("./#/quiet");
   await expect(page.locator("button.qh-map__part", { hasText: "The Lanes" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".qh-tally")).toContainText(`19 of ${TOWNS.length} solved.`);
+  await expect(page.locator(".qh-tally")).toContainText(`19 of ${STORY.length} solved.`);
   await expect(page.locator("a.qh-tile")).toHaveCount(3);
   await expect(page.locator(".qh-report")).toHaveCount(1);
   await expect(page.locator(".qh-reports")).toContainText(STRAY.clerk[0]);
@@ -354,7 +362,7 @@ test("a save from before The Lanes goes on there, and more reports come in after
     await expect(page.locator(".qh-reports")).toContainText(STRAY.clerk[n]);
   }
   for (const text of ["Snow is slow.", "The frozen river is quick.", "Button barks once", "a clock of its own", "too small to echo"]) await expect(how).toContainText(text);
-  await expect(page.locator(".qh-tally")).toContainText(`63 of ${TOWNS.length} solved. The rest have to do with a bell that nobody hung.`);
+  await expect(page.locator(".qh-tally")).toContainText(`63 of ${STORY.length} solved. The rest have to do with a bell that nobody hung.`);
 });
 
 test("Harrow hears nothing until two bells arrive together, and gold shows where they do", async ({ page }) => {
@@ -479,7 +487,7 @@ test("the map chooses a part of town, and goes dark as it's solved", async ({ pa
   await expect(part("High Street")).toBeFocused();
   await expect(part("High Street")).toHaveAccessibleName("High Street, 8 of 8 solved");
   await expect(page.locator(".qh-tile")).toHaveCount(8);
-  await expect(page.locator("button.qh-map__part")).toHaveCount(CHAPTERS.length - 1);
+  await expect(page.locator("button.qh-map__part")).toHaveCount(CHAPTERS.length - 2);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 });
     const sizes = await page.locator("button.qh-map__part").evaluateAll((all) => all.map((n) => { const b = n.getBoundingClientRect(); return Math.min(b.width, b.height); }));
@@ -510,10 +518,10 @@ test("a bell is looked for on the map, and everything after it, to the end and b
   await expect(page.locator("#quiet-found")).toBeFocused();
   await expect(page.locator("#quiet-found")).toContainText(FOUND.lines[0]);
   expect((await saved(page)).done[FIND]).toEqual({ first: false });
-  const last = CHAPTERS.at(-1);
+  const last = CHAPTERS.at(-2);
   await expect(page.locator(".qh-map__part", { hasText: last.name })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".qh-tile")).toHaveCount(last.to - last.from);
-  await expect(page.locator("a.qh-tile")).toHaveCount(3);
+  await expect(page.locator(".qh-tiles .qh-tile")).toHaveCount(last.to - last.from);
+  await expect(page.locator(".qh-tiles a.qh-tile")).toHaveCount(3);
 
   // Not in time, and then in time.
   const [town] = TOWNS.slice(last.from);
@@ -534,14 +542,14 @@ test("a bell is looked for on the map, and everything after it, to the end and b
   await page.goto("./#/games");
   await open(page, THAW.at(-1));
   await expect(go(page)).toHaveText("Ring the bells");
-  await hang(page, TOWNS.at(-1));
+  await hang(page, STORY.at(-1));
   await go(page).click();
   await expect(say(page)).toContainText("Everybody is up, and out of doors.");
   await go(page).click();
   await expect(page).toHaveURL(/#\/quiet\/morning$/);
   const letter = page.locator(".qh-letter");
   await expect(letter).toContainText(MORNING.lines[0]);
-  await expect(page.locator(".qh-map .is-dark")).toHaveCount(3);
+  await expect(page.locator(".qh-map .is-dark")).toHaveCount(3 + 4); // the last part, and the one that has just come
   for (const [id, { says, lines }] of Object.entries(CHOICES)) {
     await letter.getByRole("button", { name: says }).click();
     await expect(page.locator("#quiet-morning")).toBeFocused();
@@ -552,8 +560,128 @@ test("a bell is looked for on the map, and everything after it, to the end and b
     await letter.getByRole("button", { name: "Think again" }).click();
     expect((await saved(page)).choice).toBeNull();
   }
-  await expect(page.locator(".qh-tally")).toContainText(`All ${TOWNS.length} solved`);
+  // And then there's more, with a letter that waits until some of it is done.
+  await letter.getByRole("button", { name: CHOICES.rest.says }).click();
+  await expect(page.locator(".qh-tally")).toContainText(`68 of ${TOWNS.length} solved. Three are always open`);
+  await expect(page.locator("button.qh-map__part")).toHaveCount(CHAPTERS.length);
+  await expect(page.locator(".qh-tile[href]:not(.qh-tonight)")).toHaveCount(6);
+  const ledger = page.getByRole("region", { name: INTRO.title });
+  await expect(ledger).toContainText(INTRO.says);
+  await open(page, SQUARE[0]);
+  await hang(page, TOWN[SQUARE[0]]);
+  await expect(go(page)).toHaveText("Ring the hour");
+  await go(page).click();
+  await expect(say(page)).toContainText("They all had the hour when it was due.");
+  await expect(go(page)).toHaveText(`Next: ${TOWN[SQUARE[1]].name}`);
+  await page.goto("./#/quiet");
+  await expect(page.locator("#quiet-morning")).toBeHidden();
+  await page.getByText("The story so far").click();
+  await expect(page.locator(".qh-winter")).toContainText(CHOICES.rest.lines.at(-1));
+  await expect(page.locator(".qh-winter")).toContainText(REPORTS[0].says);
+  await expect(ledger).not.toContainText(LASTPAGE.lines[0]);
 });
+
+test("the ledger goes on from page to page, and has something on its last", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const most = { ...ALL };
+  delete most[PAGES.at(-1)];
+  delete most[PAGES[0]];
+  await seed(page, { done: most, choice: "strike" });
+  await page.goto(`./#/quiet/${PAGES[0]}`);
+  await expect(slip(page)).toContainText(NOTES[PAGES[0]].slip);
+  await slip(page).getByRole("button", { name: "To work" }).click();
+  await hang(page, LEDGER[0]);
+  await go(page).click();
+  await expect(go(page)).toHaveText(`Next: ${LEDGER.at(-1).name}`);
+  await open(page, PAGES.at(-1));
+  await hang(page, LEDGER.at(-1));
+  await go(page).click();
+  await expect(go(page)).toHaveText("The town map");
+  await go(page).click();
+  await expect(page.getByRole("region", { name: INTRO.title })).toContainText(LASTPAGE.lines[0]);
+});
+
+test("the extra part keeps its own rule, and says so at the windows and after a strike", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seed(page, { done: ALL });
+  const town = TOWN[SQUARE[0]];
+  await open(page, town.id);
+  const [tower, late] = town.answer[0];
+  await hang(page, town);
+  await tap(page, town.houses[0].place);
+  await expect(say(page)).toContainText("right on the hour.");
+  await expect(game(page).locator(".qh-strip__due")).toHaveCount(1);
+  await later(page).click();
+  await expect(say(page)).toContainText("too late.");
+  expect(tower).toBeGreaterThanOrEqual(0);
+  for (let n = 0; n < late * 2 + 1; n++) await game(page).getByRole("button", { name: "Ring half a tick sooner" }).click();
+  await expect(say(page)).toContainText("too early.");
+  await go(page).click();
+  await expect(say(page)).toContainText("The hour came too early for");
+  await expect(game(page).getByRole("button", { name: /too early/ })).toHaveCount(town.houses.length);
+});
+
+// SPOILERS end here.
+const READY = Object.fromEntries(STORY.slice(0, 56).map((t) => [t.id, { first: true }])); // up to the last new idea
+test("the almanac has a page for tonight, keeps the last week open, and counts nights in a row", async ({ page }) => {
+  await page.clock.setSystemTime(new Date(2028, 1, 28, 21, 0));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seed(page, { done: READY });
+  await page.goto("./#/quiet");
+  const tonight = page.locator(".qh-tonight");
+  await expect(tonight).toHaveAccessibleName(/28.*Tonight in the almanac.*not solved yet/);
+  await expect(page.locator(".qh-day")).toHaveText([/27 Feb/, /26 Feb/, /25 Feb/, /24 Feb/, /23 Feb/, /22 Feb/]);
+  await expect(page.locator(".qh-almanac")).toContainText("0 of 366 solved.");
+  for (const id of ["d-0221", "d-0229", "d-0230"]) {
+    await page.goto(`./#/quiet/${id}`);
+    await expect(page, id).toHaveURL(/#\/quiet$/);
+  }
+  await tonight.click();
+  await expect(game(page).getByRole("heading")).toHaveText("28 February");
+  await expect(slip(page)).toContainText(slipFor(pageTown("d-0228")).slip);
+  const solve = async (id) => {
+    await open(page, id);
+    await hang(page, pageTown(id));
+    await go(page).click();
+    await expect(say(page)).toContainText("Solved on the first strike.");
+    await expect(go(page)).toHaveText("The town map");
+    await go(page).click();
+  };
+  await slip(page).getByRole("button", { name: "To work" }).click();
+  await solve("d-0228");
+  await expect(tonight).toContainText("1 night in a row");
+  // One from earlier in the week is solved, but not on its night.
+  await solve("d-0225");
+  expect((await saved(page)).streak).toEqual({ last: "2028-02-28", run: 1, best: 1 });
+  await expect(page.locator(".qh-almanac")).toContainText("2 of 366 solved.");
+  // The next day is the 29th, one year in four.
+  await page.clock.setSystemTime(new Date(2028, 1, 29, 8, 0));
+  await page.reload();
+  await expect(tonight).toContainText("1 night in a row");
+  await solve("d-0229");
+  await expect(tonight).toContainText("2 nights in a row");
+  await page.clock.setSystemTime(new Date(2028, 2, 12, 8, 0));
+  await page.reload();
+  await expect(tonight).not.toContainText("in a row");
+  await expect(page.locator(".qh-almanac")).toContainText("The most in a row is 2.");
+  // A solved page can always be opened again.
+  await open(page, "d-0225");
+  await expect(game(page).getByRole("heading")).toHaveText("25 February");
+});
+
+for (const [name, ids] of [["winter", ["d-0104", "d-0131", "d-0214", "d-0309", "d-1213"]], ["summer", ["d-0430", "d-0517", "d-0606", "d-0721", "d-0902"]]]) {
+  test(`pages of the almanac from the ${name} can be solved by hand`, async ({ page }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await seed(page, { done: { ...ALL, ...Object.fromEntries(ids.map((id) => [id, { first: false }])) } });
+    for (const id of ids) {
+      await open(page, id);
+      await hang(page, pageTown(id));
+      await go(page).click();
+      await expect(say(page), id).toContainText("Solved on the first strike.");
+    }
+  });
+}
 
 test("a look is chosen on the map, and every one of them can be played", async ({ page }) => {
   await seed(page, { done: ALL });
@@ -678,7 +806,7 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
   await seed(page, { done: ALL });
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [430, 932], [568, 320], [852, 393], [834, 1112]]) {
     await page.setViewportSize({ width, height });
-    for (const font of FONTS) for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"], ["the-far-bank", "light"], ["the-thaw", "dark"], ["put-it-elsewhere", "light"]]) {
+    for (const font of FONTS) for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"], ["the-far-bank", "light"], ["the-thaw", "dark"], ["put-it-elsewhere", "light"], [SQUARE.at(-1), "dark"]]) {
       await page.emulateMedia({ colorScheme });
       await open(page, id);
       await setFont(page, font);
@@ -703,15 +831,15 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
 });
 
 for (const [part, ids] of [["on this side of the river", ["the-sexton", "the-coalman", "heavy-sleepers", "the-lanes", "first-snow", "the-lamplighter", "a-long-night", "the-small-hours"]],
-  ["by the river and over it", ["the-ice", "the-ferryman", "button", "let-her-lie", "harrows-shadow", "thin-shoes", "two-clocks", "twice-told", "the-quarry", "say-that-again", "both-banks"]], ["in the last part", THAW]]) test(`on the smallest phones the town keeps its size, whatever is said at a window ${part}`, async ({ page }) => {
+  ["by the river and over it", ["the-ice", "the-ferryman", "button", "let-her-lie", "harrows-shadow", "thin-shoes", "two-clocks", "twice-told", "the-quarry", "say-that-again", "both-banks"]], ["in the last part", THAW], ["after it", SQUARE], ["in the ledger", PAGES]]) test(`on the smallest phones the town keeps its size, whatever is said at a window ${part}`, async ({ page }) => {
   test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await seed(page, { done: ALL, tries: Object.fromEntries(ids.map((id) => [id, { bells: TOWN[id].answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
+  await seed(page, { done: ALL, tries: Object.fromEntries(ids.map((id) => [id, { bells: townOf(id).answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
   const bad = [];
   for (const [width, height] of [[320, 480], [320, 568]]) {
     await page.setViewportSize({ width, height });
     for (const font of FONTS) for (const id of ids) {
-      const town = TOWN[id];
+      const town = townOf(id);
       await open(page, id);
       await setFont(page, font);
       const check = async (what) => {
@@ -724,7 +852,7 @@ for (const [part, ids] of [["on this side of the river", ["the-sexton", "the-coa
       };
       await check("tip");
       for (const { place, who, two, walk, dog } of town.houses) {
-        if (!two && !walk && !dog && !town.flood) continue;
+        if (!two && !walk && !dog && !town.flood && !town.stand) continue;
         await tap(page, place);
         await check(who.name);
         await tap(page, place);
@@ -735,14 +863,14 @@ for (const [part, ids] of [["on this side of the river", ["the-sexton", "the-coa
 });
 
 test("a backup carries it to another phone, an older one leaves it alone, and a reset clears it", async ({ page }) => {
-  const save = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5]], strikes: 3, hints: 1 }, "the-first-night": { bells: [[0, 1, 2, 0.5], [null, 0, 0, 0]], strikes: 0, hints: 2 } }, listened: ["one-window"], last: "two-beds", choice: "rest" };
+  const save = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5]], strikes: 3, hints: 1 }, "the-first-night": { bells: [[0, 1, 2, 0.5], [null, 0, 0, 0]], strikes: 0, hints: 2 } }, listened: ["one-window"], last: "two-beds", choice: "rest", streak: { last: "2026-12-24", run: 4, best: 9 } };
   await seed(page, save);
   await open(page, "one-window"); // loaded, so that an import has to reach it
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const kept = { ...save, last: "one-window" };
-  expect(JSON.parse(text)).toMatchObject({ version: 39, data: { quiet: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 40, data: { quiet: kept } });
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
@@ -759,18 +887,18 @@ test("a backup carries it to another phone, an older one leaves it alone, and a 
   await importing({ format: "pocket-backup", version: 36, data: { preferences: {} } });
   expect(await saved(page)).toEqual(kept);
   // One from the first Quiet Hours is taken as it is.
-  const { choice, ...old } = { ...kept, tries: { "two-beds": kept.tries["two-beds"] } };
-  expect(choice).toBe("rest");
+  const { choice, streak, ...old } = { ...kept, tries: { "two-beds": kept.tries["two-beds"] } };
+  expect([choice, streak.run]).toEqual(["rest", 4]);
   await importing({ format: "pocket-backup", version: 37, data: { quiet: old } });
-  expect(await saved(page)).toEqual({ ...old, choice: null });
+  expect(await saved(page)).toEqual({ ...old, choice: null, streak: EMPTY.streak });
   await page.goto("./#/quiet");
-  await expect(page.locator(".qh-tally")).toContainText(`1 of ${TOWNS.length} solved.`);
+  await expect(page.locator(".qh-tally")).toContainText(`1 of ${STORY.length} solved.`);
 });
 
 test("a damaged save is read as far as it can be, and a full phone is told so", async ({ page }) => {
   await seed(page, { done: { "one-window": 1, "other-tower": { first: "x" } }, tries: { "one-window": { bells: [[9, 0]], strikes: 1 } }, listened: 4 });
   await page.goto("./#/quiet");
-  await expect(page.locator(".qh-tally")).toContainText(`1 of ${TOWNS.length} solved.`);
+  await expect(page.locator(".qh-tally")).toContainText(`1 of ${STORY.length} solved.`);
   await open(page, "one-window");
   await expect(go(page)).toBeDisabled();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });

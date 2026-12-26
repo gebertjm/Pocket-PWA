@@ -3,7 +3,7 @@
 // the bell until its mark meets the clock's and the line goes flat. With no
 // window chosen it shows when each bell rings. Either way, dragging along it
 // sets how late the bell in the hand is, half a tick at a time.
-import { HIGH, LATEST } from "./sound.js";
+import { HIGH, LATEST, TOGETHER } from "./sound.js";
 import { stroke } from "./water.js";
 import { SIGNS, bellShape } from "./art.js";
 import { el, icon } from "./dom.js";
@@ -19,6 +19,9 @@ const TWICE = 24; // how far it has to move for somebody who only hears two at o
 const x = (t) => LEFT + t * TICK;
 const CLOCK = '<path d="M-8 9V-5L0 -13L8 -5V9Z"/><path class="qh-strip__hands" d="M0 -5V0L3 2"/>';
 
+// When the hour is due, with the clock away: a band for the mark to stand in, and
+// the clock over it, or under it if there's a high mark in the way.
+const DUE = (due, high) => `<path class="qh-strip__due" d="M${x(due - TOGETHER)} 0H${x(due + TOGETHER)}V${TALL}H${x(due - TOGETHER)}Z"/><g class="qh-strip__ghost" transform="translate(${x(due)} ${high ? TALL - 13 : 15})">${CLOCK}</g>`;
 // The water, from when it gets to the window.
 const WAVES = (from) => { let d = `M${WIDE} ${TALL}H${from}V${MID - 4}`; for (let u = from; u < WIDE; u += 16) d += "q4 -7 8 0t8 0"; return `<path class="qh-strip__water" d="${d}V${TALL}Z"/>`; };
 
@@ -69,13 +72,15 @@ export function makeStrip({ onLate }) {
     node,
     track,
     // `marks` are { bell, by, voice, time, gone }. At a window they come from
-    // sound.js's hear(), and otherwise they are when each bell rings.
-    show({ marks, window: at, hand, late: next, hung, busy = false, noClock = false }) {
+    // sound.js's hear(), and otherwise they are when each bell rings. `due` is when
+    // the hour is, for somebody awake while the clock is away.
+    show({ marks, window: at, hand, late: next, hung, busy = false, noClock = false, due = null }) {
       late = next;
       free = noClock;
       const mine = marks.find((m) => m.bell === hand);
       mark = mine ? mine.time : null;
-      let s = `${at?.last < 10.5 ? WAVES(x(at.last)) : ""}<path class="qh-strip__line" d="M0 ${MID}H${WIDE}"/>`;
+      const taken = due !== null && marks.some((m) => m.voice === HIGH && Math.abs(m.time - due) < 1);
+      let s = `${at?.last < 10.5 ? WAVES(x(at.last)) : ""}${due === null ? "" : DUE(due, taken)}<path class="qh-strip__line" d="M0 ${MID}H${WIDE}"/>`;
       for (let t = 0; t <= 10; t++) s += `<path class="qh-strip__line" d="M${x(t)} ${MID - 3}V${MID + 3}"/>`;
       if (at?.two) s += `<path class="qh-strip__two" d="M0 ${MID - TWICE}H${WIDE}M0 ${MID + TWICE}H${WIDE}"/>`;
       if (at) {
