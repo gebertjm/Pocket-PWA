@@ -45,6 +45,18 @@ const riverOf = ({ ice, frost, crack, much }) => (pieces, wide) => {
   }).join("");
   return `<g opacity="${much}">${line(frost, wide + 6)}${line(ice, wide - 12)}</g><g fill="none" stroke="${crack}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".6">${cracks}</g>`;
 };
+// The river once the ice goes: open water with floes on it, turned every way.
+const FLOES = ["M-20 -8L-4 -15L17 -9L21 6L3 14L-17 9Z", "M-14 -12L10 -13L19 3L4 12L-18 6Z", "M-22 -2L-8 -12L14 -10L20 2L8 11L-12 12Z"];
+const thawOf = ({ water, bank, floe, line }) => (pieces, wide) => {
+  const d = pieces.map(([x, y], i) => `${i ? "L" : "M"}${Math.round(x * 100)} ${Math.round(y * 100)}`).join("");
+  const floes = pieces.map(([x, y], i) => {
+    const [a, b] = [pieces[i - 1] ?? pieces[i], pieces[i + 1] ?? pieces[i]];
+    const [u, v] = [b[0] - a[0], b[1] - a[1]];
+    const off = (((i * 5) % 7) / 7 - 0.43) * 0.75 * wide / Math.hypot(u, v);
+    return i % 2 ? `<path d="${FLOES[i % 3]}" transform="translate(${Math.round(x * 100 - v * off)} ${Math.round(y * 100 + u * off)}) rotate(${(i * 67) % 180}) scale(${0.7 + ((i * 3) % 4) / 8})"/>` : "";
+  }).join("");
+  return `<g fill="none" stroke-linejoin="round"><path d="${d}" stroke="${bank}" stroke-width="${wide + 5}"/><path d="${d}" stroke="${water}" stroke-width="${wide - 5}"/></g><g fill="${floe}" stroke="${line}" stroke-width="2.5" stroke-linejoin="round">${floes}</g>`;
+};
 // The rock face: broken along the side that looks on to the town, and in layers.
 const cliffOf = ({ lit, dim, crack }) => ([x, y, w, h]) => {
   const tall = h > w;
@@ -90,6 +102,7 @@ const paperArt = {
   snow: snowOf({ fill: "#cfe0e8", edge: "#8fb0c2", flake: "#ffffff", much: 0.42 }),
   walker: walkerOf({ coat: "#c97a63", line: DARK, face: "#f0dcc0", cap: "#8d4c3e", shade: SHADE }),
   river: riverOf({ ice: "#8cc3d2", frost: "#e6f4f4", crack: "#eef8f8", much: 0.45 }),
+  thaw: thawOf({ water: "#17414f", bank: "#dfeeee", floe: "#e6f4f4", line: "#8cb4be" }),
   cliff: cliffOf({ lit: "#b7a98c", dim: "#85785f", crack: "#5b5142" }),
   dog: dogOf({ coat: "#f0dcc0", line: DARK, ear: "#a65a4a", shade: SHADE }),
   second: secondOf({ wall: "#d9b877", side: "#b8935a", face: DARK, ink: PALE, shade: SHADE }),
@@ -168,6 +181,7 @@ const lampArt = ({ lit, dim, face, tile }) => ({
   snow: snowOf({ fill: "#b9cbe6", edge: "#6d83ab", flake: "#f4f8ff", much: 0.4 }),
   walker: walkerOf({ coat: "#6b5a86", line: "#141a2e", face: "#e8cda6", cap: "#3c3358", shade: "#04070f" }),
   river: riverOf({ ice: "#6f9cc8", frost: "#d6e6f8", crack: "#e2effc", much: 0.42 }),
+  thaw: thawOf({ water: "#0a1a33", bank: "#7f9cc4", floe: "#c3d6ee", line: "#5b7299" }),
   cliff: cliffOf({ lit: "#8f8c98", dim: "#5d5b6b", crack: "#34323f" }),
   dog: dogOf({ coat: "#d9b98c", line: "#141a2e", ear: "#7d5548", shade: "#04070f" }),
   second: secondOf({ wall: "#b58f78", side: "#8c6b5b", face: "#fff3cf", ink: "#2b2438", shade: "#04070f" }),
@@ -214,6 +228,7 @@ const engravedArt = (ground, ink) => ({
   snow: snowOf({ fill: ink, edge: ink, flake: "#ffffff", much: 0.17 }),
   walker: walkerOf({ coat: ground, line: ink, face: ground, cap: ink, shade: ground }),
   river: riverOf({ ice: ink, frost: "#ffffff", crack: ink, much: 0.24 }),
+  thaw: thawOf({ water: ground, bank: ink, floe: ink, line: ground }),
   cliff: cliffOf({ lit: ink, dim: ground, crack: ground }),
   dog: dogOf({ coat: ground, line: ink, ear: ink, shade: ground }),
   second: `<path d="M-26 38V-36H-15V-28H-6V-36H6V-28H15V-36H26V38Z" fill="${ink}" stroke="${ground}" stroke-width="9" paint-order="stroke"/><rect x="-17" y="-18" width="34" height="34" fill="${ground}"/><path d="M0 -12V-1L-8 5" stroke="${ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
@@ -244,6 +259,7 @@ export const LOOKS = [
       midwinter: { paint: lamplit({ far: [28, 44, 78], near: [48, 66, 104], lamp: [240, 206, 156], crest: [230, 240, 252] }), art: lampArt({ lit: "#a9b6cc", dim: "#6c7b9a", face: "#39466a", tile: "#4d5b7e" }) },
       "the-waterside": { paint: lamplit({ far: [16, 38, 60], near: [28, 54, 74], lamp: [236, 200, 132], crest: [210, 236, 240] }), art: lampArt({ lit: "#7f98a0", dim: "#566e7a", face: "#2b3d4a", tile: "#3b505e" }) },
       "the-far-bank": { paint: lamplit({ far: [38, 30, 54], near: [58, 44, 64], lamp: [248, 186, 110], crest: [238, 224, 236] }), art: lampArt({ lit: "#a08a84", dim: "#6f5e64", face: "#3f3442", tile: "#524450" }) },
+      "the-thaw": { paint: lamplit({ far: [44, 48, 68], near: [70, 70, 86], lamp: [250, 214, 164], crest: [246, 236, 224] }), art: lampArt({ lit: "#9a9298", dim: "#6b6672", face: "#3d3a49", tile: "#504d5d" }), flood: { tint: [30, 62, 98, 205], foam: [214, 230, 244, 235] } },
     },
   },
   {
@@ -255,6 +271,7 @@ export const LOOKS = [
       midwinter: { paint: paper([22, 42, 70], [78, 116, 154], [242, 247, 250]), art: paperArt },
       "the-waterside": { paint: paper([10, 44, 56], [46, 104, 122], [230, 244, 240]), art: paperArt },
       "the-far-bank": { paint: paper([46, 28, 48], [112, 84, 108], [246, 236, 228]), art: paperArt },
+      "the-thaw": { paint: paper([44, 52, 62], [108, 118, 126], [248, 242, 228]), art: paperArt, flood: { tint: [23, 65, 79, 215], foam: [240, 247, 246, 255] } },
     },
   },
   {
@@ -266,6 +283,7 @@ export const LOOKS = [
       midwinter: engraving("#16243d", "#e9f2fc", "#6a7f9e"),
       "the-waterside": engraving("#122a36", "#dceff0", "#62808c"),
       "the-far-bank": engraving("#2a1f30", "#f3e2da", "#85707f"),
+      "the-thaw": { ...engraving("#25282e", "#f0ece2", "#7d7e82"), flood: { tint: [240, 236, 226, 200], foam: [255, 255, 255, 255], rows: true } },
     },
   },
 ];

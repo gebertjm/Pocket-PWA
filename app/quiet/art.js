@@ -2,6 +2,7 @@
 // Each look in looks.js has its own way to draw them; what they say is the same
 // in all of them, and is always said by a shape as well as a colour.
 import { HIGH, STRIDE, along, bed } from "./sound.js";
+import { halves } from "./words.js";
 
 export const PALE = "#eef3e6";
 export const HAND = "#ff9d7a";
@@ -27,7 +28,12 @@ const WOKEN = '<path d="M-24 -50L-15 -40M0 -58V-44M24 -50L15 -40" stroke="#ffe9a
 const HEARD = `<path d="M-9 -44A13 13 0 0 1 9 -44M-17 -54A24 24 0 0 1 17 -54" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 
 // On somebody who only hears two sounds at once.
-const TWICE = `<g transform="translate(32 20) scale(1.2)"><rect x="-19" y="-14" width="38" height="28" rx="14" fill="${PALE}"/><text y="8.5" text-anchor="middle" class="qh-twice">×2</text></g>`;
+const twice = (x) => `<g transform="translate(${Math.min(32, 675 - x * 100)} 20) scale(1.2)"><rect x="-19" y="-14" width="38" height="28" rx="14" fill="${PALE}"/><text y="8.5" text-anchor="middle" class="qh-twice">×2</text></g>`;
+
+// How long a house stays dry, on a mark like a wave.
+const dry = (last, x) => `<g transform="translate(${Math.max(-33, 26 - x * 100)} 21)"><path d="M-23 -9q5.75 -9 11.5 0t11.5 0t11.5 0t11.5 0V15H-23Z" fill="${PALE}"/><text y="11" text-anchor="middle" class="qh-twice">${halves(last)}</text></g>`;
+// Over a house that the water would get to first.
+const WET = `<path d="M-24 -46q6 -9 12 0t12 0t12 0t12 0M-24 -58q6 -9 12 0t12 0t12 0t12 0" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 
 // A walk: a dot for each tick of it, and a ring where it ends.
 function trail({ walk, out }) {
@@ -53,6 +59,7 @@ export function townArt(town, { plan, hand, heard, listening, hints, here = [], 
   return [
     draw.defs ?? "",
     town.river ? draw.river(bed(town.river), town.river.wide * 100) : "",
+    town.flood ? draw.thaw(bed(town.flood), town.flood.wide * 100) : "",
     draw.snow(town.snow ?? []),
     ...town.walls.map(draw.wallShade), ...town.walls.map(draw.wall),
     town.cliff ? draw.cliff(town.cliff) : "",
@@ -67,14 +74,15 @@ export function townArt(town, { plan, hand, heard, listening, hints, here = [], 
     `<g ${at(town.clock)}>${draw.clock}</g>`,
     town.second ? `<g ${at(town.second)}>${draw.second}</g>` : "",
     whose?.walk && !whose.out ? caught(whose.walk, here, town.bells, hand) : "",
-    ...town.houses.map(({ place, asleep, out, two, walk, dog }, i) => {
+    ...town.houses.map(({ place, asleep, out, two, walk, dog, last }, i) => {
       const h = heard && heard[i];
       const ring = listening === i ? `<circle r="50" cy="-4" fill="#0f2a30" fill-opacity=".35" stroke="${PALE}" stroke-width="5"/>` : "";
-      const over = out ? "" : asleep ? (h ? WOKEN : MOON) : h ? HEARD : "";
-      if (dog) return `<g ${at(place)}>${ring}${draw.dog(Boolean(h))}</g>`;
+      // In a flood `heard` is null for whoever still has time.
+      const over = out ? "" : town.flood ? (h ? WOKEN : h === false ? WET : dog ? "" : MOON) : asleep ? (h ? WOKEN : MOON) : h ? HEARD : "";
+      if (dog) return `<g ${at(place)}>${ring}${draw.dog(Boolean(h))}${last === undefined ? "" : `${h === false ? WET : ""}${dry(last, place[0])}`}</g>`;
       if (walk && out) return `<g ${at(place)}>${ring}<g opacity=".35">${draw.walker({ asleep: true, heard: null })}</g></g>`;
       if (walk) return `<g class="qh-walker" data-house="${i}" ${at(along(walk, now))}>${ring}${draw.walker({ asleep, heard: h })}${over}</g>`;
-      return `<g ${at(place)}>${ring}${draw.house({ asleep, out, heard: h })}${over}${two && !out ? TWICE : ""}</g>`;
+      return `<g ${at(place)}>${ring}${draw.house({ asleep, out, heard: h })}${over}${two && !out ? twice(place[0]) : ""}${last === undefined ? "" : dry(last, place[0])}</g>`;
     }),
   ].join("");
 }

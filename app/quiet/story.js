@@ -330,6 +330,32 @@ export const SLIPS = {
     slip: "Eleven, one and three, with both clocks. Tam has come over to say that this is the last week for walking. Quill never knows if he’s coming or going. Goss should have gone home by now, and hasn’t.",
     after: "A fifth whole night. Quill is at your door with his book under his arm. He’s kept a page for you.",
   },
+  // SPOILERS from here to the end of the file, but for the reports.
+  "no-clock": {
+    date: "19 March",
+    slip: "The water will get to the clock first, and stop it. So there’s no hour to hide, only bells. Take the Far Bank. Goss won’t wake to one. I’ve chalked on each door how many ticks it stays dry. Wake them all before that.",
+    after: "You go through it together until it comes out right. She keeps one hand on the table, and nods.",
+  },
+  "sound-asleep": {
+    date: "20 March",
+    slip: "High Street. Mrs Pell hasn’t slept in four years and is making up for it, thanks to you. Mind the high bell. It hides the low ones, and they hide it. All winter that was what it was for. Now it’s how you lose somebody.",
+    after: "“You’re better than I was,” she writes. She thinks about it, and leaves it in.",
+  },
+  "put-it-elsewhere": {
+    date: "21 March",
+    slip: "The Lanes. Harrow and the Marl brothers need two sounds at once. With three bells there’ll be calm somewhere, whatever you do. You’ve spent the winter putting it over beds. Put it where nobody lives.",
+    after: "Harrow has been round with a bucket of chalk. Each door has its number, in case you forget.",
+  },
+  "a-good-dog": {
+    date: "22 March",
+    slip: "The Waterside goes first. Sedge has taken a room there to keep an eye on the river, and the council has to be told everything twice. Then there’s Button. She barks once, and she’s never late. Wake her, and mind that she’s dry too.",
+    after: "Button has had it explained to her. Tam says that she’d already thought of it.",
+  },
+  "the-thaw": {
+    date: "24 March",
+    slip: "The ice has gone. Harrow felt it in the wall. The clock struck once, and then it didn’t. They’re all asleep, everybody you know, and you’re the reason. Now be the reason they wake. Go through it in your head, and then ring.",
+    after: "All of Tolling is on the church hill in its nightclothes, counting itself. It comes out right.",
+  },
 };
 
 // What people heard on one night in November. More of them come forward as the
@@ -381,4 +407,46 @@ export const STRAY = {
     "The council has no record of it. It has asked the dog, who had nothing to add.",
     "That makes five, and the council has run out of people to doubt. They were each somewhere else, and they each heard it when they heard it. Somebody with a map and a little patience could say where it was.",
   ],
+};
+
+// Finding it, and what is said there. Mrs Vane writes, because she can't hear.
+export const VANE = "E. Vane";
+export const FOUND = {
+  date: "18 March",
+  title: "At the lock-house",
+  lines: [
+    "You’ll have to write it down. I went deaf in the summer. A bell-hanger who can’t hear can’t tell if a town is quiet, so I left before anybody noticed.",
+    "The bell is mine. It’s tied to a float. When the water lifts, it rings, and I feel it through the floor. It rang at the first frost. It has rung every week since, and nobody’s near enough to hear it but the winter.",
+    "There’s more to the river than you can see. It’s stuck behind the ice at the mill, and it’s been rising since November. When the ice goes, it’ll go in a night. I told the council. They said that the clock would wake everybody.",
+    "Then I read in the paper that Tolling had never slept so well.",
+    "It was good work. I couldn’t have done it. Now we have a few days to undo it. Bring every bell you’ve got.",
+  ],
+};
+export const MORNING = {
+  date: "25 March",
+  title: "To the bell-hanger",
+  lines: [
+    "The water was in every street by two o’clock, and nobody else was. The council has counted us three times, and the dog once more for luck.",
+    "It would like to say that nobody could have known. It has looked through its minutes, and somebody told it in August. Mrs Vane has been offered her house back. Harrow had kept a path to the door.",
+    "The clock has stopped for the first time in forty years. It can be mended by the autumn. By law it has to strike every hour, so that somebody is always awake. But it wasn’t the clock that woke us.",
+    "The council has talked this over until late, and finds that it would rather ask you. When it’s mended, should it strike at night?",
+  ],
+};
+export const CHOICES = {
+  strike: {
+    says: "Let it strike",
+    lines: [
+      "Then it will, and the by-law stays as it is, with the word “temporary” taken out of the part about you.",
+      "In October the clock strikes one for the first time since the water. Bram turns over. Ines looks up, and reaches for the medicine. Harrow has his hand flat on the church wall. You’re out in the street, with cold hands and three bells, and it’s quiet everywhere it ought to be.",
+      "Somebody should always be awake, says Mrs Vane’s notebook, on the last page. It needn’t be everybody. She has given you the notebook.",
+    ],
+  },
+  rest: {
+    says: "Let it rest",
+    lines: [
+      "Then it won’t, and Abel can print that on the front page. The clock may have the daytime. There’s a wire now from the float to two low bells on the church, together, so that even the Marl brothers will hear.",
+      "People take turns to sit up with it. The first night is Dunnock’s. He writes “quiet night” in his log, and then goes outside to make sure.",
+      "In October one o’clock goes by, and nobody hears it. You lie awake and listen to that for a while. So does Harrow, he says. So does the whole of the council, though it won’t be minuted. Then you go to sleep.",
+    ],
+  },
 };

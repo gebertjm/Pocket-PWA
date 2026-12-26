@@ -3,16 +3,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BARK, BEHIND, CLOCK_REACH, COLS, HIGH, ICE, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, bed, fromBed, groundOf, hear, judge, mapsOf, soundsOf, startOf, travel, wakes } from "../../app/quiet/sound.js";
+import { BARK, BEHIND, CLOCK_REACH, COLS, HIGH, ICE, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, bed, dryUntil, fromBed, groundOf, hear, judge, mapsOf, soundsOf, startOf, travel, wakes } from "../../app/quiet/sound.js";
 import { CHAPTERS, TOWNS, atHour, hoursIn } from "../../app/quiet/towns.js";
 import { SIGNS, townArt } from "../../app/quiet/art.js";
 import { earOf, frameOf } from "../../app/quiet/hub.js";
 import { LOOKS, lookOf } from "../../app/quiet/looks.js";
 import { PEOPLE } from "../../app/quiet/people.js";
 import { pitch, score } from "../../app/quiet/ring.js";
-import { LETTER, REPORTS, SLIPS, STRAY } from "../../app/quiet/story.js";
-import { ACROSS, DOWN, PARTS, PLACES } from "../../app/quiet/tolling.js";
+import { CHOICES, FOUND, LETTER, MORNING, REPORTS, SLIPS, STRAY } from "../../app/quiet/story.js";
+import { ACROSS, DOWN, LATER, LIGHTS, PARTS, PLACES } from "../../app/quiet/tolling.js";
 import { openIds, sanitizeQuiet, solved } from "../../app/quiet/save.js";
+import { FIND, THAW, doubt, isFinding, isOver, openNow } from "../../app/quiet/stray.js";
 import { arrivals, atWindow, bellName, halves, hintsOf, lateness, result, where, whoIs } from "../../app/quiet/words.js";
 import { parseHex } from "../../app/themes.js";
 import { prove, proveWhole } from "../../scripts/quiet/check.mjs";
@@ -226,15 +227,17 @@ test("the dog barks once, low, at the first sound to get to her, and not if it's
 
 // ---------- The puzzles ----------
 test("each part of town has its puzzles in a row, and from the second on ends with a whole night", () => {
-  assert.deepEqual(CHAPTERS.map((c) => [c.id, c.from, c.to]), [["high-street", 0, 8], ["church-row", 8, 19], ["the-lanes", 19, 30], ["midwinter", 30, 41], ["the-waterside", 41, 52], ["the-far-bank", 52, 63]]);
-  assert.equal(TOWNS.length, 63);
-  assert.deepEqual(TOWNS.flatMap((t, i) => (hoursIn(t) === 3 ? [i] : [])), CHAPTERS.slice(1).map((c) => c.to - 1));
+  assert.deepEqual(CHAPTERS.map((c) => [c.id, c.from, c.to]), [["high-street", 0, 8], ["church-row", 8, 19], ["the-lanes", 19, 30], ["midwinter", 30, 41], ["the-waterside", 41, 52], ["the-far-bank", 52, 63], ["the-thaw", 63, 68]]);
+  assert.equal(TOWNS.length, 68);
+  assert.deepEqual(TOWNS.flatMap((t, i) => (t.flood ? [i] : [])), [63, 64, 65, 66, 67], "the last part has rules of its own");
+  assert.deepEqual(TOWNS.filter((t) => t.real), [TOWNS.at(-1)]);
+  assert.deepEqual(TOWNS.flatMap((t, i) => (hoursIn(t) === 3 ? [i] : [])), CHAPTERS.slice(1, -1).map((c) => c.to - 1));
   assert.ok(TOWNS.every((t) => [1, 3].includes(hoursIn(t))));
   const voices = TOWNS.map((t) => t.bells.map((b) => (b.voice === HIGH ? "H" : "L")).join(""));
   assert.deepEqual(voices.slice(0, 19), [...Array(8).fill("L"), ...Array(5).fill("LL"), ...Array(4).fill("LH"), "LLH", "LL"]);
-  for (const { from, to } of CHAPTERS.slice(1)) assert.deepEqual(voices.slice(to - 2, to), ["LLH", "LL"], "three bells for the last one, and then the night");
-  assert.equal(new Set(TOWNS.map((t) => t.id)).size, 63);
-  assert.equal(new Set(TOWNS.map((t) => t.name)).size, 63);
+  for (const { to } of CHAPTERS.slice(1, -1)) assert.deepEqual(voices.slice(to - 2, to), ["LLH", "LL"], "three bells for the last one, and then the night");
+  assert.equal(new Set(TOWNS.map((t) => t.id)).size, 68);
+  assert.equal(new Set(TOWNS.map((t) => t.name)).size, 68);
 });
 
 test("each part of town brings in two new things at most, and the first puzzle with one says what it is", () => {
@@ -306,13 +309,14 @@ for (const town of TOWNS.filter((t) => t.hours)) {
 
 for (const town of TOWNS.filter((t) => !t.hours)) {
   test(`${town.name}: one answer, the one it lists, and it needs every bell`, () => {
-    const { right, close, spare } = prove(town);
+    const { right, close, spare, sure } = prove(town);
     const answer = town.answer.flat();
     assert.deepEqual(right, [answer]);
     // Nothing else comes close, but for the same towers half a tick out.
     for (const p of close) assert.ok(p.every((v, i) => (i % 2 ? Math.abs(v - answer[i]) <= 0.5 : v === answer[i])), `${p} nearly works`);
     assert.equal(spare, false, "fewer bells would do");
-    calm(town);
+    if (town.flood) assert.ok(sure, "everybody is up with time to spare, and nobody by a hair");
+    else calm(town);
     assert.ok(judge(town, mapsOf(town), town.bells.map(() => ({ tower: null, late: 0 }))).some((h) => !h.right), "it isn't right before you start");
   });
 }
@@ -321,6 +325,7 @@ test("the towns are sound: nothing in a wall, off the map or too close to tap", 
   for (const town of TOWNS) {
     const places = [town.clock, ...(town.second ? [town.second] : []), ...town.towers, ...town.houses.map((h) => h.place)];
     const walls = town.cliff ? [...town.walls, town.cliff] : town.walls;
+    const river = town.river ?? town.flood;
     const ground = groundOf(walls, town.snow, town.river);
     for (const [i, [x, y]] of places.entries()) {
       assert.ok(x >= 0.5 && x <= COLS - 0.5 && y >= 0.75 && y <= ROWS - 0.5, `${town.id}: ${x},${y}`);
@@ -336,12 +341,12 @@ test("the towns are sound: nothing in a wall, off the map or too close to tap", 
       for (const p of [town.clock, ...town.towers]) assert.ok(apart(p, [x, y]) >= 0.75, `${town.id}: ${who.name} walks into ${p}`);
     }
     // Nobody lives on the river, and no wall stands in it.
-    if (town.river) {
-      const pieces = bed(town.river);
-      const dry = (p) => Math.sqrt(fromBed(pieces, p)) - town.river.wide / 2;
+    if (river) {
+      const pieces = bed(river);
+      const dry = (p) => Math.sqrt(fromBed(pieces, p)) - river.wide / 2;
       for (const p of places) assert.ok(dry(p) >= 0.3, `${town.id}: ${p} is on the river`);
       for (const [x, y, w, h] of walls) for (const p of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) assert.ok(dry(p) > 0, `${town.id}: a wall in the river at ${p}`);
-      const sides = town.river.through.map(([x, y]) => x < 0 || y < 0 || x > COLS || y > ROWS);
+      const sides = river.through.map(([x, y]) => x < 0 || y < 0 || x > COLS || y > ROWS);
       assert.ok(sides[0] && sides.at(-1), `${town.id}: the river comes from somewhere and goes somewhere`);
     }
     // The clock and the towers stand clear of the snow.
@@ -349,7 +354,8 @@ test("the towns are sound: nothing in a wall, off the map or too close to tap", 
     for (const { who } of town.houses) assert.ok(who?.name && who.label, `${town.id}: somebody lives in each house`);
     assert.equal(new Set(town.houses.map((h) => h.who)).size, town.houses.length, `${town.id}: nobody lives twice`);
     for (const view of viewsOf(town)) {
-      assert.ok(view.houses.some((h) => h.asleep) && view.houses.some((h) => !h.asleep), town.id);
+      if (town.flood) assert.ok(view.houses.every((h) => h.asleep), `${town.id}: everybody is asleep`);
+      else assert.ok(view.houses.some((h) => h.asleep) && view.houses.some((h) => !h.asleep), town.id);
       for (const [tower, late] of view.answer) assert.ok(tower < town.towers.length && late >= 0 && late <= LATEST && Number.isInteger(late * 2));
     }
   }
@@ -363,7 +369,7 @@ test("the hints give a tower and then a time for every bell, and are the answer"
     town.answer.forEach(([tower, late], i) => {
       assert.equal(hints[2 * i].tower, tower);
       assert.equal(hints[2 * i + 1].tower, tower);
-      assert.ok(hints[2 * i + 1].says.endsWith(late ? `rings ${lateness(late)}.` : "rings with the clock."));
+      assert.ok(hints[2 * i + 1].says.endsWith(town.flood ? `rings ${lateness(late, true)}.` : late ? `rings ${lateness(late)}.` : "rings with the clock."));
     });
     assert.ok(hints.every((h) => h.hour === null));
   }
@@ -385,7 +391,8 @@ test("the hints give a tower and then a time for every bell, and are the answer"
 
 test("lateness, names and windows read as a person would say them", () => {
   assert.deepEqual([0, 0.5, 1, 1.5, 5].map(halves), ["0", "½", "1", "1½", "5"]);
-  assert.deepEqual([0, 0.5, 1, 1.5].map(lateness), ["with the clock", "½ tick late", "1 tick late", "1½ ticks late"]);
+  assert.deepEqual([0, 0.5, 1, 1.5].map((n) => lateness(n)), ["with the clock", "½ tick late", "1 tick late", "1½ ticks late"]);
+  assert.deepEqual([0, 1, 1.5].map((n) => lateness(n, true)), ["at once", "1 tick in", "1½ ticks in"], "when there’s no clock to be late after");
   const [one, two, three] = [TOWNS[0], TOWNS[8], TOWNS[17]];
   assert.equal(bellName(one.bells, 0), "low bell");
   assert.deepEqual(two.bells.map((_, i) => bellName(two.bells, i)), ["first low bell", "second low bell"]);
@@ -444,13 +451,13 @@ test("a strike is told in names", () => {
 
 // ---------- The save ----------
 test("a save is cleaned, whatever is in it", () => {
-  const blank = { done: {}, tries: {}, listened: [], last: null };
+  const blank = { done: {}, tries: {}, listened: [], last: null, choice: null };
   for (const raw of [null, 7, "x", [], {}, { done: [], tries: 3, listened: {}, last: 4 }]) assert.deepEqual(sanitizeQuiet(raw), blank);
-  const good = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5], [null, 0]], strikes: 3, hints: 1 } }, listened: ["two-beds"], last: "two-beds" };
+  const good = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5], [null, 0]], strikes: 3, hints: 1 } }, listened: ["two-beds"], last: "two-beds", choice: "rest" };
   assert.deepEqual(sanitizeQuiet(good), good);
   assert.deepEqual(sanitizeQuiet(JSON.parse(JSON.stringify(good))), good);
-  const bad = { done: { "<b>": { first: true }, ok: { first: "yes", more: 1 } }, tries: { a: { bells: [[1, 2.3]] }, b: { bells: [[-1, 1]] }, c: { bells: "x" }, d: { bells: [[0, 1]], strikes: -4, hints: 1.5 } }, listened: ["ok", "ok", 4], last: "NO" };
-  assert.deepEqual(sanitizeQuiet(bad), { done: { ok: { first: false } }, tries: { d: { bells: [[0, 1]], strikes: 0, hints: 0 } }, listened: ["ok"], last: null });
+  const bad = { done: { "<b>": { first: true }, ok: { first: "yes", more: 1 } }, tries: { a: { bells: [[1, 2.3]] }, b: { bells: [[-1, 1]] }, c: { bells: "x" }, d: { bells: [[0, 1]], strikes: -4, hints: 1.5 } }, listened: ["ok", "ok", 4], last: "NO", choice: "<b>" };
+  assert.deepEqual(sanitizeQuiet(bad), { done: { ok: { first: false } }, tries: { d: { bells: [[0, 1]], strikes: 0, hints: 0 } }, listened: ["ok"], last: null, choice: null });
 });
 
 test("a whole night keeps a time for each hour, and a save from before there were any reads the same", () => {
@@ -500,7 +507,7 @@ test("the game stands alone but for the sound every game shares, stays within 22
 test("the bell in the hand can be read on its button, in both modes", () => {
   const css = read("quiet/quiet.css");
   const light = (hex) => { const [r, g, b] = parseHex(hex).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const pairs = [...css.matchAll(/--qh-hand: (#\w+);\s*--qh-hand-text: (#\w+);/g)];
+  const pairs = [...css.matchAll(/--qh-hand: (#\w+);[^}]*?--qh-hand-text: (#\w+);/g)];
   assert.equal(pairs.length, 2);
   for (const [, a, b] of pairs) {
     const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
@@ -581,7 +588,7 @@ test("what people have heard fits the long story, which more of them will settle
   const words = { 5: "ive ticks", 7: "even ticks", 5.5: "ive and a half ticks", 7.5: "even and a half ticks", 9.5: "ine and a half ticks" };
   for (const r of REPORTS) assert.ok(r.says.includes(words[r.late]), `${r.who}: ${r.late}`);
   assert.equal(STRAY.clerk.length, REPORTS.length);
-  assert.equal(REPORTS.length, CHAPTERS.length - 1, "one for each whole night");
+  assert.equal(REPORTS.length, CHAPTERS.length - 2, "one for each whole night");
   const left = WITNESSES.map((_, i) => placesLeft(i + 1).length);
   assert.equal(left[0], PLACES.length, "one report says nothing about where");
   assert.ok(left.every((n, i) => !i || n <= left[i - 1]));
@@ -591,25 +598,92 @@ test("what people have heard fits the long story, which more of them will settle
 });
 
 test("the map has a part for each chapter, big enough to tap, on the map and apart", () => {
-  for (const c of CHAPTERS) assert.equal(PARTS.find((p) => p.id === c.id)?.name, c.name);
-  const frames = PARTS.map(frameOf);
+  const all = [...PARTS, LATER];
+  for (const c of CHAPTERS) assert.equal(all.find((p) => p.id === c.id)?.name, c.name);
+  const frames = all.map(frameOf);
   const step = 288 / ACROSS; // pixels, on the narrowest phone
   frames.forEach((f, i) => {
-    assert.ok(f.left >= 0 && f.top >= 0 && f.left + f.wide <= ACROSS && f.top + f.tall <= DOWN, PARTS[i].id);
-    assert.ok(f.wide * step >= 44 && f.tall * step >= 44, `${PARTS[i].id}: ${f.wide * step} by ${f.tall * step}`);
+    assert.ok(f.left >= 0 && f.top >= 0 && f.left + f.wide <= ACROSS && f.top + f.tall <= DOWN, all[i].id);
+    assert.ok(f.wide * step >= 44 && f.tall * step >= 44, `${all[i].id}: ${f.wide * step} by ${f.tall * step}`);
   });
   // The ones that come later too: their names are there from the start.
   const clear = (a, b) => a.left + a.wide <= b.left || b.left + b.wide <= a.left || a.top + a.tall <= b.top || b.top + b.tall <= a.top;
-  frames.forEach((a, i) => frames.forEach((b, j) => assert.ok(i === j || clear(a, b), `${PARTS[i].id} and ${PARTS[j].id} overlap`)));
+  frames.forEach((a, i) => frames.forEach((b, j) => assert.ok(i === j || clear(a, b), `${all[i].id} and ${all[j].id} overlap`)));
   // What somebody heard is written on the map, and off everybody's roofs and names.
   for (const { at, who } of REPORTS) {
     const ear = earOf(at);
     assert.ok(ear.left >= 0.2 && ear.top >= 0 && ear.left + ear.wide <= ACROSS && ear.top + ear.tall <= DOWN, `${who}: on the map`);
-    frames.forEach((f, i) => assert.ok(clear(ear, f), `${who}’s is over ${PARTS[i].name}`));
+    frames.forEach((f, i) => assert.ok(clear(ear, f), `${who}’s is over ${all[i].name}`));
     // A name can be wider than its frame, so the ear starts below it.
-    const home = frames[PARTS.findIndex((p) => p.roofs.some((r) => String(r) === String(at)))];
+    const home = frames[all.findIndex((p) => p.roofs.some((r) => String(r) === String(at)))];
     assert.ok(ear.top >= home.top + 0.54, `${who}’s is over the name of the street`);
   }
+});
+
+// SPOILERS from here on: how the last part opens, and what is in it.
+test("the last part opens when it should, and not before", () => {
+  const done = Object.fromEntries(TOWNS.slice(0, 63).map((t) => [t.id, { first: true }]));
+  const some = { ...done };
+  delete some[REPORTS[0].after];
+  assert.equal(isFinding(sanitizeQuiet({ done: some })), false);
+  const all = sanitizeQuiet({ done });
+  assert.ok(isFinding(all));
+  assert.equal(openNow(all).size, 63, "nothing of the last part, however much is solved");
+  const right = PLACES.filter((p) => !doubt(p.id));
+  assert.equal(right.length, 1);
+  for (const p of PLACES.filter((x) => x !== right[0])) {
+    const [a, b] = doubt(p.id);
+    assert.ok(b.at - a.at >= 1.5, `${p.id}: two people can’t have heard it from there`);
+  }
+  const found = solved(all, FIND, true);
+  assert.equal(isFinding(found), false);
+  assert.deepEqual([...openNow(found)].slice(63), THAW.slice(0, 3));
+  const four = { ...found, done: { ...found.done, ...Object.fromEntries(THAW.slice(1, 4).map((id) => [id, {}])) } };
+  assert.equal(openNow(four).has(THAW[4]), false, "the last puzzle waits for the other four");
+  assert.ok(openNow(solved(four, THAW[0], false)).has(THAW[4]));
+  assert.equal(isOver(found), false);
+});
+
+test("the last part keeps its own rules", () => {
+  const town = { walls: [], clock: [6, 4], flood: { through: [[6.5, -0.5], [6.5, 9.5]], wide: 1 }, towers: [[2, 2], [2, 6]], bells: [{ voice: LOW, reach: 4.75 }, { voice: HIGH, reach: 4.75 }], houses: [{ place: [2, 4], asleep: true, who: PEOPLE.bram }] };
+  const maps = mapsOf(town);
+  assert.deepEqual(soundsOf(town, [{ tower: null, late: 0 }, { tower: null, late: 0 }], maps), []);
+  const at0 = (a, b) => judge(town, maps, [{ tower: a[0], late: a[1] }, { tower: b[0], late: b[1] }])[0];
+  // The bank is at 6, the house 4 steps from it, and a step takes 2 ticks.
+  assert.equal(dryUntil(maps, [2, 4]), at0([0, 0], [null, 0]).last);
+  assert.ok(Math.abs(at0([0, 0], [null, 0]).last - 8) <= 0.5);
+  assert.equal(at0([0, 0], [null, 0]).right, true);
+  assert.equal(at0([0, 6.5], [null, 0]).right, false, "too late");
+  assert.deepEqual([at0([0, 0], [1, 0]).time, at0([0, 0], [1, 0]).right], [null, false], "they hide each other");
+  assert.equal(at0([0, 0], [1, 1]).right, true);
+  // Walls keep water out as they do sound.
+  const behind = mapsOf({ ...town, walls: [[3, 2.5, 0.5, 3]] });
+  assert.ok(dryUntil(behind, [2, 4]) > dryUntil(maps, [2, 4]));
+});
+
+test("what is said in the last part reads as a person would say it", () => {
+  const town = TOWNS[63];
+  const maps = mapsOf(town);
+  const say = (i, plan) => { const h = { ...town.houses[i], last: dryUntil(maps, town.houses[i].place) }; return [atWindow(town, h, hear(maps, soundsOf(town, plan, maps), h)), whoIs(h)]; };
+  const none = town.bells.map(() => ({ tower: null, late: 0 }));
+  assert.deepEqual(say(0, none), ["Goss the coalman, asleep. A heavy sleeper: it takes two at once. Dry until 3½. No bell gets here.", "Goss the coalman, asleep, hears only two sounds at once, top right, dry until 3½"]);
+  assert.match(say(0, answerOf(town))[0], /Hears both low bells together, in time\.$/);
+  assert.match(say(1, answerOf(town))[0], /Hears the .*low bell, in time\.$|Hears both low bells, in time\.$/);
+  const judged = (list) => town.houses.map((_, i) => ({ right: !list[i], time: list[i] === "late" ? 9 : null }));
+  assert.equal(result(town, judged([])), "That would get everybody up in time.");
+  assert.equal(result(town, judged(["deaf"])), "Goss would sleep through it.");
+  assert.equal(result(town, judged(["late"])), "The water would get to Goss first.");
+  assert.equal(result(town, judged(["deaf", "late"])), "Goss would sleep through it. The water would get to Mabb first.");
+  assert.equal(result(TOWNS[67], TOWNS[67].houses.map(() => ({ right: true, time: 1 }))), "Everybody is up, and out of doors.");
+});
+
+test("the end is plain text, and what the save keeps of it is kept", () => {
+  assert.deepEqual(Object.keys(CHOICES), ["strike", "rest"]);
+  for (const id of Object.keys(CHOICES)) assert.equal(sanitizeQuiet({ choice: id }).choice, id);
+  for (const text of [...FOUND.lines, ...MORNING.lines, ...Object.values(CHOICES).flatMap((c) => [c.says, ...c.lines])]) assert.doesNotMatch(text, /[<>"']|—|\s{2}/, text);
+  // Each puzzle of the last part lights somebody's windows again, and in the end all.
+  assert.deepEqual(Object.keys(LIGHTS), THAW);
+  assert.deepEqual(Object.values(LIGHTS).flat().sort(), PARTS.map((p) => p.id).sort());
 });
 
 test("each look has a light for every part of town, and tells everything by shape", () => {

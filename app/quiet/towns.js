@@ -11,7 +11,8 @@ import { PEOPLE } from "./people.js";
 // of, as [x, y, how far across from the middle]. Somebody with a `walk` sets off
 // from their place as the clock strikes, and goes through each place in it.
 // A `river` runs `through` those places, `second` is where the second clock is, and
-// `cliff` the rock face, given as a wall is. The dog lives wherever `button` does.
+// `cliff` the rock face, given as a wall is. A `flood` is a river that comes over
+// its banks, and one that's `real` isn't a rehearsal. The dog lives wherever `button` does.
 const town = (id, name, bells, rest) => ({
   id, name, ...rest,
   houses: rest.houses.map((h) => ({ ...h, who: PEOPLE[h.who], two: Boolean(PEOPLE[h.who].two), ...(PEOPLE[h.who].dog && { dog: true }), ...(h.walk && { walk: [h.place, ...h.walk] }) })),
@@ -865,6 +866,90 @@ export const TOWNS = [
     ],
     answer: [[2, [1, 0, 1]], [3, [3.5, 2.5, 2.5]]],
   }),
+  // SPOILERS: the Thaw, with no clock, a flood, and everybody asleep.
+  town("no-clock", "No clock", "LL", {
+    flood: { through: [[-0.5, 4.75], [2.25, 4.75], [4.75, 5.25], [7.5, 5.25]], wide: 1.5 },
+    walls: [[2.5, 8.25, 2.5, 0.5], [2.75, 0.75, 0.5, 1.25]],
+    clock: [5.75, 4],
+    towers: [[1.75, 7.75], [3.75, 6.5], [1.5, 6], [3.75, 3.25], [2.25, 1.75]],
+    houses: [
+      { place: [5.25, 2.5], asleep: true, who: "goss" },
+      { place: [0.75, 2.25], asleep: true, who: "mabb" },
+      { place: [5.5, 0.75], asleep: true, who: "quill" },
+      { place: [1.75, 0.75], asleep: true, who: "osk" },
+      { place: [3.75, 1], asleep: true, who: "hettie" },
+    ],
+    answer: [[3, 1.5], [4, 0]],
+    tip: "Every house has to hear a bell while it’s still dry. The number on it is how many ticks that is.",
+  }),
+  town("sound-asleep", "Sound asleep", "LLH", {
+    flood: { through: [[2.5, -0.5], [4.25, 3], [5.75, 6], [5.5, 9.5]], wide: 1.5 },
+    walls: [[0.5, 0.5, 0.5, 2], [2.5, 8.25, 2, 0.5], [2.5, 7.25, 0.5, 1]],
+    clock: [4.25, 5.75],
+    towers: [[6.25, 1.75], [2, 3.5], [1.75, 1], [2, 7], [4.5, 0.75]],
+    houses: [
+      { place: [1, 4], asleep: true, who: "pell" },
+      { place: [3, 4], asleep: true, who: "twins" },
+      { place: [0.75, 5.5], asleep: true, who: "bram" },
+      { place: [2, 2.25], asleep: true, who: "lorne" },
+      { place: [0.75, 7], asleep: true, who: "dunnock" },
+      { place: [2.75, 5.75], asleep: true, who: "abel" },
+      { place: [1.5, 8.25], asleep: true, who: "ines" },
+    ],
+    answer: [[2, 1.5], [3, 1.5], [1, 0]],
+    tip: "A high bell and a low one still cancel out, and then nobody there hears either.",
+  }),
+  town("put-it-elsewhere", "Put it elsewhere", "LLH", {
+    flood: { through: [[2.75, -0.5], [4.5, 3], [5.75, 6], [6, 9.5]], wide: 1.25 },
+    walls: [[1, 5.75, 0.5, 3], [5.5, 0, 0.5, 1.25]],
+    clock: [4.75, 6.25],
+    towers: [[1.75, 3.5], [4.75, 8.25], [2.5, 8], [5, 1.5], [0.75, 2]],
+    houses: [
+      { place: [0.5, 5.5], asleep: true, who: "harrow" },
+      { place: [2.75, 5], asleep: true, who: "marls" },
+      { place: [0.75, 0.75], asleep: true, who: "teale" },
+      { place: [0.5, 3.5], asleep: true, who: "hettie" },
+      { place: [3, 7], asleep: true, who: "abel" },
+      { place: [0.5, 7], asleep: true, who: "osk" },
+      { place: [2, 2.25], asleep: true, who: "posy" },
+      { place: [0.5, 8.25], asleep: true, who: "lorne" },
+    ],
+    answer: [[0, 1], [2, 0], [4, 1.5]],
+  }),
+  town("a-good-dog", "A good dog", "LHH", {
+    flood: { through: [[-0.5, 6.5], [2.25, 5], [4.75, 7], [7.5, 7.25]], wide: 1.5 },
+    walls: [[3.5, 8.25, 3, 0.5], [1.5, 1.5, 2, 0.5]],
+    clock: [2.5, 6.75],
+    towers: [[4.5, 5.25], [2, 8.25], [2.5, 1], [6.25, 4], [0.5, 8.5]],
+    houses: [
+      { place: [5.25, 1.75], asleep: true, who: "button" },
+      { place: [6.5, 2.75], asleep: true, who: "council" },
+      { place: [3.5, 3.25], asleep: true, who: "tam" },
+      { place: [1.25, 7.25], asleep: true, who: "posy" },
+      { place: [6.5, 1], asleep: true, who: "bram" },
+      { place: [3, 7.75], asleep: true, who: "ines" },
+    ],
+    answer: [[3, 4], [0, 0], [1, 0]],
+    tip: "One bark is a low sound, and Button is never late with it.",
+  }),
+  town("the-thaw", "The Thaw", "LLH", {
+    real: true,
+    flood: { through: [[-0.5, 4.25], [2.25, 3], [4.75, 2.75], [7.5, 1.25]], wide: 1.5 },
+    walls: [[2.75, 6, 1.75, 0.5], [4, 6.5, 0.5, 1.25]],
+    clock: [2.25, 4.25],
+    towers: [[3.5, 8.5], [1.25, 7.5], [1.25, 1.5], [5.75, 4.25], [3, 7]],
+    houses: [
+      { place: [2.25, 8.5], asleep: true, who: "button" },
+      { place: [4, 5.5], asleep: true, who: "harrow" },
+      { place: [0.5, 8.25], asleep: true, who: "goss" },
+      { place: [6, 7.25], asleep: true, who: "ines" },
+      { place: [2.75, 5.5], asleep: true, who: "bram" },
+      { place: [0.5, 6.5], asleep: true, who: "twins" },
+      { place: [5.25, 6.25], asleep: true, who: "hettie" },
+      { place: [6.5, 5.25], asleep: true, who: "posy" },
+    ],
+    answer: [[3, 1], [4, 0.5], [1, 0]],
+  }),
 ];
 
 export const CHAPTERS = [
@@ -874,6 +959,7 @@ export const CHAPTERS = [
   { id: "midwinter", name: "The Market", from: 30, to: 41 },
   { id: "the-waterside", name: "The Waterside", from: 41, to: 52 },
   { id: "the-far-bank", name: "The Far Bank", from: 52, to: 63 },
+  { id: "the-thaw", name: "The Thaw", from: 63, to: 68 },
 ];
 
 // One hour of a town, as a town of its own. Most have just the one.

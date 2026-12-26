@@ -22,5 +22,7 @@ export const PEOPLE = {
   tam: one("Tam", "Tam the ferryman"),
   quill: one("Quill", "Quill the signaller"),
   mabb: one("Mabb", "Mabb from the quarry"),
+  pell: { ...one("Mrs Pell", "Mrs Pell, the twins’ mother"), two: "Four years behind on sleep" },
+  council: { ...one("Sedge", "Sedge the clerk"), two: "Has to be told everything twice" },
   button: { ...one("Button", "Button, Tam’s dog"), dog: true },
 };

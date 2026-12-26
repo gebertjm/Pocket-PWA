@@ -5,7 +5,8 @@ export const listed = (names) => (names.length < 2 ? names.join("") : `${names.s
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export const halves = (n) => `${Math.floor(n) || (n % 1 ? "" : "0")}${n % 1 ? "½" : ""}`;
-export const lateness = (n) => (n === 0 ? "with the clock" : `${halves(n)} ${n <= 1 ? "tick" : "ticks"} late`);
+// `free` is for when there's no clock to be late after.
+export const lateness = (n, free = false) => (free ? (n === 0 ? "at once" : `${halves(n)} ${n <= 1 ? "tick" : "ticks"} in`) : n === 0 ? "with the clock" : `${halves(n)} ${n <= 1 ? "tick" : "ticks"} late`);
 
 // "low bell", or "second low bell" when there are several with that voice.
 const ORDER = ["first", "second", "third", "fourth"];
@@ -22,8 +23,25 @@ function named(bells, sounds) {
   return listed([...sounds.filter((s) => !low.includes(s)).map((s) => soundName(bells, s)), "both low bells"]);
 }
 
+// The same with the water on its way, `last` being how long the house has.
+function beforeWater(town, { who, two, dog, last }, heard) {
+  const left = heard.filter((s) => s.gone === null);
+  const pair = two && pairIn(heard);
+  const first = two ? pair?.[1] : left[0];
+  const all = (list) => named(town.bells, list);
+  const when = first && (first.time <= last ? "in time" : "but too late");
+  const what = !heard.length ? "No bell gets here."
+    : !left.length ? "The bells cancel out, and there’s nothing to hear."
+      : dog ? `${cap(all([first]))} reaches her, ${when}, and she barks.`
+        : pair ? `${who.many ? "Hear" : "Hears"} ${all(pair)} together, ${when}.`
+          : two ? `${left.length > 1 ? "The sounds arrive apart" : `${cap(all(left))} arrives alone`}.`
+            : `${who.many ? "Hear" : "Hears"} ${all([first])}, ${when}.`;
+  return `${who.label}, asleep. ${two ? `${who.two}: it takes two at once. ` : ""}Dry until ${halves(last)}. ${what}`;
+}
+
 // What somebody hears at their window, from sound.js's hear().
 export function atWindow(town, house, heard) {
+  if (town.flood) return beforeWater(town, house, heard);
   const { who, asleep, out, two, walk, dog } = house;
   if (dog) {
     const first = heard.find((s) => s.gone === null);
@@ -49,16 +67,22 @@ export function arrivals(town, heard) {
 }
 
 // Who somebody is and how they are, for a screen reader.
-export function whoIs({ who, asleep, out, two, walk, place }) {
+export function whoIs({ who, asleep, out, two, walk, place, last }) {
   const how = out ? "out" : asleep ? "asleep" : "awake";
   const spot = (p) => where(p).replace("in the ", "");
   if (walk && !out) return `${who.label}, ${how}, walking from the ${spot(place)} to the ${spot(walk.at(-1))}`;
-  return `${who.label}, ${how}${two && !out ? `, ${who.many ? "hear" : "hears"} only two sounds at once` : ""}, ${where(place)}`;
+  return `${who.label}, ${how}${two && !out ? `, ${who.many ? "hear" : "hears"} only two sounds at once` : ""}, ${where(place)}${last === undefined ? "" : `, dry until ${halves(last)}`}`;
 }
 
 // How the strike went, from sound.js's judge(). `hour` is the last one struck on
 // a whole night, or null.
 export function result(town, judged, hour = null) {
+  if (town.flood) {
+    const names = (is) => listed(town.houses.filter((_, i) => !judged[i].right && is(judged[i].time)).map((h) => h.who.name));
+    const [deaf, slow] = [names((t) => t === null), names((t) => t !== null)];
+    if (!deaf && !slow) return town.real ? "Everybody is up, and out of doors." : "That would get everybody up in time.";
+    return [town.real ? "Not like that." : "", deaf ? `${cap(deaf)} would sleep through it.` : "", slow ? `The water would get to ${slow} first.` : ""].filter(Boolean).join(" ");
+  }
   const of = (asleep) => town.houses.filter((h, i) => h.asleep === asleep && !judged[i].right).map((h) => h.who.name);
   const woke = of(true);
   const missed = of(false);
@@ -81,7 +105,7 @@ export function hintsOf(town) {
   const where1 = (i) => ({ tower: town.answer[i][0], hour: null, label: kinds[i], says: `A ${kinds[i]} bell belongs in the lit tower.` });
   const when = (i, late, hour) => ({
     tower: town.answer[i][0], hour, label: `${kinds[i]} ${halves(late)}`,
-    says: `${hour === null ? "The" : `At ${town.hours[hour]}, the`} ${kinds[i]} bell in the lit tower rings ${lateness(late)}.`,
+    says: `${hour === null ? "The" : `At ${town.hours[hour]}, the`} ${kinds[i]} bell in the lit tower rings ${lateness(late, Boolean(town.flood))}.`,
   });
   if (!town.hours) return town.answer.flatMap(([, late], i) => [where1(i), when(i, late, null)]);
   return [...town.answer.map((_, i) => where1(i)), ...town.hours.flatMap((_, h) => town.answer.map(([, late], i) => when(i, late[h], h)))];

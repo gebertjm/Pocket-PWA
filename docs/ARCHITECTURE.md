@@ -1786,33 +1786,39 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.
 
-## Quiet Hours, a preview (since 1.52.0)
+## Quiet Hours (a preview since 1.52.0, released in 1.56.0)
 
 The fifth game, about sound. The rules, and why they are as they are, are in
 [quiet/README.md](quiet/README.md). Phase 1 (1.52.0) was 18 puzzles; phase 2
 (1.53.0) added a whole night, the town's people and slips, a map, bells aloud and
 three looks, which all stay; phase 3 (1.54.0) adds 22 puzzles with people who only
 hear two sounds at once, snow, and people out walking; phase 4 (1.55.0) adds 22
-more with a frozen river, a dog, a second clock and an echo.
+more with a frozen river, a dog, a second clock and an echo; phase 5 (1.56.0) adds
+the last part and the ending, and releases it.
 
-- **Behind Settings → Preview, off by default** (`pocket-quiet-preview-v1`).
-  Off, it isn't listed and its address leads Home. The switch belongs to the
-  device and isn't in a backup; a reset turns it off.
+- **Released in 1.56.0.** Until then it sat behind Settings → Preview, off by
+  default. The old switch (`pocket-quiet-preview-v1`) is no longer read, and a
+  reset clears it. The names Quiet Hours and Tolling were looked up first: no other
+  puzzle game was found with either.
+- **The last part is found, not listed.** `quiet/stray.js` decides when it can be
+  looked for and what is open. Until then it isn't on the map and its addresses
+  lead to the list. It keeps rules of its own in the same `judge()`, picked by the
+  town's data, so the screen, the hints and the proofs needed no second engine.
 - **Loaded when opened**, like The Palimpsest: both are now entries in
   `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
-  Only `quiet/save.js` loads with the app, for the switch and the backup. The
-  whole game must stay under 220 KB (a unit test), and is 190 KB.
+  Only `quiet/save.js` loads with the app, for the backup. The
+  whole game must stay under 220 KB (a unit test), and is 217 KB.
 - **One map draws and judges.** `quiet/sound.js` works out how long sound takes
   from the clock and each tower to every eighth of a step, and the water, the
   strip and the result all read that. So a bed that looks calm is calm.
 - **The same on every phone.** The rules use only `+ - * /`, square roots and
   comparisons, which every browser rounds alike, so a puzzle proved in Node is
   proved everywhere. A unit test lists the `Math` functions allowed.
-- **Save** `pocket-quiet-v1`, `{ done, tries, listened, last }`, always passed
+- **Save** `pocket-quiet-v1`, `{ done, tries, listened, last, choice }`, always passed
   through `sanitizeQuiet` and read afresh on entry, so an import or a reset
   needs nothing more. Backups have it since version 37. On a whole night a bell
-  has a time for each hour, `[tower, late, late, late]`, which is version 38;
-  older ones are read as they are.
+  has a time for each hour, `[tower, late, late, late]`, which is version 38,
+  and 39 adds `choice`, from the end; older ones are read as they are.
 - **A look paints whole pictures.** `water.js` works out the heights and a look
   in `looks.js` turns them into colours in one loop of its own. Asking a look for
   one pixel at a time halved the frame rate. With the processor slowed six
@@ -1854,7 +1860,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 38, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 39, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

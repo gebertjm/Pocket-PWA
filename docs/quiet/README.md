@@ -1,10 +1,12 @@
 # Quiet Hours
 
-**Status: phase 4, a preview, in 1.55.0.** 63 puzzles, five of them whole
-nights, behind Settings → Preview → Quiet Hours, off by default. There are no
-answers on this page, and nothing about where the story goes.
-**`scripts/quiet/stray.mjs` gives that away**: Pocket's owner is playing blind,
-so keep what's in it out of chat, docs, issues and pull requests.
+**Status: released in 1.56.0 (phase 5).** 68 puzzles, five of them whole nights,
+and an ending. It was a preview from 1.52.0 to 1.55.0. There are no answers on
+this page, and nothing about where the story goes or how the last part works.
+**These give that away**: `scripts/quiet/stray.mjs` and `thaw.mjs`,
+`app/quiet/stray.js`, the last five towns in `towns.js`, and the end of
+`story.js`. Pocket's owner is playing blind, so keep what's in them out of chat,
+docs, issues and pull requests.
 
 A town clock strikes and can't be stopped. Some people are asleep and must hear
 nothing; others are awake and must hear the hour. You can't silence the clock,
@@ -51,6 +53,9 @@ so you hang bells whose sound meets it and cancels it over the beds.
 - **A second clock** strikes a tick after the first, as high and as far.
 - **A rock face** sends the first clock back. The echo has what is left of the
   clock's six steps. Bells, and the second clock, don't echo.
+
+- **The last part** isn't on the map at first, has rules of its own, and says
+  what they are when you get there.
 
 ## Decisions
 
@@ -122,7 +127,8 @@ so you hang bells whose sound meets it and cancels it over the beds.
 | `water.js`, `art.js`, `looks.js` | drawing the sound, the buildings, and the three looks |
 | `ring.js` | the bells aloud |
 | `main.js`, `hub.js` | the routes and the map screen |
-| `save.js` | the save, the Preview switch and the look |
+| `stray.js` | when the last part opens (**spoilers**) |
+| `save.js` | the save and the look |
 
 ## How a puzzle is made
 
@@ -133,7 +139,8 @@ house wrong, and how many strikes somebody needs who never reasons and only
 fiddles. Where a town has something new in it, it also has to matter: without it
 the answer must go wrong (or, for the dog, stop being the only one). They were
 chosen from those by eye, and one was built by hand.
-`scripts/quiet/night.mjs` makes whole nights.
+`scripts/quiet/night.mjs` makes whole nights, and `thaw.mjs` the last part
+(**spoilers**), by trying every plan of a town as its answer.
 
 `npm run check:quiet`, and a unit test for each puzzle, prove that:
 
@@ -153,11 +160,9 @@ Every sleeper lies within 0.12 of a tick of the middle of the calm, and people w
 need two sounds get theirs within 0.12 or have them more than half a tick apart, so
 nothing rests on the last digit.
 
-## What phase 4 is for
+## What comes next
 
-Whether the harder parts stay fair: four new ideas in two parts of town, and up to
-seven sounds in one town. With the fifth whole night the last of the five reports
-is in, and a unit test proves that together they settle what they're about. Phase 1
-asked whether the puzzles stay interesting; the map screen still says, once all are
-solved, how many fell on the first strike and in how many a window was listened
-at.
+The gate after phase 5 is that somebody has finished it and still wants to play.
+Phase 6, if so, is what there is to do afterwards. The game is 217 KB of the 220 KB
+it was allowed, so phase 6 has to begin by deciding whether to raise that, or
+what to make smaller.

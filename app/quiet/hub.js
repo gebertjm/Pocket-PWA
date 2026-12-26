@@ -1,6 +1,6 @@
 // The map of Tolling, which the puzzles are chosen from. A part of town goes
 // dark, roof by roof, as its puzzles are solved.
-import { ACROSS, DOWN, PARTS, PLACES, RIVER } from "./tolling.js";
+import { ACROSS, DOWN, LATER, PARTS, PLACES, RIVER } from "./tolling.js";
 import { el, icon } from "./dom.js";
 import { halves } from "./words.js";
 
@@ -35,18 +35,33 @@ export function earOf([x, y]) {
 }
 
 // `done` and `total` count each part's puzzles, `chosen` is the part shown under
-// the map, and `reports` are the ones that have come in.
-export function townMap({ parts, chosen, reports, onChoose }) {
+// the map, and `reports` are the ones that have come in. `lit` has the parts whose
+// windows are lit again. With `onPick` a place can be picked, and `picked` has
+// rings round it, a step apart.
+export function townMap({ parts, chosen, reports, lit = [], picked = null, onPick = null, onChoose }) {
   const of = (id) => parts.find((p) => p.id === id);
+  const later = of(LATER.id);
+  const shown = later ? [...PARTS, LATER] : PARTS;
   let s = `<path class="qh-map__bank" d="${smooth(RIVER)}"/><path class="qh-map__river" d="${smooth(RIVER)}"/>`;
-  for (const { at, name } of PLACES) {
+  if (picked) {
+    const [x, y] = PLACES.find((p) => p.id === picked).at.map((n) => n * 100);
+    for (let r = 1; r <= 9; r++) {
+      s += `<circle class="qh-map__ring" cx="${x}" cy="${y}" r="${r * 100}"/>`;
+      // The number goes on each ring where there's most room for it.
+      const [u, v] = [ACROSS * 50 - x, DOWN * 50 - y];
+      const far = Math.hypot(u, v);
+      s += `<text class="qh-map__far" x="${x + (u / far) * r * 100}" y="${y + (v / far) * r * 100 + 9}" text-anchor="middle">${r}</text>`;
+    }
+  }
+  for (const { id, at, name } of PLACES) {
+    if (later && id === "lock") continue; // the last part has it
     const [x, y] = at.map((n) => n * 100);
     const [tx, anchor] = x < 90 ? [12, "start"] : x > 810 ? [888, "end"] : [x, "middle"];
-    s += `<g class="qh-map__place"><path d="M${x} ${y - 10}L${x + 10} ${y}L${x} ${y + 10}L${x - 10} ${y}Z"/><text x="${tx}" y="${y + 38}" text-anchor="${anchor}">${name}</text></g>`;
+    s += `<g class="qh-map__place${id === picked ? " is-picked" : ""}"><path d="M${x} ${y - 10}L${x + 10} ${y}L${x} ${y + 10}L${x - 10} ${y}Z"/><text x="${tx}" y="${y + 38}" text-anchor="${anchor}">${name}</text></g>`;
   }
-  for (const part of PARTS) {
+  for (const part of shown) {
     const p = of(part.id);
-    const dark = Math.round((p.done / p.total) * part.roofs.length);
+    const dark = part === LATER ? part.roofs.length : lit.includes(part.id) ? 0 : Math.round((p.done / p.total) * part.roofs.length);
     s += part.roofs.map((r, i) => roof(i < dark ? "is-dark" : "is-lit")(r)).join("");
   }
   for (const { at, late } of reports) {
@@ -58,12 +73,17 @@ export function townMap({ parts, chosen, reports, onChoose }) {
   // A step, for anyone who wants to measure.
   if (reports.length) s += '<g class="qh-map__step"><path d="M186 682V670H286V682"/><text x="236" y="656" text-anchor="middle">1 step</text></g>';
 
-  const buttons = PARTS.map((part) => {
+  const buttons = shown.map((part) => {
     const p = of(part.id);
     const node = el("button", { class: "qh-map__part", type: "button", "aria-pressed": String(part.id === chosen), "aria-label": `${part.name}, ${p.done} of ${p.total} solved`, onclick: () => onChoose(part.id), text: part.name });
     const { left, top, wide, tall } = frameOf(part);
     Object.assign(node.style, { left: `${(left / ACROSS) * 100}%`, top: `${(top / DOWN) * 100}%`, width: `${(wide / ACROSS) * 100}%`, height: `${(tall / DOWN) * 100}%` });
     return node;
   });
-  return el("div", { class: "qh-map", role: "group", "aria-label": "Map of Tolling" }, [icon(`0 0 ${ACROSS * 100} ${DOWN * 100}`, s), ...buttons]);
+  if (onPick) for (const { id, name, at } of PLACES) {
+    const node = el("button", { class: "qh-map__pick", type: "button", "aria-pressed": String(id === picked), "aria-label": name, onclick: () => onPick(id) });
+    Object.assign(node.style, { left: `${(at[0] / ACROSS) * 100}%`, top: `${(at[1] / DOWN) * 100}%` });
+    buttons.push(node);
+  }
+  return el("div", { class: `qh-map${later ? " is-high" : ""}`, role: "group", "aria-label": "Map of Tolling" }, [icon(`0 0 ${ACROSS * 100} ${DOWN * 100}`, s), ...buttons]);
 }

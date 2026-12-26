@@ -51,7 +51,7 @@ test("the Play tab lists every game, and this one's files load only when it's op
   await page.goto("./");
   await page.locator('[data-tab="play"]').click();
   await expect(page.getByRole("heading", { name: "Games", level: 2 })).toBeVisible();
-  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest"]);
+  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours"]);
   for (const [name, id] of [["Stash & Dash", "play"], ["Lattice", "lattice"], ["Fold", "fold"]]) {
     await page.locator(".game-card", { hasText: name }).click();
     await expect(page.locator(`#${id}-title`)).toBeVisible();
@@ -71,7 +71,6 @@ test("the Play tab lists every game, and this one's files load only when it's op
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }]) {
   test(`the list of games fits at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.addInitScript(() => localStorage.setItem("pocket-quiet-preview-v1", "on")); // with every card there is
     await page.goto("./#/games");
     await expect(page.locator("[data-view=games] a").filter({ visible: true })).toHaveCount(5);
     await page.evaluate((wide) => { document.body.style.fontFamily = wide; }, WIDE);
@@ -444,7 +443,7 @@ test("a backup carries the game to another phone, and one from before leaves it 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const file = JSON.parse(text);
-  expect([file.version, file.data.palimpsest]).toEqual([38, { ...before, bare: null }]);
+  expect([file.version, file.data.palimpsest]).toEqual([39, { ...before, bare: null }]);
   // Reset, and put it back: with the game already loaded, it goes on from there.
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();

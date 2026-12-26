@@ -5,6 +5,7 @@ import { TOWNS, atHour } from "../../app/quiet/towns.js";
 import { judge, mapsOf } from "../../app/quiet/sound.js";
 import { fiddler, nearly, plansOf, rate, rng, seen, spareBell } from "./maker.mjs";
 import { proveNight } from "./night.mjs";
+import { fiddle, oneWrong, proveFlood } from "./thaw.mjs";
 
 // A town as the maker sees it, with only its own houses.
 export function asMade(town) {
@@ -26,6 +27,7 @@ export function proveWhole(town) {
 // Every plan that solves it, every one that nearly might, and whether some of
 // the bells would do.
 export function prove(town) {
+  if (town.flood) return proveFlood(town);
   const t = asMade(town);
   const plans = plansOf(town.towers.length, town.bells);
   const hs = housesOf(town);
@@ -46,13 +48,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`${town.id.padEnd(17)} a whole night; ways to hang the bells that serve one hour alone: ${alone.join(", ")}; all of them: ${all}${ok ? "" : "   NOT PROVED"}`);
       continue;
     }
-    const t = asMade(town);
     const { plans, right, spare } = prove(town);
+    const t = asMade(town);
     const hs = housesOf(town);
-    const { near } = rate(t, town.bells, plansOf(town.towers.length, town.bells), { p: town.answer.flat(), hs });
+    const near = town.flood ? oneWrong(town) : rate(t, town.bells, plansOf(town.towers.length, town.bells), { p: town.answer.flat(), hs }).near;
     const ok = right.length === 1 && !spare;
     if (!ok) bad++;
-    console.log(`${town.id.padEnd(17)} ${String(plans).padStart(5)} ${String(near).padStart(16)} ${String(fiddler(rng(1), t, town.bells, { hs })).padStart(20)}${ok ? "" : "   NOT PROVED"}`);
+    console.log(`${town.id.padEnd(17)} ${String(plans).padStart(5)} ${String(near).padStart(16)} ${String(town.flood ? fiddle(rng(1), town) : fiddler(rng(1), t, town.bells, { hs })).padStart(20)}${ok ? "" : "   NOT PROVED"}`);
   }
   if (bad) process.exitCode = 1;
 }

@@ -19,6 +19,9 @@ const TWICE = 24; // how far it has to move for somebody who only hears two at o
 const x = (t) => LEFT + t * TICK;
 const CLOCK = '<path d="M-8 9V-5L0 -13L8 -5V9Z"/><path class="qh-strip__hands" d="M0 -5V0L3 2"/>';
 
+// The water, from when it gets to the window.
+const WAVES = (from) => { let d = `M${WIDE} ${TALL}H${from}V${MID - 4}`; for (let u = from; u < WIDE; u += 16) d += "q4 -7 8 0t8 0"; return `<path class="qh-strip__water" d="${d}V${TALL}Z"/>`; };
+
 const clamp = (late) => Math.min(LATEST, Math.max(0, Math.round(late * 2) / 2));
 
 export function makeStrip({ onLate }) {
@@ -28,6 +31,7 @@ export function makeStrip({ onLate }) {
   const more = el("button", { type: "button", class: "qh-step", "aria-label": "Ring half a tick later", text: "+", onclick: () => onLate(clamp(late + 0.5)) });
   const node = el("div", { class: "qh-strip" }, [less, track, more]);
   let late = 0;
+  let free = false; // whether there's no clock
   let mark = null; // where the mark of the bell in the hand is, in ticks
   let grab = null;
 
@@ -66,11 +70,12 @@ export function makeStrip({ onLate }) {
     track,
     // `marks` are { bell, by, voice, time, gone }. At a window they come from
     // sound.js's hear(), and otherwise they are when each bell rings.
-    show({ marks, window: at, hand, late: next, hung, busy = false }) {
+    show({ marks, window: at, hand, late: next, hung, busy = false, noClock = false }) {
       late = next;
+      free = noClock;
       const mine = marks.find((m) => m.bell === hand);
       mark = mine ? mine.time : null;
-      let s = `<path class="qh-strip__line" d="M0 ${MID}H${WIDE}"/>`;
+      let s = `${at?.last < 10.5 ? WAVES(x(at.last)) : ""}<path class="qh-strip__line" d="M0 ${MID}H${WIDE}"/>`;
       for (let t = 0; t <= 10; t++) s += `<path class="qh-strip__line" d="M${x(t)} ${MID - 3}V${MID + 3}"/>`;
       if (at?.two) s += `<path class="qh-strip__two" d="M0 ${MID - TWICE}H${WIDE}M0 ${MID + TWICE}H${WIDE}"/>`;
       if (at) {
@@ -85,7 +90,7 @@ export function makeStrip({ onLate }) {
         // Beside its mark, and clear of any others on the same side of the line.
         const row = marks.filter((m) => m.voice === mine.voice).map((m) => x(m.time));
         const right = Math.max(...row) > WIDE - 100;
-        s += `<text class="qh-strip__late is-mine" x="${right ? Math.min(...row) - 13 : Math.max(...row) + 13}" y="${mine.voice === HIGH ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">${lateness(late)}</text>`;
+        s += `<text class="qh-strip__late is-mine" x="${right ? Math.min(...row) - 13 : Math.max(...row) + 13}" y="${mine.voice === HIGH ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">${lateness(late, free)}</text>`;
       } else if (hung) {
         // In whichever corner is clear of the marks.
         const corners = [[false, true], [true, true], [false, false], [true, false]].map(([high, right]) => ({
@@ -98,7 +103,7 @@ export function makeStrip({ onLate }) {
       const off = !hung || busy;
       track.setAttribute("aria-disabled", String(off));
       track.setAttribute("aria-valuenow", String(late));
-      track.setAttribute("aria-valuetext", hung ? `Rings ${lateness(late)}` : "Not hung yet");
+      track.setAttribute("aria-valuetext", hung ? `Rings ${lateness(late, free)}` : "Not hung yet");
       less.disabled = off || late === 0;
       more.disabled = off || late === LATEST;
     },

@@ -28,11 +28,13 @@
 /* The bell in the hand is orange everywhere: on the town, the strip and its button. */
 .qh {
   --qh-hand: #b2492a;
+  --qh-water: rgb(38 96 140 / 28%);
   --qh-hand-text: #ffffff;
 }
 
 [data-theme="dark"] .qh {
   --qh-hand: #ff9d7a;
+  --qh-water: rgb(120 178 226 / 30%);
   --qh-hand-text: #2a1009;
 }
 
@@ -272,6 +274,10 @@
 .qh-strip__art .qh-strip__mark.is-mine path,
 .qh-strip__mark.is-mine circle {
   fill: var(--qh-hand);
+}
+
+.qh-strip .qh-strip__water {
+  fill: var(--qh-water);
 }
 
 .qh-strip__late {
@@ -530,6 +536,15 @@
   stroke-width: 60;
 }
 
+/* Over its banks, once the ice has begun to go. */
+.is-high > .qh-map__bank {
+  stroke-width: 104;
+}
+
+.is-high > .qh-map__river {
+  stroke-width: 90;
+}
+
 .qh-map__place path {
   fill: #8d9cbf;
 }
@@ -537,6 +552,43 @@
 .qh-map__place text {
   fill: #a9b6d3;
   font-size: 29px;
+}
+
+.qh-map__place.is-picked path {
+  fill: #ff9d7a;
+}
+
+.qh-map__place.is-picked text {
+  fill: #ff9d7a;
+  font-weight: 700;
+}
+
+.qh-map__ring {
+  fill: none;
+  stroke: #ff9d7a;
+  stroke-width: 2.5;
+  opacity: 0.6;
+}
+
+.qh-map__far {
+  fill: #ff9d7a;
+  font-size: 25px;
+  paint-order: stroke;
+  stroke: #1c2740;
+  stroke-width: 7px;
+}
+
+/* Over the parts of town, since a place can be close to one. */
+.qh-map__pick {
+  position: absolute;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
 }
 
 .qh-map__wall {
@@ -629,6 +681,21 @@ button.qh-map__part[aria-pressed="true"] {
   border-color: #ffe9a8;
   background: rgb(255 233 168 / 10%);
   color: #ffe9a8;
+}
+
+.qh-find {
+  margin: 12px 0 14px;
+}
+
+.qh-find .button,
+.qh-choice .button {
+  width: 100%;
+}
+
+.qh-choice {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
 }
 
 .qh-report {
