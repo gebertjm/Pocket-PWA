@@ -6,19 +6,20 @@ import { loadLoom, saveLoom, cleanLoom, clearLoom } from "./lattice/loom-save.js
 import "./lattice/loom-ui.js";
 import { loadFold, saveFold, sanitizeFold, clearFold } from "./fold/save.js";
 import "./fold/main.js";
+import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet, previewOn, setPreview } from "./quiet/save.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 36;
+  const BACKUP_VERSION = 37;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
-  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "settings"];
+  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "quiet", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play" };
+  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play", quiet: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -104,6 +105,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
+    if (name === "quiet" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -116,15 +118,20 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     });
     window.scrollTo(0, 0);
     if (focus) $("#main").focus({ preventScroll: true });
-    if (route === "palimpsest") openPalimpsest();
-    else palimpsest?.exit();
+    for (const [name, game] of Object.entries(FETCHED)) {
+      if (name === route) openGame(name);
+      else game.ready?.exit();
+    }
   }
 
-  // ---------- The Palimpsest ----------
-  // Unlike the other games it is fetched the first time it's opened, so it
-  // doesn't slow the start of the app.
+  // ---------- Games fetched when they're first opened ----------
+  // The Palimpsest and Quiet Hours, so they don't slow the start of the app.
+  // `ready` is the game's main.js, once it has loaded.
 
-  let palimpsest = null;
+  const FETCHED = {
+    palimpsest: { name: "The Palimpsest", fetch: () => Promise.all([import("./palimpsest/main.js"), loadStyles("palimpsest/palimpsest.css")]), ready: null, loading: null },
+    quiet: { name: "Quiet Hours", fetch: () => Promise.all([import("./quiet/main.js"), loadStyles("quiet/quiet.css")]), ready: null, loading: null },
+  };
 
   function loadStyles(href) {
     return new Promise((resolve, reject) => {
@@ -137,22 +144,22 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     });
   }
 
-  let loading = null;
-  async function openPalimpsest() {
-    const fresh = !palimpsest;
+  async function openGame(route) {
+    const game = FETCHED[route];
+    const fresh = !game.ready;
     try {
-      loading ||= Promise.all([import("./palimpsest/main.js"), loadStyles("palimpsest/palimpsest.css")]);
-      [palimpsest] = await loading;
+      game.loading ||= game.fetch();
+      [game.ready] = await game.loading;
     } catch {
-      loading = null;
-      toast("Couldn't open The Palimpsest. Try again when you're online.");
+      game.loading = null;
+      toast(`Couldn't open ${game.name}. Try again when you're online.`);
       return;
     }
     // They may have gone elsewhere while it loaded.
-    if (currentRoute() === "palimpsest") palimpsest.enter(location.hash.split("/")[2], { fresh });
+    if (currentRoute() === route) game.ready.enter(location.hash.split("/")[2], { fresh });
   }
 
-  // Its saves, as they are, whether or not it has been opened. Null if there
+  // The Palimpsest's saves, as they are, whether or not it has been opened. Null if there
   // are none. Written after every action, so they are never behind.
   const PALIMPSEST_KEYS = { run: "pocket-palimpsest-run-v1", notes: "pocket-palimpsest-notes-v1", world: "pocket-palimpsest-world-v1", bare: "pocket-palimpsest-bare-v1" };
   function readPalimpsest() {
@@ -174,7 +181,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     } catch {
       // Ignore, as above.
     }
-    palimpsest?.forget();
+    FETCHED.palimpsest.ready?.forget();
   }
 
   window.addEventListener("hashchange", () => renderRoute({ focus: true }));
@@ -412,6 +419,18 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
   $("#palette-list").append(...PALETTES.map(swatch));
 
+  // What isn't finished yet, for this device alone: it isn't in a backup.
+  function renderPreview() {
+    const on = previewOn();
+    $("#quiet-preview").checked = on;
+    $("#quiet-card").hidden = !on;
+  }
+  $("#quiet-preview").addEventListener("change", (event) => {
+    if (!setPreview(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
+    renderPreview();
+  });
+  renderPreview();
+
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -419,7 +438,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest(), quiet: loadQuiet() },
     };
   }
 
@@ -445,6 +464,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // 32 is what comes after it: rooms in pencil (`pencil`) and a sheet between
   // two others (`up`). 34 is Bare Ground (`palimpsest.bare`), 35 all
   // four of its buildings, where there was one, and 36 its end (`bare.own`).
+  // 37 adds Quiet Hours (`quiet`: puzzles solved and under way).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -468,6 +488,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       loom: parsed.version >= 4 && data.loom ? cleanLoom(data.loom) : null,
       fold: parsed.version >= 13 && data.fold ? sanitizeFold(data.fold) : null,
       palimpsest: parsed.version >= 27 && data.palimpsest && typeof data.palimpsest === "object" ? data.palimpsest : null, // cleaned by its own save.js
+      quiet: parsed.version >= 37 && data.quiet ? sanitizeQuiet(data.quiet) : null,
     };
   }
 
@@ -515,8 +536,9 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       if (backup.lattice) saveLattice(backup.lattice);
       if (backup.loom) saveLoom(backup.loom);
       if (backup.fold) saveFold(backup.fold);
+      if (backup.quiet) saveQuiet(backup.quiet);
       const kept = restore ? restore(backup.palimpsest) : true;
-      if (restore) palimpsest?.reload();
+      if (restore) FETCHED.palimpsest.ready?.reload();
       gameChanged();
       toast(kept ? "Backup imported." : "The Palimpsest's part couldn't be saved. Storage may be full.");
     } catch (error) {
@@ -536,6 +558,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearLoom();
     clearFold();
     resetPalimpsest();
+    clearQuiet();
+    renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");
