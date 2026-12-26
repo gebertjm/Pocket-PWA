@@ -1,6 +1,6 @@
 // One puzzle on the screen: the town, the bells, the listening strip and the
 // strike. What is right is decided in sound.js.
-import { HIGH, along, hear, judge, mapsOf, soundsOf } from "./sound.js";
+import { HIGH, LOW, along, hear, judge, mapsOf, soundsOf, startOf } from "./sound.js";
 import { atHour, hoursIn } from "./towns.js";
 import { bellShape, townArt } from "./art.js";
 import { el, icon } from "./dom.js";
@@ -167,7 +167,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     quietNow();
     if (listening === null || phase === "ringing" || !soundOn()) return;
     soon = setTimeout(() => {
-      const here = hear(maps, soundsOf(town, plan), town.houses[listening]);
+      const here = hear(maps, soundsOf(town, plan, maps), town.houses[listening]);
       const notes = score(town.bells, here);
       if (!notes.length) return;
       ring(notes, PACE);
@@ -233,7 +233,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     if (plan.some((b) => b.tower === null)) return;
     const me = ++run;
     // A night is struck an hour at a time, up to the first that goes wrong.
-    const all = views.map((view, h) => ({ sounds: soundsOf(view, planAt(h)), judged: judge(view, maps, planAt(h)) }));
+    const all = views.map((view, h) => ({ sounds: soundsOf(view, planAt(h), maps), judged: judge(view, maps, planAt(h)) }));
     const wrong = all.findIndex(({ judged }) => judged.some((j) => !j.right));
     const last = wrong < 0 ? all.length - 1 : wrong;
     quietNow();
@@ -264,7 +264,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     // With a window chosen you hear what gets there, and otherwise every bell.
     const aloud = (h) => {
       const { sounds } = all[h];
-      const here = listening === null ? sounds.map((s) => ({ ...s, time: s.late, gone: null })) : hear(maps, sounds, town.houses[listening]);
+      const here = listening === null ? sounds.map((s) => ({ ...s, time: startOf(s), gone: null })) : hear(maps, sounds, town.houses[listening]);
       ring(score(town.bells, here), PACE, LEAD * PACE);
     };
     if (still.matches) { aloud(last); finish(); return; }
@@ -308,7 +308,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
   let moment = 0; // ticks into the strike, for people out walking
   let here = []; // what arrives at the window we're at
   function drawTown() {
-    here = listening === null ? [] : hear(maps, soundsOf(town, plan), town.houses[listening]);
+    here = listening === null ? [] : hear(maps, soundsOf(town, plan, maps), town.houses[listening]);
     art.innerHTML = townArt(town, { plan, hand, heard, listening, hints: lit(), here, now: phase === "ringing" ? moment : 0 }, light.art);
   }
   function walkOn() {
@@ -325,14 +325,15 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     if (town.tip && !strikes) return town.tip;
     if (plan[hand].tower === null) return `Tap a tower to hang the ${bellName(town.bells, hand)} there.`;
     const high = town.bells[hand].voice === HIGH;
-    const alike = town.houses.some((h) => h.two) && (high || plan.some((b, i) => i !== hand && b.tower !== null && town.bells[i].voice !== HIGH));
-    const hides = high ? "a low bell" : "a higher sound";
-    if (high && !plan.some((b, i) => b.tower !== null && town.bells[i].voice !== HIGH)) return `This bell sounds like the clock, so it can’t hide it.${alike ? " Gold is both at once." : ""}`;
+    const others = soundsOf(town, plan, maps).filter((s) => s.voice === LOW && s.bell !== hand);
+    const alike = town.houses.some((h) => h.two) && (high || others.length > 0);
+    const hides = high ? "a low sound" : "a higher sound";
+    if (high && !others.length) return `This bell sounds like the clock, so it can’t hide it.${alike ? " Gold is both at once." : ""}`;
     return alike ? `Orange is where it hides ${hides}. Gold is two sounds at once.` : `Orange is where the ${bellName(town.bells, hand)} hides ${hides}.`;
   }
 
   function show() {
-    const sounds = soundsOf(town, plan);
+    const sounds = soundsOf(town, plan, maps);
     const ready = plan.every((b) => b.tower !== null);
     if (phase !== "ringing") {
       heard = struck[hour] ?? null;
@@ -342,7 +343,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     say.textContent = words();
     title.lastChild.replaceChildren(stars(done), el("span", { text: phase === "solved" || !strikes ? "" : `${strikes} ${strikes === 1 ? "strike" : "strikes"}` }));
     const at = listening === null ? null : town.houses[listening];
-    const marksNow = at ? here : sounds.map((s) => ({ bell: s.bell, voice: s.voice, time: s.late, gone: null }));
+    const marksNow = at ? here : sounds.map((s) => ({ ...s, time: startOf(s), gone: null }));
     times.textContent = at ? arrivals(town, here) : "";
     strip.show({ marks: marksNow, window: at, hand, late: plan[hand].late, hung: plan[hand].tower !== null, busy: phase === "ringing" });
     // Once it's solved, a line of what came of it, until a window is chosen.
@@ -352,7 +353,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     after.textContent = told ? story.after : "";
     slipButton.disabled = phase === "ringing";
     [...hours.children].forEach((b, h) => {
-      const right = struck[h] && views[h].houses.every((x, i) => x.out || x.asleep !== struck[h][i]);
+      const right = struck[h] && views[h].houses.every((x, i) => x.out || x.dog || x.asleep !== struck[h][i]);
       b.setAttribute("aria-pressed", String(h === hour));
       b.setAttribute("aria-label", `${cap(whole.hours[h])}${struck[h] ? (right ? ", went well" : ", went wrong") : ""}`);
       b.replaceChildren(cap(whole.hours[h]), ...(struck[h] ? [icon("0 0 24 24", right ? '<path d="M9.5 16.2 5.3 12l-1.6 1.6 5.8 5.8L21 7.9l-1.6-1.6z"/>' : '<path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z"/>')] : []));
@@ -365,7 +366,7 @@ export function playScreen(root, whole, { number, light, story, done, tried, onC
     }, [icon("-20 -20 40 50", bellShape(b.voice)), el("span", { text: plan[i].tower === null ? "–" : halves(plan[i].late) })])));
     for (const { kind, i, place, node } of marks) {
       if (kind === "house") {
-        node.setAttribute("aria-label", `${whoIs(town.houses[i])}${heard && phase !== "ringing" ? `, ${heard[i] ? "heard something" : "heard nothing"}` : ""}`);
+        node.setAttribute("aria-label", `${whoIs(town.houses[i])}${heard && phase !== "ringing" ? `, ${town.houses[i].dog ? (heard[i] ? "barked" : "slept on") : heard[i] ? "heard something" : "heard nothing"}` : ""}`);
         node.setAttribute("aria-pressed", String(listening === i));
       } else {
         const b = plan.findIndex((p) => p.tower === i);

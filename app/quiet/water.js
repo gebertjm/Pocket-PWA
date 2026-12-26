@@ -48,12 +48,17 @@ function smooth(time, up) {
   return out;
 }
 
+const all = (maps, up) => Object.fromEntries(Object.entries(maps).map(([name, m]) => [name, smooth(m, up)]));
+
+// How strongly the rings of what can't be moved are drawn while planning.
+const STROKES = { clock: 0.24, second: 0.24, echo: 0.13 };
+
 // While planning: a faint ring for each tick of the clock and of the bell in the
 // hand, and the calm between that bell and the sounds it can hide. With `twos`,
 // also the swell: where it rings together with another of its own voice.
 // `hand` is its entry in `sounds`, or undefined.
 function planner(maps, sounds, hand, twos) {
-  const clock = maps[0];
+  const clocks = sounds.filter((s) => STROKES[s.by]);
   const mine = hand && maps[hand.map];
   const foes = hand ? sounds.filter((s) => s.voice !== hand.voice) : [];
   const friends = hand && twos ? sounds.filter((s) => s !== hand && s.voice === hand.voice) : [];
@@ -69,7 +74,7 @@ function planner(maps, sounds, hand, twos) {
   };
   const ring = (d) => { const f = Math.abs(d - Math.round(d)); return f < 0.09 && d > 0.4 ? 1 - f / 0.09 : 0; };
   return {
-    height: (i) => (clock[i] < sounds[0].reach ? 0.24 * ring(clock[i]) : 0) + (mine && mine[i] < hand.reach ? 0.36 * hand.voice * ring(mine[i]) : 0),
+    height: (i) => clocks.reduce((sum, s) => (maps[s.map][i] < s.reach ? sum + STROKES[s.by] * ring(maps[s.map][i]) : sum), 0) + (mine && mine[i] < hand.reach ? 0.36 * hand.voice * ring(mine[i]) : 0),
     calm: (i) => meets(foes, i),
     swell: (i) => (friends.length ? meets(friends, i) : 0),
   };
@@ -111,7 +116,7 @@ function painted(canvas, paint) {
   let twos = false;
   const put = () => ctx.putImageData(image, 0, 0);
   return {
-    load(raw) { maps = raw.map((m) => smooth(m, UP)); },
+    load(raw) { maps = all(raw, UP); },
     light(town) { twos = town.houses.some((h) => h.two); paint.light?.(town, PW, PH); },
     plan(sounds, hand) {
       const p = planner(maps, sounds, hand, twos);
@@ -173,14 +178,14 @@ function engraved(canvas, { ground, ink, dim, calm: hot, swell: gold }) {
   };
   const clear = () => { ctx.fillStyle = ground; ctx.fillRect(0, 0, canvas.width, canvas.height); };
   return {
-    load(raw) { maps = raw.map((m) => smooth(m, 1)); },
+    load(raw) { maps = all(raw, 1); },
     light(town) { twos = town.houses.some((h) => h.two); },
     plan(sounds, hand) {
       const p = planner(maps, sounds, hand, twos);
       // A cell is an eighth of a step, so the rings are drawn wider than on water.
       const wide = (d, reach) => (d < reach && d > 0.4 ? Math.max(0, 1 - Math.abs(d - Math.round(d)) / 0.16) : 0);
       const mine = hand && maps[hand.map];
-      const lift = (i) => 5 * wide(maps[0][i], sounds[0].reach) + (mine ? 7 * hand.voice * wide(mine[i], hand.reach) : 0);
+      const lift = (i) => sounds.reduce((sum, s) => (STROKES[s.by] ? sum + 21 * STROKES[s.by] * wide(maps[s.map][i], s.reach) : sum), 0) + (mine ? 7 * hand.voice * wide(mine[i], hand.reach) : 0);
       const calm = Uint8Array.from({ length: W * H }, (_, i) => (p.calm(i) > 0.5 ? 1 : 0));
       clear();
       lines(lift, dim, 1.6, (i) => !calm[i]);

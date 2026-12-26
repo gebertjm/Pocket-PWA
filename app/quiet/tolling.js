@@ -11,7 +11,7 @@ export const PARTS = [
   { id: "the-lanes", name: "The Lanes", at: [2.15, 5], roofs: [[1.3, 4.65], [1.75, 4.5], [2.2, 4.7], [2.65, 4.5], [1.5, 5.4], [2, 5.5], [2.45, 5.35], [2.95, 5.3]] },
   { id: "midwinter", name: "The Market", at: [4.35, 3.45], roofs: [[3.6, 3.1], [4.05, 2.95], [4.55, 2.95], [5, 3.1], [3.7, 3.9], [4.2, 4], [5.1, 3.9]] },
   { id: "the-waterside", name: "The Waterside", at: [4.75, 5.35], roofs: [[4, 5.2], [4.45, 5.05], [4.95, 5], [5.4, 4.9], [4.3, 5.8], [4.8, 5.75]] },
-  { id: "the-far-bank", name: "The Far Bank", at: [7.7, 4.35], roofs: [[7.2, 3.95], [7.65, 3.85], [8.1, 3.95], [7.3, 4.75], [7.8, 4.85], [8.25, 4.75]] },
+  { id: "the-far-bank", name: "The Far Bank", at: [7.5, 4.35], roofs: [[7.05, 3.95], [7.45, 3.85], [7.9, 3.95], [7.1, 4.75], [7.55, 4.85], [7.95, 4.75]] },
 ];
 
 // Places outside the streets, where nobody sleeps.

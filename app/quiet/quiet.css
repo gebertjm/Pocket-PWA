@@ -257,6 +257,18 @@
   stroke-linecap: round;
 }
 
+.qh-arc {
+  fill: none;
+  stroke: #eef3e6;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.qh-strip__art .qh-strip__mark .qh-arc {
+  fill: none;
+  stroke: var(--text);
+}
+
 .qh-strip__art .qh-strip__mark.is-mine path,
 .qh-strip__mark.is-mine circle {
   fill: var(--qh-hand);
@@ -551,14 +563,6 @@
   fill: #18223c;
 }
 
-.is-later > path {
-  fill: #35425f;
-}
-
-.is-later > .qh-map__glass {
-  fill: #26304a;
-}
-
 .qh-map__ear circle {
   fill: none;
   stroke: #ffe9a8;
@@ -619,11 +623,6 @@
 button.qh-map__part {
   border-color: rgb(169 182 211 / 45%);
   cursor: pointer;
-}
-
-.qh-map__part.is-later {
-  color: #a9b6d3;
-  font-weight: 500;
 }
 
 button.qh-map__part[aria-pressed="true"] {

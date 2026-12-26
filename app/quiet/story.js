@@ -220,6 +220,116 @@ export const SLIPS = {
     slip: "Eleven, one and three, in the snow. Sedge works late, and only starts walking after two. Wick is in bed by three, and Bram is up by then. No two people in Tolling keep the same night, and your bells have to suit them all.",
     after: "A third whole night. Wick is standing at your door. He has stopped walking to do it.",
   },
+  "the-ice": {
+    date: "2 February",
+    slip: "The river has frozen right across, which nobody at the council asked for. Sound runs along it at twice the pace. Tam can’t row on it, so he sits up at night and listens to it instead. He would like to hear the hour as well.",
+    after: "Tam says that it’s the first time he’s heard one o’clock without an oar in his hand.",
+  },
+  "both-sides": {
+    date: "4 February",
+    slip: "Each side of the river says that the noise comes from the other. The council has looked into it, and they’re both right. Hettie has a call to make across the ice, and will set off as soon as she’s heard the hour.",
+    after: "Hettie got across. So, a little before four, did somebody new.",
+  },
+  "the-ferryman": {
+    date: "6 February",
+    slip: "Tam has given up waiting for the ice to go, and has gone to bed. He sleeps with one hand on the boat. Harrow is sitting up in case anyone needs rowing. He knows that it’s frozen. He says that it’s the thought.",
+    after: "Tam dreamed about water. The wet kind, he says.",
+  },
+  "button": {
+    date: "8 February",
+    slip: "This is Button. She’s Tam’s dog, and she sleeps where she likes. When a sound gets to her she barks, once, and low, and goes back to sleep. The council has no rule against it. Tam says that she wouldn’t read it.",
+    after: "Tam had the hour from the dog. He says that he usually does.",
+  },
+  "let-her-lie": {
+    date: "10 February",
+    slip: "Button spent all day barking at the ice, and it didn’t answer. She has earned a rest, though the council can’t insist. It only asks you to think about who lives near her.",
+    after: "Button slept through. She’s been looking pleased with herself ever since.",
+  },
+  "one-bark": {
+    date: "12 February",
+    slip: "Dunnock has written to say that a dog is not a bell. The council has stood outside with its eyes shut, listening to one and then the other, and would like him to say what the difference is.",
+    after: "Dunnock has withdrawn the letter. He has entered the dog in his log, under staff.",
+  },
+  "over-the-ice": {
+    date: "14 February",
+    slip: "Tam has walked the river from end to end, and says that it’s sound. He means that it’ll hold. Button went with him, and has lain down on the far side of everything. A bell can get to her, if it knows the way.",
+    after: "Somebody has left a bone at your door. It’s been frozen into the step.",
+  },
+  "harrows-shadow": {
+    date: "16 February",
+    slip: "Harrow can’t hear Button, who follows him about. He takes two sounds at once or none at all, and she only has the one. He has started telling her what time it is. The council can’t see any harm in it.",
+    after: "Harrow has taken to leaving the churchyard gate open. He says that it sticks.",
+  },
+  "thin-shoes": {
+    date: "18 February",
+    slip: "The council has been seen by the river, asleep, in its indoor shoes. Sedge would like it known that Sedge was in bed. Sedge would also like no sound to catch up with anybody who happens to be walking there tonight.",
+    after: "There’s a new pair of boots outside the council’s door. Nobody has signed for them.",
+  },
+  "the-waterside": {
+    date: "20 February",
+    slip: "The Waterside, all of it: a river, three bells and a dog. The council has gone over it with a pencil and a cup of tea, and then with another cup of tea. Tam says that Button has every faith in you.",
+    after: "The Waterside slept. One of them had something to say, and only said it once.",
+  },
+  "ice-and-all": {
+    date: "22 February",
+    slip: "Eleven, one and three, down by the water. Tam goes out to look at the ice, sits up with it at one, and is in bed by three. Bram gets up about then. Sedge will be indoors. The council has locked the door and given Hettie the key.",
+    after: "A fourth whole night. Tam is on your step with his hat in his hands, and the dog has already come in.",
+  },
+  "two-clocks": {
+    date: "25 February",
+    slip: "Now that the river will bear it, there’s a way over to the Far Bank. It has a clock of its own. The Far Bank says that ours is a tick early. We say that theirs is a tick late. There used to be a committee.",
+    after: "Quill sends his thanks from the signal box. He sends them in flags.",
+  },
+  "a-tick-apart": {
+    date: "27 February",
+    slip: "The council wrote to ask the Far Bank whether it would consider being on time. It wrote back to say that it had been about to ask us. Mabb is up. Quill has been on since dawn, and would like neither clock, please.",
+    after: "The two clocks still don’t agree. Nobody was awake to mind but Mabb, and she doesn’t.",
+  },
+  "twice-told": {
+    date: "1 March",
+    slip: "Goss walked a sack of coal over to the Far Bank, sat down for a minute, and is still there. One sound won’t wake him, as we know. The council would point out that over here everything gets said twice.",
+    after: "Goss woke at eight. He asked which eight.",
+  },
+  "the-quarry": {
+    date: "3 March",
+    slip: "Behind the last houses is the quarry, and the quarry gives things back. Strike a clock at it, and there’s the clock again. Mabb has worked there for thirty years, and has given up saying good morning.",
+    after: "Mabb slept. She says that it’s the first night in years that the quarry has kept to itself.",
+  },
+  "the-last-word": {
+    date: "5 March",
+    slip: "The council has written to the quarry about the echo. It got its own letter back. Mabb says that this is how it starts, and that the best thing is not to be the one who asks.",
+    after: "The council has decided to count it as a reply.",
+  },
+  "say-that-again": {
+    date: "7 March",
+    slip: "Harrow has walked out to look at the quarry. He takes two sounds at once or none at all, and he’d heard that this was the place for it. Miss Lorne’s class did a page of sums about it, and says that he’s right.",
+    after: "Harrow stayed till it got light. He said that it was nice to be told again.",
+  },
+  "button-goes-over": {
+    date: "9 March",
+    slip: "Button has crossed the river without a permit. She doesn’t hold with either clock. She barks at whichever gets to her first, and leaves it at that. Quill says that it’s more than the committee ever managed.",
+    after: "Button has been sent a permit. She has eaten it.",
+  },
+  "the-crossing": {
+    date: "11 March",
+    slip: "Tam has come over to see how the ice looks from this side. It looks thinner. He has turned in at Mabb’s, with his boots by the door. Quill will sit up and watch the river, and would like both clocks to keep him company.",
+    after: "Tam says that the ice was talking in the night. He wouldn’t say what about.",
+  },
+  "three-strokes": {
+    date: "13 March",
+    slip: "Our clock, their clock, and ours again off the quarry. Mabb says that you stop counting after a while. Osk came over to see to her boots, and hasn’t had time to learn how. He and Quill are both in bed.",
+    after: "Osk mended the boots. He says that they came back to him twice.",
+  },
+  "the-far-bank": {
+    date: "15 March",
+    slip: "The Far Bank, all of it, with three bells. Harrow has come back, Ines is off shift, and the ice has started to creak. The council would be glad if you were home before it stops being a road.",
+    after: "Quiet on the Far Bank. Quill put it in his book, and drew a line under it.",
+  },
+  "both-banks": {
+    date: "17 March",
+    slip: "Eleven, one and three, with both clocks. Tam has come over to say that this is the last week for walking. Quill never knows if he’s coming or going. Goss should have gone home by now, and hasn’t.",
+    after: "A fifth whole night. Quill is at your door with his book under his arm. He’s kept a page for you.",
+  },
 };
 
 // What people heard on one night in November. More of them come forward as the
@@ -246,6 +356,20 @@ export const REPORTS = [
     late: 5.5,
     says: "Night of the first frost. I was at the last lamp in the Market, just after one. Five and a half ticks behind the clock. One bell, low. I’ve walked every street in this town, and I don’t know where they keep that one.",
   },
+  {
+    after: "ice-and-all",
+    who: "Tam",
+    at: [4.95, 5],
+    late: 7,
+    says: "First frost? Aye. I was up, listening for the ice. The clock went one, and seven ticks on there was a bell, low down. I asked the dog. She’d heard it too, and she doesn’t bark at nothing.",
+  },
+  {
+    after: "both-banks",
+    who: "Quill",
+    at: [7.9, 3.95],
+    late: 5,
+    says: "It’s in my book. First frost, one o’clock. Five ticks after your clock, and four after ours, one low bell. No signal I know. I wrote it down so that somebody would ask.",
+  },
 ];
 // What the clerk has to say about it, after each report.
 export const STRAY = {
@@ -254,5 +378,7 @@ export const STRAY = {
     "The council has no record of it. If anyone else heard it that night, they haven’t said so yet.",
     "The council still has no record of it. It has noticed that the two of them don’t agree on when. Then again, they weren’t in the same place.",
     "The council has no record of it, and has stopped saying that nobody else heard it.",
+    "The council has no record of it. It has asked the dog, who had nothing to add.",
+    "That makes five, and the council has run out of people to doubt. They were each somewhere else, and they each heard it when they heard it. Somebody with a map and a little patience could say where it was.",
   ],
 };

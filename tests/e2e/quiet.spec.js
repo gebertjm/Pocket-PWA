@@ -189,7 +189,8 @@ test("a hint warns first, then gives one fact at a time", async ({ page }) => {
 });
 
 for (const [name, from, to] of [["High Street", 0, 8], ["Church Row, first half", 8, 13], ["Church Row, second half", 13, 18],
-  ["The Lanes, first half", 19, 24], ["The Lanes, second half", 24, 30], ["The Market, first half", 30, 36], ["The Market, second half", 36, 41]]) {
+  ["The Lanes, first half", 19, 24], ["The Lanes, second half", 24, 30], ["The Market, first half", 30, 36], ["The Market, second half", 36, 41],
+  ["The Waterside, first half", 41, 46], ["The Waterside, second half", 46, 52], ["The Far Bank, first half", 52, 57], ["The Far Bank, second half", 57, 63]]) {
   test(`every puzzle on ${name} can be solved by hand`, async ({ page }) => {
     test.slow();
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -363,7 +364,7 @@ test("a save from before The Lanes goes on there, and more reports come in after
     await expect(page.locator(".qh-report").last()).toContainText(report.who);
     await expect(page.locator(".qh-reports")).toContainText(STRAY.clerk[n]);
   }
-  await expect(how).toContainText("Snow is slow.");
+  for (const text of ["Snow is slow.", "The frozen river is quick.", "Button barks once", "a clock of its own", "too small to echo"]) await expect(how).toContainText(text);
   await expect(page.locator(".qh-tally")).toContainText(`That’s all ${TOWNS.length} for now.`);
 });
 
@@ -425,6 +426,47 @@ test("Wick walks while the hour is struck, and each sound is marked where it cat
   await expect(say(page)).toContainText("Solved on the first strike.");
 });
 
+test("Button barks at the first sound to reach her, or sleeps on, and either is all right", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seed(page, { done: ALL });
+  const place = (town, name) => town.houses.find((h) => h.who.name === name).place;
+  const awake = TOWN.button;
+  await open(page, awake.id);
+  await expect(say(page)).toHaveText(awake.tip);
+  await hang(page, awake);
+  await tap(page, place(awake, "Button"));
+  await expect(say(page)).toHaveText("Button, Tam’s dog, asleep. The clock reaches her, and she barks once.");
+  await tap(page, place(awake, "Tam"));
+  await expect(say(page)).toHaveText("Tam the ferryman, awake. Hears Button.");
+  await tap(page, place(awake, "Tam"));
+  await go(page).click();
+  await expect(say(page)).toContainText("Everyone slept, and everyone awake heard the hour.");
+  await expect(game(page).getByRole("button", { name: /^Button, Tam’s dog, asleep.*barked/ })).toHaveCount(1);
+  const quiet = TOWN["let-her-lie"];
+  await open(page, quiet.id);
+  await hang(page, quiet);
+  await tap(page, place(quiet, "Button"));
+  await expect(say(page)).toHaveText("Button, Tam’s dog, asleep. The sounds cancel out, so she sleeps on.");
+  await tap(page, place(quiet, "Button"));
+  await go(page).click();
+  await expect(game(page).getByRole("button", { name: /^Button, Tam’s dog, asleep.*slept on/ })).toHaveCount(1);
+});
+
+test("over the river there is a second clock and an echo, on the strip and at the windows", async ({ page }) => {
+  await seed(page, { done: ALL });
+  const marks = game(page).locator(".qh-strip__mark");
+  for (const [id, says] of [["two-clocks", "Mabb from the quarry, asleep. Hears the clock and the second clock."], ["the-quarry", "Mabb from the quarry, asleep. Hears the clock and the echo."]]) {
+    const town = TOWN[id];
+    await open(page, id);
+    await expect(say(page)).toHaveText(town.tip);
+    await expect(marks).toHaveCount(2);
+    await tap(page, town.houses.find((h) => h.who.name === "Mabb").place);
+    await expect(say(page)).toHaveText(says);
+    await expect(marks).toHaveCount(2);
+    await expect(marks.locator(".qh-arc")).toHaveCount(id === "the-quarry" ? 1 : 0);
+  }
+});
+
 test("a night is struck an hour at a time, and ends by itself", async ({ page }) => {
   test.slow();
   const night = TOWN["the-first-night"];
@@ -442,7 +484,7 @@ test("the map chooses a part of town, and goes dark as it's solved", async ({ pa
   // It starts where the next puzzle is.
   await expect(part("Church Row")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".qh-tile")).toHaveCount(11);
-  await expect(page.locator(".qh-map .is-lit")).toHaveCount(9 + 8 + 7);
+  await expect(page.locator(".qh-map .is-lit")).toHaveCount(9 + 8 + 7 + 6 + 6);
   await expect(page.locator(".qh-map .is-dark")).toHaveCount(9);
   await part("High Street").click();
   await expect(part("High Street")).toBeFocused();
@@ -515,7 +557,7 @@ test("the bells are heard as the town hears them, and the Sound switch is everyb
   expect(await rung(async () => { await hang(page, town); await go(page).click(); }, 300)).toBe(0);
 });
 
-for (const [part, ids, away] of [["on Church Row", ["the-first-night", "church-row", "the-far-bed"], 3], ["in The Lanes and The Market", ["the-lanes", "two-old-friends", "the-market"], 1]]) test(`the words on the strip keep clear of its marks, at every window ${part}`, async ({ page }) => {
+for (const [part, ids, away] of [["on Church Row", ["the-first-night", "church-row", "the-far-bed"], 3], ["in The Lanes and The Market", ["the-lanes", "two-old-friends", "the-market"], 1], ["over the water", ["harrows-shadow", "three-strokes", "the-far-bank"], 1]]) test(`the words on the strip keep clear of its marks, at every window ${part}`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const hung = ids.map((id) => TOWN[id]);
   await seed(page, { done: ALL, tries: Object.fromEntries(hung.map((t) => [t.id, { bells: t.answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
@@ -580,7 +622,7 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
   await seed(page, { done: ALL });
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [430, 932], [568, 320], [852, 393], [834, 1112]]) {
     await page.setViewportSize({ width, height });
-    for (const font of FONTS) for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"]]) {
+    for (const font of FONTS) for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"], ["the-far-bank", "light"]]) {
       await page.emulateMedia({ colorScheme });
       await open(page, id);
       await setFont(page, font);
@@ -604,10 +646,10 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
   }
 });
 
-test("on the smallest phones the town keeps its size, whatever is said at a window", async ({ page }) => {
+for (const [part, ids] of [["on this side of the river", ["the-sexton", "the-coalman", "heavy-sleepers", "the-lanes", "first-snow", "the-lamplighter", "a-long-night", "the-small-hours"]],
+  ["by the river and over it", ["the-ice", "the-ferryman", "button", "let-her-lie", "harrows-shadow", "thin-shoes", "two-clocks", "twice-told", "the-quarry", "say-that-again", "both-banks"]]]) test(`on the smallest phones the town keeps its size, whatever is said at a window ${part}`, async ({ page }) => {
   test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const ids = ["the-sexton", "the-coalman", "heavy-sleepers", "the-lanes", "first-snow", "the-lamplighter", "a-long-night", "the-small-hours"];
   await seed(page, { done: ALL, tries: Object.fromEntries(ids.map((id) => [id, { bells: TOWN[id].answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
   const bad = [];
   for (const [width, height] of [[320, 480], [320, 568]]) {
@@ -625,8 +667,8 @@ test("on the smallest phones the town keeps its size, whatever is said at a wind
         if (seen.out || seen.step <= 22) bad.push(`${width}×${height} ${id} ${what} ${font}: ${seen.out} cut off, a step is ${seen.step.toFixed(1)}`);
       };
       await check("tip");
-      for (const { place, who, two, walk } of town.houses) {
-        if (!two && !walk) continue;
+      for (const { place, who, two, walk, dog } of town.houses) {
+        if (!two && !walk && !dog) continue;
         await tap(page, place);
         await check(who.name);
         await tap(page, place);

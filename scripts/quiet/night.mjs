@@ -1,8 +1,8 @@
 // Whole nights for Quiet Hours: the bells are hung once and serve three hours,
 // each with its own timing and its own sleepers. Makes them and proves them.
 // Nothing here ships, and nothing here prints an answer.
-import { CLOCK_REACH, along } from "../../app/quiet/sound.js";
-import { LATE, farOf, heard, nearly, shuffled, suits, surely } from "./maker.mjs";
+import { along } from "../../app/quiet/sound.js";
+import { LATE, barks, brink, heard, nearly, settled, shuffled, suits, surely } from "./maker.mjs";
 
 // Every way to hang the bells, without the timing. Bells alike are listed once.
 export function hangings(towers, bells) {
@@ -49,7 +49,8 @@ export function makeNight(r, t, bells, { most = 7, deaf = 0, heavy = 0, walker =
   const late = [0, 1, 2].map(() => bells.map(() => LATE[Math.floor(r() * 8)]));
   if (new Set(late.map(String)).size < 3) return null;
   const ps = late.map((l) => planOf(on, l));
-  const edge = (h) => ps.some((p) => Math.abs(t.cd[h] - CLOCK_REACH) < 0.4 || bells.some((b, i) => Math.abs(farOf(t, on[i], p[2 * i + 1], h) - b.reach) < 0.4) || !heard(t, bells, p, h));
+  if (!ps.every((p) => settled(t, bells, p)) || (t.dog >= 0 && ps.every((p) => barks(t, bells, p) === null))) return null;
+  const edge = (h) => h === t.dog || ps.some((p) => brink(t, bells, p, h) || !heard(t, bells, p, h));
   // What each home would be good for, hour by hour: asleep, awake or neither.
   const rows = (two) => t.homes.map((_, h) => (edge(h) ? null : ps.map((p) => (surely(t, bells, p, { h, two, asleep: true }) ? "z" : surely(t, bells, p, { h, two, asleep: false }) ? "a" : "-"))));
   const good = rows(false);
@@ -57,7 +58,7 @@ export function makeNight(r, t, bells, { most = 7, deaf = 0, heavy = 0, walker =
   const both = (g) => g && g.includes("z") && g.includes("a");
   const hs = [];
   const apart = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
-  const room = (h) => hs.every((x) => apart(t.homes[h], t.homes[x.h]) >= 1.25 && [[h, x.h], [x.h, h]].every(([a, b]) => !t.walks[a] || Array.from({ length: 41 }, (_, k) => apart(along(t.walks[a], k / 4), t.homes[b])).every((d) => d >= 0.65)));
+  const room = (h) => (t.dog < 0 || apart(t.homes[h], t.homes[t.dog]) >= 1.25) && hs.every((x) => apart(t.homes[h], t.homes[x.h]) >= 1.25 && [[h, x.h], [x.h, h]].every(([a, b]) => !t.walks[a] || Array.from({ length: 41 }, (_, k) => apart(along(t.walks[a], k / 4), t.homes[b])).every((d) => d >= 0.65)));
   const some = (list, n, who) => { for (const h of shuffled(r, list)) { if (!n) return true; if (room(h)) { hs.push({ h, ...who }); n--; } } return !n; };
   const those = (rowsOf, fine) => rowsOf.flatMap((g, h) => (g && fine(g, h) ? [h] : []));
   if (walker && !some(those(good, (g, h) => t.walks[h] && both(g)), 1, { walk: true })) return null;
@@ -90,5 +91,7 @@ export function makeNight(r, t, bells, { most = 7, deaf = 0, heavy = 0, walker =
   // anything: without the others there'd be more than one answer.
   const without = (i) => { const was = state[i]; state[i] = ["-", "-", "-"]; const ok = fine(); state[i] = was; return ok; };
   if (hs.some((x, i) => i < fixed && x.only !== "z" && without(i))) return null;
+  // The same goes for what is new about the town.
+  for (const was of Object.values(t.without)) if (people().every((list, h) => list.every((x) => suits({ ...t, ...was }, bells, ps[h], x)))) return null;
   return { on, late, hs, homes: hs.map((x) => t.homes[x.h]), walks: hs.map((x) => t.walks[x.h]), state, alone: p.alone };
 }

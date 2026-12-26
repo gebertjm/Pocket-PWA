@@ -14,8 +14,9 @@ export const setSound = (on) => { saveProgress({ ...loadProgress(), sound: on })
 const CLOCK = 392;
 const LOWS = [196, 164.8, 220];
 const HIGHS = [493.9, 587.3];
-export function pitch(bells, i) {
-  if (i === null) return CLOCK;
+const OTHERS = { second: 523.3, dog: 185 };
+export function pitch(bells, i, by) {
+  if (i === null) return OTHERS[by] ?? CLOCK;
   const alike = bells.flatMap((b, j) => (b.voice === bells[i].voice ? [j] : []));
   const set = bells[i].voice === HIGH ? HIGHS : LOWS;
   return set[alike.indexOf(i) % set.length];
@@ -24,7 +25,7 @@ export function pitch(bells, i) {
 // What there is to hear, as { at, pitch, loud }, `at` in ticks. `heard` comes from
 // sound.js: at a window it is what gets there, so sounds that cancel are silent.
 // Without a window it is each bell where it hangs.
-export const score = (bells, heard) => heard.filter((s) => s.gone === null).map((s) => ({ at: s.time, pitch: pitch(bells, s.bell), loud: 1 - 0.65 * (s.faint ?? 0) }));
+export const score = (bells, heard) => heard.filter((s) => s.gone === null).map((s) => ({ at: s.time, pitch: pitch(bells, s.bell, s.by), loud: (1 - 0.65 * (s.faint ?? 0)) * (s.by === "echo" ? 0.6 : 1), ...(s.by === "dog" && { bark: true }) }));
 
 // A struck bell: a hum an octave under it, a minor third over it, and tones above
 // that die away sooner. [times the pitch, how loud, seconds]
@@ -43,6 +44,24 @@ function bell(ctx, out, { pitch: note, loud }, when) {
     osc.connect(gain).connect(out);
     osc.start(when);
     osc.stop(when + long + 0.02);
+  }
+}
+
+// One bark: a short growl that rises and falls.
+function bark(ctx, out, { pitch: note, loud }, when) {
+  for (const [times, share] of [[1, 0.5], [2.02, 0.3], [3.1, 0.14]]) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(note * times * 0.8, when);
+    osc.frequency.linearRampToValueAtTime(note * times * 1.5, when + 0.05);
+    osc.frequency.exponentialRampToValueAtTime(note * times * 0.6, when + 0.2);
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(share * loud, when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    osc.connect(gain).connect(out);
+    osc.start(when);
+    osc.stop(when + 0.24);
   }
 }
 
@@ -69,5 +88,5 @@ export function ring(notes, pace, wait = 0) {
   out.connect(ctx.destination);
   playing = { ctx, out };
   const start = ctx.currentTime + 0.03 + wait / 1000;
-  for (const note of notes) bell(ctx, out, note, start + (note.at * pace) / 1000);
+  for (const note of notes) (note.bark ? bark : bell)(ctx, out, note, start + (note.at * pace) / 1000);
 }

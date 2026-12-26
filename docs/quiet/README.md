@@ -1,6 +1,6 @@
 # Quiet Hours
 
-**Status: phase 3, a preview, in 1.54.0.** 41 puzzles, three of them whole
+**Status: phase 4, a preview, in 1.55.0.** 63 puzzles, five of them whole
 nights, behind Settings → Preview → Quiet Hours, off by default. There are no
 answers on this page, and nothing about where the story goes.
 **`scripts/quiet/stray.mjs` gives that away**: Pocket's owner is playing blind,
@@ -41,6 +41,16 @@ so you hang bells whose sound meets it and cancels it over the beds.
 - **Somebody on a walk** sets off as the clock strikes, half a step a tick along
   the dotted trail, and stops at its end. They hear each sound where it catches
   up with them. Awake or asleep, the usual rule holds.
+- **The river** is frozen, and takes half a tick a step, so sound crosses it at
+  twice the pace and gets twice as far. The clock, towers, homes and walls all
+  stand clear of it.
+- **Button**, the ferryman's dog, barks once, in a low voice that carries 3.5
+  steps, at the moment the first sound reaches her, unless it's cancelled there.
+  Her bark is a sound like any other to everybody else. Whether she wakes doesn't
+  matter in itself.
+- **A second clock** strikes a tick after the first, as high and as far.
+- **A rock face** sends the first clock back. The echo has what is left of the
+  clock's six steps. Bells, and the second clock, don't echo.
 
 ## Decisions
 
@@ -84,6 +94,18 @@ so you hang bells whose sound meets it and cancels it over the beds.
   wrong if they stood still, and snow where it would be wrong without the snow.
   Heavy sleepers seldom settle a puzzle: what they add is a bed that may be left
   noisy.
+- **The river is quick because it's frozen.** Nobody expects open water
+  to hurry a sound along, but ice rings. It also makes the river the
+  opposite of snow, so the two explain each other.
+- **Two o'clock was left out.** The plan had the clock strike twice at two. A part
+  of town brings in two new ideas at most, the Far Bank has the second clock and
+  the echo, and two strokes from one clock would have been the third way there to
+  make the same pair.
+- **The dog may do as she likes.** If she had to stay asleep, she'd be one more
+  bed. As it is, whether to wake her is the question.
+- **What can't be moved is drawn while you plan**: rings for both clocks, and
+  fainter ones for the echo. The bark isn't, because it depends on what you do;
+  her window says whether she'll bark, and at what.
 - **Gold is the opposite of orange.** Orange is where the bell in your hand
   cancels a sound, and gold where it arrives together with another of its own
   voice. It's drawn only where somebody needs it, in stripes, so that the two
@@ -108,7 +130,9 @@ so you hang bells whose sound meets it and cancels it over the beds.
 that fit it until no other plan does; then takes houses away for as long as that
 stays true. It rates each by how much goes quiet, how many plans have only one
 house wrong, and how many strikes somebody needs who never reasons and only
-fiddles. They were chosen from those by eye, and one was built by hand.
+fiddles. Where a town has something new in it, it also has to matter: without it
+the answer must go wrong (or, for the dog, stop being the only one). They were
+chosen from those by eye, and one was built by hand.
 `scripts/quiet/night.mjs` makes whole nights.
 
 `npm run check:quiet`, and a unit test for each puzzle, prove that:
@@ -129,10 +153,11 @@ Every sleeper lies within 0.12 of a tick of the middle of the calm, and people w
 need two sounds get theirs within 0.12 or have them more than half a tick apart, so
 nothing rests on the last digit.
 
-## What phase 3 is for
+## What phase 4 is for
 
-Whether the new ideas make sense without being explained twice. If one doesn't,
-its first puzzle or its line of explanation is what to change. Phase 1 asked
-whether the puzzles stay interesting; the map screen still says, once all are
+Whether the harder parts stay fair: four new ideas in two parts of town, and up to
+seven sounds in one town. With the fifth whole night the last of the five reports
+is in, and a unit test proves that together they settle what they're about. Phase 1
+asked whether the puzzles stay interesting; the map screen still says, once all are
 solved, how many fell on the first strike and in how many a window was listened
 at.

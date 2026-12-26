@@ -5,7 +5,7 @@
 // sets how late the bell in the hand is, half a tick at a time.
 import { HIGH, LATEST } from "./sound.js";
 import { stroke } from "./water.js";
-import { bellShape } from "./art.js";
+import { SIGNS, bellShape } from "./art.js";
 import { el, icon } from "./dom.js";
 import { lateness } from "./words.js";
 
@@ -64,7 +64,7 @@ export function makeStrip({ onLate }) {
   return {
     node,
     track,
-    // `marks` are { bell, voice, time, gone }. At a window they come from
+    // `marks` are { bell, by, voice, time, gone }. At a window they come from
     // sound.js's hear(), and otherwise they are when each bell rings.
     show({ marks, window: at, hand, late: next, hung, busy = false }) {
       late = next;
@@ -79,7 +79,7 @@ export function makeStrip({ onLate }) {
       }
       for (const m of [...marks].sort((a, b) => (a === mine) - (b === mine))) {
         const y = m.voice === HIGH ? 15 : TALL - 13;
-        s += `<path class="qh-strip__stem" d="M${x(m.time)} ${MID}V${y}"/><g class="qh-strip__mark${m === mine ? " is-mine" : ""}${m.gone === null ? "" : " is-gone"}" transform="translate(${x(m.time)} ${y})">${m.bell === null ? CLOCK : `<g transform="scale(.5) translate(0 -3)">${bellShape(m.voice)}</g>`}</g>`;
+        s += `<path class="qh-strip__stem" d="M${x(m.time)} ${MID}V${y}"/><g class="qh-strip__mark${m === mine ? " is-mine" : ""}${m.gone === null ? "" : " is-gone"}" transform="translate(${x(m.time)} ${y})">${m.bell === null ? SIGNS[m.by] ?? CLOCK : `<g transform="scale(.5) translate(0 -3)">${bellShape(m.voice)}</g>`}</g>`;
       }
       if (mine) {
         // Beside its mark, and clear of any others on the same side of the line.

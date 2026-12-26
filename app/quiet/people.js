@@ -1,5 +1,6 @@
 // The people of Tolling. `label` is said at their window, `name` afterwards.
 // Somebody with `two` only hears two sounds at once, and it says why.
+// The dog has no needs: she barks at what wakes her.
 const one = (name, label) => ({ name, label, many: false });
 
 export const PEOPLE = {
@@ -18,4 +19,8 @@ export const PEOPLE = {
   marls: { name: "the Marl brothers", label: "The Marl brothers", many: true, two: "Heavy sleepers" },
   wick: one("Wick", "Wick the lamplighter"),
   sedge: one("Sedge", "Sedge the clerk"),
+  tam: one("Tam", "Tam the ferryman"),
+  quill: one("Quill", "Quill the signaller"),
+  mabb: one("Mabb", "Mabb from the quarry"),
+  button: { ...one("Button", "Button, Tam’s dog"), dog: true },
 };

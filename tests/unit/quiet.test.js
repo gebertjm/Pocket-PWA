@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CLOCK_REACH, COLS, HIGH, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, groundOf, hear, judge, mapsOf, soundsOf, travel, wakes } from "../../app/quiet/sound.js";
+import { BARK, BEHIND, CLOCK_REACH, COLS, HIGH, ICE, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, bed, fromBed, groundOf, hear, judge, mapsOf, soundsOf, startOf, travel, wakes } from "../../app/quiet/sound.js";
 import { CHAPTERS, TOWNS, atHour, hoursIn } from "../../app/quiet/towns.js";
-import { townArt } from "../../app/quiet/art.js";
+import { SIGNS, townArt } from "../../app/quiet/art.js";
 import { earOf, frameOf } from "../../app/quiet/hub.js";
 import { LOOKS, lookOf } from "../../app/quiet/looks.js";
 import { PEOPLE } from "../../app/quiet/people.js";
@@ -57,7 +57,7 @@ test("sound goes round walls, not through them, and takes as long back as there"
 });
 
 const open = (bells, towers = [[1, 4.5], [6, 4.5]]) => ({ walls: [], clock: [3.5, 1.5], towers, bells: bells.map((voice) => ({ voice, reach: 4.75 })), houses: [] });
-const heardAt = (town, plan, place) => hear(mapsOf(town), soundsOf(town, plan), { place });
+const heardAt = (town, plan, place) => { const maps = mapsOf(town); return hear(maps, soundsOf(town, plan, maps), { place }); };
 
 test("a low bell cancels the clock where they arrive together, and only there", () => {
   const town = open([LOW], [[3.5, 7.5]]);
@@ -146,17 +146,95 @@ test("somebody walking hears each sound where it catches up with them", () => {
   assert.ok(stood.time > clock.time + 1);
 });
 
+const straight = { through: [[3.5, -0.5], [3.5, 9.5]], wide: 1.5 };
+test("the frozen river takes half a tick a step, so a sound along it goes twice as fast and twice as far", () => {
+  const map = travel(groundOf([], [], straight), [3.5, 1]);
+  assert.ok(Math.abs(at(map, [3.5, 8]) - 7 * ICE) < 0.08, `down the ice: ${at(map, [3.5, 8]).toFixed(2)}`);
+  // Beside it, the quick way is to go along the ice and come off it at a slant.
+  const beside = at(map, [5.5, 7]);
+  const out = 1.25; // from the bank
+  const least = Math.min(...Array.from({ length: 600 }, (_, i) => { const y = 1 + i / 100; return ICE * Math.hypot(0.75, y - 1) + Math.hypot(out, 7 - y); }));
+  assert.ok(Math.abs(beside - least) < 0.12, `${beside.toFixed(2)} beside it, ${least.toFixed(2)} by ruler`);
+  // A bell that carries 4.75 is heard over nine steps of ice, and not off it.
+  const town = { ...open([LOW], [[3.5, 0.75]]), clock: [0.5, 0.5], river: straight };
+  const hears = (place) => heardAt(town, [{ tower: 0, late: 0 }], place).some((s) => s.bell === 0);
+  assert.deepEqual([hears([3.5, 8.5]), hears([6.75, 8.5])], [true, false]);
+});
+
+test("a river runs through each of its points, and what is drawn is what is judged", () => {
+  const river = { through: [[2, -0.5], [4, 3], [2.5, 6], [5, 9.5]], wide: 1.5 };
+  const pieces = bed(river);
+  for (const p of river.through) assert.ok(fromBed(pieces, p) < 1e-12);
+  const ground = groundOf([], [], river);
+  for (let y = 0.0625; y < ROWS; y += 0.125) for (let x = 0.0625; x < COLS; x += 0.125) {
+    const near = Math.min(...pieces.slice(1).map((p, i) => { for (let k = 0, m = Infinity; ; k++) { const q = [0, 1].map((n) => pieces[i][n] + ((p[n] - pieces[i][n]) * k) / 40); m = Math.min(m, apart(q, [x, y])); if (k === 40) return m; } }));
+    if (Math.abs(near - 0.75) > 0.02) assert.equal(at(ground, [x, y]), near < 0.75 ? ICE : 1, `${x},${y}`);
+  }
+});
+
+test("a second clock strikes a tick after the first, and takes a bell of its own to hide", () => {
+  const town = { ...open([LOW, LOW], [[1, 4.5], [6, 4.5]]), clock: [3.5, 1.5], second: [3.5, 7.5] };
+  const heard = heardAt(town, [{ tower: null, late: 0 }, { tower: null, late: 0 }], [3.5, 4.5]);
+  assert.deepEqual(heard.map((s) => s.by), ["clock", "second"]);
+  assert.ok(Math.abs(heard[1].time - heard[0].time - BEHIND) < 0.13, "but for the size of a cell");
+  const left = (plan) => heardAt(town, plan, [3.5, 4.5]).filter((s) => s.gone === null).length;
+  assert.deepEqual([left([{ tower: 0, late: 0.5 }, { tower: null, late: 0 }]), left([{ tower: 0, late: 0.5 }, { tower: 1, late: 1.5 }])], [1, 0]);
+  // Where the two of them arrive at once, they are two sounds of one voice.
+  const maps = mapsOf(town);
+  const none = soundsOf(town, [{ tower: null }, { tower: null }], maps);
+  assert.deepEqual([[3.5, 5], [3.5, 3]].map((place) => wakes(maps, none, { place, two: true }) !== null), [true, false]);
+});
+
+test("a rock face sends the clock back as if from as far behind it, within the clock's own reach", () => {
+  const town = { ...open([LOW], [[1, 7]]), clock: [3.5, 4.5], cliff: [6.5, 0, 0.5, 9] };
+  const maps = mapsOf(town);
+  for (const place of [[5, 4.5], [5.5, 2], [4, 6], [2.5, 4.5], [6, 7]]) {
+    const image = apart([9.5, 4.5], place);
+    // It turns round in the last cell before the face, half a cell early each way.
+    assert.ok(Math.abs(at(maps.echo, place) - image) < 0.2 + 0.015 * image, `${place}: ${at(maps.echo, place).toFixed(2)} for ${image.toFixed(2)}`);
+  }
+  const plan = [{ tower: 0, late: 0 }];
+  const sounds = soundsOf(town, plan, maps);
+  const echo = sounds.find((s) => s.by === "echo");
+  assert.ok(Math.abs(startOf(echo) - 3) < 0.1, `it starts when the clock gets there: ${startOf(echo).toFixed(2)}`);
+  const hears = (place) => heardAt(town, plan, place).some((s) => s.by === "echo");
+  assert.deepEqual([hears([4, 4.5]), hears([3, 4.5])], [true, false], "six steps there and back");
+  assert.equal(sounds.filter((s) => s.by === "echo").length, 1, "only the clock is loud enough to come back");
+  assert.equal(at(maps[0], [6.75, 4.5]), Infinity, "and the face is a wall");
+});
+
+test("the dog barks once, low, at the first sound to get to her, and not if it's hidden from her", () => {
+  const button = { place: [3.5, 4.5], asleep: true, dog: true };
+  const town = { ...open([LOW], [[3.5, 7.5]]), houses: [button] };
+  const maps = mapsOf(town);
+  const with0 = (plan) => soundsOf(town, plan, maps);
+  const alone = with0([{ tower: null, late: 0 }]);
+  assert.deepEqual(alone.map((s) => s.by), ["clock", "dog"]);
+  assert.ok(Math.abs(alone[1].late - 3) < 0.1 && alone[1].voice === LOW, "as the clock arrives");
+  assert.deepEqual(with0([{ tower: 0, late: 0 }]).map((s) => s.by), ["clock", undefined], "halfway between the clock and the bell");
+  assert.ok(Math.abs(with0([{ tower: 0, late: 4 }]).at(-1).late - 3) < 0.1, "once, for the clock, and not again for the bell");
+  // She carries 3.5 steps, can hide the clock for somebody, and doesn't hear herself.
+  const hears = (place) => hear(maps, alone, { place }).some((s) => s.by === "dog");
+  assert.ok(BARK === 3.5);
+  assert.deepEqual([hears([3.5, 7.5]), hears([3.5, 8.5])], [true, false]);
+  assert.deepEqual(hear(maps, alone, button).map((s) => s.by), ["clock"]);
+  // Whatever she does is all right by the strike, and out of doors she's no trouble.
+  assert.deepEqual(judge(town, maps, [{ tower: 0, late: 0 }]).map((h) => h.right), [true]);
+  assert.deepEqual(judge(town, maps, [{ tower: null, late: 0 }]).map((h) => h.right), [true]);
+  assert.deepEqual(soundsOf({ ...town, houses: [{ ...button, out: true }] }, [{ tower: null, late: 0 }], maps).map((s) => s.by), ["clock"]);
+});
+
 // ---------- The puzzles ----------
 test("each part of town has its puzzles in a row, and from the second on ends with a whole night", () => {
-  assert.deepEqual(CHAPTERS.map((c) => [c.id, c.from, c.to]), [["high-street", 0, 8], ["church-row", 8, 19], ["the-lanes", 19, 30], ["midwinter", 30, 41]]);
-  assert.equal(TOWNS.length, 41);
+  assert.deepEqual(CHAPTERS.map((c) => [c.id, c.from, c.to]), [["high-street", 0, 8], ["church-row", 8, 19], ["the-lanes", 19, 30], ["midwinter", 30, 41], ["the-waterside", 41, 52], ["the-far-bank", 52, 63]]);
+  assert.equal(TOWNS.length, 63);
   assert.deepEqual(TOWNS.flatMap((t, i) => (hoursIn(t) === 3 ? [i] : [])), CHAPTERS.slice(1).map((c) => c.to - 1));
   assert.ok(TOWNS.every((t) => [1, 3].includes(hoursIn(t))));
   const voices = TOWNS.map((t) => t.bells.map((b) => (b.voice === HIGH ? "H" : "L")).join(""));
   assert.deepEqual(voices.slice(0, 19), [...Array(8).fill("L"), ...Array(5).fill("LL"), ...Array(4).fill("LH"), "LLH", "LL"]);
   for (const { from, to } of CHAPTERS.slice(1)) assert.deepEqual(voices.slice(to - 2, to), ["LLH", "LL"], "three bells for the last one, and then the night");
-  assert.equal(new Set(TOWNS.map((t) => t.id)).size, 41);
-  assert.equal(new Set(TOWNS.map((t) => t.name)).size, 41);
+  assert.equal(new Set(TOWNS.map((t) => t.id)).size, 63);
+  assert.equal(new Set(TOWNS.map((t) => t.name)).size, 63);
 });
 
 test("each part of town brings in two new things at most, and the first puzzle with one says what it is", () => {
@@ -165,9 +243,13 @@ test("each part of town brings in two new things at most, and the first puzzle w
     heavy: (t) => t.houses.some((h) => h.two && (h.asleep || /z/.test(h.night ?? ""))),
     snow: (t) => Boolean(t.snow),
     walks: (t) => t.houses.some((h) => h.walk),
+    river: (t) => Boolean(t.river),
+    dog: (t) => t.houses.some((h) => h.dog),
+    second: (t) => Boolean(t.second),
+    echo: (t) => Boolean(t.cliff),
   };
   const first = Object.fromEntries(Object.entries(news).map(([k, has]) => [k, TOWNS.findIndex(has)]));
-  assert.deepEqual(first, { deaf: 19, heavy: 23, snow: 30, walks: 33 });
+  assert.deepEqual(first, { deaf: 19, heavy: 23, snow: 30, walks: 33, river: 41, dog: 44, second: 52, echo: 55 });
   for (const i of Object.values(first)) assert.ok(TOWNS[i].tip, TOWNS[i].id);
   // One at a time: whatever is new comes without the others the first time.
   for (const [k, i] of Object.entries(first)) assert.deepEqual(Object.keys(news).filter((n) => news[n](TOWNS[i])), [k], TOWNS[i].id);
@@ -175,6 +257,17 @@ test("each part of town brings in two new things at most, and the first puzzle w
   for (const whole of TOWNS.filter((t) => t.snow)) {
     const bare = { ...whole, snow: [] };
     assert.ok(viewsOf(bare).some((v) => judge(v, mapsOf(bare), answerOf(v)).some((h) => !h.right)), `${whole.id}: the answer would do without the snow`);
+  }
+  // So do the river, the second clock and the echo. Without the dog the answer is
+  // either wrong or not the only one.
+  const without = { river: { river: null }, second: { second: null }, echo: { cliff: null } };
+  for (const [name, none] of Object.entries(without)) for (const whole of TOWNS.filter(news[name])) {
+    const bare = { ...whole, ...none, ...(name === "echo" && { walls: [...whole.walls, whole.cliff] }) };
+    assert.ok(viewsOf(bare).some((v) => judge(v, mapsOf(bare), answerOf(v)).some((h) => !h.right)), `${whole.id}: the answer would do without the ${name}`);
+  }
+  for (const whole of TOWNS.filter(news.dog)) {
+    const { right } = prove({ ...whole, houses: whole.houses.filter((h) => !h.dog) });
+    assert.notDeepEqual(right, [whole.answer.flat()], `${whole.id}: she might as well not be there`);
   }
   for (const whole of TOWNS.filter(news.walks)) {
     const stood = viewsOf({ ...whole, houses: whole.houses.map((h) => ({ ...h, walk: undefined })) });
@@ -186,9 +279,9 @@ test("each part of town brings in two new things at most, and the first puzzle w
 function calm(town) {
   const maps = mapsOf(town);
   for (const house of town.houses) {
-    const { asleep, out, two, who } = house;
-    if (out) continue;
-    const heard = hear(maps, soundsOf(town, answerOf(town)), house);
+    const { asleep, out, two, who, dog } = house;
+    if (out || dog) continue;
+    const heard = hear(maps, soundsOf(town, answerOf(town), maps), house);
     const left = heard.filter((s) => s.gone === null);
     const gaps = left.slice(1).map((s, i) => s.time - left[i].time);
     if (two) assert.ok(asleep ? gaps.every((g) => g > 0.5) : gaps.some((g) => g <= 0.12), `${who.name}: ${gaps.map((g) => g.toFixed(2))}`);
@@ -226,11 +319,12 @@ for (const town of TOWNS.filter((t) => !t.hours)) {
 
 test("the towns are sound: nothing in a wall, off the map or too close to tap", () => {
   for (const town of TOWNS) {
-    const places = [town.clock, ...town.towers, ...town.houses.map((h) => h.place)];
-    const ground = groundOf(town.walls, town.snow);
+    const places = [town.clock, ...(town.second ? [town.second] : []), ...town.towers, ...town.houses.map((h) => h.place)];
+    const walls = town.cliff ? [...town.walls, town.cliff] : town.walls;
+    const ground = groundOf(walls, town.snow, town.river);
     for (const [i, [x, y]] of places.entries()) {
       assert.ok(x >= 0.5 && x <= COLS - 0.5 && y >= 0.75 && y <= ROWS - 0.5, `${town.id}: ${x},${y}`);
-      for (const [a, b, w, h] of town.walls) assert.ok(x <= a - 0.45 || y <= b - 0.45 || x >= a + w + 0.45 || y >= b + h + 0.45, `${town.id}: ${x},${y} is clear of the walls`);
+      for (const [a, b, w, h] of walls) assert.ok(x <= a - 0.45 || y <= b - 0.45 || x >= a + w + 0.45 || y >= b + h + 0.45, `${town.id}: ${x},${y} is clear of the walls`);
       for (const other of places.slice(i + 1)) assert.ok(apart([x, y], other) >= 1, `${town.id}: ${x},${y} and ${other}`);
       assert.ok(at(travel(ground, town.clock), [x, y]) < 99, `${town.id}: ${x},${y} can be reached`);
     }
@@ -238,8 +332,17 @@ test("the towns are sound: nothing in a wall, off the map or too close to tap", 
     for (const { walk, who } of town.houses) for (let t = 0; walk && t <= 12; t += 0.25) {
       const [x, y] = along(walk, t);
       assert.ok(x >= 0.5 && x <= COLS - 0.5 && y >= 0.75 && y <= ROWS - 0.5, `${town.id}: ${who.name} at ${x},${y}`);
-      for (const [a, b, w, h] of town.walls) assert.ok(x <= a - 0.3 || y <= b - 0.3 || x >= a + w + 0.3 || y >= b + h + 0.3, `${town.id}: ${who.name} walks through a wall at ${x},${y}`);
+      for (const [a, b, w, h] of walls) assert.ok(x <= a - 0.3 || y <= b - 0.3 || x >= a + w + 0.3 || y >= b + h + 0.3, `${town.id}: ${who.name} walks through a wall at ${x},${y}`);
       for (const p of [town.clock, ...town.towers]) assert.ok(apart(p, [x, y]) >= 0.75, `${town.id}: ${who.name} walks into ${p}`);
+    }
+    // Nobody lives on the river, and no wall stands in it.
+    if (town.river) {
+      const pieces = bed(town.river);
+      const dry = (p) => Math.sqrt(fromBed(pieces, p)) - town.river.wide / 2;
+      for (const p of places) assert.ok(dry(p) >= 0.3, `${town.id}: ${p} is on the river`);
+      for (const [x, y, w, h] of walls) for (const p of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) assert.ok(dry(p) > 0, `${town.id}: a wall in the river at ${p}`);
+      const sides = town.river.through.map(([x, y]) => x < 0 || y < 0 || x > COLS || y > ROWS);
+      assert.ok(sides[0] && sides.at(-1), `${town.id}: the river comes from somewhere and goes somewhere`);
     }
     // The clock and the towers stand clear of the snow.
     for (const [x, y, r] of town.snow ?? []) for (const p of [town.clock, ...town.towers]) assert.ok(apart(p, [x, y]) > r + 0.25, `${town.id}: snow over ${p}`);
@@ -300,7 +403,7 @@ test("lateness, names and windows read as a person would say them", () => {
 });
 
 test("the windows of people with something new about them say what it is, and what gets through", () => {
-  const at0 = (id, name, plan) => { const town = TOWNS.find((t) => t.id === id); const house = town.houses.find((h) => h.who === PEOPLE[name]); return atWindow(town, house, hear(mapsOf(town), soundsOf(town, plan ?? answerOf(town)), house)); };
+  const at0 = (id, name, plan) => { const town = TOWNS.find((t) => t.id === id); const house = town.houses.find((h) => h.who === PEOPLE[name]); const maps = mapsOf(town); return atWindow(town, house, hear(maps, soundsOf(town, plan ?? answerOf(town), maps), house)); };
   const none = [{ tower: null, late: 0 }, { tower: null, late: 0 }];
   assert.equal(at0("the-sexton", "harrow"), "Harrow the sexton, awake. Hard of hearing: it takes two at once. Hears both low bells together.");
   assert.equal(at0("the-sexton", "harrow", none), "Harrow the sexton, awake. Hard of hearing: it takes two at once. The clock arrives alone.");
@@ -310,10 +413,17 @@ test("the windows of people with something new about them say what it is, and wh
   assert.equal(at0("the-lamplighter", "wick"), "Wick the lamplighter, awake and walking. Hears the clock and the low bell.");
   assert.equal(at0("the-sleepwalker", "sedge"), "Sedge the clerk, walking asleep. The sounds cancel out, so it’s quiet.");
   assert.equal(atWindow(TOWNS[33], TOWNS[33].houses[0], []), "Wick the lamplighter, awake and walking. No sound catches up.");
+  assert.equal(at0("button", "button"), "Button, Tam’s dog, asleep. The clock reaches her, and she barks once.");
+  assert.equal(at0("let-her-lie", "button"), "Button, Tam’s dog, asleep. The sounds cancel out, so she sleeps on.");
+  assert.equal(at0("button", "tam"), "Tam the ferryman, awake. Hears Button.");
+  assert.equal(at0("two-clocks", "mabb", none), "Mabb from the quarry, asleep. Hears the clock and the second clock.");
+  assert.equal(at0("the-quarry", "mabb", none), "Mabb from the quarry, asleep. Hears the clock and the echo.");
+  assert.equal(at0("twice-told", "goss"), "Goss the coalman, asleep. A heavy sleeper: it takes two at once. Four sounds arrive, one at a time.");
   const is = (who, more) => whoIs({ who: PEOPLE[who], asleep: false, place: [1, 1], two: Boolean(PEOPLE[who].two), ...more });
   assert.equal(is("harrow"), "Harrow the sexton, awake, hears only two sounds at once, top left");
   assert.equal(is("marls", { asleep: true }), "The Marl brothers, asleep, hear only two sounds at once, top left");
   assert.equal(is("wick", { walk: [[1, 1], [3.5, 4.5]] }), "Wick the lamplighter, awake, walking from the top left to the middle");
+  assert.equal(is("button", { asleep: true }), "Button, Tam’s dog, asleep, top left");
   assert.equal(is("sedge", { out: true, walk: [[1, 1], [3.5, 4.5]] }), "Sedge the clerk, out, top left");
 });
 
@@ -425,6 +535,14 @@ test("what you hear at a window is what gets there: cancelled sounds are silent,
   assert.ok(near.at < far.at && near.loud > far.loud, "the clock is fainter further away");
 });
 
+test("a second clock, an echo and a bark don't sound like the clock, or like each other", () => {
+  const sounds = ["clock", "second", "echo", "dog"].map((by, i) => ({ bell: null, by, voice: by === "dog" ? LOW : HIGH, time: i, faint: 0, gone: null }));
+  const [clock, second, echo, dog] = score([], sounds);
+  assert.ok(second.pitch !== clock.pitch && dog.pitch < clock.pitch / 2);
+  assert.ok(echo.pitch === clock.pitch && echo.loud < clock.loud, "the echo is the clock again, fainter");
+  assert.deepEqual([clock, second, echo, dog].map((n) => Boolean(n.bark)), [false, false, false, true]);
+});
+
 test("every bell in a town has its own pitch, low ones under the clock and high ones over it", () => {
   for (const { id, bells } of TOWNS) {
     const pitches = bells.map((_, i) => pitch(bells, i));
@@ -460,7 +578,7 @@ test("what people have heard fits the long story, which more of them will settle
     assert.equal(r.after, TOWNS[to - 1].id, "told after the chapter's last puzzle");
   });
   // Each says it in words too, and the clerk has something to say after each.
-  const words = { 5.5: "ive and a half ticks", 7.5: "even and a half ticks", 9.5: "ine and a half ticks" };
+  const words = { 5: "ive ticks", 7: "even ticks", 5.5: "ive and a half ticks", 7.5: "even and a half ticks", 9.5: "ine and a half ticks" };
   for (const r of REPORTS) assert.ok(r.says.includes(words[r.late]), `${r.who}: ${r.late}`);
   assert.equal(STRAY.clerk.length, REPORTS.length);
   assert.equal(REPORTS.length, CHAPTERS.length - 1, "one for each whole night");
@@ -488,6 +606,9 @@ test("the map has a part for each chapter, big enough to tap, on the map and apa
     const ear = earOf(at);
     assert.ok(ear.left >= 0.2 && ear.top >= 0 && ear.left + ear.wide <= ACROSS && ear.top + ear.tall <= DOWN, `${who}: on the map`);
     frames.forEach((f, i) => assert.ok(clear(ear, f), `${who}’s is over ${PARTS[i].name}`));
+    // A name can be wider than its frame, so the ear starts below it.
+    const home = frames[PARTS.findIndex((p) => p.roofs.some((r) => String(r) === String(at)))];
+    assert.ok(ear.top >= home.top + 0.54, `${who}’s is over the name of the street`);
   }
 });
 
@@ -528,10 +649,33 @@ test("each look draws snow, a walk, and people who need two sounds, all by shape
     // Out for the hour, they stay in the picture and don't set off.
     assert.doesNotMatch(drawn(one({ walk, out: true }), { now: 2 }), /qh-walker/);
     // At a walker's window, each sound is marked where it catches up.
-    const here = [{ bell: null, voice: HIGH, time: 2, gone: null }];
+    const here = [{ bell: null, by: "clock", voice: HIGH, time: 2, gone: null }];
     assert.match(drawn(one({ walk }), { listening: 0, here }), /translate\(300 200\)"><circle r="30"/);
     for (const svg of [awake, asleep]) assert.doesNotMatch(svg, /undefined|NaN/);
   }
+});
+
+test("each look draws a river, a rock face, a second clock and a dog, all by shape", () => {
+  const shapes = (svg) => svg.replace(/(fill|stroke|opacity)="[^"]*"/g, "");
+  const base = { ...open([LOW]), houses: [] };
+  for (const look of LOOKS) for (const part of ["the-waterside", "the-far-bank"]) {
+    const { art } = look.light[part];
+    const drawn = (town, more) => townArt({ ...base, ...town }, { plan: [{ tower: null, late: 0 }], hand: 0, heard: null, listening: null, hints: new Map(), ...more }, art);
+    const plain = shapes(drawn({}));
+    const river = { through: [[2, -0.5], [4, 3], [2.5, 6], [5, 9.5]], wide: 1.5 };
+    for (const more of [{ river }, { cliff: [6.5, 1, 0.5, 5] }, { cliff: [0, 1, 0.5, 5] }, { cliff: [1, 0, 5, 0.5] }, { second: [5, 7] }]) {
+      assert.notEqual(shapes(drawn(more)), plain, `${look.id}: ${Object.keys(more)}`);
+      assert.doesNotMatch(drawn(more), /undefined|NaN/);
+    }
+    assert.ok((drawn({ river }).match(/rotate\(/g) ?? []).length >= 5, `${look.id}: cracks, so the ice isn’t told by colour alone`);
+    // The two clocks aren't alike, and nor are a dog that sleeps and one that barks.
+    assert.notEqual(shapes(art.clock), shapes(art.second));
+    const dog = { houses: [{ place: [2, 2], asleep: true, dog: true, who: PEOPLE.button }] };
+    for (const heard of [[false], [true]]) assert.doesNotMatch(drawn(dog, { heard }), /style=/, "the app allows no inline styles");
+    assert.notEqual(shapes(drawn(dog, { heard: [false] })), shapes(drawn(dog, { heard: [true] })), look.id);
+  }
+  const signs = Object.values(SIGNS);
+  assert.equal(new Set(signs).size, 3);
 });
 
 test("a lamp that somebody carries isn't painted on the street where they set off", () => {
