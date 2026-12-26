@@ -1,5 +1,5 @@
 // The words the puzzle screen puts together. Pure, so they can be tested.
-import { HIGH } from "./sound.js";
+import { HIGH, pairIn } from "./sound.js";
 
 export const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -14,20 +14,41 @@ export function bellName(bells, i) {
   return `${alike.length > 1 ? `${ORDER[alike.indexOf(i)]} ` : ""}${bells[i].voice === HIGH ? "high" : "low"} bell`;
 }
 const soundName = (bells, s) => (s.bell === null ? "the clock" : `the ${bellName(bells, s.bell)}`);
+// Several of them. Two low bells that are all there are of them go together.
+function named(bells, sounds) {
+  const low = sounds.filter((s) => s.bell !== null && bells[s.bell].voice !== HIGH);
+  if (low.length !== 2 || bells.filter((b) => b.voice !== HIGH).length !== 2) return listed(sounds.map((s) => soundName(bells, s)));
+  return listed([...sounds.filter((s) => !low.includes(s)).map((s) => soundName(bells, s)), "both low bells"]);
+}
 
 // What somebody hears at their window, from sound.js's hear().
 export function atWindow(town, house, heard) {
-  const { who, asleep, out } = house;
+  const { who, asleep, out, two, walk } = house;
   if (out) return `${who.label}, out for now. Nothing here can wake them.`;
   const left = heard.filter((s) => s.gone === null);
-  const what = !heard.length ? "Nothing reaches this window." : !left.length ? "The sounds cancel out, so it’s quiet here." : `${who.many ? "Hear" : "Hears"} ${listed(left.map((s) => soundName(town.bells, s)))}.`;
-  return `${who.label}, ${asleep ? "asleep" : "awake"}. ${what}`;
+  const all = (list) => named(town.bells, list);
+  const pair = two && pairIn(heard);
+  const hears = who.many ? "Hear" : "Hears";
+  const what = !heard.length ? (walk ? "No sound catches up." : "Nothing reaches this window.")
+    : !left.length ? `The sounds cancel out, so it’s quiet${walk ? "" : " here"}.`
+      : pair ? `${hears} ${all(pair)} together.`
+        : two ? (left.length > 2 ? `${left.length === 3 ? "Three" : "Four"} sounds arrive, one at a time.` : `${cap(all(left))} ${left.length > 1 ? "arrive apart" : "arrives alone"}.`)
+          : `${hears} ${all(left)}.`;
+  return `${who.label}, ${walk ? `${asleep ? "walking asleep" : "awake and walking"}` : asleep ? "asleep" : "awake"}. ${two ? `${who.two}: it takes two at once. ` : ""}${what}`;
 }
 
 // The same with times, for a screen reader.
 export function arrivals(town, heard) {
   if (!heard.length) return "No sound gets here.";
   return `${heard.map((s) => `${cap(soundName(town.bells, s))} arrives at ${s.time.toFixed(1)}.`).join(" ")}`;
+}
+
+// Who somebody is and how they are, for a screen reader.
+export function whoIs({ who, asleep, out, two, walk, place }) {
+  const how = out ? "out" : asleep ? "asleep" : "awake";
+  const spot = (p) => where(p).replace("in the ", "");
+  if (walk && !out) return `${who.label}, ${how}, walking from the ${spot(place)} to the ${spot(walk.at(-1))}`;
+  return `${who.label}, ${how}${two && !out ? `, ${who.many ? "hear" : "hears"} only two sounds at once` : ""}, ${where(place)}`;
 }
 
 // How the strike went, from sound.js's judge(). `hour` is the last one struck on

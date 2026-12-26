@@ -131,6 +131,12 @@
   cursor: pointer;
 }
 
+.qh-twice {
+  fill: #1b2438;
+  font-size: 25px;
+  font-weight: 800;
+}
+
 .qh-hint {
   fill: #ffe9a8;
   font-size: 30px;
@@ -209,6 +215,13 @@
   stroke-width: 1.5;
 }
 
+.qh-strip__two {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 2 5;
+  stroke-width: 1.5;
+}
+
 .qh-strip__each {
   stroke: var(--muted);
   stroke-width: 1.25;
@@ -251,6 +264,10 @@
 
 .qh-strip__late {
   fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
   font-size: 13px;
   font-weight: 600;
 }

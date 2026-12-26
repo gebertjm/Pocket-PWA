@@ -3,7 +3,7 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.53.0";
+const VERSION = "1.54.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
@@ -184,24 +184,24 @@ const PRECACHE = {
   "palimpsest/ui/trestle.js": "2aeaa98cda743a58",
   "palimpsest/ui/wishes.js": "12acbe52bbee519e",
   "palimpsest/ui/words.js": "68441b785c225dd4",
-  "quiet/art.js": "6feaa7f663c4077d",
+  "quiet/art.js": "afb9db25d64df37d",
   "quiet/dom.js": "76efe6f39af72874",
   "quiet/hub.js": "488fb5f012e39ab5",
-  "quiet/looks.js": "5b4e29fb7a3544b0",
-  "quiet/main.js": "7e77183b1a3061e6",
+  "quiet/looks.js": "c0bad7f1365cbedd",
+  "quiet/main.js": "b67cded58c530e21",
   "quiet/paper.js": "9ff55859ca99731a",
-  "quiet/people.js": "ce3934d2d4247d1f",
-  "quiet/play.js": "6d0f177aecc3a574",
-  "quiet/quiet.css": "e9d08e1c4d1ee542",
+  "quiet/people.js": "398f752fb7c519c0",
+  "quiet/play.js": "36d7f83bc1de88ec",
+  "quiet/quiet.css": "f751c9564e2e8599",
   "quiet/ring.js": "5b4f692f626ba1d2",
-  "quiet/save.js": "de5cc6aea7816e72",
-  "quiet/sound.js": "053d67822507e508",
-  "quiet/story.js": "c047c1706be4969a",
-  "quiet/strip.js": "96f8094bb19aafb5",
+  "quiet/save.js": "dcf11b85d7b7d98d",
+  "quiet/sound.js": "2bee6719eac0666c",
+  "quiet/story.js": "ea9f489dda52be6e",
+  "quiet/strip.js": "b1240af18fe1bc25",
   "quiet/tolling.js": "f79eef432f8dfca5",
-  "quiet/towns.js": "aa101c40a7e6827a",
-  "quiet/water.js": "d74dee4d371cf18d",
-  "quiet/words.js": "bb5bfca132c27220",
+  "quiet/towns.js": "2187431cc8a7ae15",
+  "quiet/water.js": "7a00e13eccce62f3",
+  "quiet/words.js": "271bce7b43a9b523",
   "styles.css": "80d299a34745e8db",
   "themes.js": "43f8a2845ce91a95",
 };

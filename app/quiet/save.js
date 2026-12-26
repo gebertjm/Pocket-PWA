@@ -4,15 +4,14 @@
 export const QUIET_KEY = "pocket-quiet-v1";
 // The Preview switch, for this device alone: it isn't in a backup.
 export const PREVIEW_KEY = "pocket-quiet-preview-v1";
-// Which of the looks in looks.js, while there are several to choose from. Also
-// for this device alone.
+// Which of the looks in looks.js. Also for this device alone.
 export const LOOK_KEY = "pocket-quiet-look-v1";
 
 // `done` has a solved puzzle's stars: `first` is the second one, for a single
 // strike and no hints. `tries` has a puzzle under way: its bells as [tower or
 // null, ticks late], with a time for each hour on a whole night, and the strikes
-// and hints so far. `listened` lists the
-// puzzles where somebody has listened at a window. `last` was opened last.
+// and hints so far. `listened` lists the puzzles where somebody has listened at a
+// window. `last` was opened last.
 const empty = () => ({ done: {}, tries: {}, listened: [], last: null });
 
 const ID = /^[a-z][a-z0-9-]{0,31}$/;
