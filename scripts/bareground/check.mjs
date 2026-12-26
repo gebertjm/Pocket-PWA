@@ -6,15 +6,16 @@ import { pathToFileURL } from "node:url";
 import { BARE } from "../../app/palimpsest/content/bare.js";
 import { FAIR } from "../../app/palimpsest/content/index.js";
 import { building, fits } from "../../app/palimpsest/engine/bare.js";
+import { marksOf, papersOf, survey } from "../../app/palimpsest/engine/bare-end.js";
 import { step } from "../../app/palimpsest/engine/puzzles.js";
+import { answer, stuckWords } from "../../app/palimpsest/ui/bare-end.js";
 import { PLACES, firstHouse } from "../epilogue/check.mjs";
 import { solve } from "./lift.mjs";
-import { fewest, houses, marksOf, papersOf, survey } from "./house.mjs";
+import { fewest, houses } from "./house.mjs";
 import { MACHINES } from "./machines.mjs";
 import { farewells } from "./own.mjs";
 import { BUILDINGS, CARDS } from "./plan.mjs";
 import { PLAYERS, chance, choose, harmless, hopeful, play, tries } from "./players.mjs";
-import * as WORDS from "./words.mjs";
 
 // The four buildings, ready to be taken down.
 export const FIELDS = BUILDINGS.map((plan) => ({ ...plan, b: building(plan.content, plan.start, plan.rooms, plan.jobs) }));
@@ -140,7 +141,7 @@ export function ending(list) {
     // What the next surveyor worked out is the only house there can be.
     const set = papers.filter((_, i) => (least.ways[0] >> i) & 1);
     if (houses(FAIR, sheet, set, 2, 20000).length > 1) out.push(`${name}: there's another house that they'd have to rule out`);
-    const f = farewells(FAIR, sheet);
+    const f = farewells(sheet);
     if (!(f.best() >= 4)) out.push(`${name}: only ${f.best()} can leave with what they asked for`);
   }
   return out;
@@ -153,8 +154,7 @@ function words() {
   const out = [];
   const all = [];
   const text = (x) => (typeof x === "string" ? all.push(x) : Object.values(x || {}).forEach(text));
-  text([BARE, WORDS.LETTER, WORDS.LEAVE]);
-  all.push(WORDS.NEXT.done, WORDS.NEXT.end, WORDS.NEXT.letter(FAIR, 3), WORDS.NEXT.letter(FAIR, 4, "study"));
+  text([BARE, answer(FAIR, { papers: 3, spare: null }), answer(FAIR, { papers: 4, spare: "study" }), stuckWords(FAIR, 0, "passage"), stuckWords(FAIR, 3, "study")]);
   // It has to keep quiet about what the first game leaves for people to notice.
   for (const t of all) if (/eighth|\beight\b|1931|\bpencil(led)? note\b|second house/i.test(t)) out.push(`this gives something away: "${t.slice(0, 60)}"`);
   for (const { id, name, rooms, letter, rules, found, hidden, down, cards: list } of BARE.houses.map((h, i) => ({ ...h, rooms: BUILDINGS[i].rooms }))) {
@@ -164,7 +164,7 @@ function words() {
     if (!name || !letter.title || !letter.lines.length || !rules.length || !down) out.push(`${id} has no beginning, or no end`);
     for (const [card, { name: title, note }] of Object.entries(list)) if (!title || !note) out.push(`${id}: nobody asks for the card for ${card}`);
   }
-  for (const w of FAIR.wishes) if (w.id !== "table" && !WORDS.LEAVE[w.id]?.glad) out.push(`${w.who} says nothing`);
+  for (const w of FAIR.wishes) if (w.id !== "table" && !BARE.own.leave[w.id]?.glad) out.push(`${w.who} says nothing`);
   return out;
 }
 
@@ -195,7 +195,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   console.log("The end, for each of the first houses:");
   for (const [place, sheet] of firsts()) {
     const least = needed(FAIR, sheet);
-    const f = farewells(FAIR, sheet);
+    const f = farewells(sheet);
     console.log(`  ${place}: ${least.room} of ${papersOf(FAIR, sheet).length} papers, ${least.ways.length} ways of ${least.of}; ${marksOf(FAIR, sheet).length} mark; ${f.best()} of 7 can leave glad`);
   }
   const out = Object.entries(faults).flatMap(([part, f]) => f().map((line) => `${part}: ${line}`));

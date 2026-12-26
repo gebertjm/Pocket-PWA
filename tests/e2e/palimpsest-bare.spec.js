@@ -1,6 +1,6 @@
 // Bare Ground on screen: its buildings taken down, put back and finished, their
-// machines and cards, and that there's none of it before it's turned on or before the
-// end of the first game. What needs no screen is in
+// machines and cards, and that there's none of it before the end of the first game. The
+// player's own house is in palimpsest-bare-end.spec.js, and what needs no screen in
 // tests/unit/palimpsest-bare.test.js. Spoilers.
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
@@ -35,7 +35,6 @@ const WAYS = { dynamo: SHUT, pump: ["left", "right", "middle", "left", "right"],
 const pick = (from, n) => (n ? from.flatMap((x, i) => pick(from.slice(i + 1), n - 1).map((r) => [x, ...r])) : [[]]);
 // The five for a card, found by trying: no more than the game shows.
 const five = (at, id) => { const card = cardOf(at, id); return pick(card.lines.map((l) => l.id), card.room).find((on) => fits(card, card.lines.filter((l) => on.includes(l.id))).length === 1); };
-const PREVIEW = "pocket-palimpsest-bare-preview-v1";
 
 const game = (page) => page.locator("#palimpsest");
 const says = (page) => game(page).locator(".pal-say");
@@ -56,42 +55,30 @@ const record = (part = {}, house = HOUSE) => {
   const before = CONTENT.bare.houses.slice(0, CONTENT.bare.houses.indexOf(house));
   return cleanBare(CONTENT, { on: house.id, houses: { ...Object.fromEntries(before.map((h) => [h.id, { read: true, best: h.weather }])), [house.id]: { read: true, ...part } } });
 };
-const seed = (page, { on = true, ...save } = {}) => page.addInitScript(([parts, key]) => {
+const seed = (page, save = {}) => page.addInitScript((parts) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
-  if (key) localStorage.setItem(key, "on");
   for (const [name, part] of Object.entries(parts)) if (part) localStorage.setItem(`pocket-palimpsest-${name}-v1`, JSON.stringify(part));
-}, [{ notes, world, ...save }, on && PREVIEW]);
+}, { notes, world, ...save });
 const saved = (page, key = "bare") => page.evaluate((k) => JSON.parse(localStorage.getItem(`pocket-palimpsest-${k}-v1`)), key);
 const open = async (page, bare = record(), house = HOUSE) => { await seed(page, { bare }); await page.goto("./#/palimpsest/bare"); await expect(game(page).getByRole("heading", { name: house.name })).toBeVisible(); };
 const shutDown = async (page, { machine } = HOUSE) => { for (const on of WAYS[machine.id]) await dialog(page).locator(`[data-on="${on}"]`).click(); await dialog(page).locator('[data-do="out"]').click(); await expect(dialog(page)).toHaveCount(0); };
 const lift = async (page, name, house = HOUSE) => { await (await room(page, name, house)).press("Enter"); await does(page, "lift").click(); if (name === house.machine?.room) await shutDown(page, house); };
 
-test("there's nothing of it until it's turned on, and nothing until the last sheet is signed", async ({ page }) => {
-  await seed(page, { on: false });
+test("there's nothing of it until the last sheet is signed, and the switch it had does nothing", async ({ page }) => {
+  await seed(page, { world: { ...world, signed: undefined } });
+  await page.addInitScript(() => localStorage.setItem("pocket-palimpsest-bare-preview-v1", "on"));
   await page.goto("./#/palimpsest");
-  await expect(page.locator(".pal-house svg")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bare Ground" })).toHaveCount(0);
-  await page.goto("./#/palimpsest/bare");
-  await expect(page).toHaveURL(/#\/palimpsest$/);
-  await page.goto("./#/settings");
-  const turn = page.getByRole("checkbox", { name: "Bare Ground" });
-  await expect(turn).not.toBeChecked();
-  await turn.check();
-  await page.goto("./#/palimpsest");
-  await expect(page.getByRole("heading", { name: "Bare Ground" })).toBeVisible();
-  // Turned on early, it says nothing and can't be got at.
-  await page.evaluate(() => { const w = JSON.parse(localStorage.getItem("pocket-palimpsest-world-v1")); delete w.signed; localStorage.setItem("pocket-palimpsest-world-v1", JSON.stringify(w)); });
-  await page.reload();
   await expect(page.getByRole("button", { name: "Set out" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bare Ground" })).toHaveCount(0);
   await page.goto("./#/palimpsest/bare");
   await expect(page).toHaveURL(/#\/palimpsest$/);
   await page.goto("./#/settings");
-  await expect(turn).toBeChecked();
-  await turn.uncheck();
-  await page.reload();
-  await expect(turn).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Bare Ground" })).toHaveCount(0);
+  await page.evaluate((w) => localStorage.setItem("pocket-palimpsest-world-v1", JSON.stringify(w)), world);
+  await page.goto("./#/palimpsest");
+  await expect(page.getByRole("heading", { name: "Bare Ground" })).toBeVisible();
+  await expect(page.locator(".pal-bare")).toContainText(CONTENT.bare.about);
 });
 
 for (const colorScheme of ["light", "dark"]) {
@@ -331,7 +318,7 @@ test("the model's card shows the rooms it's about, and is taken by who was in wh
   await expect(dialog(page)).toContainText(CONTENT.bare.card.right);
 });
 
-test("with every building down and every card left, that's the end of it so far", async ({ page }) => {
+test("with every building down and every card left, there's one more to take down", async ({ page }) => {
   // All but the last of them, which is written here.
   const down = Object.fromEntries(CONTENT.bare.houses.map((h) => { const at = fieldOf(CONTENT, h); return [h.id, { read: true, lifted: solve(at.b).best(), best: h.weather, cards: Object.fromEntries(Object.keys(h.cards).filter((id) => id !== "pegs").map((id) => [id, { on: five(at, id), shown: [], done: true }])) }]; }));
   const last = REST[2];
@@ -343,9 +330,15 @@ test("with every building down and every card left, that's the end of it so far"
   await dialog(page).locator('[data-do="leave"]').click();
   await page.keyboard.press("Escape");
   await expect(says(page)).toContainText(CONTENT.bare.end[0]);
-  await expect(says(page)).toContainText(CONTENT.bare.last.soon);
+  await expect(says(page)).toContainText(CONTENT.bare.last.open);
+  await expect(does(page, "next")).toHaveAccessibleName("On to your house");
   await game(page).getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.locator(".pal-bare")).toContainText("it's down. Cards written: 1 of 1.");
+  // Any of the others leads there too, once it's down.
+  await page.locator(".pal-bare [data-house]").first().click();
+  await page.locator(".pal-bare .button-row button").click();
+  await does(page, "next").click();
+  await expect(game(page).getByRole("heading", { name: "Your house" })).toBeVisible();
 });
 
 test("an expedition under way is waiting where it was", async ({ page }) => {
@@ -370,7 +363,7 @@ test("a backup carries it, one from before it leaves it as it is, and a reset cl
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const backup = JSON.parse((await readFile(await download.path())).toString());
-  expect(backup.version).toBe(35);
+  expect(backup.version).toBe(36);
   expect(backup.data.palimpsest.bare).toEqual(bare);
   const reset = async () => {
     page.once("dialog", (d) => d.accept());
@@ -383,11 +376,8 @@ test("a backup carries it, one from before it leaves it as it is, and a reset cl
   };
   await reset();
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pocket-palimpsest-")))).toEqual([]);
-  await expect(page.getByRole("checkbox", { name: "Bare Ground" })).not.toBeChecked();
   await bring(backup);
   expect(await saved(page)).toEqual(bare);
-  // The switch is this device's own, and isn't in a backup.
-  await expect(page.getByRole("checkbox", { name: "Bare Ground" })).not.toBeChecked();
   const { bare: _, ...before } = backup.data.palimpsest;
   await bring({ ...backup, version: 33, data: { ...backup.data, palimpsest: before } });
   expect(await saved(page)).toEqual(bare);

@@ -4,11 +4,10 @@
 > answers, and nothing of the story. Those are in
 > [spoilers-bare-ground.md](spoilers-bare-ground.md), which also gives away the first game.
 
-**Status: all four buildings can be played, and the end is on paper** (stages B1 to B3 and
-the first half of B4, decision D25). It has been in the app since 1.49.0, off unless it's
-turned on in Settings → Preview, and even then there's no sign of it until the last sheet of
-the first game has been signed. The name is a working title. `npm run check:bareground` and unit tests keep what is
-said below true. **That command prints answers.**
+**Status: all of it can be played** (stages B1 to B4, decision D25), since 1.51.0. There's no
+sign of it until the last sheet of the first game has been signed, and then it has a card of
+its own on the game's page. No person has played it yet. `npm run check:bareground` and unit
+tests keep what is said below true. **That command prints answers.**
 
 ## The idea
 
@@ -65,7 +64,10 @@ two players have quite the same one. Taking it down is easy, and always possible
 comes after that. Each room leaves one paper, which says what was through its doors. **You
 choose the few that somebody else would need to find where every room was.** Then you watch
 the next surveyor try. They never guess. If they get stuck, you see how far they got and
-which room they can't place.
+which room they can't place, and can choose again.
+
+You can use a house with doorways that you cut yourself. A paper says nothing of those, since
+they aren't on any plate.
 
 Nothing happens to the house that you signed. How that can be is in the story.
 
@@ -100,7 +102,8 @@ takes the cheapest lift gets through half the time. It comes second, where a res
 harm.
 
 **The end.** I tried it on 113 houses: the 17 that the first game's own checks use, and 96
-that a simulated player designed.
+that a simulated player designed. Before release I tried 2,808 more, made from those by adding
+rooms at random: it never failed, and the slowest took 0.2 seconds.
 
 | Question | Result |
 |---|---|
@@ -108,7 +111,7 @@ that a simulated player designed.
 | How many papers are needed? | Two in 10 houses, three in 65, four in 32, five in 6, out of 10 to 14 |
 | Will any do? | No. With the fewest possible, picking blind works less than 2% of the time. There's room for one more than that, and then it's 7%, and 22% in the easiest house |
 | How many tries does it take? | A player who only swaps a paper for one about the room that couldn't be placed needs about 16, or 9 with the one to spare. Somebody who thinks should need far fewer |
-| Can it be done quickly enough? | Yes. Trying a set of papers takes up to 0.03 seconds here, and finding the fewest takes about 0.3 at worst. A phone may take five times as long |
+| Can it be done quickly enough? | Yes. (The game counts a little at a time, so the screen never waits for it.) Trying a set of papers takes up to 0.03 seconds here, and finding the fewest takes about 0.3 at worst. A phone may take five times as long |
 | Is what the surveyor puts down always right? | Yes. A second program, which doesn't use the surveyor's reasoning, tried every arrangement of two small houses with every set of papers, and agreed each time |
 
 **The rest.**
@@ -169,11 +172,12 @@ player who asks the right question each time isn't a person who has to think of 
 | **B1. Paper: one building** (done) | The rules, one building, two cards | The tables above |
 | **B2. Paper: all of it** (done) | The end, the other three buildings, the rest of the cards, three machines, and every word | The tables above, and a check that all of it can be done, and reasoned out |
 | **B3. One building to play** (built, 1.49.0; not yet played) | The first building and its cards, behind a Preview switch | Somebody who has finished the first game plays it. Go on only if they want more |
-| **B4. The rest, and release** (first half done, 1.50.0) | The other buildings, and then the end; every screen size, both themes, offline, backups | Two releases. The second takes it out of Preview |
+| **B4. The rest, and release** (done, 1.50.0 and 1.51.0; not yet played) | The other buildings, and then the end; every screen size, both themes, offline, backups | Two releases. The second takes it out of Preview |
 
 **Size:** B3 came to 48 KB, and most of that is the rules and the screen, which the rest uses
-too. The other three buildings came to 27 KB. The game is now at 774 KB of a limit of 800 KB,
-and I expect the end to need 20 to 25 KB, so it should just fit.
+too. The other three buildings came to 27 KB, and the end to 38 KB, more than the 20 to 25 KB
+that I expected. Nothing in the game was unused, so the limit went from 800 to 820 KB, and
+the game is at 812 KB. The next thing to be added will have to find its room first.
 
 ## Decided for B3 (26 December 2026)
 

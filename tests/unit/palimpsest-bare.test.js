@@ -170,12 +170,3 @@ test("a backup brings it back, one from before it leaves it alone, and one with 
   S.clearPalimpsest();
   assert.equal(store.size, 0);
 });
-
-test("it's off until it's turned on, and the switch that the first Preview left does nothing", () => {
-  assert.equal(S.previewOn(), false);
-  store.set("pocket-palimpsest-preview-v1", "on");
-  assert.equal(S.previewOn(), false);
-  store.set(S.PREVIEW_KEY, "on");
-  assert.equal(S.previewOn(), true);
-  assert.ok(S.PREVIEW_KEY.startsWith("pocket-palimpsest-") && S.BARE_KEY.startsWith("pocket-palimpsest-"), "app.js clears by this prefix");
-});

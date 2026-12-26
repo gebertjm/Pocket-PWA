@@ -5,7 +5,7 @@
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
-import { cleanBare } from "./engine/bare.js";
+import { cleanAll } from "./engine/bare-end.js";
 import { checkRun, checkSheet, cleanCuts, onSheet, sheetOf } from "./engine/expedition.js";
 import { facesOf, facing, groundNamed, groundOfRun, groundsOf, over, tagOf } from "./engine/grounds.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
@@ -18,8 +18,6 @@ export const NOTES_KEY = "pocket-palimpsest-notes-v1";
 export const WORLD_KEY = "pocket-palimpsest-world-v1";
 export const BARE_KEY = "pocket-palimpsest-bare-v1";
 export const PLANS_KEPT = 40;
-// Settings has a switch for Bare Ground, which isn't finished yet (app.js writes it).
-export const PREVIEW_KEY = "pocket-palimpsest-bare-preview-v1";
 
 function read(key) {
   try {
@@ -44,14 +42,6 @@ function forget(...keys) {
     for (const key of keys) localStorage.removeItem(key);
   } catch {
     // Nothing was kept, so there is nothing to clear.
-  }
-}
-
-export function previewOn() {
-  try {
-    return localStorage.getItem(PREVIEW_KEY) === "on";
-  } catch {
-    return false;
   }
 }
 
@@ -205,7 +195,7 @@ export function endRun(content, run, { after = false } = {}) {
 
 // ---------- Bare Ground ----------
 
-export const loadBare = (content) => cleanBare(content, read(BARE_KEY));
+export const loadBare = (content) => cleanAll(content, read(BARE_KEY));
 export const saveBare = (bare) => write(BARE_KEY, bare);
 
 // ---------- Backups ----------
@@ -216,7 +206,7 @@ export const saveBare = (bare) => write(BARE_KEY, bare);
 // from before Bare Ground has nothing to say of it, and leaves it as it is.
 export function restoreSaves(content, { run, notes, world, bare }) {
   const before = [RUN_KEY, NOTES_KEY, WORLD_KEY, BARE_KEY].map((key) => [key, read(key)]);
-  if (saveNotes(cleanNotes(content, notes)) && saveWorld(wholeWorld(content, world)) && (!bare || saveBare(cleanBare(content, bare)))) {
+  if (saveNotes(cleanNotes(content, notes)) && saveWorld(wholeWorld(content, world)) && (!bare || saveBare(cleanAll(content, bare)))) {
     if (bare === null) forget(BARE_KEY);
     if (!run || typeof run !== "object") {
       clearRun();

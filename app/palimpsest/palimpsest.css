@@ -2291,3 +2291,28 @@
   color: var(--pal-soft);
   font-size: 14px;
 }
+
+/* The end: the rooms whose papers are left, and the rest of the house, faintly. */
+.pal-stage--papers:not(.is-tried) .pal-room:not(.is-ink, .is-chosen) {
+  opacity: 0.45;
+}
+
+.pal-stage--papers .pal-mark {
+  display: none;
+}
+
+.pal-stage--papers .pal-room__floor {
+  fill-opacity: 0.55;
+}
+
+.pal-plan__burnt {
+  fill: var(--pal-ink);
+  opacity: 0.32;
+}
+
+.pal-plan__trace {
+  fill: none;
+  stroke: var(--pal-pencil);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 5;
+}

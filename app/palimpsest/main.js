@@ -7,6 +7,7 @@
 //   #/palimpsest/inspect    developer tools
 import { CONTENT } from "./content/index.js";
 import { fieldOf, openHouses } from "./engine/bare.js";
+import { beginOwn, endOpen, ownField } from "./engine/bare-end.js";
 import { apply, newExpedition, outcome } from "./engine/expedition.js";
 import { stand } from "./engine/grid.js";
 import { facesOf, facing, groundNamed, groundOfRun, over } from "./engine/grounds.js";
@@ -15,8 +16,9 @@ import { beginning, keptOf, lastingSheet } from "./engine/ink.js";
 import { inkIn, upThere } from "./engine/middle.js";
 import { begun, factsOf, groundsFound, letterFor, middleFound, noticeOf } from "./letters.js";
 import { seedFrom } from "./engine/rng.js";
-import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadBare, loadNotes, loadRun, loadWorld, previewOn, saveBare, saveNotes, saveRun, saveWorld } from "./save.js";
+import { clearPalimpsest, endRun, find, keepGrants, keepInk, loadBare, loadNotes, loadRun, loadWorld, saveBare, saveNotes, saveRun, saveWorld } from "./save.js";
 import { bareScreen, standing } from "./ui/bare.js";
+import { endWords, papersScreen } from "./ui/bare-end.js";
 import { expeditionScreen } from "./ui/expedition.js";
 import { renderHub, renderSummary } from "./ui/hub.js";
 import { documentBody } from "./ui/document.js";
@@ -171,14 +173,26 @@ function middleOver(middle) {
   });
 }
 
-// Bare Ground is for whoever has signed the last sheet and, until it's finished,
-// has turned it on in Settings. The building in hand is the one its record names.
-const field = () => (previewOn() && loadWorld(CONTENT).signed ? fieldOf(CONTENT, CONTENT.bare.houses.find((h) => h.id === loadBare(CONTENT).on)) : null);
-const choose = (id) => saveBare({ ...loadBare(CONTENT), on: id });
+// Bare Ground is for whoever has signed the last sheet. The building in hand is the one
+// its record names. The last is a copy of the house that they signed, and until
+// they've begun on it it's a copy of the latest.
+function field() {
+  const { signed } = loadWorld(CONTENT);
+  if (!signed) return null;
+  let all = loadBare(CONTENT);
+  if (all.on !== "own") return fieldOf(CONTENT, CONTENT.bare.houses.find((h) => h.id === all.on));
+  if (!all.own.lifted.length && JSON.stringify([signed.sheet, signed.cut]) !== JSON.stringify([all.own.sheet, all.own.cut])) { choose("own"); all = loadBare(CONTENT); }
+  return ownField(CONTENT, all.own);
+}
+function choose(id, again = false) {
+  const all = loadBare(CONTENT);
+  const own = id !== "own" || (all.own?.lifted.length && !again) ? all.own : beginOwn(loadWorld(CONTENT).signed, all.own);
+  saveBare({ ...all, on: id, ...(own ? { own } : {}) });
+}
 function bareCard(at) {
   const all = loadBare(CONTENT);
-  const record = all.houses[at.id];
-  return { bare: CONTENT.bare, field: at, record, open: openHouses(CONTENT, all), run: standing(at, at.b.after(record.lifted).mask), onOpen: () => { location.hash = BARE; }, onChoose: (id) => { choose(id); enter(); view.querySelector(`[data-house="${id}"]`)?.focus({ preventScroll: true }); } };
+  const record = at.own ? all.own : all.houses[at.id];
+  return { bare: CONTENT.bare, field: at, record, says: at.own ? endWords(record, at) : null, open: [...openHouses(CONTENT, all), ...(endOpen(CONTENT, all) ? [{ id: "own", ...CONTENT.bare.own }] : [])], run: standing(at, at.b.after(record.lifted).mask), onOpen: () => { location.hash = BARE; }, onChoose: (id) => { choose(id); enter(); view.querySelector(`[data-house="${id}"]`)?.focus({ preventScroll: true }); } };
 }
 
 // Closes whatever is open over a screen. The phone's back leaves the screen
@@ -218,7 +232,9 @@ export function enter(sub, { fresh = false } = {}) {
     ended = null;
     screen = null; // the plan is built again
     if (run) saveRun(run, false, inside, up);
-    bareScreen(CONTENT, at, root, { get: () => loadBare(CONTENT), set: saveBare, drawing: drawingOf, onBack: () => { location.hash = HUB; }, onNext: (id) => { choose(id); enter("bare"); } });
+    const has = { get: () => loadBare(CONTENT), set: saveBare, onBack: () => { location.hash = HUB; } };
+    if (at.own && has.get().own.out) papersScreen(at, root, { ...has, onHouse: () => enter("bare"), onAgain: () => { choose("own", true); enter("bare"); } });
+    else bareScreen(CONTENT, at, root, { ...has, drawing: drawingOf, onNext: (id, again) => { choose(id, again); enter("bare"); } });
     return;
   }
   if (full && ended) {

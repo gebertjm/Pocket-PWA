@@ -173,10 +173,11 @@ export const draughtMark = () => draw("g", { class: "pal-draught" }, [draw("circ
 // places in the sheet of rooms in ink, and `wet` those that just became so.
 // `other` is what there is to see of the other of two sheets: { rooms, pipes,
 // hollows, flues, place }. `tasks` are the rooms where something has to be done
-// (ui/bare.js), as { room, kind, on }; `draughts`, doors that open on nothing; and
-// `words` what is said of a room, by its place in the plan.
-export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null, tasks = [], draughts = [], words = null } = {}) {
+// (ui/bare.js), as { room, kind, on }; `draughts`, doors that open on nothing;
+// `traces`, where the grass shows that a room was: { cells, burnt }; and `words` what is said of a room, by its place in the plan.
+export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null, tasks = [], draughts = [], traces = [], words = null } = {}) {
   const { svg, x, y } = ground(content, { class: `pal-plan${violet(content, run) ? " is-violet" : ""}`, role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
+  for (const { cells, burnt } of traces) for (const c of cells) svg.append(draw("rect", { class: burnt ? "pal-plan__burnt" : "pal-plan__trace", x: x(c) + 3, y: y(c) + 3, width: U - 6, height: U - 6, rx: 8 }));
   for (const r of other?.rooms || []) svg.append(drawRoom(r, { x, y, cls: "is-other", swing: false }));
   for (const o of under) svg.append(drawRoom(stand(content, o), { x, y, cls: "is-under", swing: false }));
 
@@ -205,7 +206,7 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
       const c = [...room.cells].sort((a, b) => a[1] - b[1] || b[0] - a[0])[0];
       const letter = draw("text", { y: 4 });
       letter.textContent = wish.mark;
-      whose.push(draw("g", { class: `pal-wish${so(content, run, wish.when) ? " is-met" : ""}`, transform: `translate(${x(c) + U - 14} ${y(c) + (other ? 14 : U - 14)})` }, [draw("circle", { r: 9 }), letter]));
+      whose.push(draw("g", { class: `pal-wish${so(content, run, wish.when) ? " is-met" : ""}`, transform: `translate(${x(c) + U - 14} ${y(c) + (other?.pipes ? 14 : U - 14)})` }, [draw("circle", { r: 9 }), letter]));
     }
     if (live) press(g, { room: i }, words ? words(i) : `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? inkWords(content, run) : ""}`);
     svg.append(g);

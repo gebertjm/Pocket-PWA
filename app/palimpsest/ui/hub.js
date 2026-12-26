@@ -117,21 +117,21 @@ function houseCard(house, { signed, solved, over }) {
 }
 
 // The way into Bare Ground, with what still stands there.
-function bareCard({ bare, field, record, open, run, onOpen, onChoose }) {
-  const { content, b, name, down, weather } = field;
-  const { lifted, best, cards } = record;
+function bareCard({ bare, field, record, says, open, run, onOpen, onChoose }) {
+  const { content, b, name, down, weather, own } = field;
+  const { lifted, best = null, cards = {} } = record;
   const left = Object.values(cards).filter((c) => c.done).length;
   const all = Object.keys(cards).length;
-  const begun = lifted.length || best !== null || left;
+  const begun = lifted.length || best !== null || left || record.won;
   const rooms = b.names.length - lifted.length;
   return html("div", { class: "card pal-bare" }, [
     html("h3", { class: "card__title", text: bare.name }),
     open.length > 1 ? html("div", { class: "pal-chips", role: "group", "aria-label": "Which building" }, open.map((h) => button(h.short, () => onChoose(h.id), { "data-house": h.id, "aria-pressed": String(h.id === field.id) }))) : null,
     html("div", { class: "pal-stays" }, [
-      html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet: run.sheets[content.sheet], cut: [], ink: run.sheets[content.sheet].map((_, i) => i) }, `${name}, as it stands`)),
+      html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet: run.sheets[content.sheet], cut: field.cut || [], ink: run.sheets[content.sheet].map((_, i) => i) }, `${name}, as it stands`)),
       html("div", { class: "pal-stays__pins" }, [
-        html("p", { text: begun || open.length > 1 ? `${name}: ${rooms ? `${rooms} ${rooms === 1 ? "room" : "rooms"} still standing` : "it's down"}. Cards written: ${left} of ${all}.` : bare.about }),
-        best === null ? null : html("p", { text: `${rooms ? "" : `${down} `}The least weather let in: ${best} ${best === 1 ? "doorway" : "doorways"}${best > weather ? "" : ", a tidy job"}.` }),
+        ...(own ? [html("p", { text: field.about }), says ? html("p", { text: says }) : null] : [html("p", { text: begun || open.length > 1 ? `${name}: ${rooms ? `${rooms} ${rooms === 1 ? "room" : "rooms"} still standing` : "it's down"}. Cards written: ${left} of ${all}.` : bare.about }),
+        best === null ? null : html("p", { text: `${rooms ? "" : `${down} `}The least weather let in: ${best} ${best === 1 ? "doorway" : "doorways"}${best > weather ? "" : ", a tidy job"}.` })]),
       ]),
     ]),
     html("div", { class: "button-row" }, html("button", { type: "button", class: "button", text: begun ? "Go on" : "Begin", "aria-label": `${begun ? "Go on with" : "Begin"} ${bare.name}`, onclick: onOpen })),
