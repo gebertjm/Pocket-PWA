@@ -51,7 +51,7 @@ test("the Play tab lists every game, and this one's files load only when it's op
   await page.goto("./");
   await page.locator('[data-tab="play"]').click();
   await expect(page.getByRole("heading", { name: "Games", level: 2 })).toBeVisible();
-  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest"]);
+  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours"]);
   for (const [name, id] of [["Stash & Dash", "play"], ["Lattice", "lattice"], ["Fold", "fold"]]) {
     await page.locator(".game-card", { hasText: name }).click();
     await expect(page.locator(`#${id}-title`)).toBeVisible();

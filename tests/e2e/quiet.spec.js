@@ -120,7 +120,7 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
   await expect(say(page)).toHaveText("Everyone slept, and everyone awake heard the hour. Solved on the first strike.", { timeout: 10_000 });
   await expect(game(page).locator(".qh-top .qh-stars .is-on")).toHaveCount(2);
   await expect(go(page)).toHaveText("Next: The other tower");
-  expect(await saved(page)).toEqual({ done: { "one-window": { first: true } }, tries: {}, listened: ["one-window"], last: "one-window" });
+  expect(await saved(page)).toEqual({ done: { "one-window": { first: true } }, tries: {}, listened: ["one-window"], last: "one-window", choice: null });
   await go(page).click();
   await expect(game(page).getByRole("heading")).toContainText("2. The other tower");
   await slip(page).getByRole("button", { name: "To work" }).click();
