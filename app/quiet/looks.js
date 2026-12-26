@@ -1,14 +1,34 @@
-// Three looks for the town, for the owner to choose between. Each has a light
-// for every part of town: how its water is painted, and how its houses, walls
-// and towers are drawn. The one that's chosen stays, and the others go.
+// Three looks for the town, to choose from on the map screen. Each has a light
+// for every part of town: how its water is painted, and how its houses, walls,
+// towers, snow and people out walking are drawn.
 import { PALE } from "./art.js";
 
 const mix = (a, b, t) => a + (b - a) * t;
 const rgb = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const over = (o, c, t) => rgb(mix(o & 255, c[0], t), mix((o >> 8) & 255, c[1], t), mix((o >> 16) & 255, c[2], t));
 const EMBER = [255, 157, 122];
+const GOLD = [255, 222, 120];
+const swell = (px, much) => { for (let i = 0; i < px.length; i++) if (much[i] > 0) px[i] = over(px[i], GOLD, much[i] * 0.8); };
 // Which way the water leans there, for lighting it from the top left.
 const lean = (h, i, wide) => { const by = 2 + 2 * wide; return i < by || i + by >= h.length ? 0 : h[i - by] - h[i + by]; };
+
+// Snow: one drift, however many rounds it's made of, with flakes on it so that
+// it isn't told by colour alone. `edge` is its rim and `much` how thick it lies.
+const snowOf = ({ fill, edge, flake, much }) => (drifts) => {
+  if (!drifts.length) return "";
+  const rounds = (more) => drifts.map(([x, y, r]) => `<circle cx="${x * 100}" cy="${y * 100}" r="${r * 100 + more}"/>`).join("");
+  return `<defs><pattern id="qh-flakes" width="58" height="50" patternUnits="userSpaceOnUse"><g fill="${flake}"><circle cx="9" cy="11" r="3.6"/><circle cx="37" cy="6" r="2.4"/><circle cx="25" cy="27" r="3"/><circle cx="50" cy="33" r="3.6"/><circle cx="12" cy="42" r="2.4"/></g></pattern></defs>
+    <g opacity="${much}"><g fill="${edge}">${rounds(6)}</g><g fill="${fill}">${rounds(0)}</g></g><g fill="url(#qh-flakes)">${rounds(-3)}</g>`;
+};
+// Somebody out walking, seen from in front: a lamp in the hand if they're awake,
+// and a nightcap and arms held out if they aren't.
+const walkerOf = ({ coat, line, face, cap, shade }) => ({ asleep, heard }) => {
+  const lamp = heard === false ? "#8d7a55" : "#ffd27a";
+  return `<ellipse cx="2" cy="27" rx="20" ry="7" fill="${shade}" opacity=".5"/>${asleep ? "" : `<circle cx="17" cy="6" r="34" fill="${lamp}" opacity=".16"/><circle cx="17" cy="6" r="20" fill="${lamp}" opacity=".22"/>`}
+    <path d="M-13 27L-8 -3Q0 -11 8 -3L13 27Z" fill="${coat}" stroke="${line}" stroke-width="3" stroke-linejoin="round"/>
+    ${asleep ? `<path d="M-6 3H-23M6 3H23" stroke="${line}" stroke-width="6" stroke-linecap="round"/>` : `<path d="M7 1L17 -2" stroke="${line}" stroke-width="5" stroke-linecap="round"/><rect x="12" y="-1" width="10" height="14" rx="2" fill="${lamp}" stroke="${line}" stroke-width="2.5"/>`}
+    <circle cy="-15" r="8.5" fill="${face}" stroke="${line}" stroke-width="2.5"/>${asleep ? `<path d="M-9 -17Q-6 -30 6 -28L17 -19L8 -17Z" fill="${cap}" stroke="${line}" stroke-width="2.5" stroke-linejoin="round"/>` : `<path d="M-14 -19H14M-8 -20V-30H8V-20Z" fill="${cap}" stroke="${line}" stroke-width="3" stroke-linejoin="round"/>`}`;
+};
 
 // ---------- Cut paper: flat shapes on still water, as in the samples ----------
 function paper(low, mid, top) {
@@ -22,11 +42,14 @@ function paper(low, mid, top) {
     plan(px, h, calm) { for (let i = 0; i < px.length; i++) px[i] = calm[i] > 0 ? over(ink(h[i]), EMBER, calm[i] * 0.78) : ink(h[i]); },
     frame(px, h, wide) { for (let i = 0; i < px.length; i++) px[i] = ink(h[i] * 0.5 - lean(h, i, wide) * 0.55); },
     after(px, loud) { for (let i = 0; i < px.length; i++) px[i] = ink(-0.62 + loud[i] * 0.95); },
+    swell,
   };
 }
 const SHADE = "#0b2228";
 const DARK = "#0f2a30";
 const paperArt = {
+  snow: snowOf({ fill: "#cfe0e8", edge: "#8fb0c2", flake: "#ffffff", much: 0.42 }),
+  walker: walkerOf({ coat: "#c97a63", line: DARK, face: "#f0dcc0", cap: "#8d4c3e", shade: SHADE }),
   wallShade: ([x, y, w, h]) => `<rect x="${x * 100 + 7}" y="${y * 100 + 9}" width="${w * 100}" height="${h * 100}" fill="${SHADE}" opacity=".55"/>`,
   wall([x, y, w, h]) {
     const [X, Y, A, B] = [x * 100, y * 100, w * 100, h * 100];
@@ -57,7 +80,7 @@ function lamplit({ far, near, lamp, crest }) {
   return {
     // The ground is dark, with a pool of light round the clock and every lit window.
     light(town, wide, tall) {
-      const lamps = [[...town.clock, 1.5, 0.5], ...town.houses.flatMap(({ place, asleep, out }) => (asleep || out ? [] : [[place[0], place[1] + 0.15, 1.05, 0.62]]))];
+      const lamps = [[...town.clock, 1.5, 0.5], ...town.houses.flatMap(({ place, asleep, out, walk }) => (asleep || out || walk ? [] : [[place[0], place[1] + 0.15, 1.05, 0.62]]))];
       const glow = new Float32Array(wide * tall);
       const step = wide / 7; // pixels to a step
       for (const [a, b, r, much] of lamps) {
@@ -95,9 +118,12 @@ function lamplit({ far, near, lamp, crest }) {
       }
     },
     after(px, loud) { for (let i = 0; i < px.length; i++) px[i] = loud[i] > 0.5 ? over(ground[i], crest, (loud[i] - 0.5) * 0.56) : over(ground[i], TROUGH, (0.5 - loud[i]) * 1.1); },
+    swell,
   };
 }
 const lampArt = ({ lit, dim, face, tile }) => ({
+  snow: snowOf({ fill: "#b9cbe6", edge: "#6d83ab", flake: "#f4f8ff", much: 0.4 }),
+  walker: walkerOf({ coat: "#6b5a86", line: "#141a2e", face: "#e8cda6", cap: "#3c3358", shade: "#04070f" }),
   wallShade: ([x, y, w, h]) => `<rect x="${x * 100 + 6}" y="${y * 100 + 12}" width="${w * 100 + 4}" height="${h * 100 + 6}" rx="3" fill="#04070f" opacity=".5"/>`,
   // A terrace from above and a little in front: a roof of two slopes, and the
   // front wall under it.
@@ -138,6 +164,8 @@ const lampArt = ({ lit, dim, face, tile }) => ({
 
 // ---------- Engraved: a night cut in lines, and sound that lifts them ----------
 const engravedArt = (ground, ink) => ({
+  snow: snowOf({ fill: ink, edge: ink, flake: "#ffffff", much: 0.17 }),
+  walker: walkerOf({ coat: ground, line: ink, face: ground, cap: ink, shade: ground }),
   defs: `<defs><pattern id="qh-hatch" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="11" height="11" fill="${ground}"/><rect width="5" height="11" fill="${ink}"/></pattern></defs>`,
   wallShade: () => "",
   wall: ([x, y, w, h]) => `<rect x="${x * 100}" y="${y * 100}" width="${w * 100}" height="${h * 100}" fill="url(#qh-hatch)" stroke="${ground}" stroke-width="12" paint-order="stroke"/><rect x="${x * 100 + 2}" y="${y * 100 + 2}" width="${w * 100 - 4}" height="${h * 100 - 4}" fill="none" stroke="${ink}" stroke-width="4"/>`,
@@ -152,6 +180,8 @@ const engravedArt = (ground, ink) => ({
   },
 });
 
+const engraving = (ground, ink, dim) => ({ lines: { ground, ink, dim, calm: "#ff9d7a", swell: "#ffde78" }, art: engravedArt(ground, ink) });
+
 // ---------- The looks, each with a light for a part of town ----------
 export const LOOKS = [
   {
@@ -159,6 +189,8 @@ export const LOOKS = [
     light: {
       "high-street": { paint: lamplit({ far: [24, 36, 62], near: [36, 44, 66], lamp: [246, 178, 92], crest: [214, 226, 240] }), art: lampArt({ lit: "#a5786c", dim: "#75525a", face: "#41303f", tile: "#4c3642" }) },
       "church-row": { paint: lamplit({ far: [30, 30, 66], near: [44, 42, 78], lamp: [226, 196, 150], crest: [220, 216, 246] }), art: lampArt({ lit: "#8f8aa6", dim: "#625d7e", face: "#383453", tile: "#46415f" }) },
+      "the-lanes": { paint: lamplit({ far: [18, 40, 46], near: [30, 54, 56], lamp: [238, 184, 104], crest: [212, 232, 222] }), art: lampArt({ lit: "#8a8a6c", dim: "#5f654f", face: "#2f3a37", tile: "#3f4a42" }) },
+      midwinter: { paint: lamplit({ far: [28, 44, 78], near: [48, 66, 104], lamp: [240, 206, 156], crest: [230, 240, 252] }), art: lampArt({ lit: "#a9b6cc", dim: "#6c7b9a", face: "#39466a", tile: "#4d5b7e" }) },
     },
   },
   {
@@ -166,13 +198,17 @@ export const LOOKS = [
     light: {
       "high-street": { paint: paper([12, 40, 48], [44, 95, 102], [232, 240, 222]), art: paperArt },
       "church-row": { paint: paper([24, 32, 62], [66, 84, 128], [230, 234, 240]), art: paperArt },
+      "the-lanes": { paint: paper([34, 34, 24], [92, 100, 70], [240, 238, 214]), art: paperArt },
+      midwinter: { paint: paper([22, 42, 70], [78, 116, 154], [242, 247, 250]), art: paperArt },
     },
   },
   {
     id: "engraved", name: "Engraved",
     light: {
-      "high-street": { lines: { ground: "#1b2030", ink: "#efe2c4", dim: "#77766f", calm: "#ff9d7a" }, art: engravedArt("#1b2030", "#efe2c4") },
-      "church-row": { lines: { ground: "#1a2138", ink: "#d5e2ee", dim: "#68748c", calm: "#ff9d7a" }, art: engravedArt("#1a2138", "#d5e2ee") },
+      "high-street": engraving("#1b2030", "#efe2c4", "#77766f"),
+      "church-row": engraving("#1a2138", "#d5e2ee", "#68748c"),
+      "the-lanes": engraving("#1a2822", "#e3e8cc", "#6f7c69"),
+      midwinter: engraving("#16243d", "#e9f2fc", "#6a7f9e"),
     },
   },
 ];

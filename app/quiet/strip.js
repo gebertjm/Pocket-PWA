@@ -15,6 +15,7 @@ const LEFT = 15;
 const TICK = 24; // units to a tick
 const MID = 37;
 const SWING = 15; // how far one sound moves the line
+const TWICE = 24; // how far it has to move for somebody who only hears two at once
 const x = (t) => LEFT + t * TICK;
 const CLOCK = '<path d="M-8 9V-5L0 -13L8 -5V9Z"/><path class="qh-strip__hands" d="M0 -5V0L3 2"/>';
 
@@ -71,6 +72,7 @@ export function makeStrip({ onLate }) {
       mark = mine ? mine.time : null;
       let s = `<path class="qh-strip__line" d="M0 ${MID}H${WIDE}"/>`;
       for (let t = 0; t <= 10; t++) s += `<path class="qh-strip__line" d="M${x(t)} ${MID - 3}V${MID + 3}"/>`;
+      if (at?.two) s += `<path class="qh-strip__two" d="M0 ${MID - TWICE}H${WIDE}M0 ${MID + TWICE}H${WIDE}"/>`;
       if (at) {
         for (const m of marks) s += `<path class="qh-strip__each${m === mine ? " is-mine" : ""}" d="${line(marks, m)}"/>`;
         s += `<path class="qh-strip__sum" d="${line(marks)}"/>`;

@@ -42,13 +42,22 @@ function partNow(save) {
 }
 
 const point = (text) => el("li", {}, [el("span", { class: "dot", "aria-hidden": "true" }), el("span", { text })]);
-const howTo = () => el("div", { class: "card" }, [
+// What each part of town adds is told once somebody has got that far.
+const howTo = (seen) => el("div", { class: "card" }, [
   el("h3", { class: "card__title", text: "How to play" }),
   el("ul", { class: "feature-list" }, [
     point("Sound spreads in rings, a step at a time, and goes round walls."),
     point("A high sound and a low one that arrive together cancel out."),
     point("Choose a tower for each bell, and how late it rings after the clock."),
     point("Everyone asleep must hear nothing. Everyone awake must hear something."),
+    ...(seen("the-lanes") ? [
+      point("Somebody marked ×2 only hears two sounds at once, both high or both low. That goes for heavy sleepers too, so one sound won’t wake them."),
+      point("In gold, the bell in your hand arrives together with another like it."),
+    ] : []),
+    ...(seen("midwinter") ? [
+      point("Snow is slow. Sound takes twice as long to cross it, and gets half as far."),
+      point("Somebody with a dotted trail sets off when the clock strikes. Tap them to see where each sound catches up."),
+    ] : []),
   ]),
   el("p", { class: "card__text card__text--small", text: "Stars: solve it, and solve it on the first strike without a hint." }),
 ]);
@@ -108,7 +117,7 @@ function lookAndSound(part) {
       picture(look, i),
       el("span", { class: "qh-look__name", text: look.name }),
     ]))),
-    el("p", { class: "card__text card__text--small", text: "Three looks to try. One of them will stay." }),
+    el("p", { class: "card__text card__text--small", text: "Change the look whenever you like. The puzzles stay the same." }),
     el("label", { class: "switch-row" }, [el("span", { text: "Sound, in every game" }), sound]),
   ]);
 }
@@ -117,7 +126,7 @@ function reportCard(reports) {
   return el("div", { class: "card qh-reports" }, [
     el("h3", { class: "card__title", id: "quiet-reports", tabindex: "-1", text: STRAY.title }),
     ...reports.map((r) => el("blockquote", { class: "qh-report" }, [el("p", { text: `“${r.says}”` }), el("p", { class: "qh-report__who", text: r.who })])),
-    el("p", { class: "card__text", text: STRAY.clerk }),
+    el("p", { class: "card__text", text: STRAY.clerk[reports.length - 1] }),
     el("p", { class: "card__text card__text--small", text: "It’s marked on the map. Out in the open, sound goes straight, a step a tick." }),
   ]);
 }
@@ -130,6 +139,7 @@ function list() {
   const listened = IDS.filter((id) => save.listened.includes(id)).length;
   const reports = REPORTS.filter((r) => save.done[r.after]);
   const at = partNow(save);
+  const seen = (id) => { const { from, to } = CHAPTERS.find((c) => c.id === id); return IDS.slice(from, to).some((i) => open.has(i)); };
   const parts = CHAPTERS.map((c) => ({ id: c.id, total: c.to - c.from, done: IDS.slice(c.from, c.to).filter((id) => save.done[id]).length }));
   const street = el("div", { class: "qh-street" });
   const shown = el("div");
@@ -154,7 +164,7 @@ function list() {
       ? `That’s all ${IDS.length} for now. ${first} on the first strike, and you listened at a window in ${listened}.`
       : `${count} of ${IDS.length} solved. Three are always open, so you can leave a hard one for later.` }),
     ...(reports.length ? [reportCard(reports)] : []),
-    ...(count ? [winter(save), lookAndSound(at), howTo()] : [howTo(), lookAndSound(at)]),
+    ...(count ? [winter(save), lookAndSound(at), howTo(seen)] : [howTo(seen), lookAndSound(at)]),
   );
 }
 

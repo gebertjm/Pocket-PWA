@@ -1,10 +1,10 @@
 # Quiet Hours
 
-**Status: phase 2, a preview, in 1.53.0.** 19 puzzles behind Settings →
-Preview → Quiet Hours, off by default. There are no answers on this page, and
-nothing about where the story goes. **`scripts/quiet/stray.mjs` gives that
-away**: Pocket's owner is playing blind, so keep what's in it out of chat, docs,
-issues and pull requests.
+**Status: phase 3, a preview, in 1.54.0.** 41 puzzles, three of them whole
+nights, behind Settings → Preview → Quiet Hours, off by default. There are no
+answers on this page, and nothing about where the story goes.
+**`scripts/quiet/stray.mjs` gives that away**: Pocket's owner is playing blind,
+so keep what's in it out of chat, docs, issues and pull requests.
 
 A town clock strikes and can't be stopped. Some people are asleep and must hear
 nothing; others are awake and must hear the hour. You can't silence the clock,
@@ -30,6 +30,17 @@ so you hang bells whose sound meets it and cancels it over the beds.
   each rings is set for each hour. At each hour a person is asleep, awake or
   out, and somebody who is out doesn't matter. A strike goes through the hours
   and stops at the first that goes wrong.
+- **People who only hear two sounds at once** (`two` in `people.js`, ×2 on their
+  house) need a pair of one voice, both high or both low, left within 0.3 of a
+  tick of each other. The clock counts, so with a high bell it makes a pair. It's
+  the same rule either way round: awake, they need such a pair, and asleep, only
+  such a pair wakes them.
+- **Snow** takes two ticks a step, so sound gets half as far through it, and
+  often gets somewhere sooner by going round. The clock and towers stand clear
+  of it.
+- **Somebody on a walk** sets off as the clock strikes, half a step a tick along
+  the dotted trail, and stops at its end. They hear each sound where it catches
+  up with them. Awake or asleep, the usual rule holds.
 
 ## Decisions
 
@@ -61,9 +72,22 @@ so you hang bells whose sound meets it and cancels it over the beds.
 - **Slips are short and can be skipped.** One before a puzzle (260 characters at
   most), one line after it (120), both kept under "The winter so far". A slip
   names only people who are in that puzzle (a unit test checks).
-- **Three looks, for now.** Lamplight, Cut paper and Engraved, chosen on the map
-  screen, each with its own light for each part of town. One stays, and the
-  others go in phase 3. All three say everything by shape as well as colour.
+- **Three looks, all of them for good.** Lamplight, Cut paper and Engraved,
+  chosen on the map screen, each with its own light for each part of town. The
+  plan was to keep one; the owner liked all three. So whatever is new has to be
+  drawn in each, and all three say everything by shape as well as colour.
+- **One new idea at a time.** A part of town brings in two at most. The first
+  puzzle with a new idea has it alone and says what it is in a line or two (a
+  unit test checks both). A later one only says something where the idea shows a
+  new side, such as the clock being half of a pair.
+- **What's new has to matter.** A walker is only used where the answer would be
+  wrong if they stood still, and snow where it would be wrong without the snow.
+  Heavy sleepers seldom settle a puzzle: what they add is a bed that may be left
+  noisy.
+- **Gold is the opposite of orange.** Orange is where the bell in your hand
+  cancels a sound, and gold where it arrives together with another of its own
+  voice. It's drawn only where somebody needs it, in stripes, so that the two
+  aren't told apart by colour alone.
 
 ## Files
 
@@ -89,21 +113,26 @@ fiddles. They were chosen from those by eye, and one was built by hand.
 
 `npm run check:quiet`, and a unit test for each puzzle, prove that:
 
-- exactly one plan solves it, out of 11 for the first and 39,930 for the last;
+- exactly one plan solves it, out of 11 for the first and 39,930 where there are
+  three bells;
 - no other plan comes near, even if sounds half a tick apart cancelled (but for
   the answer's own neighbours, half a tick out);
+- none of those neighbours works either (for somebody walking away from a bell,
+  half a tick can make no difference, and the maker turns such towns down);
 - it can't be solved with a bell left over.
 
 For a whole night, exactly one way to hang the bells serves all three hours, with
 one timing for each; and each hour alone could be served by several, so no hour
 gives the night away.
 
-Every sleeper lies within 0.12 of a tick of the middle of the calm, so nothing
-rests on the last digit.
+Every sleeper lies within 0.12 of a tick of the middle of the calm, and people who
+need two sounds get theirs within 0.12 or have them more than half a tick apart, so
+nothing rests on the last digit.
 
-## What phase 2 is for
+## What phase 3 is for
 
-The owner chooses a look and says whether the slips have the right tone, and it
-has to run smoothly on their phone. Phase 1 asked whether the puzzles stay
-interesting; the map screen still says, once all are solved, how many fell on
-the first strike and in how many a window was listened at.
+Whether the new ideas make sense without being explained twice. If one doesn't,
+its first puzzle or its line of explanation is what to change. Phase 1 asked
+whether the puzzles stay interesting; the map screen still says, once all are
+solved, how many fell on the first strike and in how many a window was listened
+at.

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { REPORTS, SLIPS } from "../../app/quiet/story.js";
-import { TOWN, TOWNS } from "../../app/quiet/towns.js";
+import { REPORTS, SLIPS, STRAY } from "../../app/quiet/story.js";
+import { CHAPTERS, TOWN, TOWNS } from "../../app/quiet/towns.js";
 
 const problems = new WeakMap();
 const fetched = new WeakMap();
@@ -138,7 +138,7 @@ test("the first puzzle, by finger: hang the bell, listen, slide it, and strike",
   await game(page).getByRole("link", { name: "All puzzles" }).click();
   await expect(page.locator("#quiet-title")).toBeVisible();
   await expect(page.locator("a.qh-tile")).toHaveCount(4);
-  await expect(page.locator(".qh-tally")).toContainText("1 of 19 solved.");
+  await expect(page.locator(".qh-tally")).toContainText(`1 of ${TOWNS.length} solved.`);
 });
 
 test("a strike that goes wrong says who woke, and costs only the second star", async ({ page }) => {
@@ -188,7 +188,8 @@ test("a hint warns first, then gives one fact at a time", async ({ page }) => {
   expect((await saved(page)).done).toEqual({ "one-window": { first: false } });
 });
 
-for (const [name, from, to] of [["High Street", 0, 8], ["Church Row, first half", 8, 13], ["Church Row, second half", 13, 18]]) {
+for (const [name, from, to] of [["High Street", 0, 8], ["Church Row, first half", 8, 13], ["Church Row, second half", 13, 18],
+  ["The Lanes, first half", 19, 24], ["The Lanes, second half", 24, 30], ["The Market, first half", 30, 36], ["The Market, second half", 36, 41]]) {
   test(`every puzzle on ${name} can be solved by hand`, async ({ page }) => {
     test.slow();
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -198,7 +199,7 @@ for (const [name, from, to] of [["High Street", 0, 8], ["Church Row, first half"
       await expect(game(page).getByRole("heading")).toContainText(town.name);
       await hang(page, town);
       await go(page).click();
-      await expect(say(page), town.id).toHaveText("Everyone slept, and everyone awake heard the hour. Solved on the first strike.");
+      await expect(say(page), town.id).toHaveText(`${town.hours ? "Three hours went by, and nobody lost a wink." : "Everyone slept, and everyone awake heard the hour."} Solved on the first strike.`);
     }
   });
 }
@@ -290,7 +291,7 @@ test("a slip comes with each new puzzle, goes at a tap, and can be read again", 
 
 test("a whole night: bells hung once, three hours, and then somebody has heard something", async ({ page }) => {
   const night = TOWN["the-first-night"];
-  await seed(page, { done: Object.fromEntries(TOWNS.slice(0, -1).map((t) => [t.id, { first: false }])) });
+  await seed(page, { done: Object.fromEntries(TOWNS.slice(0, 18).map((t) => [t.id, { first: false }])) });
   await page.goto("./#/quiet");
   await expect(page.locator("#quiet-reports")).toHaveCount(0);
   await page.goto("./#/quiet/reports");
@@ -335,8 +336,93 @@ test("a whole night: bells hung once, three hours, and then somebody has heard s
   await go(page).click();
   await expect(page.locator("#quiet-reports")).toBeFocused();
   await expect(page.locator("#quiet-reports")).toBeInViewport();
-  await expect(page.locator(".qh-report")).toHaveCount(REPORTS.length);
-  await expect(page.locator(".qh-map__ear")).toHaveCount(REPORTS.length);
+  await expect(page.locator(".qh-report")).toHaveCount(1);
+  await expect(page.locator(".qh-map__ear")).toHaveCount(1);
+});
+
+test("a save from before The Lanes goes on there, and more reports come in after each night", async ({ page }) => {
+  await seed(page, { done: Object.fromEntries(TOWNS.slice(0, 19).map((t) => [t.id, { first: true }])), last: "the-first-night" });
+  await page.goto("./#/quiet");
+  await expect(page.locator("button.qh-map__part", { hasText: "The Lanes" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".qh-tally")).toContainText(`19 of ${TOWNS.length} solved.`);
+  await expect(page.locator("a.qh-tile")).toHaveCount(3);
+  await expect(page.locator(".qh-report")).toHaveCount(1);
+  await expect(page.locator(".qh-reports")).toContainText(STRAY.clerk[0]);
+  // How to play tells of what is new once you've got that far, and not before.
+  const how = page.locator('[data-view="quiet"] .card', { hasText: "How to play" });
+  await expect(how).toContainText("×2");
+  await expect(how).not.toContainText("Snow");
+  for (const [n, report] of REPORTS.entries()) {
+    if (!n) continue;
+    await page.evaluate(([key, ids]) => { const save = JSON.parse(localStorage.getItem(key)); for (const id of ids) save.done[id] = { first: true }; localStorage.setItem(key, JSON.stringify(save)); }, [KEY, TOWNS.slice(0, TOWNS.findIndex((t) => t.id === report.after) + 1).map((t) => t.id)]);
+    await page.goto("./#/games");
+    await page.goto("./#/quiet/reports");
+    await expect(page.locator("#quiet-reports")).toBeFocused();
+    await expect(page.locator(".qh-report")).toHaveCount(n + 1);
+    await expect(page.locator(".qh-map__ear")).toHaveCount(n + 1);
+    await expect(page.locator(".qh-report").last()).toContainText(report.who);
+    await expect(page.locator(".qh-reports")).toContainText(STRAY.clerk[n]);
+  }
+  await expect(how).toContainText("Snow is slow.");
+  await expect(page.locator(".qh-tally")).toContainText(`That’s all ${TOWNS.length} for now.`);
+});
+
+test("Harrow hears nothing until two bells arrive together, and gold shows where they do", async ({ page }) => {
+  await seed(page, { done: Object.fromEntries(TOWNS.slice(0, 19).map((t) => [t.id, { first: false }])) });
+  await open(page, "the-sexton");
+  const town = TOWN["the-sexton"];
+  const harrow = town.houses.find((h) => h.two);
+  const gold = () => game(page).locator(".qh-town canvas").evaluate((c) => {
+    const { data } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 190 && data[i + 1] > 160 && data[i + 2] < 130) n++;
+    return n / (c.width * c.height);
+  });
+  await expect(say(page)).toHaveText(town.tip);
+  await expect(game(page).getByRole("button", { name: /^Harrow the sexton, awake, hears only two sounds at once/ })).toHaveCount(1);
+  await tap(page, harrow.place);
+  await expect(say(page)).toHaveText("Harrow the sexton, awake. Hard of hearing: it takes two at once. The clock arrives alone.");
+  await tap(page, harrow.place);
+  const before = await gold();
+  await hang(page, town);
+  expect(await gold() - before, "a stripe of gold across the town").toBeGreaterThan(0.01);
+  await tap(page, harrow.place);
+  await expect(say(page)).toHaveText("Harrow the sexton, awake. Hard of hearing: it takes two at once. Hears both low bells together.");
+  await expect(game(page).locator(".qh-strip__two")).toHaveCount(1);
+  // Half a tick out they are two single sounds, and he never hears the hour.
+  await later(page).click();
+  await later(page).click();
+  await go(page).click();
+  await go(page).click();
+  await expect(say(page)).toContainText("Harrow never heard the hour.");
+});
+
+test("Wick walks while the hour is struck, and each sound is marked where it catches up with him", async ({ page }) => {
+  await seed(page, { done: ALL });
+  const town = TOWN["the-lamplighter"];
+  const { place } = town.houses.find((h) => h.walk);
+  await open(page, town.id);
+  await hang(page, town);
+  await tap(page, place);
+  await expect(say(page)).toHaveText("Wick the lamplighter, awake and walking. Hears the clock and the low bell.");
+  // The clock's ring is the big one, and both are away from where he sets off.
+  const rings = game(page).locator('.qh-town circle[r="30"], .qh-town circle[r="22"]');
+  await expect(rings).toHaveCount(2);
+  const wick = game(page).locator(".qh-walker");
+  const at = () => wick.getAttribute("transform");
+  const home = `translate(${place[0] * 100} ${place[1] * 100})`;
+  expect(await at()).toBe(home);
+  await go(page).click();
+  await expect.poll(at, { timeout: 5000 }).not.toBe(home);
+  await expect(say(page)).toContainText("Solved on the first strike.", { timeout: 12_000 });
+  expect(await at(), "back for another try").toBe(home);
+  // With less motion he stays put, and what is right doesn't change.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await go(page).focus();
+  await open(page, "the-sleepwalker");
+  await hang(page, TOWN["the-sleepwalker"]);
+  await go(page).click();
+  await expect(say(page)).toContainText("Solved on the first strike.");
 });
 
 test("a night is struck an hour at a time, and ends by itself", async ({ page }) => {
@@ -356,13 +442,13 @@ test("the map chooses a part of town, and goes dark as it's solved", async ({ pa
   // It starts where the next puzzle is.
   await expect(part("Church Row")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".qh-tile")).toHaveCount(11);
-  await expect(page.locator(".qh-map .is-lit")).toHaveCount(9);
+  await expect(page.locator(".qh-map .is-lit")).toHaveCount(9 + 8 + 7);
   await expect(page.locator(".qh-map .is-dark")).toHaveCount(9);
   await part("High Street").click();
   await expect(part("High Street")).toBeFocused();
   await expect(part("High Street")).toHaveAccessibleName("High Street, 8 of 8 solved");
   await expect(page.locator(".qh-tile")).toHaveCount(8);
-  await expect(page.locator("button.qh-map__part")).toHaveCount(2);
+  await expect(page.locator("button.qh-map__part")).toHaveCount(CHAPTERS.length);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 });
     const sizes = await page.locator("button.qh-map__part").evaluateAll((all) => all.map((n) => { const b = n.getBoundingClientRect(); return Math.min(b.width, b.height); }));
@@ -429,9 +515,9 @@ test("the bells are heard as the town hears them, and the Sound switch is everyb
   expect(await rung(async () => { await hang(page, town); await go(page).click(); }, 300)).toBe(0);
 });
 
-test("the words on the strip keep clear of its marks, at every window", async ({ page }) => {
+for (const [part, ids, away] of [["on Church Row", ["the-first-night", "church-row", "the-far-bed"], 3], ["in The Lanes and The Market", ["the-lanes", "two-old-friends", "the-market"], 1]]) test(`the words on the strip keep clear of its marks, at every window ${part}`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const hung = ["the-first-night", "church-row", "the-far-bed"].map((id) => TOWN[id]);
+  const hung = ids.map((id) => TOWN[id]);
   await seed(page, { done: ALL, tries: Object.fromEntries(hung.map((t) => [t.id, { bells: t.answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
   const covered = [];
   let far = 0;
@@ -454,7 +540,7 @@ test("the words on the strip keep clear of its marks, at every window", async ({
       }
     }
   }
-  expect(far, "some are out of a bell's reach").toBeGreaterThan(3);
+  expect(far, "some are out of a bell's reach").toBeGreaterThan(away);
   expect(covered).toEqual([]);
 });
 
@@ -518,6 +604,38 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
   }
 });
 
+test("on the smallest phones the town keeps its size, whatever is said at a window", async ({ page }) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const ids = ["the-sexton", "the-coalman", "heavy-sleepers", "the-lanes", "first-snow", "the-lamplighter", "a-long-night", "the-small-hours"];
+  await seed(page, { done: ALL, tries: Object.fromEntries(ids.map((id) => [id, { bells: TOWN[id].answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
+  const bad = [];
+  for (const [width, height] of [[320, 480], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    for (const font of FONTS) for (const id of ids) {
+      const town = TOWN[id];
+      await open(page, id);
+      await setFont(page, font);
+      const check = async (what) => {
+        const seen = await page.evaluate(() => {
+          const root = document.querySelector("#quiet");
+          const out = [...root.querySelectorAll(".qh-top > *, .qh-town, .qh-hours:not([hidden]) > *, .qh-say, .qh-strip > *, .qh-bell, .qh-go")].map((n) => n.getBoundingClientRect()).filter((b) => b.left < -0.5 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5).length;
+          return { out, step: root.querySelector(".qh-town").getBoundingClientRect().width / 7 };
+        });
+        if (seen.out || seen.step <= 22) bad.push(`${width}×${height} ${id} ${what} ${font}: ${seen.out} cut off, a step is ${seen.step.toFixed(1)}`);
+      };
+      await check("tip");
+      for (const { place, who, two, walk } of town.houses) {
+        if (!two && !walk) continue;
+        await tap(page, place);
+        await check(who.name);
+        await tap(page, place);
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
 test("a backup carries it to another phone, an older one leaves it alone, and a reset clears it", async ({ page }) => {
   const save = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5]], strikes: 3, hints: 1 }, "the-first-night": { bells: [[0, 1, 2, 0.5], [null, 0, 0, 0]], strikes: 0, hints: 2 } }, listened: ["one-window"], last: "two-beds" };
   await seed(page, save);
@@ -549,13 +667,13 @@ test("a backup carries it to another phone, an older one leaves it alone, and a 
   expect(await saved(page)).toEqual(old);
   await page.getByRole("checkbox", { name: "Quiet Hours" }).check();
   await page.goto("./#/quiet");
-  await expect(page.locator(".qh-tally")).toContainText("1 of 19 solved.");
+  await expect(page.locator(".qh-tally")).toContainText(`1 of ${TOWNS.length} solved.`);
 });
 
 test("a damaged save is read as far as it can be, and a full phone is told so", async ({ page }) => {
   await seed(page, { done: { "one-window": 1, "other-tower": { first: "x" } }, tries: { "one-window": { bells: [[9, 0]], strikes: 1 } }, listened: 4 });
   await page.goto("./#/quiet");
-  await expect(page.locator(".qh-tally")).toContainText("1 of 19 solved.");
+  await expect(page.locator(".qh-tally")).toContainText(`1 of ${TOWNS.length} solved.`);
   await open(page, "one-window");
   await expect(go(page)).toBeDisabled();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });

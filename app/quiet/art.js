@@ -1,7 +1,7 @@
 // The town's walls, towers and houses, as SVG over the water. A step is 100.
 // Each look in looks.js has its own way to draw them; what they say is the same
 // in all of them, and is always said by a shape as well as a colour.
-import { HIGH } from "./sound.js";
+import { HIGH, STRIDE, along } from "./sound.js";
 
 export const PALE = "#eef3e6";
 export const HAND = "#ff9d7a";
@@ -18,14 +18,35 @@ const MOON = `<path d="M8 -62a13 13 0 1 0 12 18a11 11 0 0 1 -12 -18Z" fill="${PA
 const WOKEN = '<path d="M-24 -50L-15 -40M0 -58V-44M24 -50L15 -40" stroke="#ffe9a8" stroke-width="6" stroke-linecap="round"/>';
 const HEARD = `<path d="M-9 -44A13 13 0 0 1 9 -44M-17 -54A24 24 0 0 1 17 -54" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 
+// On somebody who only hears two sounds at once.
+const TWICE = `<g transform="translate(32 20) scale(1.2)"><rect x="-19" y="-14" width="38" height="28" rx="14" fill="${PALE}"/><text y="8.5" text-anchor="middle" class="qh-twice">×2</text></g>`;
+
+// A walk: a dot for each tick of it, and a ring where it ends.
+function trail({ walk, out }) {
+  const long = walk.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - walk[i][0], p[1] - walk[i][1]), 0);
+  let s = "";
+  for (let t = 1; t * STRIDE < long - 0.2; t++) s += `<circle ${at(along(walk, t))} r="5"/>`;
+  return `<g fill="${PALE}" opacity="${out ? 0.25 : 0.8}">${s}<circle ${at(walk.at(-1))} r="11" fill="none" stroke="${PALE}" stroke-width="5"/></g>`;
+}
+// Where each sound catches up with somebody on a walk, from sound.js's hear().
+const caught = (walk, sounds, bells, hand) => sounds.map((s) => {
+  const mine = s.bell === hand;
+  return `<g ${at(along(walk, s.time))}><circle r="${s.bell === null ? 30 : 22}" fill="none" stroke="${mine ? HAND : PALE}" stroke-width="6"/>${s.bell === null ? "" : `<g fill="${mine ? HAND : PALE}" transform="scale(.6) translate(0 -3)">${bellShape(bells[s.bell].voice)}</g>`}</g>`;
+}).join("");
+
 // Everything over the water. Only numbers and our own shapes go into it.
 // `heard` is null while planning, and afterwards whether a sound reached each
-// house; `hints` has a label for each tower that a hint has lit.
-export function townArt(town, { plan, hand, heard, listening, hints }, draw) {
+// house; `hints` has a label for each tower that a hint has lit. `here` is what
+// arrives at the window we listen at, and `now` the moment, for people walking.
+export function townArt(town, { plan, hand, heard, listening, hints, here = [], now = 0 }, draw) {
+  const walks = town.houses.filter((h) => h.walk);
+  const whose = listening === null ? null : town.houses[listening];
   const hung = (i) => plan.findIndex((b) => b.tower === i);
   return [
     draw.defs ?? "",
+    draw.snow(town.snow ?? []),
     ...town.walls.map(draw.wallShade), ...town.walls.map(draw.wall),
+    ...walks.map(trail),
     ...town.towers.map((place, i) => {
       const b = hung(i);
       const hint = hints.get(i);
@@ -34,11 +55,14 @@ export function townArt(town, { plan, hand, heard, listening, hints }, draw) {
       return `<g ${at(place)}>${ring}${draw.tower(line)}${line ? `<g fill="${line}">${bellShape(town.bells[b].voice)}</g>` : ""}</g>`;
     }),
     `<g ${at(town.clock)}>${draw.clock}</g>`,
-    ...town.houses.map(({ place, asleep, out }, i) => {
+    whose?.walk && !whose.out ? caught(whose.walk, here, town.bells, hand) : "",
+    ...town.houses.map(({ place, asleep, out, two, walk }, i) => {
       const h = heard && heard[i];
       const ring = listening === i ? `<circle r="50" cy="-4" fill="#0f2a30" fill-opacity=".35" stroke="${PALE}" stroke-width="5"/>` : "";
       const over = out ? "" : asleep ? (h ? WOKEN : MOON) : h ? HEARD : "";
-      return `<g ${at(place)}>${ring}${draw.house({ asleep, out, heard: h })}${over}</g>`;
+      if (walk && out) return `<g ${at(place)}>${ring}<g opacity=".35">${draw.walker({ asleep: true, heard: null })}</g></g>`;
+      if (walk) return `<g class="qh-walker" data-house="${i}" ${at(along(walk, now))}>${ring}${draw.walker({ asleep, heard: h })}${over}</g>`;
+      return `<g ${at(place)}>${ring}${draw.house({ asleep, out, heard: h })}${over}${two && !out ? TWICE : ""}</g>`;
     }),
   ].join("");
 }

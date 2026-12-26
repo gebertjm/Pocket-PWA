@@ -1790,8 +1790,9 @@ job had come close to its time limit.
 
 The fifth game, about sound. The rules, and why they are as they are, are in
 [quiet/README.md](quiet/README.md). Phase 1 (1.52.0) was 18 puzzles; phase 2
-(1.53.0) adds a whole night, the town's people and slips, a map, bells aloud and
-three looks to choose from.
+(1.53.0) added a whole night, the town's people and slips, a map, bells aloud and
+three looks, which all stay; phase 3 (1.54.0) adds 22 puzzles with people who only
+hear two sounds at once, snow, and people out walking.
 
 - **Behind Settings → Preview, off by default** (`pocket-quiet-preview-v1`).
   Off, it isn't listed and its address leads Home. The switch belongs to the
@@ -1799,7 +1800,7 @@ three looks to choose from.
 - **Loaded when opened**, like The Palimpsest: both are now entries in
   `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
   Only `quiet/save.js` loads with the app, for the switch and the backup. The
-  whole game must stay under 220 KB (a unit test), and is 119 KB.
+  whole game must stay under 220 KB (a unit test), and is 154 KB.
 - **One map draws and judges.** `quiet/sound.js` works out how long sound takes
   from the clock and each tower to every eighth of a step, and the water, the
   strip and the result all read that. So a bed that looks calm is calm.
@@ -1818,6 +1819,11 @@ three looks to choose from.
   Cut paper; Engraved draws lines and is slower where there is no graphics chip.
   Which look is chosen is this device's own (`pocket-quiet-look-v1`), and isn't
   in a backup.
+- **Hearing belongs to a house, not a place.** `hear()` takes `{ place, walk }`,
+  so somebody out walking is heard for with the same code as somebody at home:
+  the time is where the sound catches up with them. Slow ground is a weight in the
+  one map of travel times, so the water, the strip and the result all follow it
+  too, and nothing else knows about snow.
 - **The Sound switch is shared.** `quiet/ring.js` is the one file that reaches
   outside the game, for the audio context and the switch every game follows. What
   is rung comes from `score()`, which is pure and tested.

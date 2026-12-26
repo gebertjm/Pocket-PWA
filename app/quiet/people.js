@@ -1,4 +1,5 @@
 // The people of Tolling. `label` is said at their window, `name` afterwards.
+// Somebody with `two` only hears two sounds at once, and it says why.
 const one = (name, label) => ({ name, label, many: false });
 
 export const PEOPLE = {
@@ -12,4 +13,9 @@ export const PEOPLE = {
   dunnock: one("Dunnock", "Dunnock the watchman"),
   hettie: one("Hettie", "Hettie the midwife"),
   abel: one("Abel", "Abel the printer"),
+  harrow: { ...one("Harrow", "Harrow the sexton"), two: "Hard of hearing" },
+  goss: { ...one("Goss", "Goss the coalman"), two: "A heavy sleeper" },
+  marls: { name: "the Marl brothers", label: "The Marl brothers", many: true, two: "Heavy sleepers" },
+  wick: one("Wick", "Wick the lamplighter"),
+  sedge: one("Sedge", "Sedge the clerk"),
 };

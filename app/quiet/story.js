@@ -110,6 +110,116 @@ export const SLIPS = {
     slip: "The council finds that people sleep for more than an hour at a time. Tonight, hang your bells once, and have them serve eleven, one and three. Bram is in bed by ten, at the mill by one and at his oven by three. Others keep worse hours than that.",
     after: "A whole night. In the morning Ines is waiting on your step. She has heard something.",
   },
+  "the-sexton": {
+    date: "17 December",
+    slip: "The Lanes. Harrow has wound the clock every day for forty years, and stood beside it while it struck. One sound doesn’t get through to him any more. Two at the same moment do. He needs the hour, because he’s the one who checks it.",
+    after: "Harrow heard it. He took out his watch, looked at the clock, and moved his watch.",
+  },
+  "both-at-once": {
+    date: "19 December",
+    slip: "Harrow asks if you could do that again. Miss Lorne and Osk ask if you could do it without them. Hettie is up as well, but she says that one sound at a time is plenty.",
+    after: "Harrow says it was like the old days. In the old days, he says, there was more noise.",
+  },
+  "the-longest-night": {
+    date: "21 December",
+    slip: "The longest night of the year. The council has looked into it, and it has the usual number of hours. The Pell twins, Bram and Mr Teale mean to sleep through all of them. Harrow and Ines don’t.",
+    after: "From today the nights get shorter. The council would like it known that this wasn’t its doing.",
+  },
+  "with-the-clock": {
+    date: "23 December",
+    slip: "One low bell and one high one. Harrow says that the clock once struck just as somebody dropped a tray, and that it was the best night of his year. Dunnock has his pocket watch back. It still says spring.",
+    after: "Harrow asks what you did. You tell him that the clock helped. He goes off to thank it.",
+  },
+  "the-coalman": {
+    date: "26 December",
+    slip: "Goss brings the coal, and sleeps like a load of it. One bell won’t wake him. Two at once did, nine winters ago, and he still brings it up. Miss Lorne and Mr Teale are in bed too, and will wake to anything.",
+    after: "Goss says he never heard a thing, and that he would have said so if he had.",
+  },
+  "heavy-sleepers": {
+    date: "28 December",
+    slip: "The Marl brothers share a room, a cart and an alarm clock that neither of them has ever heard. Like Goss, they can be left with some noise, but no two sounds at once. Please be more careful with the Pell twins.",
+    after: "The Marl brothers overslept by a day, and have asked what happened in it.",
+  },
+  "coal-dust": {
+    date: "30 December",
+    slip: "The coal came late, so everybody who carried it is in bed at the same time. Ines still has the hour to keep. You may have the high bell tonight. Please wipe it before you bring it back.",
+    after: "There’s a sack of coal at your door with a label that says “sorry”. Nobody will say what for.",
+  },
+  "neighbours": {
+    date: "1 January",
+    slip: "Harrow and Goss have been neighbours for thirty years. The noise that Harrow needs is the very noise that gets Goss out of bed. Each of them has asked us to see to it, and not to tell the other.",
+    after: "Abel printed the wrong year on the front page. Nobody has written in, so nobody has read it yet.",
+  },
+  "dead-ends": {
+    date: "3 January",
+    slip: "Half of these lanes end in a wall, and the rest end in somebody’s kitchen. There’s a line about Harrow in Mrs Vane’s notebook. It says: ask him how he manages. It doesn’t say with what.",
+    after: "You ask Harrow how he manages. He puts your hand flat on the church wall, and waits for the hour.",
+  },
+  "the-lanes": {
+    date: "6 January",
+    slip: "The Lanes, all of them, with three bells. Harrow and Dunnock will be up. Everybody else would like to begin the year properly, which means in bed. The coal is coming by road now. The river is shut.",
+    after: "Dunnock’s log says “quiet night”, as it always does. Under that he has added “very”.",
+  },
+  "a-long-night": {
+    date: "8 January",
+    slip: "Hang your bells once again, for eleven, one and three. Harrow winds the clock at eleven and then walks home by the long way. Goss has the cart out by one. Abel goes to bed when the paper does, and Posy is up by three for the post.",
+    after: "Another whole night. Hettie has read what Ines said about that bell. She was up that night too.",
+  },
+  "first-snow": {
+    date: "10 January",
+    slip: "Snow, up to the sills. Sound has to wade through it like everybody else. It takes twice as long, and it’s worn out by the far side. You get one bell tonight. The others are under something.",
+    after: "Posy did her round by sledge. She says that it was quicker, and that she may not go back.",
+  },
+  "slow-going": {
+    date: "12 January",
+    slip: "The school is shut. Miss Lorne says that it’s a great pity, and went to bed at six to think about it. The Pell twins have been out in the snow all day and should sleep by themselves. The council has heard that before.",
+    after: "They slept. Their mother has asked the council if snow can be ordered.",
+  },
+  "drifts": {
+    date: "14 January",
+    slip: "The wind has moved the snow, and the council’s map of it is no longer correct. Mrs Vane has a note on this. It says: the long way round can be the quick one. Dunnock has lost a boot.",
+    after: "Dunnock’s boot is in his log, under Found, with a drawing.",
+  },
+  "the-lamplighter": {
+    date: "16 January",
+    slip: "Wick sees to the lamps, and is never in one place for long. He sets off when the clock strikes, so it doesn’t matter where he is. It matters where he’ll be when the sound gets there. He needs the hour to know which lamp is next.",
+    after: "Wick touched his hat to you without stopping. For Wick, that’s a long talk.",
+  },
+  "his-round": {
+    date: "18 January",
+    slip: "Wick says that he can feel a bell coming up behind him, like weather. He would like the hour on his round tonight. Bram and the Pell twins would like it kept away from them.",
+    after: "There’s a new lamp at the end of your street. Nobody ordered it. Wick says that it was on his way.",
+  },
+  "the-sleepwalker": {
+    date: "20 January",
+    slip: "We are told that somebody from the council walks about at night, asleep. The clerk has looked into this and finds no record of it. Posy says that it was Sedge. So does Mr Teale. Please see that no sound catches up.",
+    after: "The council thanks you. It slept well, and would like to know why its shoes are wet.",
+  },
+  "footprints": {
+    date: "23 January",
+    slip: "There are footprints in the snow from the council’s door to the pump. Dunnock has measured them and says that they’re Sedge’s. The clerk accepts the measurements, but not the feet.",
+    after: "Dunnock walked behind the whole way with a blanket. It isn’t in his log.",
+  },
+  "two-old-friends": {
+    date: "25 January",
+    slip: "Wick and Harrow have met at one o’clock every night for thirty years. Wick can’t stop, and Harrow can’t hear him coming. They both need the hour, so that one can look up as the other goes by.",
+    after: "Harrow looked up. Wick lifted his lamp. That’s all it ever is, and they’ve never missed it.",
+  },
+  "a-path-to-the-door": {
+    date: "27 January",
+    slip: "Harrow has dug a path to every door in the Market, and to one that nobody uses. Mr Teale asks how much thicker the ice on the river means to get. The council has passed this on to the river.",
+    after: "The door that nobody uses is Mrs Vane’s. You never know, says Harrow.",
+  },
+  "the-market": {
+    date: "29 January",
+    slip: "The Market, all of it, with three bells, in the snow, and with Sedge on the move. The council knows that this is a lot to ask. It has asked anyway, and has put the kettle on.",
+    after: "Nobody stirred. The tea was cold by the time you got to it. You’ve had worse.",
+  },
+  "the-small-hours": {
+    date: "31 January",
+    slip: "Eleven, one and three, in the snow. Sedge works late, and only starts walking after two. Wick is in bed by three, and Bram is up by then. No two people in Tolling keep the same night, and your bells have to suit them all.",
+    after: "A third whole night. Wick is standing at your door. He has stopped walking to do it.",
+  },
 };
 
 // What people heard on one night in November. More of them come forward as the
@@ -122,8 +232,27 @@ export const REPORTS = [
     late: 7.5,
     says: "The night of the first frost, just after one. The clock struck, and seven and a half ticks later there was another bell. A low one, a long way off. I know yours by now. It wasn’t yours.",
   },
+  {
+    after: "a-long-night",
+    who: "Hettie",
+    at: [1.3, 4.65],
+    late: 9.5,
+    says: "The first frost? I was in the Lanes that night, with a baby on the way. You count everything on a night like that. The clock struck, nine and a half ticks went by, and then there was a low bell. I thought I was more tired than I was.",
+  },
+  {
+    after: "the-small-hours",
+    who: "Wick",
+    at: [5, 3.1],
+    late: 5.5,
+    says: "Night of the first frost. I was at the last lamp in the Market, just after one. Five and a half ticks behind the clock. One bell, low. I’ve walked every street in this town, and I don’t know where they keep that one.",
+  },
 ];
+// What the clerk has to say about it, after each report.
 export const STRAY = {
   title: "A bell nobody hung",
-  clerk: "The council has no record of it. If anyone else heard it that night, they haven’t said so yet.",
+  clerk: [
+    "The council has no record of it. If anyone else heard it that night, they haven’t said so yet.",
+    "The council still has no record of it. It has noticed that the two of them don’t agree on when. Then again, they weren’t in the same place.",
+    "The council has no record of it, and has stopped saying that nobody else heard it.",
+  ],
 };
