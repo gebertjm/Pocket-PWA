@@ -1789,8 +1789,9 @@ job had come close to its time limit.
 ## Quiet Hours, a preview (since 1.52.0)
 
 The fifth game, about sound. The rules, and why they are as they are, are in
-[quiet/README.md](quiet/README.md). Phase 1 is 18 puzzles; it has no story and
-makes no sound yet.
+[quiet/README.md](quiet/README.md). Phase 1 (1.52.0) was 18 puzzles; phase 2
+(1.53.0) adds a whole night, the town's people and slips, a map, bells aloud and
+three looks to choose from.
 
 - **Behind Settings → Preview, off by default** (`pocket-quiet-preview-v1`).
   Off, it isn't listed and its address leads Home. The switch belongs to the
@@ -1798,7 +1799,7 @@ makes no sound yet.
 - **Loaded when opened**, like The Palimpsest: both are now entries in
   `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
   Only `quiet/save.js` loads with the app, for the switch and the backup. The
-  whole game must stay under 220 KB (a unit test), and is 66 KB.
+  whole game must stay under 220 KB (a unit test), and is 119 KB.
 - **One map draws and judges.** `quiet/sound.js` works out how long sound takes
   from the clock and each tower to every eighth of a step, and the water, the
   strip and the result all read that. So a bed that looks calm is calm.
@@ -1807,7 +1808,19 @@ makes no sound yet.
   proved everywhere. A unit test lists the `Math` functions allowed.
 - **Save** `pocket-quiet-v1`, `{ done, tries, listened, last }`, always passed
   through `sanitizeQuiet` and read afresh on entry, so an import or a reset
-  needs nothing more. Backups are version 37 with it; older ones leave it alone.
+  needs nothing more. Backups have it since version 37. On a whole night a bell
+  has a time for each hour, `[tower, late, late, late]`, which is version 38;
+  older ones are read as they are.
+- **A look paints whole pictures.** `water.js` works out the heights and a look
+  in `looks.js` turns them into colours in one loop of its own. Asking a look for
+  one pixel at a time halved the frame rate. With the processor slowed six
+  times, a strike with four sounds runs mostly at 60 frames a second in Lamplight and
+  Cut paper; Engraved draws lines and is slower where there is no graphics chip.
+  Which look is chosen is this device's own (`pocket-quiet-look-v1`), and isn't
+  in a backup.
+- **The Sound switch is shared.** `quiet/ring.js` is the one file that reaches
+  outside the game, for the audio context and the switch every game follows. What
+  is rung comes from `score()`, which is pure and tested.
 
 ## Why no build step
 
@@ -1826,7 +1839,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 37, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 38, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

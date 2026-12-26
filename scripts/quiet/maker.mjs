@@ -96,7 +96,7 @@ export function quiet(t, bells, p, h, tol = TOGETHER) {
   for (let i = 0; i < hi.length; i++) if (Math.abs(hi[i] - lo[i]) > tol) return false;
   return true;
 }
-const heard = (t, bells, p, h) => (t.cd[h] <= CLOCK_REACH) + bells.reduce((n, b, i) => n + (t.td[p[2 * i]][h] <= b.reach), 0);
+export const heard = (t, bells, p, h) => (t.cd[h] <= CLOCK_REACH) + bells.reduce((n, b, i) => n + (t.td[p[2 * i]][h] <= b.reach), 0);
 
 // One puzzle in this town, or { fail }. `asleep` and `awake` are how many
 // houses to end with, `silent` how many sleepers no sound is meant to reach.

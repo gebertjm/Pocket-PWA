@@ -80,10 +80,17 @@ export function makeStrip({ onLate }) {
         s += `<path class="qh-strip__stem" d="M${x(m.time)} ${MID}V${y}"/><g class="qh-strip__mark${m === mine ? " is-mine" : ""}${m.gone === null ? "" : " is-gone"}" transform="translate(${x(m.time)} ${y})">${m.bell === null ? CLOCK : `<g transform="scale(.5) translate(0 -3)">${bellShape(m.voice)}</g>`}</g>`;
       }
       if (mine) {
-        const right = x(mine.time) > WIDE - 100;
-        s += `<text class="qh-strip__late" x="${x(mine.time) + (right ? -13 : 13)}" y="${mine.voice === HIGH ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">${lateness(late)}</text>`;
+        // Beside its mark, and clear of any others on the same side of the line.
+        const row = marks.filter((m) => m.voice === mine.voice).map((m) => x(m.time));
+        const right = Math.max(...row) > WIDE - 100;
+        s += `<text class="qh-strip__late is-mine" x="${right ? Math.min(...row) - 13 : Math.max(...row) + 13}" y="${mine.voice === HIGH ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">${lateness(late)}</text>`;
       } else if (hung) {
-        s += `<text class="qh-strip__late" x="${WIDE - 8}" y="${TALL - 8}" text-anchor="end">This bell doesn’t carry here</text>`;
+        // In whichever corner is clear of the marks.
+        const corners = [[false, true], [true, true], [false, false], [true, false]].map(([high, right]) => ({
+          high, right, over: marks.filter((m) => (m.voice === HIGH) === high && (right ? x(m.time) > WIDE - 126 : x(m.time) < 126)).length,
+        }));
+        const { high, right } = corners.reduce((a, b) => (b.over < a.over ? b : a));
+        s += `<text class="qh-strip__late" x="${right ? WIDE - 8 : 8}" y="${high ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">Out of reach</text>`;
       }
       svg.innerHTML = `${s}<path class="qh-strip__now" d="M-9 4V${TALL - 4}"/>`;
       const off = !hung || busy;
