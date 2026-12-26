@@ -13,7 +13,7 @@ export const WITNESSES = [
   { chapter: "church-row", who: "ines", at: [2.85, 1.35] },
   { chapter: "the-lanes", who: "hettie", at: [1.3, 4.65] },
   { chapter: "midwinter", who: "wick", at: [5, 3.1] },
-  { chapter: "the-waterside", at: [4.95, 4.65] },
+  { chapter: "the-waterside", at: [4.95, 5] },
   { chapter: "the-far-bank", at: [8.1, 3.95] },
 ];
 const far = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);

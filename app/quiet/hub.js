@@ -24,6 +24,15 @@ export function frameOf({ roofs }) {
   return { left, top, wide: Math.max(...xs) + 0.32 - left, tall: Math.max(...ys) + 0.24 - top };
 }
 
+// Where what somebody heard is written: beside the frame they live in, on the side
+// nearer to them, an ear over a number.
+export function earOf([x, y]) {
+  const part = PARTS.find((p) => p.roofs.some(([a, b]) => a === x && b === y));
+  const { left, wide } = frameOf(part);
+  const right = x > left + wide / 2;
+  return { right, left: right ? left + wide + 0.06 : left - 0.7, top: y - 0.38, wide: 0.64, tall: 0.76 };
+}
+
 // `done` and `total` count each part's puzzles, `chosen` is the part shown under
 // the map, and `reports` are the ones that have come in.
 export function townMap({ parts, chosen, reports, onChoose }) {
@@ -41,7 +50,9 @@ export function townMap({ parts, chosen, reports, onChoose }) {
   }
   for (const { at, late } of reports) {
     const [x, y] = at.map((n) => n * 100);
-    s += `<g class="qh-map__ear"><circle cx="${x}" cy="${y}" r="25"/><text x="${x - 34}" y="${y + 10}" text-anchor="end">${halves(late)}</text><g transform="translate(${x - 112} ${y}) scale(1.15)">${EAR}</g></g>`;
+    const ear = earOf(at);
+    const edge = (ear.right ? ear.left : ear.left + ear.wide) * 100;
+    s += `<g class="qh-map__ear"><circle cx="${x}" cy="${y}" r="25"/><text x="${edge}" y="${y + 36}" text-anchor="${ear.right ? "start" : "end"}">${halves(late)}</text><g transform="translate(${edge + (ear.right ? 27 : -27)} ${y - 18}) scale(1.15)">${EAR}</g></g>`;
   }
   // A step, for anyone who wants to measure.
   if (reports.length) s += '<g class="qh-map__step"><path d="M186 682V670H286V682"/><text x="236" y="656" text-anchor="middle">1 step</text></g>';

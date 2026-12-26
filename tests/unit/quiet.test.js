@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { CLOCK_REACH, COLS, HIGH, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, groundOf, hear, judge, mapsOf, soundsOf, travel, wakes } from "../../app/quiet/sound.js";
 import { CHAPTERS, TOWNS, atHour, hoursIn } from "../../app/quiet/towns.js";
 import { townArt } from "../../app/quiet/art.js";
-import { frameOf } from "../../app/quiet/hub.js";
+import { earOf, frameOf } from "../../app/quiet/hub.js";
 import { LOOKS, lookOf } from "../../app/quiet/looks.js";
 import { PEOPLE } from "../../app/quiet/people.js";
 import { pitch, score } from "../../app/quiet/ring.js";
@@ -480,8 +480,15 @@ test("the map has a part for each chapter, big enough to tap, on the map and apa
     assert.ok(f.left >= 0 && f.top >= 0 && f.left + f.wide <= ACROSS && f.top + f.tall <= DOWN, PARTS[i].id);
     assert.ok(f.wide * step >= 44 && f.tall * step >= 44, `${PARTS[i].id}: ${f.wide * step} by ${f.tall * step}`);
   });
-  const built = frames.filter((_, i) => CHAPTERS.some((c) => c.id === PARTS[i].id));
-  for (const [i, a] of built.entries()) for (const b of built.slice(i + 1)) assert.ok(a.left + a.wide <= b.left || b.left + b.wide <= a.left || a.top + a.tall <= b.top || b.top + b.tall <= a.top, "frames don’t overlap");
+  // The ones that come later too: their names are there from the start.
+  const clear = (a, b) => a.left + a.wide <= b.left || b.left + b.wide <= a.left || a.top + a.tall <= b.top || b.top + b.tall <= a.top;
+  frames.forEach((a, i) => frames.forEach((b, j) => assert.ok(i === j || clear(a, b), `${PARTS[i].id} and ${PARTS[j].id} overlap`)));
+  // What somebody heard is written on the map, and off everybody's roofs and names.
+  for (const { at, who } of REPORTS) {
+    const ear = earOf(at);
+    assert.ok(ear.left >= 0.2 && ear.top >= 0 && ear.left + ear.wide <= ACROSS && ear.top + ear.tall <= DOWN, `${who}: on the map`);
+    frames.forEach((f, i) => assert.ok(clear(ear, f), `${who}’s is over ${PARTS[i].name}`));
+  }
 });
 
 test("each look has a light for every part of town, and tells everything by shape", () => {

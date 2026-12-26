@@ -608,6 +608,13 @@
   white-space: nowrap;
 }
 
+/* The map is smaller on the narrowest phones, and the names with it. */
+@media (max-width: 350px) {
+  .qh-map__part {
+    font-size: 12px;
+  }
+}
+
 /* The name goes at the top of its frame, over the roofs. */
 button.qh-map__part {
   border-color: rgb(169 182 211 / 45%);
