@@ -87,10 +87,10 @@ export function makeStrip({ onLate }) {
       } else if (hung) {
         // In whichever corner is clear of the marks.
         const corners = [[false, true], [true, true], [false, false], [true, false]].map(([high, right]) => ({
-          high, right, over: marks.filter((m) => (m.voice === HIGH) === high && (right ? x(m.time) > WIDE - 136 : x(m.time) < 136)).length,
+          high, right, over: marks.filter((m) => (m.voice === HIGH) === high && (right ? x(m.time) > WIDE - 126 : x(m.time) < 126)).length,
         }));
         const { high, right } = corners.reduce((a, b) => (b.over < a.over ? b : a));
-        s += `<text class="qh-strip__late" x="${right ? WIDE - 8 : 8}" y="${high ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">Doesn’t carry here</text>`;
+        s += `<text class="qh-strip__late" x="${right ? WIDE - 8 : 8}" y="${high ? 17 : TALL - 8}" text-anchor="${right ? "end" : "start"}">Out of reach</text>`;
       }
       svg.innerHTML = `${s}<path class="qh-strip__now" d="M-9 4V${TALL - 4}"/>`;
       const off = !hung || busy;

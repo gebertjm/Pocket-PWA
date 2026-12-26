@@ -796,6 +796,30 @@ button.qh-map__part[aria-pressed="true"] {
     position: absolute;
     clip-path: inset(50%);
   }
+
+  .qh-top__title {
+    min-width: 0;
+    font-size: 15px;
+  }
+
+  .qh-top__title > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .qh-top .qh-plain {
+    padding: 0 4px;
+  }
+
+  .qh-say {
+    font-size: 14px;
+  }
+
+  .qh-go {
+    padding: 0 8px;
+    line-height: 1.2;
+  }
 }
 
 @media (max-height: 520px) and (max-aspect-ratio: 1 / 1) {

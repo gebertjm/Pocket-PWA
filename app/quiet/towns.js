@@ -268,7 +268,7 @@ export const TOWNS = [
       { place: [3, 0.75], night: "aaz", who: "ines" },
     ],
     answer: [[0, [1.5, 2, 0]], [2, [3, 0.5, 2]]],
-    tip: "The bells stay where you hang them all night. How late they ring can change with the hour.",
+    tip: "Hang the bells once. How late they ring is set for each hour.",
   }),
 ];
 

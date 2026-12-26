@@ -62,6 +62,11 @@ const open = async (page, id) => {
   if (await slip(page).count()) await slip(page).getByRole("button", { name: "To work" }).click();
 };
 
+// Phones have fonts of their own, some wider than others. These two are about as
+// far apart as they come, wherever the second is installed.
+const FONTS = ["", '"DejaVu Sans", Verdana'];
+const setFont = (page, font) => page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
+
 test("Quiet Hours is off until Preview is switched on, and loads only when it's opened", async ({ page }) => {
   await page.goto("./#/games");
   await expect(page.locator(".game-card__name")).toHaveCount(5);
@@ -430,8 +435,9 @@ test("the words on the strip keep clear of its marks, at every window", async ({
   await seed(page, { done: ALL, tries: Object.fromEntries(hung.map((t) => [t.id, { bells: t.answer.map(([tower, late]) => [tower, ...[].concat(late)]), strikes: 0, hints: 0 }])) });
   const covered = [];
   let far = 0;
-  for (const town of hung) {
+  for (const font of FONTS) for (const town of hung) {
     await open(page, town.id);
+    await setFont(page, font);
     for (const [b] of town.bells.entries()) {
       await game(page).locator(".qh-bell").nth(b).click();
       for (const { place, who } of town.houses) {
@@ -442,8 +448,8 @@ test("the words on the strip keep clear of its marks, at every window", async ({
           const over = [...art.querySelectorAll(".qh-strip__mark:not(.is-mine)")].filter((n) => { const m = n.getBoundingClientRect(); return m.left < w.right - 1 && m.right > w.left + 1 && m.top < w.bottom - 3 && m.bottom > w.top + 3; });
           return { over: over.length, text: words.textContent };
         });
-        if (/carry/.test(seen.text)) far++;
-        if (seen.over) covered.push(`${town.id}, ${who.name}, bell ${b + 1}: ${seen.text}`);
+        if (/reach/.test(seen.text)) far++;
+        if (seen.over) covered.push(`${font || "usual font"}: ${town.id}, ${who.name}, bell ${b + 1}: ${seen.text}`);
         await tap(page, place);
       }
     }
@@ -488,11 +494,12 @@ test("everything fits, on small phones, on their sides and on a tablet, in both 
   await seed(page, { done: ALL });
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [430, 932], [568, 320], [852, 393], [834, 1112]]) {
     await page.setViewportSize({ width, height });
-    for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"]]) {
+    for (const font of FONTS) for (const [id, colorScheme] of [["church-row", "light"], ["church-row", "dark"], ["the-first-night", "dark"], ["the-first-night", "light"]]) {
       await page.emulateMedia({ colorScheme });
       await open(page, id);
+      await setFont(page, font);
       await expect(game(page).getByRole("heading")).toContainText(TOWN[id].name);
-      const at = `${width}×${height} ${id} ${colorScheme}`;
+      const at = `${width}×${height} ${id} ${colorScheme} ${font}`;
       const seen = await page.evaluate(() => {
         const root = document.querySelector("#quiet");
         const boxes = [...root.querySelectorAll(".qh-top > *, .qh-town, .qh-hours:not([hidden]) > *, .qh-say, .qh-strip > *, .qh-bell, .qh-go")].map((n) => n.getBoundingClientRect());
