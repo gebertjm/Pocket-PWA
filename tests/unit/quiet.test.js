@@ -3,17 +3,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BARK, BEHIND, CLOCK_REACH, COLS, HIGH, ICE, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, bed, dryUntil, fromBed, groundOf, hear, judge, mapsOf, soundsOf, startOf, travel, wakes } from "../../app/quiet/sound.js";
+import { BARK, BEHIND, CLOCK_REACH, COLS, HIGH, ICE, LATEST, LOW, ROWS, STRIDE, TOGETHER, along, at, bed, dryUntil, dueAt, fromBed, groundOf, hear, judge, mapsOf, soundsOf, startOf, travel, wakes } from "../../app/quiet/sound.js";
 import { CHAPTERS, TOWNS, atHour, hoursIn } from "../../app/quiet/towns.js";
+import { LEDGER } from "../../app/quiet/after.js";
 import { SIGNS, townArt } from "../../app/quiet/art.js";
 import { earOf, frameOf } from "../../app/quiet/hub.js";
 import { LOOKS, lookOf } from "../../app/quiet/looks.js";
 import { PEOPLE } from "../../app/quiet/people.js";
 import { pitch, score } from "../../app/quiet/ring.js";
+import { ALMANAC, INTRO, LASTPAGE, NOTES } from "../../app/quiet/later.js";
 import { CHOICES, FOUND, LETTER, MORNING, REPORTS, SLIPS, STRAY } from "../../app/quiet/story.js";
-import { ACROSS, DOWN, LATER, LIGHTS, PARTS, PLACES } from "../../app/quiet/tolling.js";
+import { ACROSS, AFTER, DOWN, LATER, LIGHTS, PARTS, PLACES } from "../../app/quiet/tolling.js";
 import { openIds, sanitizeQuiet, solved } from "../../app/quiet/save.js";
-import { FIND, THAW, doubt, isFinding, isOver, openNow } from "../../app/quiet/stray.js";
+import { FIND, PAGES, SQUARE, THAW, allOf, chaptersOf, doubt, isFinding, isOver, openNow } from "../../app/quiet/stray.js";
 import { arrivals, atWindow, bellName, halves, hintsOf, lateness, result, where, whoIs } from "../../app/quiet/words.js";
 import { parseHex } from "../../app/themes.js";
 import { prove, proveWhole } from "../../scripts/quiet/check.mjs";
@@ -23,6 +25,9 @@ const app = fileURLToPath(new URL("../../app/", import.meta.url));
 const files = readdirSync(`${app}quiet`);
 const read = (f) => readFileSync(`${app}${f}`, "utf8");
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// The whole story, and then what comes after it.
+const STORY = TOWNS.slice(0, 68);
+const EVERY = [...TOWNS, ...LEDGER];
 const viewsOf = (town) => Array.from({ length: hoursIn(town) }, (_, h) => atHour(town, h));
 const answerOf = (town) => town.answer.map(([tower, late]) => ({ tower, late }));
 
@@ -227,17 +232,19 @@ test("the dog barks once, low, at the first sound to get to her, and not if it's
 
 // ---------- The puzzles ----------
 test("each part of town has its puzzles in a row, and from the second on ends with a whole night", () => {
-  assert.deepEqual(CHAPTERS.map((c) => [c.id, c.from, c.to]), [["high-street", 0, 8], ["church-row", 8, 19], ["the-lanes", 19, 30], ["midwinter", 30, 41], ["the-waterside", 41, 52], ["the-far-bank", 52, 63], ["the-thaw", 63, 68]]);
-  assert.equal(TOWNS.length, 68);
+  assert.deepEqual(CHAPTERS.map((c) => [c.id, c.from, c.to]), [["high-street", 0, 8], ["church-row", 8, 19], ["the-lanes", 19, 30], ["midwinter", 30, 41], ["the-waterside", 41, 52], ["the-far-bank", 52, 63], ["the-thaw", 63, 68], ["the-square", 68, 78]]);
+  assert.equal(TOWNS.length, 78);
+  assert.equal(LEDGER.length, 12);
   assert.deepEqual(TOWNS.flatMap((t, i) => (t.flood ? [i] : [])), [63, 64, 65, 66, 67], "the last part has rules of its own");
-  assert.deepEqual(TOWNS.filter((t) => t.real), [TOWNS.at(-1)]);
-  assert.deepEqual(TOWNS.flatMap((t, i) => (hoursIn(t) === 3 ? [i] : [])), CHAPTERS.slice(1, -1).map((c) => c.to - 1));
+  assert.deepEqual(TOWNS.filter((t) => t.real), [STORY.at(-1)]);
+  assert.deepEqual(TOWNS.filter((t) => t.stand), TOWNS.slice(68), "and so has what comes after it");
+  assert.deepEqual(TOWNS.flatMap((t, i) => (hoursIn(t) === 3 ? [i] : [])), CHAPTERS.slice(1, -2).map((c) => c.to - 1));
   assert.ok(TOWNS.every((t) => [1, 3].includes(hoursIn(t))));
   const voices = TOWNS.map((t) => t.bells.map((b) => (b.voice === HIGH ? "H" : "L")).join(""));
   assert.deepEqual(voices.slice(0, 19), [...Array(8).fill("L"), ...Array(5).fill("LL"), ...Array(4).fill("LH"), "LLH", "LL"]);
-  for (const { to } of CHAPTERS.slice(1, -1)) assert.deepEqual(voices.slice(to - 2, to), ["LLH", "LL"], "three bells for the last one, and then the night");
-  assert.equal(new Set(TOWNS.map((t) => t.id)).size, 68);
-  assert.equal(new Set(TOWNS.map((t) => t.name)).size, 68);
+  for (const { to } of CHAPTERS.slice(1, -2)) assert.deepEqual(voices.slice(to - 2, to), ["LLH", "LL"], "three bells for the last one, and then the night");
+  assert.equal(new Set(EVERY.map((t) => t.id)).size, 90);
+  assert.equal(new Set(EVERY.map((t) => t.name)).size, 90);
 });
 
 test("each part of town brings in two new things at most, and the first puzzle with one says what it is", () => {
@@ -257,22 +264,22 @@ test("each part of town brings in two new things at most, and the first puzzle w
   // One at a time: whatever is new comes without the others the first time.
   for (const [k, i] of Object.entries(first)) assert.deepEqual(Object.keys(news).filter((n) => news[n](TOWNS[i])), [k], TOWNS[i].id);
   // Snow and walkers do matter wherever they are, bed by bed or as a whole.
-  for (const whole of TOWNS.filter((t) => t.snow)) {
+  for (const whole of EVERY.filter((t) => t.snow)) {
     const bare = { ...whole, snow: [] };
     assert.ok(viewsOf(bare).some((v) => judge(v, mapsOf(bare), answerOf(v)).some((h) => !h.right)), `${whole.id}: the answer would do without the snow`);
   }
   // So do the river, the second clock and the echo. Without the dog the answer is
   // either wrong or not the only one.
   const without = { river: { river: null }, second: { second: null }, echo: { cliff: null } };
-  for (const [name, none] of Object.entries(without)) for (const whole of TOWNS.filter(news[name])) {
+  for (const [name, none] of Object.entries(without)) for (const whole of EVERY.filter(news[name])) {
     const bare = { ...whole, ...none, ...(name === "echo" && { walls: [...whole.walls, whole.cliff] }) };
     assert.ok(viewsOf(bare).some((v) => judge(v, mapsOf(bare), answerOf(v)).some((h) => !h.right)), `${whole.id}: the answer would do without the ${name}`);
   }
-  for (const whole of TOWNS.filter(news.dog)) {
+  for (const whole of EVERY.filter((t) => news.dog(t) && !t.hours)) {
     const { right } = prove({ ...whole, houses: whole.houses.filter((h) => !h.dog) });
     assert.notDeepEqual(right, [whole.answer.flat()], `${whole.id}: she might as well not be there`);
   }
-  for (const whole of TOWNS.filter(news.walks)) {
+  for (const whole of EVERY.filter(news.walks)) {
     const stood = viewsOf({ ...whole, houses: whole.houses.map((h) => ({ ...h, walk: undefined })) });
     assert.ok(stood.some((v) => judge(v, mapsOf(whole), answerOf(v)).some((h, i) => !h.right && whole.houses[i].walk)), `${whole.id}: they might as well stand still`);
   }
@@ -292,7 +299,7 @@ function calm(town) {
   }
 }
 
-for (const town of TOWNS.filter((t) => t.hours)) {
+for (const town of EVERY.filter((t) => t.hours)) {
   test(`${town.name}: one way to hang the bells serves every hour, and no hour gives it away`, () => {
     const { one, all, close, spare, alone, judged } = proveWhole(town);
     assert.deepEqual({ one, all, close, spare, judged }, { one: true, all: 1, close: 0, spare: false, judged: true });
@@ -307,7 +314,7 @@ for (const town of TOWNS.filter((t) => t.hours)) {
   });
 }
 
-for (const town of TOWNS.filter((t) => !t.hours)) {
+for (const town of EVERY.filter((t) => !t.hours)) {
   test(`${town.name}: one answer, the one it lists, and it needs every bell`, () => {
     const { right, close, spare, sure } = prove(town);
     const answer = town.answer.flat();
@@ -315,14 +322,14 @@ for (const town of TOWNS.filter((t) => !t.hours)) {
     // Nothing else comes close, but for the same towers half a tick out.
     for (const p of close) assert.ok(p.every((v, i) => (i % 2 ? Math.abs(v - answer[i]) <= 0.5 : v === answer[i])), `${p} nearly works`);
     assert.equal(spare, false, "fewer bells would do");
-    if (town.flood) assert.ok(sure, "everybody is up with time to spare, and nobody by a hair");
+    if (town.flood || town.stand) assert.ok(sure, "nobody is right by a hair");
     else calm(town);
     assert.ok(judge(town, mapsOf(town), town.bells.map(() => ({ tower: null, late: 0 }))).some((h) => !h.right), "it isn't right before you start");
   });
 }
 
 test("the towns are sound: nothing in a wall, off the map or too close to tap", () => {
-  for (const town of TOWNS) {
+  for (const town of EVERY) {
     const places = [town.clock, ...(town.second ? [town.second] : []), ...town.towers, ...town.houses.map((h) => h.place)];
     const walls = town.cliff ? [...town.walls, town.cliff] : town.walls;
     const river = town.river ?? town.flood;
@@ -355,7 +362,7 @@ test("the towns are sound: nothing in a wall, off the map or too close to tap", 
     assert.equal(new Set(town.houses.map((h) => h.who)).size, town.houses.length, `${town.id}: nobody lives twice`);
     for (const view of viewsOf(town)) {
       if (town.flood) assert.ok(view.houses.every((h) => h.asleep), `${town.id}: everybody is asleep`);
-      else assert.ok(view.houses.some((h) => h.asleep) && view.houses.some((h) => !h.asleep), town.id);
+      else assert.ok((town.stand || view.houses.some((h) => h.asleep)) && view.houses.some((h) => !h.asleep), town.id);
       for (const [tower, late] of view.answer) assert.ok(tower < town.towers.length && late >= 0 && late <= LATEST && Number.isInteger(late * 2));
     }
   }
@@ -363,18 +370,18 @@ test("the towns are sound: nothing in a wall, off the map or too close to tap", 
 
 // ---------- Hints and words ----------
 test("the hints give a tower and then a time for every bell, and are the answer", () => {
-  for (const town of TOWNS.filter((t) => !t.hours)) {
+  for (const town of EVERY.filter((t) => !t.hours)) {
     const hints = hintsOf(town);
     assert.equal(hints.length, town.bells.length * 2);
     town.answer.forEach(([tower, late], i) => {
       assert.equal(hints[2 * i].tower, tower);
       assert.equal(hints[2 * i + 1].tower, tower);
-      assert.ok(hints[2 * i + 1].says.endsWith(town.flood ? `rings ${lateness(late, true)}.` : late ? `rings ${lateness(late)}.` : "rings with the clock."));
+      assert.ok(hints[2 * i + 1].says.endsWith(town.flood || town.stand ? `rings ${lateness(late, true)}.` : late ? `rings ${lateness(late)}.` : "rings with the clock."));
     });
     assert.ok(hints.every((h) => h.hour === null));
   }
   // On a whole night the towers come first, then the times an hour at a time.
-  for (const town of TOWNS.filter((t) => t.hours)) {
+  for (const town of EVERY.filter((t) => t.hours)) {
     const hints = hintsOf(town);
     const bells = town.bells.length;
     assert.equal(hints.length, bells * (1 + town.hours.length));
@@ -451,13 +458,16 @@ test("a strike is told in names", () => {
 
 // ---------- The save ----------
 test("a save is cleaned, whatever is in it", () => {
-  const blank = { done: {}, tries: {}, listened: [], last: null, choice: null };
+  const none = { last: null, run: 0, best: 0 };
+  const blank = { done: {}, tries: {}, listened: [], last: null, choice: null, streak: none };
   for (const raw of [null, 7, "x", [], {}, { done: [], tries: 3, listened: {}, last: 4 }]) assert.deepEqual(sanitizeQuiet(raw), blank);
-  const good = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5], [null, 0]], strikes: 3, hints: 1 } }, listened: ["two-beds"], last: "two-beds", choice: "rest" };
+  const good = { done: { "one-window": { first: true } }, tries: { "two-beds": { bells: [[1, 2.5], [null, 0]], strikes: 3, hints: 1 } }, listened: ["two-beds"], last: "two-beds", choice: "rest", streak: { last: "2027-02-28", run: 3, best: 8 } };
   assert.deepEqual(sanitizeQuiet(good), good);
   assert.deepEqual(sanitizeQuiet(JSON.parse(JSON.stringify(good))), good);
-  const bad = { done: { "<b>": { first: true }, ok: { first: "yes", more: 1 } }, tries: { a: { bells: [[1, 2.3]] }, b: { bells: [[-1, 1]] }, c: { bells: "x" }, d: { bells: [[0, 1]], strikes: -4, hints: 1.5 } }, listened: ["ok", "ok", 4], last: "NO", choice: "<b>" };
-  assert.deepEqual(sanitizeQuiet(bad), { done: { ok: { first: false } }, tries: { d: { bells: [[0, 1]], strikes: 0, hints: 0 } }, listened: ["ok"], last: null, choice: null });
+  const bad = { done: { "<b>": { first: true }, ok: { first: "yes", more: 1 } }, tries: { a: { bells: [[1, 2.3]] }, b: { bells: [[-1, 1]] }, c: { bells: "x" }, d: { bells: [[0, 1]], strikes: -4, hints: 1.5 } }, listened: ["ok", "ok", 4], last: "NO", choice: "<b>", streak: { last: "2027-13-40", run: 5, best: 9 } };
+  assert.deepEqual(sanitizeQuiet(bad), { done: { ok: { first: false } }, tries: { d: { bells: [[0, 1]], strikes: 0, hints: 0 } }, listened: ["ok"], last: null, choice: null, streak: none });
+  assert.deepEqual(sanitizeQuiet({ streak: { last: "2027-02-28", run: 3, best: 1 } }).streak, { last: "2027-02-28", run: 3, best: 3 });
+  for (const streak of [7, null, [], { last: "2027-02-28", run: -1 }, { last: "<b>", run: 2 }, { run: 2 }]) assert.deepEqual(sanitizeQuiet({ streak }).streak, none);
 });
 
 test("a whole night keeps a time for each hour, and a save from before there were any reads the same", () => {
@@ -488,7 +498,7 @@ test("the rules know no screen, clock or chance, and nothing whose last digit di
   assert.deepEqual([...new Set(code.match(/Math\.\w+/g))].sort(), ["Math.abs", "Math.floor", "Math.max", "Math.min", "Math.sqrt"]);
 });
 
-test("the game stands alone but for the sound every game shares, stays within 220 KB, and loads only when it's opened", () => {
+test("the game stands alone but for the sound every game shares, stays within 300 KB, and loads only when it's opened", () => {
   const shared = [];
   for (const f of files.filter((n) => n.endsWith(".js"))) for (const [, from] of read(`quiet/${f}`).matchAll(/from "([^"]+)"/g)) {
     if (from.startsWith("../")) shared.push(`${f} ${from}`);
@@ -496,7 +506,7 @@ test("the game stands alone but for the sound every game shares, stays within 22
   }
   assert.deepEqual(shared, ["ring.js ../game/audio.js", "ring.js ../game/save.js"]);
   const size = files.reduce((n, f) => n + statSync(`${app}quiet/${f}`).size, 0);
-  assert.ok(size < 220_000, `${size} bytes`);
+  assert.ok(size < 300_000, `${size} bytes`);
   const main = read("app.js");
   assert.deepEqual([...main.matchAll(/^import .*quiet\/(\w+)/gm)].map((m) => m[1]), ["save"], "only the save comes with the app");
   assert.match(main, /import\("\.\/quiet\/main\.js"\)/);
@@ -517,7 +527,7 @@ test("the bell in the hand can be read on its button, in both modes", () => {
 
 test("a hint's label is whole wherever its tower stands", () => {
   let near = 0;
-  for (const town of TOWNS) for (const { tower, label } of hintsOf(town)) {
+  for (const town of EVERY) for (const { tower, label } of hintsOf(town)) {
     const plan = town.bells.map(() => ({ tower: null, late: 0 }));
     const art = townArt(town, { plan, hand: 0, heard: null, listening: null, hints: new Map([[tower, label]]) }, LOOKS[0].light["high-street"].art);
     const y = Number(art.match(/<text y="(-?\d+)"[^>]*class="qh-hint"/)[1]) + town.towers[tower][1] * 100;
@@ -551,7 +561,7 @@ test("a second clock, an echo and a bark don't sound like the clock, or like eac
 });
 
 test("every bell in a town has its own pitch, low ones under the clock and high ones over it", () => {
-  for (const { id, bells } of TOWNS) {
+  for (const { id, bells } of EVERY) {
     const pitches = bells.map((_, i) => pitch(bells, i));
     assert.equal(new Set(pitches).size, bells.length, id);
     bells.forEach((b, i) => assert.ok(b.voice === HIGH ? pitches[i] > pitch(bells, null) : pitches[i] < pitch(bells, null), id));
@@ -560,13 +570,15 @@ test("every bell in a town has its own pitch, low ones under the clock and high 
 
 test("every puzzle has a slip and a line for afterwards, short, in order, and about the people who live there", () => {
   assert.deepEqual(Object.keys(SLIPS), TOWNS.map((t) => t.id));
+  assert.deepEqual(Object.keys(NOTES), PAGES);
   const when = (date) => Date.parse(`${date} ${/November|December/.test(date) ? 2001 : 2002}`);
   let before = when(LETTER.date);
-  for (const town of TOWNS) {
-    const { date, slip, after } = SLIPS[town.id];
-    const day = when(date);
-    assert.ok(day > before, `${town.id}: ${date}`);
-    before = day;
+  for (const town of EVERY) {
+    const { date, slip, after } = SLIPS[town.id] ?? { ...NOTES[town.id], date: null };
+    if (date) { // the ledger's have none
+      assert.ok(when(date) > before, `${town.id}: ${date}`);
+      before = when(date);
+    }
     assert.ok(slip.length <= 260 && after.length <= 120, `${town.id}: ${slip.length}, ${after.length}`);
     for (const text of [slip, after]) assert.doesNotMatch(text, /[<>"']|—|\s{2}/, `${town.id}: its own quotes, and no markup`);
     // Anyone a slip names is in the town that night.
@@ -588,7 +600,7 @@ test("what people have heard fits the long story, which more of them will settle
   const words = { 5: "ive ticks", 7: "even ticks", 5.5: "ive and a half ticks", 7.5: "even and a half ticks", 9.5: "ine and a half ticks" };
   for (const r of REPORTS) assert.ok(r.says.includes(words[r.late]), `${r.who}: ${r.late}`);
   assert.equal(STRAY.clerk.length, REPORTS.length);
-  assert.equal(REPORTS.length, CHAPTERS.length - 2, "one for each whole night");
+  assert.equal(REPORTS.length, CHAPTERS.length - 3, "one for each whole night");
   const left = WITNESSES.map((_, i) => placesLeft(i + 1).length);
   assert.equal(left[0], PLACES.length, "one report says nothing about where");
   assert.ok(left.every((n, i) => !i || n <= left[i - 1]));
@@ -598,7 +610,7 @@ test("what people have heard fits the long story, which more of them will settle
 });
 
 test("the map has a part for each chapter, big enough to tap, on the map and apart", () => {
-  const all = [...PARTS, LATER];
+  const all = [...PARTS, LATER, AFTER];
   for (const c of CHAPTERS) assert.equal(all.find((p) => p.id === c.id)?.name, c.name);
   const frames = all.map(frameOf);
   const step = 288 / ACROSS; // pixels, on the narrowest phone
@@ -613,7 +625,8 @@ test("the map has a part for each chapter, big enough to tap, on the map and apa
   for (const { at, who } of REPORTS) {
     const ear = earOf(at);
     assert.ok(ear.left >= 0.2 && ear.top >= 0 && ear.left + ear.wide <= ACROSS && ear.top + ear.tall <= DOWN, `${who}: on the map`);
-    frames.forEach((f, i) => assert.ok(clear(ear, f), `${who}’s is over ${all[i].name}`));
+    // By the time the Square is there, these are gone.
+    frames.forEach((f, i) => assert.ok(all[i] === AFTER || clear(ear, f), `${who}’s is over ${all[i].name}`));
     // A name can be wider than its frame, so the ear starts below it.
     const home = frames[all.findIndex((p) => p.roofs.some((r) => String(r) === String(at)))];
     assert.ok(ear.top >= home.top + 0.54, `${who}’s is over the name of the street`);
@@ -677,10 +690,56 @@ test("what is said in the last part reads as a person would say it", () => {
   assert.equal(result(TOWNS[67], TOWNS[67].houses.map(() => ({ right: true, time: 1 }))), "Everybody is up, and out of doors.");
 });
 
+test("what comes after opens with the end, and counts from then on", () => {
+  const all = sanitizeQuiet({ done: Object.fromEntries([FIND, ...STORY.map((t) => t.id)].map((id) => [id, { first: true }])) });
+  const before = { ...all, done: { ...all.done } };
+  delete before.done[THAW.at(-1)];
+  const shown = (save) => chaptersOf(save).map((c) => c.id);
+  assert.deepEqual([shown(sanitizeQuiet({})).length, shown(before).at(-1), shown(all).at(-1)], [6, "the-thaw", "the-square"]);
+  assert.deepEqual([allOf(before).length, allOf(all).length], [68, 78]);
+  for (const id of [...SQUARE, ...PAGES]) assert.equal(openNow(before).has(id), false, id);
+  assert.deepEqual([...openNow(all)].slice(68), [...SQUARE.slice(0, 3), ...PAGES.slice(0, 3)]);
+  assert.deepEqual([...openNow(solved(all, PAGES[0], true))].slice(68), [...SQUARE.slice(0, 3), ...PAGES.slice(0, 4)], "each goes at its own pace");
+});
+
+test("the extra part keeps its own rule", () => {
+  const town = { stand: true, walls: [], clock: [1, 4.5], towers: [[5, 4.5], [3, 1]], bells: [{ voice: LOW, reach: 4.75 }, { voice: HIGH, reach: 4.75 }], houses: [{ place: [4, 4.5], asleep: false, who: PEOPLE.bram }, { place: [6.5, 8], asleep: true, who: PEOPLE.osk }] };
+  const maps = mapsOf(town);
+  const plan = (low, high = null) => [{ tower: 0, late: low }, { tower: high === null ? null : 1, late: high ?? 0 }];
+  assert.deepEqual(soundsOf(town, plan(0), maps).map((s) => s.bell), [0], "no clock");
+  assert.ok(Math.abs(dueAt(maps, town.houses[0]) - 3) < 0.1);
+  const at0 = (...p) => { const j = judge(town, maps, plan(...p)); return [j[0].right, atWindow(town, town.houses[0], hear(maps, soundsOf(town, plan(...p), maps), town.houses[0]), j[0].due).split("awake. ")[1]]; };
+  // The bell is one step off and the clock was three, so it's two ticks behind.
+  assert.deepEqual(at0(2), [true, "Hears the low bell, right on the hour."]);
+  assert.deepEqual(at0(1), [false, "Hears the low bell, too early."]);
+  assert.deepEqual(at0(3.5), [false, "Hears the low bell, too late."]);
+  // Asleep, it's as it always was.
+  assert.equal(judge(town, maps, plan(2))[1].right, false);
+  assert.equal(judge({ ...town, houses: [{ ...town.houses[0], asleep: true }] }, maps, [{ tower: null, late: 0 }, { tower: null, late: 0 }])[0].right, true);
+  // For somebody who needs two sounds, it's the pair that has to be on the hour.
+  const deaf = { ...town, towers: [[5, 4.5], [4, 2.5]], bells: [town.bells[0], town.bells[0]], houses: [{ ...town.houses[0], two: true, who: PEOPLE.harrow }] };
+  const pair = (a, b) => judge(deaf, mapsOf(deaf), [{ tower: 0, late: a }, { tower: 1, late: b }])[0].right;
+  assert.deepEqual([pair(2, 1), pair(1, 0), pair(2, 0)], [true, false, false]);
+});
+
+test("what is said in the extra part reads as a person would say it", () => {
+  const town = TOWNS[70];
+  const judged = (list) => town.houses.map((_, i) => ({ right: !list[i], time: list[i] === "never" ? null : list[i] === "early" ? 1 : 9, due: 4 }));
+  assert.equal(result(town, judged([])), "They all had the hour when it was due.");
+  const [a, b, c] = town.houses.map((h) => h.who.name);
+  assert.equal(result(town, judged(["early"])), `The hour came too early for ${a}.`);
+  assert.equal(result(town, judged(["early", "late", "never"])), `The hour came too early for ${a}. The hour came too late for ${b}. ${c} never heard the hour.`);
+  const [bed, dog] = [TOWNS[71], TOWNS[75]].map((t) => [t, t.houses.map(() => ({ right: true, time: 4, due: 4 }))]);
+  assert.equal(result(...bed), "They all had the hour when it was due, and the rest slept.");
+  assert.ok(dog[0].houses.some((h) => h.dog));
+  assert.equal(result(...dog), "They all had the hour when it was due.", "a dog with something to bark at isn't the rest");
+  assert.match(hintsOf(town)[1].says, / (at once|ticks? in)\.$/);
+});
+
 test("the end is plain text, and what the save keeps of it is kept", () => {
   assert.deepEqual(Object.keys(CHOICES), ["strike", "rest"]);
   for (const id of Object.keys(CHOICES)) assert.equal(sanitizeQuiet({ choice: id }).choice, id);
-  for (const text of [...FOUND.lines, ...MORNING.lines, ...Object.values(CHOICES).flatMap((c) => [c.says, ...c.lines])]) assert.doesNotMatch(text, /[<>"']|—|\s{2}/, text);
+  for (const text of [ALMANAC.says, INTRO.says, ...LASTPAGE.lines, ...FOUND.lines, ...MORNING.lines, ...Object.values(CHOICES).flatMap((c) => [c.says, ...c.lines])]) assert.doesNotMatch(text, /[<>"']|—|\s{2}/, text);
   // Each puzzle of the last part lights somebody's windows again, and in the end all.
   assert.deepEqual(Object.keys(LIGHTS), THAW);
   assert.deepEqual(Object.values(LIGHTS).flat().sort(), PARTS.map((p) => p.id).sort());
@@ -689,7 +748,7 @@ test("the end is plain text, and what the save keeps of it is kept", () => {
 test("each look has a light for every part of town, and tells everything by shape", () => {
   assert.equal(lookOf("nonsense"), LOOKS[0]);
   assert.equal(lookOf(null), LOOKS[0]);
-  const town = atHour(TOWNS.at(-1), 0);
+  const town = atHour(STORY.at(-1), 0);
   for (const look of LOOKS) for (const { id } of CHAPTERS) {
     const light = look.light[id];
     assert.ok(light?.art && (light.paint || light.lines), `${look.id}: ${id}`);

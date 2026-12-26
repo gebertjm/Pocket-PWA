@@ -1,11 +1,12 @@
 // The words the puzzle screen puts together. Pure, so they can be tested.
-import { HIGH, pairIn } from "./sound.js";
+import { HIGH, TOGETHER, pairIn } from "./sound.js";
 
 export const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export const halves = (n) => `${Math.floor(n) || (n % 1 ? "" : "0")}${n % 1 ? "½" : ""}`;
 // `free` is for when there's no clock to be late after.
+export const noClock = (town) => Boolean(town.flood || town.stand);
 export const lateness = (n, free = false) => (free ? (n === 0 ? "at once" : `${halves(n)} ${n <= 1 ? "tick" : "ticks"} in`) : n === 0 ? "with the clock" : `${halves(n)} ${n <= 1 ? "tick" : "ticks"} late`);
 
 // "low bell", or "second low bell" when there are several with that voice.
@@ -39,9 +40,28 @@ function beforeWater(town, { who, two, dog, last }, heard) {
   return `${who.label}, asleep. ${two ? `${who.two}: it takes two at once. ` : ""}Dry until ${halves(last)}. ${what}`;
 }
 
-// What somebody hears at their window, from sound.js's hear().
-export function atWindow(town, house, heard) {
+// Whether somebody got the hour on the hour: "early", "late", or null if it was.
+export const offBy = (time, due) => (Math.abs(time - due) <= TOGETHER ? null : time < due ? "early" : "late");
+// The same with the clock away, for somebody who should have had the hour at `due`.
+function onTheHour(town, { who, two, walk }, heard, due) {
+  const left = heard.filter((s) => s.gone === null);
+  const pair = two && pairIn(heard);
+  const first = two ? pair?.[1] : left[0];
+  const wrong = first && offBy(first.time, due);
+  const when = !first ? "" : wrong ? `, too ${wrong}` : ", right on the hour";
+  const what = !heard.length ? (walk ? "No bell catches up." : "No bell gets here.")
+    : !left.length ? "The bells cancel out, and there’s nothing to hear."
+      : pair ? `${who.many ? "Hear" : "Hears"} ${named(town.bells, pair)} together${when}.`
+        : two ? `${left.length > 1 ? "The sounds arrive apart" : `${cap(named(town.bells, left))} arrives alone`}.`
+          : `${who.many ? "Hear" : "Hears"} ${named(town.bells, [first])}${left.length > 1 ? " first" : ""}${when}.`;
+  return `${who.label}, awake${walk ? " and walking" : ""}. ${two ? `${who.two}: it takes two at once. ` : ""}${what}`;
+}
+
+// What somebody hears at their window, from sound.js's hear(). `due` is when the
+// hour used to get to them, if the clock is away.
+export function atWindow(town, house, heard, due = null) {
   if (town.flood) return beforeWater(town, house, heard);
+  if (town.stand && !house.asleep) return onTheHour(town, house, heard, due);
   const { who, asleep, out, two, walk, dog } = house;
   if (dog) {
     const first = heard.find((s) => s.gone === null);
@@ -61,9 +81,9 @@ export function atWindow(town, house, heard) {
 }
 
 // The same with times, for a screen reader.
-export function arrivals(town, heard) {
-  if (!heard.length) return "No sound gets here.";
-  return `${heard.map((s) => `${cap(soundName(town.bells, s))} arrives at ${s.time.toFixed(1)}.`).join(" ")}`;
+export function arrivals(town, heard, due = null) {
+  const hour = due === null ? [] : [`The hour is due at ${due.toFixed(1)}.`];
+  return [...hour, ...(heard.length ? heard.map((s) => `${cap(soundName(town.bells, s))} arrives at ${s.time.toFixed(1)}.`) : ["No sound gets here."])].join(" ");
 }
 
 // Who somebody is and how they are, for a screen reader.
@@ -86,6 +106,12 @@ export function result(town, judged, hour = null) {
   const of = (asleep) => town.houses.filter((h, i) => h.asleep === asleep && !judged[i].right).map((h) => h.who.name);
   const woke = of(true);
   const missed = of(false);
+  if (town.stand) {
+    const told = (which) => listed(town.houses.filter((h, i) => !h.asleep && !judged[i].right && (judged[i].time === null ? "missed" : offBy(judged[i].time, judged[i].due)) === which).map((h) => h.who.name));
+    const [early, late, never] = ["early", "late", "missed"].map(told);
+    if (!woke.length && !missed.length) return town.houses.some((h) => h.asleep && !h.dog) ? "They all had the hour when it was due, and the rest slept." : "They all had the hour when it was due.";
+    return [woke.length ? `${listed(woke)} woke up.` : "", early && `The hour came too early for ${early}.`, late && `The hour came too late for ${late}.`, never && `${never} never heard the hour.`].filter(Boolean).map(cap).join(" ");
+  }
   if (!woke.length && !missed.length) return hour ? "Three hours went by, and nobody lost a wink." : "Everyone slept, and everyone awake heard the hour.";
   const said = [woke.length ? `${listed(woke)} woke up.` : "", missed.length ? `${listed(missed)} never heard the hour.` : ""].filter(Boolean);
   return [hour ? `At ${hour}, ${said[0]}` : cap(said[0]), ...said.slice(1).map(cap)].join(" ");
@@ -105,7 +131,7 @@ export function hintsOf(town) {
   const where1 = (i) => ({ tower: town.answer[i][0], hour: null, label: kinds[i], says: `A ${kinds[i]} bell belongs in the lit tower.` });
   const when = (i, late, hour) => ({
     tower: town.answer[i][0], hour, label: `${kinds[i]} ${halves(late)}`,
-    says: `${hour === null ? "The" : `At ${town.hours[hour]}, the`} ${kinds[i]} bell in the lit tower rings ${lateness(late, Boolean(town.flood))}.`,
+    says: `${hour === null ? "The" : `At ${town.hours[hour]}, the`} ${kinds[i]} bell in the lit tower rings ${lateness(late, noClock(town))}.`,
   });
   if (!town.hours) return town.answer.flatMap(([, late], i) => [where1(i), when(i, late, null)]);
   return [...town.answer.map((_, i) => where1(i)), ...town.hours.flatMap((_, h) => town.answer.map(([, late], i) => when(i, late[h], h)))];

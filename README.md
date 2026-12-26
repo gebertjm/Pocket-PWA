@@ -87,7 +87,8 @@ folder is the whole site. Four games, listed in the Play tab:
   keep a journal. Four stories, each on ground of its own, and an ending. See [docs/palimpsest/](docs/palimpsest/README.md).
 - **Quiet Hours**: a town clock that can't be stopped, and people trying to
   sleep. Hang bells that cancel it over the beds. 68 puzzles in seven parts, a
-  bell that nobody hung, and an ending. See [docs/quiet/](docs/quiet/README.md).
+  bell that nobody hung, an ending, 22 more puzzles after it, and an almanac
+  with one for every date. See [docs/quiet/](docs/quiet/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -156,7 +157,8 @@ it; leave out the plate for every room (about a minute and a half).
 
 Quiet Hours: `npm run check:quiet` proves that every puzzle has one answer and
 no bell to spare, and rates how hard each is, in a few seconds. It prints no
-answers. Run it after changing `app/quiet/sound.js` or `towns.js`.
+answers. With `-- --all` it does the almanac's 366 pages too. Run it after
+changing `app/quiet/sound.js` or `towns.js`.
 
 ## Deploy (Cloudflare, free)
 

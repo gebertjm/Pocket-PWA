@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.56.0";
+const VERSION = "1.57.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
   "./": "713dcbd7a6ac1cf4",
-  "app.js": "68d2efefd5377db1",
+  "app.js": "3b7b8b8cf3665d37",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -184,25 +184,30 @@ const PRECACHE = {
   "palimpsest/ui/trestle.js": "2aeaa98cda743a58",
   "palimpsest/ui/wishes.js": "12acbe52bbee519e",
   "palimpsest/ui/words.js": "68441b785c225dd4",
-  "quiet/art.js": "7508f0158cf7ecb3",
+  "quiet/after.js": "71a347cd720d1491",
+  "quiet/almanac.js": "3c0440ef74136061",
+  "quiet/art.js": "b0dd6dcf4820d49e",
   "quiet/dom.js": "76efe6f39af72874",
-  "quiet/hub.js": "e44036463ea08571",
-  "quiet/looks.js": "9ea8bc9b119ee12d",
-  "quiet/main.js": "8443a089aade8452",
+  "quiet/hub.js": "6a84f34accc7d6ac",
+  "quiet/later.js": "52761b586370d963",
+  "quiet/lines.js": "921c476f19ca5ea9",
+  "quiet/looks.js": "a4eaca9a688ea451",
+  "quiet/main.js": "0298ad96eb6c0f16",
+  "quiet/pages.js": "4a584e10796a3955",
   "quiet/paper.js": "dfe697500dd7852c",
   "quiet/people.js": "3055a5180d0541fe",
-  "quiet/play.js": "cb2815ff6aa6066e",
-  "quiet/quiet.css": "132a5eebc3eb25b1",
+  "quiet/play.js": "b517dda01e14f14b",
+  "quiet/quiet.css": "4e28e34636529e16",
   "quiet/ring.js": "f6d8e3cf44c88669",
-  "quiet/save.js": "887019912b75a743",
-  "quiet/sound.js": "88b0cac6d61aaf77",
-  "quiet/story.js": "20f9ca499dd7b0a8",
-  "quiet/stray.js": "7ee23ade2affae69",
-  "quiet/strip.js": "986392c22f414cba",
-  "quiet/tolling.js": "b687528cd9cf7528",
-  "quiet/towns.js": "8cf77331382477f6",
-  "quiet/water.js": "82489f2bd6aceb08",
-  "quiet/words.js": "0b62333189c7f37e",
+  "quiet/save.js": "4a19dd271a85d647",
+  "quiet/sound.js": "1d4da4d35ed0bba3",
+  "quiet/story.js": "4dd2001028a02e1c",
+  "quiet/stray.js": "66eb631159631693",
+  "quiet/strip.js": "63a9e4e06c2074e8",
+  "quiet/tolling.js": "7df12a5c95d7a0f3",
+  "quiet/towns.js": "a4d9c318fd120b98",
+  "quiet/water.js": "3cafb41e72eca991",
+  "quiet/words.js": "daea4820c3676830",
   "styles.css": "3def8cda324e3ed3",
   "themes.js": "43f8a2845ce91a95",
 };
