@@ -1721,7 +1721,7 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **The signed house is kept in the world** (`world.signed`: the expedition's
   number, its rooms and doorways). It is cleaned on reading like the rest, can be
   signed over, and marks the end of the story for the first screen.
-- **The game's files may come to 800 KB** (D19, D24, D25; 774 KB in 1.50.0). They stay in one precache: files
+- **The game's files may come to 820 KB** (D19, D24, D25; 812 KB in 1.51.0). They stay in one precache: files
   fetched only when a ground is found would not be there offline.
 - **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
 - **Balance.** `npm run balance:palimpsest` rewrites
@@ -1750,26 +1750,38 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **`scripts/epilogue/` holds proofs, not content**: the solutions and the checks that use
   them. They aren't deployed. They read the app's own files, so a unit test fails if a
   change breaks them.
-- **Bare Ground is behind Settings → Preview** (1.49.0; `docs/palimpsest/12-bare-ground.md`),
-  off by default. The switch is this device's own (`pocket-palimpsest-bare-preview-v1`): it
-  isn't in a backup, and a reset turns it off. `field()` in `main.js` also asks for
-  `world.signed`, so turning it on early shows nothing. Its screen is `#/palimpsest/bare`.
+- **Bare Ground was released in 1.51.0** (`docs/palimpsest/12-bare-ground.md`). In 1.49.0 and
+  1.50.0 it sat behind Settings → Preview, off by default
+  (`pocket-palimpsest-bare-preview-v1`, now ignored, and removed by a reset). `field()` in
+  `main.js` asks for `world.signed`, so there's no sign of it before the first game's end. Its
+  screen is `#/palimpsest/bare`.
 - **It keeps a record of its own** (`pocket-palimpsest-bare-v1`, `palimpsest.bare` in a
-  backup, backup versions 34 and, for all four buildings, 35) and writes to nothing else. An
-  older backup leaves the record as it is. Only the rooms lifted are kept, in order: what stands, what it has cost and what can
-  go next are worked out from them again (`after()` in `engine/bare.js`), so a record that
-  can't have happened stops where it goes wrong.
+  backup; backup version 34, 35 for all four buildings, 36 with the end) and writes to
+  nothing else. An older backup leaves the record as it is. Only the rooms lifted are kept, in
+  order: what stands, what it has cost and what can go next are worked out from them again
+  (`after()` in `engine/bare.js`), so a record that can't have happened stops where it goes
+  wrong.
 - **It has no drawings or room words of its own.** `standing()` in `ui/bare.js` makes a run
   out of the rooms left standing, with every puzzle solved, and the plan, the rooms and their
   words are made from that as in the first game.
 - **Its four buildings are in the game** (1.50.0; `content/bare.js` and
   `content/bare-rest.js`), as data, down to what each line of a card means (`so`, read by
   `says()` in the engine). A building opens for good once the one before it is down
-  (`openHouses()`), and the record's `on` names the one in hand. The end is still on paper in
-  `scripts/bareground/`, outside `app/`, so nobody downloads it. The checks there read the
-  rules and the buildings from the app, so there's one copy of each, and a unit test fails if
-  a change to the first game breaks any of it. The end works on any house that can be signed
-  (`house.mjs`), and a unit test compares that with trying every arrangement.
+  (`openHouses()`), and the record's `on` names the one in hand. `scripts/bareground/` holds
+  proofs, not content: it reads all of it from the app, so there's one copy, and a unit test
+  fails if a change to the first game breaks any of it.
+- **The end is a copy of the player's own house** (1.51.0; `engine/bare-end.js`,
+  `ui/bare-end.js`). `world.signed` is copied into the record (`own`) and never written to. The
+  copy is a building like the others (`ownField()`), so the same screen takes it down; until
+  some of it is down it follows the latest house signed. One that couldn't have been signed is
+  dropped (`cleanOwn()`).
+- **It works on any house that can be signed.** `survey()` never guesses, so what it puts down
+  is so, and `marksOf()` adds an outline in the grass until all the papers together are
+  enough. A unit test compares it with trying every arrangement of small houses, and others
+  try the 17 houses of the first game's own checks with rooms added at random. A doorway that
+  was cut is on no plate, so papers leave it out.
+- **The fewest papers are worked out a little at a time** (`fewest()` is a generator), because
+  a slow phone may need a second for it.
 
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.

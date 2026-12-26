@@ -1,20 +1,22 @@
-// That the whole of Bare Ground, most of which is on paper only, still works on the
-// game as it is. What is in the game is in palimpsest-bare.test.js.
+// That Bare Ground is worth playing, and its end can be worked out, on the game as it
+// is. The rest of what its screens go by is in palimpsest-bare.test.js, and the rest of
+// the end in palimpsest-bare-end.test.js.
 // Spoilers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FAIR } from "../../app/palimpsest/content/index.js";
 import { building } from "../../app/palimpsest/engine/bare.js";
+import { marksOf, papersOf, placesOf, survey } from "../../app/palimpsest/engine/bare-end.js";
 import { beyond, inside, layout, through } from "../../app/palimpsest/engine/grid.js";
 import { step } from "../../app/palimpsest/engine/puzzles.js";
+import { paperWords } from "../../app/palimpsest/ui/words.js";
 import { FIELDS, FIRST, byLift, ending, faults, firsts, needed, odds, once, right, shutdown } from "../../scripts/bareground/check.mjs";
-import { houses, marksOf, nameOf, papersOf, plainly, survey } from "../../scripts/bareground/house.mjs";
+import { houses, nameOf } from "../../scripts/bareground/house.mjs";
 import { solve } from "../../scripts/bareground/lift.mjs";
 import { MACHINES } from "../../scripts/bareground/machines.mjs";
 import { farewells } from "../../scripts/bareground/own.mjs";
 import { BUILDINGS, CARDS } from "../../scripts/bareground/plan.mjs";
 import { harmless, hopeful } from "../../scripts/bareground/players.mjs";
-import { paper } from "../../scripts/bareground/words.mjs";
 
 test("every building can be taken down by thinking of each room, and not by luck or habit", () => {
   assert.equal(FIELDS.length, 4);
@@ -75,7 +77,7 @@ test("the end has an answer for a player's own house: a few papers are enough, a
 
 test("somebody's own house can always be taken down, and most of the seven can leave with what they asked for", () => {
   for (const [place, sheet] of firsts().slice(0, 4)) {
-    const f = farewells(FAIR, sheet);
+    const f = farewells(sheet);
     assert.ok(f.best() >= 5 && f.best() <= 7, place);
     assert.ok(solve(f).luck(f.full) === 1, place);
   }
@@ -97,7 +99,7 @@ test("the next surveyor puts down what has to be so, and nothing else", () => {
     const marks = marksOf(small, sheet);
     const all = [];
     const lay = (list) => {
-      if (list.length === sheet.length) { all.push([said(list), nameOf(plainly(small, list)), plainly(small, list)]); return; }
+      if (list.length === sheet.length) { all.push([said(list), nameOf(placesOf(small, list)), placesOf(small, list)]); return; }
       const { plate } = sheet[list.length];
       for (let turn = 0; turn < 4; turn++) for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) {
         const next = [...list, { plate, at: [x, y], turn }];
@@ -124,10 +126,10 @@ test("the next surveyor puts down what has to be so, and nothing else", () => {
 
 test("a paper says what is through each door, and which of two doors is which", () => {
   const [, sheet] = firsts()[0];
-  const lines = papersOf(FAIR, sheet).map((p) => paper(FAIR, p));
+  const lines = papersOf(FAIR, sheet).map((p) => paperWords(FAIR, p));
   assert.ok(lines.every((l) => /^[A-Z].*\. (North|East|South|West)/.test(l)), lines.join("\n"));
   const two = { plate: "furnace", doors: [{ side: "E", to: "passage" }, { side: "E", to: "middle", wall: true }] };
-  assert.equal(paper(FAIR, two), "Furnace Room. East, the south one: a Passage. East, the north one: Miss Lorne's wall.");
+  assert.equal(paperWords(FAIR, two), "Furnace Room. East, the south one: a Passage. East, the north one: Miss Lorne's wall.");
   assert.ok(needed(FAIR, sheet).room >= 2);
 });
 

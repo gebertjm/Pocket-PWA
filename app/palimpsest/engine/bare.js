@@ -12,13 +12,13 @@ import { holds } from "./rules.js";
 // `jobs`: { name: { needs: [condition], when } }, what a room has to have when it
 // goes, and anything else that has to be so (engine/rules.js).
 // A state is a bit for each room that still stands. `same`: a building of the same
-// rooms, whose facts can be used again.
-export function building(content, start, entries, jobs, same = null) {
+// rooms, whose facts can be used again. `cuts`: doorways that were cut in it.
+export function building(content, start, entries, jobs, same = null, cuts = []) {
   const names = Object.keys(entries);
   const full = (1 << names.length) - 1;
   const has = (mask, i) => (mask >> i) & 1;
   const seen = same?.seen || new Map();
-  const whole = layout(content, [start, ...Object.values(entries)]);
+  const whole = layout(content, [start, ...Object.values(entries)], cuts);
   const first = reachable(whole);
   const shut = new Set(names.filter((_, i) => !first.has(whole.rooms[i + 1])));
 
@@ -27,7 +27,7 @@ export function building(content, start, entries, jobs, same = null) {
   function at(mask) {
     if (seen.has(mask)) return seen.get(mask);
     const ids = names.map((_, i) => i).filter((i) => has(mask, i));
-    const plan = layout(content, [start, ...ids.map((i) => entries[names[i]])]);
+    const plan = layout(content, [start, ...ids.map((i) => entries[names[i]])], cuts);
     const now = conditions(content, plan);
     const got = reachable(plan);
     const state = { walk: 0, open: 0, now: {}, bare: {}, facts: { plan: { ...plan, reach: got, now } } };

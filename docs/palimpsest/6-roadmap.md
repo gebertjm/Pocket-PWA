@@ -313,5 +313,5 @@ built behind a switch in 1.46.0 and 1.47.0, and released in 1.48.0.
 
 **Bare Ground** is a second way through, the other way round
 ([12-bare-ground.md](12-bare-ground.md)). All of it has been designed and tried on paper. Its
-first building came out behind a Preview switch in 1.49.0, and the other three in 1.50.0. The
-end is still to come.
+first building came out behind a Preview switch in 1.49.0 and the other three in 1.50.0. The
+end came in 1.51.0, which also took it out of Preview. Nothing more is planned.

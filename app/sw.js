@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.50.0";
+const VERSION = "1.51.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "1693206ca9cbaa04",
-  "app.js": "966f11ea59cf83fd",
+  "./": "908bec3d3f93fd9c",
+  "app.js": "6732d8814c41a4f3",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -69,8 +69,9 @@ const PRECACHE = {
   "palimpsest/content/annexe-puzzles.js": "86906e65f459988c",
   "palimpsest/content/annexe-scenes.js": "1b6cc0180df123eb",
   "palimpsest/content/annexe.js": "138cd7a6ed6cf02c",
+  "palimpsest/content/bare-end.js": "4f8d621bf26e7b36",
   "palimpsest/content/bare-rest.js": "97864266f8094619",
-  "palimpsest/content/bare.js": "7a0f6ec21911335a",
+  "palimpsest/content/bare.js": "4d4445ade1461b28",
   "palimpsest/content/below-documents.js": "2209851d8a2031c6",
   "palimpsest/content/below-puzzles.js": "ebcf46605a452c96",
   "palimpsest/content/below-scenes.js": "d6928accc9d185c2",
@@ -92,7 +93,8 @@ const PRECACHE = {
   "palimpsest/content/puzzles.js": "debbca701da0414d",
   "palimpsest/content/scenes.js": "ce38f7cee2b26c7f",
   "palimpsest/content/truth.js": "85c52e968a401cef",
-  "palimpsest/engine/bare.js": "7824b61c4a5273ea",
+  "palimpsest/engine/bare-end.js": "c00754718a36c150",
+  "palimpsest/engine/bare.js": "addfe3b794cfbeb6",
   "palimpsest/engine/cabinet.js": "5510e173a168e2d1",
   "palimpsest/engine/conditions.js": "f8a3dd5c55b0a9fe",
   "palimpsest/engine/expedition.js": "d4e8dcbde417132d",
@@ -106,10 +108,10 @@ const PRECACHE = {
   "palimpsest/engine/rules.js": "94af9576ffff52e3",
   "palimpsest/journal.js": "9f1ce95a04beb454",
   "palimpsest/letters.js": "2c1d1e65e4617f2a",
-  "palimpsest/main.js": "56fac8a8f7af1ca5",
-  "palimpsest/palimpsest.css": "692e3d769acf2d6d",
+  "palimpsest/main.js": "0c81918236a3ac23",
+  "palimpsest/palimpsest.css": "d15143d2e8bfc867",
   "palimpsest/restore.js": "902547a965b353b3",
-  "palimpsest/save.js": "f9a5b95b72cbc6a4",
+  "palimpsest/save.js": "4616bf608294101e",
   "palimpsest/scenes/apparatus.js": "3ae1cb28554bd2a2",
   "palimpsest/scenes/boardroom.js": "01ae14b3c03f6424",
   "palimpsest/scenes/cartshed.js": "3cc29ac4bfdbbceb",
@@ -166,21 +168,22 @@ const PRECACHE = {
   "palimpsest/scenes/waiting.js": "6415d30b2bf7cc07",
   "palimpsest/scenes/yours.js": "887bbfd13be100e1",
   "palimpsest/trestle.js": "1c9be908a7acb06f",
-  "palimpsest/ui/bare.js": "694614efba5a5768",
+  "palimpsest/ui/bare-end.js": "79273cfed965fca3",
+  "palimpsest/ui/bare.js": "267a97ee2164ed80",
   "palimpsest/ui/board.js": "e01af2de492a9312",
   "palimpsest/ui/document.js": "525aff675ab3a951",
   "palimpsest/ui/dom.js": "bb4a2089b0808e98",
   "palimpsest/ui/expedition.js": "f6840bfddaf47b96",
-  "palimpsest/ui/hub.js": "539b5970a9ff97f1",
+  "palimpsest/ui/hub.js": "5bc4cfd0dcd02a78",
   "palimpsest/ui/inspector.js": "5041f4390e98c81f",
   "palimpsest/ui/journal.js": "385518fb01b0e699",
   "palimpsest/ui/keep.js": "afd0639f3424ae50",
   "palimpsest/ui/middle.js": "31e21f21f1819e71",
-  "palimpsest/ui/plan.js": "5619d691c0471ed5",
+  "palimpsest/ui/plan.js": "0b209ed11532f1bf",
   "palimpsest/ui/scene.js": "a0b69b29fc431d29",
   "palimpsest/ui/trestle.js": "2aeaa98cda743a58",
   "palimpsest/ui/wishes.js": "12acbe52bbee519e",
-  "palimpsest/ui/words.js": "4f342308a2b13554",
+  "palimpsest/ui/words.js": "68441b785c225dd4",
   "styles.css": "3def8cda324e3ed3",
   "themes.js": "43f8a2845ce91a95",
 };

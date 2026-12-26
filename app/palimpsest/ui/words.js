@@ -201,3 +201,17 @@ export function doorwayWords(content, plan, cell) {
   const s = survivalAt(content, cell);
   return `${cellName(cell)}, through ${list([...new Set(from)])}.${s ? ` Here stands ${s.name}. ${s.say}` : ""}`;
 }
+
+// ---------- The end of Bare Ground ----------
+
+const NUMBERS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "All seven"];
+export const leftWords = (glad) => (glad < 7 ? `${NUMBERS[glad]} of them left with what they had asked for.` : "All seven left with what they had asked for.");
+export const one = (content, plate) => (content.plates[plate].copies > 1 ? `a ${name(content, plate)}` : the(content, plate));
+
+// A room's paper, from what is through its doors (engine/bare-end.js). Of two on one
+// side it says which is which.
+export function paperWords(content, { plate, doors }) {
+  const which = (d) => { const two = doors.filter((o) => o.side === d.side); return two.length < 2 ? "" : `, the ${("NS".includes(d.side) ? ["west", "east"] : ["south", "north"])[two.indexOf(d)]} one`; };
+  const to = (d) => (d.to === "grass" ? "grass" : d.wall ? `${one(content, d.to).replace(/'s Room$/, "")}'s wall` : one(content, d.to));
+  return `${name(content, plate)}. ${[...doors].sort((a, b) => "NESW".indexOf(a.side) - "NESW".indexOf(b.side)).map((d) => `${cap(SIDE[d.side])}${which(d)}: ${to(d)}.`).join(" ")}`;
+}

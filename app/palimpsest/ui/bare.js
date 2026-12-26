@@ -2,6 +2,7 @@
 // time, and cards to leave for whoever comes next. Everything it says of a room is
 // worked out from the rules (engine/bare.js).
 import { cardOf, openHouses, otherwise, unwritten } from "../engine/bare.js";
+import { endOpen, gladOf, papersOf } from "../engine/bare-end.js";
 import { look, newExpedition } from "../engine/expedition.js";
 import { beyond, stand } from "../engine/grid.js";
 import { step } from "../engine/puzzles.js";
@@ -10,11 +11,11 @@ import { panel } from "./board.js";
 import { UNSAVED, button, draw, html, openDialog, pin } from "./dom.js";
 import { draughtMark, drawPlan, planPicture } from "./plan.js";
 import { paint } from "./scene.js";
-import { list, needWord, roomWords, the, where } from "./words.js";
+import { leftWords, list, needWord, paperWords, roomWords, the, where } from "./words.js";
 
-const paragraphs = (lines) => lines.map((text) => html("p", { text }));
+export const paragraphs = (lines) => lines.map((text) => html("p", { text }));
 const some = (n, one, many = `${one}s`) => `${["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][n] || n} ${n === 1 ? one : many}`;
-const cap = (text) => text[0].toUpperCase() + text.slice(1);
+export const cap = (text) => text[0].toUpperCase() + text.slice(1);
 
 // A run with these rooms standing and everything in them started, which is what the
 // game's own drawings and words are made from.
@@ -25,7 +26,8 @@ export function standing(field, mask) {
     const base = newExpedition(content, { seed: "BARE", number: 1 });
     bases.set(field.id, { ...base, from: { ...base.from, solved: Object.keys(content.puzzles) } });
   }
-  return { ...bases.get(field.id), sheets: { [content.sheet]: [start, ...b.names.filter((_, i) => (mask >> i) & 1).map((name) => rooms[name])] } };
+  const base = bases.get(field.id);
+  return { ...base, used: { ...base.used, cut: field.cut || [] }, sheets: { [content.sheet]: [start, ...b.names.filter((_, i) => (mask >> i) & 1).map((name) => rooms[name])] } };
 }
 
 // How a card's order looks: in a row, or round a table, or in which room.
@@ -61,11 +63,13 @@ const markOf = (job) => job.needs?.[0] ?? (job.when.not ? "gone" : "stands");
 // `bare` is what the whole of it has in common (content/bare.js), and `field` the
 // building (fieldOf). `get` and `set` read and write the record of all of them; `set`
 // gives whether it could be kept. `drawing` fetches a room's drawing, and `onNext`
-// goes to another building.
+// goes to another building. The player's own house (engine/bare-end.js) is taken down
+// here too: it has no last jobs, weather or cards, but has people who see their rooms out.
 export function bareScreen(content, field, root, { get, set, drawing, onBack, onNext }) {
   const { bare } = content;
   const { content: face, b } = field;
-  const mine = () => get().houses[field.id];
+  const { own } = field;
+  const mine = () => (own ? get().own : get().houses[field.id]);
   let chosen = null; // the room in hand, by its place in b.names
   let news = []; // what has just happened, until something else does
   let one, now, run, plan; // the record, and what follows from it
@@ -79,10 +83,12 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     run = standing(field, now.mask);
     plan = look(face, run);
   }
-  const keep = (fn) => { const all = get(); const kept = set({ ...all, on: field.id, houses: { ...all.houses, [field.id]: fn(all.houses[field.id]) } }); read(); return kept; };
-  // The building after this one, once it's open.
-  const next = () => openHouses(content, get())[bare.houses.findIndex((h) => h.id === field.id) + 1];
-  const named = ({ name }) => name.replace(/^The/, "the");
+  const keep = (fn) => { const all = get(); const kept = set({ ...all, on: field.id, ...(own ? { own: fn(all.own) } : { houses: { ...all.houses, [field.id]: fn(all.houses[field.id]) } }) }); read(); return kept; };
+  // What comes after this one, once it's open: the next building, or the end.
+  const ending = () => endOpen(content, get());
+  const next = () => (ending() ? { id: "own", ...bare.own } : openHouses(content, get())[bare.houses.findIndex((h) => h.id === field.id) + 1]);
+  const named = ({ name }) => name.replace(/^(The|Your)/, (word) => word.toLowerCase());
+  const glad = () => gladOf(field, now.lifted);
   read();
 
   const el = {
@@ -110,7 +116,7 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     if (job) lines.push(job.when ? waits(job.when) : job.needs.map((kind) => needWord(face, plan, plan.now, room, kind)).join(" "));
     if (why === "no way in") lines.unshift("There's no door to it. You could step over its wall from bare ground, once there's some beside it.");
     if (why === "cuts off") lines.unshift(`Without it there'd be no way to ${list(b.cutOff(now.mask, i).map(theRoom))}.`);
-    if (!why) { const n = b.price(now.mask, i); lines.push(n ? `${some(n, "doorway")} would stand open.` : "No doorway would stand open."); }
+    if (!why && !own) { const n = b.price(now.mask, i); lines.push(n ? `${some(n, "doorway")} would stand open.` : "No doorway would stand open."); }
     return { title: `${face.plates[room.plate].name}, ${where(room)}`, lines: lines.filter(Boolean), why };
   }
   // The room that a last job waits for.
@@ -119,11 +125,12 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     return `${cap(the(face, plate))} ${plan.rooms.some((r) => r.plate === plate) ? "still stands" : "has gone"}.`;
   }
   function idle() {
+    if (own && !now.mask) return [leftWords(glad().length), field.down];
     if (!now.mask) return [field.down, now.cost > field.weather ? `The weather got in by ${now.cost} doorways. ${field.weather} would be a tidy job.` : `The weather got in by ${now.cost} doorways. That's a tidy job.`, ...word()];
     if (!b.lifts(now.mask).length) return ["Nothing else can go now. Something has to be put back."];
     // The first building says how it all works, and any other what is new there.
-    const lessons = field.id === bare.houses[0].id ? bare.how.slice(0, 4) : field.rules.slice(0, 1);
-    if (one.best === null && lessons[now.lifted.length]) return [lessons[now.lifted.length]];
+    const lessons = own ? field.how : field.id === bare.houses[0].id ? bare.how.slice(0, 4) : field.rules.slice(0, 1);
+    if ((own ? !one.won : one.best === null) && lessons[now.lifted.length]) return [lessons[now.lifted.length]];
     return [`${some(b.names.length - now.lifted.length, "room")} still standing.`];
   }
   // Whether word has been left, here and anywhere else.
@@ -131,15 +138,16 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     const left = unwritten(content, get());
     const cards = Object.values(one.cards);
     const here = cards.every((c) => c.done) ? bare.end[cards.length - 1] : "There's still word to leave.";
+    if (ending()) return [here, bare.last.open];
     if (field.id !== bare.houses.at(-1).id) return [here];
     const others = left.filter((h) => h.id !== field.id).map(named);
-    return [here, left.length ? `${others.length ? `There's a card to write for ${list(others)}. ` : ""}${bare.last.words}` : bare.last.soon];
+    return [here, `${others.length ? `There's a card to write for ${list(others)}. ` : ""}${bare.last.words}`];
   }
 
   // ---------- The screen ----------
 
   function render(focus = null) {
-    const open = plan.rooms.flatMap((room) => room.doors.filter((d) => !plan.on(beyond(d.at, d.side))));
+    const open = own ? [] : plan.rooms.flatMap((room) => room.doors.filter((d) => !plan.on(beyond(d.at, d.side))));
     const last = one.lifted.at(-1);
     const names = b.names.filter((_, i) => (now.mask >> i) & 1);
     const drawn = drawPlan(face, plan, {
@@ -153,7 +161,8 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     el.stage.append(drawn);
     if (focus) drawn.querySelector(focus)?.focus({ preventScroll: true });
     for (const o of old) o.remove();
-    el.weather.replaceChildren(draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" }, draughtMark()), html("span", { "aria-hidden": "true", text: `${now.cost} / ${field.weather}` }), html("span", { class: "visually-hidden", text: `Weather: ${some(now.cost, "doorway")} so far. ${field.weather} would be a tidy job.` }));
+    if (own) el.weather.replaceChildren(html("span", { "aria-hidden": "true", text: `${glad().length} glad` }), html("span", { class: "visually-hidden", text: `${leftWords(glad().length)}` }));
+    else el.weather.replaceChildren(draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" }, draughtMark()), html("span", { "aria-hidden": "true", text: `${now.cost} / ${field.weather}` }), html("span", { class: "visually-hidden", text: `Weather: ${some(now.cost, "doorway")} so far. ${field.weather} would be a tidy job.` }));
     const it = chosen === null ? null : about(chosen);
     el.say.replaceChildren(...(it ? [html("p", { class: "pal-say__news", text: `${it.title}.` }), ...paragraphs(it.lines)] : [...news.map((text) => html("p", { class: "pal-say__news", text })), ...paragraphs(idle())]));
     el.say.classList.toggle("is-down", !now.mask);
@@ -165,8 +174,9 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
       button(machine ? field.machine.does : "Lift it", () => (machine ? shutDown(chosen) : lift(chosen)), { cls: "pal-button--go", "data-do": "lift", disabled: Boolean(it.why), "aria-label": machine ? field.machine.does.replace(" it", ` ${named(field.machine)}`) : `Lift ${theRoom(chosen)}` }),
     ] : [
       button("Put back", putBack, { "data-do": "back", disabled: !last, "aria-label": last ? `Put back ${theRoom(b.names.indexOf(last))}` : "Put back" }),
-      now.mask ? button("Can all still go?", ask, { "data-do": "ask", disabled: !last }) : button("Start again", again, { "data-do": "again" }),
-      !now.mask && next() ? button(`${next().short} ›`, () => onNext(next().id), { cls: "pal-button--go", "data-do": "next", "aria-label": `On to ${named(next())}` }) : null,
+      now.mask ? (own ? null : button("Can all still go?", ask, { "data-do": "ask", disabled: !last })) : button("Start again", own ? () => onNext("own", true) : again, { "data-do": "again" }),
+      own && !now.mask ? button("The papers ›", () => { keep((h) => ({ ...h, out: true })); onNext("own"); }, { cls: "pal-button--go", "data-do": "next" }) : null,
+      !own && !now.mask && next() ? button(`${next().short} ›`, () => onNext(next().id), { cls: "pal-button--go", "data-do": "next", "aria-label": `On to ${named(next())}` }) : null,
     ]).filter(Boolean));
     el.tray.replaceChildren(...Object.keys(field.cards).map((id) => {
       const card = one.cards[id];
@@ -194,10 +204,16 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     const name = b.names[i];
     chosen = null;
     let kept = keep((h) => ({ ...h, lifted: [...h.lifted, name] }));
-    if (!now.mask && (one.best === null || now.cost < one.best)) kept = keep((h) => ({ ...h, best: now.cost }));
-    news = [field.found[name], ...(kept ? [] : [UNSAVED])];
+    if (!own && !now.mask && (one.best === null || now.cost < one.best)) kept = keep((h) => ({ ...h, best: now.cost }));
+    news = [own ? goodbye(i) : field.found[name], ...(kept ? [] : [UNSAVED])];
     render('[data-do="back"]');
-    if (name === field.hidden.room) paper(field.hidden);
+    if (name === field.hidden?.room) paper(field.hidden);
+  }
+  // Whose room it was, as they leave it; or what nobody's room has left.
+  function goodbye(i) {
+    const who = face.wishes.find((w) => w.plate === plateOf(i));
+    if (who) return bare.own.leave[who.id][glad().includes(who.id) ? "glad" : "else"];
+    return `It has left a paper. ${paperWords(face, papersOf(face, field.sheet)[i])}`;
   }
   function putBack() {
     const name = one.lifted.at(-1);
@@ -313,7 +329,7 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
 
   // ---------- Papers ----------
 
-  const found = () => [field.letter, ...(one.lifted.includes(field.hidden.room) || one.best !== null ? [field.hidden] : [])];
+  const found = () => [field.letter, ...(field.hidden && (one.lifted.includes(field.hidden.room) || one.best !== null) ? [field.hidden] : [])];
   function paper({ title, name, lines }) {
     openDialog(root, title || name, () => [html("article", { class: "pal-doc" }, paragraphs(lines))]).classList.add("pal-dialog--doc");
   }
@@ -321,7 +337,8 @@ export function bareScreen(content, field, root, { get, set, drawing, onBack, on
     openDialog(root, "Papers", (close) => [html("div", { class: "pal-entries" }, found().map((p) => html("button", { type: "button", class: "pal-entry", onclick: () => { close(); paper(p); } }, html("b", { text: p.title || p.name }))))]);
   }
   function how() {
-    openDialog(root, "How it works", () => [...paragraphs(bare.how), html("h3", { text: "As before" }), ...paragraphs([...(field.alone ? [] : face.how), ...field.rules])]);
+    if (own) openDialog(root, "How it works", () => paragraphs([...field.how, bare.how[2], ...(field.cut.length ? [field.cutting] : [])]));
+    else openDialog(root, "How it works", () => [...paragraphs(bare.how), html("h3", { text: "As before" }), ...paragraphs([...(field.alone ? [] : face.how), ...field.rules])]);
   }
 
   render();
@@ -334,4 +351,4 @@ function picture(n, of, done) {
   const lines = Array.from({ length: of }, (_, i) => draw("path", { class: i < n ? "is-written" : null, d: `M11 ${13 + i * 5}H${i < n ? 33 : 16}` }));
   return draw("svg", { class: `pal-plate pal-leaf${done ? " is-left" : ""}`, viewBox: "0 0 44 44", "aria-hidden": "true" }, [draw("rect", { x: 6, y: 6, width: 32, height: 33, rx: 2 }), ...lines]);
 }
-const envelope = () => draw("svg", { class: "pal-plate pal-leaf", viewBox: "0 0 44 44", "aria-hidden": "true" }, [draw("rect", { x: 5, y: 11, width: 34, height: 23, rx: 2 }), draw("path", { class: "is-written", d: "M5 12l17 13l17 -13" })]);
+export const envelope = () => draw("svg", { class: "pal-plate pal-leaf", viewBox: "0 0 44 44", "aria-hidden": "true" }, [draw("rect", { x: 5, y: 11, width: 34, height: 23, rx: 2 }), draw("path", { class: "is-written", d: "M5 12l17 13l17 -13" })]);

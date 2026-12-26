@@ -3,10 +3,10 @@
 > **Stop here if you want to play this, or the first game.** The plan without
 > spoilers is [12-bare-ground.md](12-bare-ground.md).
 
-The four buildings are in the game: their jobs, cards, shutdowns and words are data in
-[`app/palimpsest/content/`](../../app/palimpsest/content/), the first in `bare.js` and the
-others in `bare-rest.js`. The end is in [`scripts/bareground/`](../../scripts/bareground/):
-its rules in `house.mjs` and `own.mjs`, and its words in `words.mjs`.
+It's all in the game: the jobs, cards, shutdowns and words are data in
+[`app/palimpsest/content/`](../../app/palimpsest/content/), the first building in `bare.js`,
+the others in `bare-rest.js` and the end in `bare-end.js`. The rules of the end are in
+[`app/palimpsest/engine/bare-end.js`](../../app/palimpsest/engine/bare-end.js).
 `npm run check:bareground` prints the answers. Where this page and those files differ, the
 files are right.
 
@@ -113,8 +113,8 @@ It never mentions an eighth place, or the sheet of 1931. The check looks for bot
 
 **It's a copy.** Mr Wray has copied the player's house. Copying is all he ever did, and for once
 he was asked to. The copy is what's taken down, so the house that was signed stays where it is,
-with the kettle on, and the first game's ending is left alone. It uses `world.signed`, the
-first house. Somebody has written: they have a field, and some paper, and nobody to tell them
+with the kettle on, and the first game's ending is left alone. It copies `world.signed`, the
+first house (the last one signed, until some of the copy is down). Somebody has written: they have a field, and some paper, and nobody to tell them
 anything.
 
 **Each of the seven sees their own room out.** What they asked for in the first game is still

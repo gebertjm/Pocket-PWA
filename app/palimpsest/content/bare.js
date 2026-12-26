@@ -2,6 +2,7 @@
 // rules). It keeps a record of its own, and never mentions the epilogue. The first
 // building is here, with what all of them have in common, and content/bare-rest.js has
 // the other three.
+import { OWN } from "./bare-end.js";
 import { REST } from "./bare-rest.js";
 
 const needs = (...kinds) => ({ needs: kinds });
@@ -151,6 +152,7 @@ export const BARE = {
   // Once its cards are written: one, or two.
   end: ["The card is under a stone by the front door, where somebody will see it.", "Both cards are under a stone by the front door, where somebody will see them."],
   // Once all of them are down: what is still to be done, and what comes of it.
-  last: { words: "Once every card is written, there's one more after this.", soon: "All four are down, and every card is written. There's one more to come, and it isn't ready yet." },
+  last: { words: "Once every card is written, there's one more after this.", open: "All four are down, and every card is written. There's one more to take down, and it's yours." },
   houses: [INSTITUTE, ...REST],
+  own: OWN,
 };
