@@ -12,7 +12,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 39;
+  const BACKUP_VERSION = 40;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -452,7 +452,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // four of its buildings, where there was one, and 36 its end (`bare.own`).
   // 37 adds Quiet Hours (`quiet`: puzzles solved and under way).
   // 38 lets a bell in it have a time for each hour of a night, and 39 adds the
-  // answer given at its end (`quiet.choice`).
+  // answer given at its end (`quiet.choice`). 40 counts the almanac's pages
+  // solved in a row (`quiet.streak`).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {

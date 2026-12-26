@@ -356,6 +356,56 @@ export const SLIPS = {
     slip: "The ice has gone. Harrow felt it in the wall. The clock struck once, and then it didn’t. They’re all asleep, everybody you know, and you’re the reason. Now be the reason they wake. Go through it in your head, and then ring.",
     after: "All of Tolling is on the church hill in its nightclothes, counting itself. It comes out right.",
   },
+  "on-the-hour": {
+    date: "2 April",
+    slip: "The clock has gone to the mender’s on two carts, and nobody knows what time it is. Bram has baked at four in the afternoon. You know to the tick when the hour used to come. He and Ines would like it back, and don’t mind who from.",
+    after: "Bram baked by you, and it came out right. He says that the bread can’t tell the difference.",
+  },
+  "turned-round": {
+    date: "17 April",
+    slip: "Dunnock has written “time unknown” in his log every hour for a fortnight. He and Hettie need it when it was always due. Mr Teale is asleep, and needs nothing. The council had thought that the job was the other way about now. It seems to be both.",
+    after: "Dunnock has written down the time. Then he wrote down that he had.",
+  },
+  "share-and-share": {
+    date: "4 May",
+    slip: "One bell can’t be everywhere that the clock was. Miss Lorne says that two could, if they shared it out, and has had the whole class draw it. Abel and Osk are sitting up with her to see if she’s right. Mind that nobody’s told twice, the wrong one first.",
+    after: "She was right. It’s still on the board, with “do not rub out” beside it.",
+  },
+  "having-a-rest": {
+    date: "22 May",
+    slip: "The Pell twins have asked where the clock went, and if it was something they said. They’ve been told that it’s having a rest, and that it’s what clocks and children do. Four others are up, and all of them want the hour, and no sooner than it’s due.",
+    after: "The twins have made the clock a card. It says “get well soon”, and what time it was when they wrote it.",
+  },
+  "the-lamp-round": {
+    date: "9 June",
+    slip: "Wick never had to look up. He knew which lamp he’d be at when it struck. Now he stands under each of them and waits. He’ll set off when he always did, and the council would like the hour to meet him where it used to.",
+    after: "Wick’s lamps are lit on time again. He puts it down to the lighter evenings.",
+  },
+  "the-empty-tower": {
+    date: "27 June",
+    slip: "Harrow still goes up every evening to wind it. There’s nothing there but the bracket, and he winds that. He takes two bells at once, as ever, and now they have to be on time as well. It’s a good deal to ask of a bell. He hasn’t asked.",
+    after: "Harrow came down again without winding anything. He didn’t say why, and nobody could have told him.",
+  },
+  "theirs-still-goes": {
+    date: "15 July",
+    slip: "The Far Bank’s clock is still going, a tick after ours would have been. They’ve written to ask if we’d care to borrow it. The council would sooner be late. Be there first, please, with the right time, and leave Osk out of it. He’s only visiting.",
+    after: "The Far Bank has set its clock by you. Nobody has admitted it, but Quill told us, in flags.",
+  },
+  "a-word-from-button": {
+    date: "3 August",
+    slip: "Tam says that Button has been telling the time since she was a pup, if anybody cared to listen. She barks once, at the first sound that reaches her. There may be a house tonight where that would do very well. The council has no by-law about dogs.",
+    after: "Button is on the council’s list of clocks now, between the church and the school.",
+  },
+  "one-of-each": {
+    date: "31 August",
+    slip: "The mender has written. It wants one more part, and then a coat of paint. Meanwhile the Far Bank’s clock is still a tick behind you, and you’ve one of each kind of bell. All winter you’d have hung them to keep it out. Some of that may come in useful.",
+    after: "The clerk slept through it all, and then went round to ask everybody what time it had been.",
+  },
+  "until-its-back": {
+    date: "27 September",
+    slip: "The clock comes home tomorrow, on the same two carts. So tonight’s the last that’s yours. Harrow, Ines and Bram, on the hour, and not a sound for the twins. Both kinds of bell. The council could have asked for something easier. It didn’t want to.",
+    after: "The clock’s up. The whole council stood under it with your slips in its hand, and checked it against you.",
+  },
 };
 
 // What people heard on one night in November. More of them come forward as the

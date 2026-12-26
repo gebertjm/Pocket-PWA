@@ -1,11 +1,14 @@
 # Quiet Hours
 
-**Status: released in 1.56.0 (phase 5).** 68 puzzles, five of them whole nights,
-and an ending. It was a preview from 1.52.0 to 1.55.0. There are no answers on
-this page, and nothing about where the story goes or how the last part works.
-**These give that away**: `scripts/quiet/stray.mjs` and `thaw.mjs`,
-`app/quiet/stray.js`, the last five towns in `towns.js`, and the end of
-`story.js`. Pocket's owner is playing blind, so keep what's in them out of chat,
+**Status: released in 1.56.0 (phase 5); 1.57.0 (phase 6) adds what there is to do
+afterwards.** The story is 68 puzzles, five of them whole nights, and an ending.
+After it come an extra part of ten, a ledger of twelve hard ones, and an almanac
+with a puzzle for every date. It was a preview from 1.52.0 to 1.55.0. There are no
+answers on this page, and nothing about where the story goes or how the last part
+and the extra one work. **These give that away**: `scripts/quiet/stray.mjs`,
+`thaw.mjs` and `stand.mjs`, `app/quiet/stray.js`, `after.js` and `later.js`, the
+last fifteen towns in `towns.js`, and the end of `story.js`. Pocket's owner is
+playing blind, so keep what's in them out of chat,
 docs, issues and pull requests.
 
 A town clock strikes and can't be stopped. Some people are asleep and must hear
@@ -56,6 +59,16 @@ so you hang bells whose sound meets it and cancels it over the beds.
 
 - **The last part** isn't on the map at first, has rules of its own, and says
   what they are when you get there.
+- **After the end** there is one more part on the map, with one rule turned round.
+  It says how. The ledger under it has the usual rules, three ideas or more at a
+  time. Each has its own next three open.
+- **The almanac** has a page for each date, the 29th of February too. It opens when
+  the last new idea before the end of the story has come up, so nothing in it is
+  new. Tonight's and the last six nights' are open, and whatever you've solved
+  stays open. A page solved on its own date counts towards nights in a row, and a
+  missed night starts that again; nothing else is lost by it. The last date of each
+  month is a whole night. Snow falls from November to March and the river is
+  frozen from December to February.
 
 ## Decisions
 
@@ -116,6 +129,14 @@ so you hang bells whose sound meets it and cancels it over the beds.
   voice. It's drawn only where somebody needs it, in stripes, so that the two
   aren't told apart by colour alone.
 
+- **The year is fixed, and in the app.** A page made on the day would have to be
+  proved on the day, on a phone. These were made and proved beforehand, so they work
+  offline and are the same for everybody. They come round again each year.
+- **The date is the phone's own**, so the page changes at the player's midnight.
+  Changing the clock opens other pages; that spoils nobody's game but their own.
+- **Kind to a missed day.** A week stays open, there's no reminder, and the count
+  says how many in a row only while there are some.
+
 ## Files
 
 | In `app/quiet/` | |
@@ -127,7 +148,9 @@ so you hang bells whose sound meets it and cancels it over the beds.
 | `water.js`, `art.js`, `looks.js` | drawing the sound, the buildings, and the three looks |
 | `ring.js` | the bells aloud |
 | `main.js`, `hub.js` | the routes and the map screen |
-| `stray.js` | when the last part opens (**spoilers**) |
+| `stray.js` | when the last part opens, and what comes after (**spoilers**) |
+| `after.js`, `later.js` | the ledger, and what is written afterwards (**spoilers**) |
+| `almanac.js`, `pages.js`, `lines.js` | reading the almanac, its 366 pages, and their slips |
 | `save.js` | the save and the look |
 
 ## How a puzzle is made
@@ -140,9 +163,16 @@ fiddles. Where a town has something new in it, it also has to matter: without it
 the answer must go wrong (or, for the dog, stop being the only one). They were
 chosen from those by eye, and one was built by hand.
 `scripts/quiet/night.mjs` makes whole nights, and `thaw.mjs` the last part
-(**spoilers**), by trying every plan of a town as its answer.
+(**spoilers**), by trying every plan of a town as its answer. `stand.mjs`
+(**spoilers**) makes the extra part.
+`scripts/quiet/almanac.mjs` puts 366 of the puzzles that those have found into a
+year: by the season, a harder one every third day, and never the same kind two days
+running. It writes `pages.js`, one line of letters a page, about 60 bytes each. The
+story's puzzles, the extra part and the ledger were each chosen by eye; the
+almanac's were chosen by that program and proved, but not each played.
 
-`npm run check:quiet`, and a unit test for each puzzle, prove that:
+`npm run check:quiet` (with `-- --all` for the almanac), and unit tests that go
+through every puzzle, prove that:
 
 - exactly one plan solves it, out of 11 for the first and 39,930 where there are
   three bells;
@@ -162,7 +192,5 @@ nothing rests on the last digit.
 
 ## What comes next
 
-The gate after phase 5 is that somebody has finished it and still wants to play.
-Phase 6, if so, is what there is to do afterwards. The game is 217 KB of the 220 KB
-it was allowed, so phase 6 has to begin by deciding whether to raise that, or
-what to make smaller.
+Nothing more is planned. The game is 289 KB, and may be 300: the owner raised it
+from 220 for phase 6. The almanac's pages are 22 KB of that.

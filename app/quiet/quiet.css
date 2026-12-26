@@ -280,6 +280,19 @@
   fill: var(--qh-water);
 }
 
+/* When the hour is due, with no clock to bring it. */
+.qh-strip .qh-strip__due {
+  fill: var(--qh-hand);
+  opacity: 0.2;
+}
+
+.qh-strip__art .qh-strip__ghost path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
 .qh-strip__late {
   fill: var(--text);
   stroke: var(--surface);
@@ -864,9 +877,54 @@ button.qh-map__part[aria-pressed="true"] {
   fill: currentColor;
 }
 
+/* ---------- The almanac ---------- */
+.qh-tonight {
+  margin-bottom: 14px;
+}
+
+.qh-tonight__how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.qh-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.qh-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 56px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.qh-chapter > .card__text {
+  margin: 0 4px 12px;
+}
+
+.qh-chapter > .qh-letter {
+  margin-top: 14px;
+}
+
 /* ---------- Focus, and other shapes of screen ---------- */
 .qh :focus-visible,
 .qh-map__part:focus-visible,
+.qh-day:focus-visible,
 .qh-tile:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent);
   outline-offset: 2px;

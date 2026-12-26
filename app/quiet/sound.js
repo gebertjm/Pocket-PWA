@@ -7,7 +7,8 @@
 // sounds of opposite voice that arrive together cancel, and two of the same voice
 // count as two at once.
 // In a flood there is no clock, only bells, and everybody has to hear something
-// before the water gets to them.
+// before the water gets to them. While the bells stand in for the clock there is
+// none either, and whoever is up has to be told the hour when it would have come.
 // (docs/quiet/README.md says why it is waves and not squares.)
 
 export const COLS = 7;
@@ -209,7 +210,7 @@ export function mapsOf(town) {
 // and `starts` when it's first heard anywhere, if that isn't `late`. A plan has one
 // { tower, late } for each bell, with tower null in the hand.
 export function soundsOf(town, plan, maps) {
-  const sounds = town.flood ? [] : [{ map: 0, bell: null, by: "clock", voice: HIGH, late: 0, reach: CLOCK_REACH }];
+  const sounds = town.flood || town.stand ? [] : [{ map: 0, bell: null, by: "clock", voice: HIGH, late: 0, reach: CLOCK_REACH }];
   if (town.second) sounds.push({ map: "second", bell: null, by: "second", voice: HIGH, late: BEHIND, reach: CLOCK_REACH });
   if (town.cliff) sounds.push({ map: "echo", bell: null, by: "echo", voice: HIGH, late: 0, reach: CLOCK_REACH, starts: maps.echo.reduce((a, b) => Math.min(a, b)) });
   plan.forEach(({ tower, late }, i) => { if (tower !== null) sounds.push({ map: tower + 1, bell: i, ...town.bells[i], late }); });
@@ -281,14 +282,19 @@ export function wakes(maps, sounds, house) {
   return first ? first.time : null;
 }
 
+// When the clock would have got to somebody, if the bells are standing in for it.
+export const dueAt = (maps, house) => farTo(maps[0], 0, house);
+
 // Whether each house has what it needs: nothing heard if asleep, something if
 // awake, and anything at all if they're out. The dog may do as she likes. In a
-// flood everybody has to hear something, and the dog too, by `last`.
+// flood everybody has to hear something, and the dog too, by `last`. With no clock,
+// the first thing that anyone awake hears has to come when it's `due`.
 export function judge(town, maps, plan) {
   const sounds = soundsOf(town, plan, maps);
   return town.houses.map((house) => {
     const time = wakes(maps, sounds, house);
     if (town.flood) { const last = dryUntil(maps, house.place); return { time, last, right: time !== null && time <= last }; }
+    if (town.stand && !house.asleep && !house.out) { const due = dueAt(maps, house); return { time, due, right: time !== null && Math.abs(time - due) <= TOGETHER }; }
     return { time, right: Boolean(house.out || house.dog) || (time === null) === house.asleep };
   });
 }

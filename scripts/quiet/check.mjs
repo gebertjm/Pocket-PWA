@@ -1,11 +1,15 @@
 // Proves the puzzles of Quiet Hours and rates them: node scripts/quiet/check.mjs
+// With --all, the almanac's 366 pages too.
 // It prints how hard each is, and no answers. `prove` is used by the unit test.
 import { pathToFileURL } from "node:url";
+import { LEDGER } from "../../app/quiet/after.js";
+import { DATES, pageTown } from "../../app/quiet/almanac.js";
 import { TOWNS, atHour } from "../../app/quiet/towns.js";
 import { judge, mapsOf } from "../../app/quiet/sound.js";
 import { fiddler, nearly, plansOf, rate, rng, seen, spareBell } from "./maker.mjs";
 import { proveNight } from "./night.mjs";
 import { fiddle, oneWrong, proveFlood } from "./thaw.mjs";
+import * as stand from "./stand.mjs";
 
 // A town as the maker sees it, with only its own houses.
 export function asMade(town) {
@@ -28,6 +32,7 @@ export function proveWhole(town) {
 // the bells would do.
 export function prove(town) {
   if (town.flood) return proveFlood(town);
+  if (town.stand) return stand.proveStand(town);
   const t = asMade(town);
   const plans = plansOf(town.towers.length, town.bells);
   const hs = housesOf(town);
@@ -40,7 +45,7 @@ export function prove(town) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log("puzzle            plans  one house wrong  strikes by fiddling");
   let bad = 0;
-  for (const town of TOWNS) {
+  for (const town of [...TOWNS, ...LEDGER, ...(process.argv.includes("--all") ? DATES.map(pageTown) : [])]) {
     if (town.hours) {
       const { one, all, close, spare, alone, judged } = proveWhole(town);
       const ok = one && !close && !spare && judged;
@@ -49,12 +54,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       continue;
     }
     const { plans, right, spare } = prove(town);
-    const t = asMade(town);
+    const t = town.stand ? stand.asStood(town) : asMade(town);
     const hs = housesOf(town);
-    const near = town.flood ? oneWrong(town) : rate(t, town.bells, plansOf(town.towers.length, town.bells), { p: town.answer.flat(), hs }).near;
+    const near = town.flood ? oneWrong(town) : town.stand ? stand.oneWrong(town) : rate(t, town.bells, plansOf(town.towers.length, town.bells), { p: town.answer.flat(), hs }).near;
     const ok = right.length === 1 && !spare;
     if (!ok) bad++;
-    console.log(`${town.id.padEnd(17)} ${String(plans).padStart(5)} ${String(near).padStart(16)} ${String(town.flood ? fiddle(rng(1), town) : fiddler(rng(1), t, town.bells, { hs })).padStart(20)}${ok ? "" : "   NOT PROVED"}`);
+    console.log(`${town.id.padEnd(17)} ${String(plans).padStart(5)} ${String(near).padStart(16)} ${String(town.flood ? fiddle(rng(1), town) : fiddler(rng(1), t, town.bells, { hs }, 5, 5000, town.stand ? stand.suits : undefined)).padStart(20)}${ok ? "" : "   NOT PROVED"}`);
   }
   if (bad) process.exitCode = 1;
 }

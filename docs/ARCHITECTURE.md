@@ -1794,7 +1794,8 @@ The fifth game, about sound. The rules, and why they are as they are, are in
 three looks, which all stay; phase 3 (1.54.0) adds 22 puzzles with people who only
 hear two sounds at once, snow, and people out walking; phase 4 (1.55.0) adds 22
 more with a frozen river, a dog, a second clock and an echo; phase 5 (1.56.0) adds
-the last part and the ending, and releases it.
+the last part and the ending, and releases it; phase 6 (1.57.0) adds what comes after
+it, and a puzzle for every date.
 
 - **Released in 1.56.0.** Until then it sat behind Settings → Preview, off by
   default. The old switch (`pocket-quiet-preview-v1`) is no longer read, and a
@@ -1807,18 +1808,27 @@ the last part and the ending, and releases it.
 - **Loaded when opened**, like The Palimpsest: both are now entries in
   `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
   Only `quiet/save.js` loads with the app, for the backup. The
-  whole game must stay under 220 KB (a unit test), and is 217 KB.
+  whole game must stay under 300 KB (a unit test), and is 289 KB. It was 220 until
+  phase 6; the owner chose to raise it rather than leave the almanac out.
+- **The almanac is content, not a generator** (`quiet/pages.js`, read by
+  `quiet/almanac.js`). Making a puzzle takes seconds to minutes of a desktop
+  processor, and proving one has to be done before it's seen. So 366 are made and
+  proved beforehand, and written as letters, a quarter of a step to a letter, about
+  a tenth of the size of the same in `towns.js`. A page becomes a town through the
+  same `town()`, so nothing else knows where it came from. Its puzzles are named by
+  date (`d-0229`), which is also how the save has them.
 - **One map draws and judges.** `quiet/sound.js` works out how long sound takes
   from the clock and each tower to every eighth of a step, and the water, the
   strip and the result all read that. So a bed that looks calm is calm.
 - **The same on every phone.** The rules use only `+ - * /`, square roots and
   comparisons, which every browser rounds alike, so a puzzle proved in Node is
   proved everywhere. A unit test lists the `Math` functions allowed.
-- **Save** `pocket-quiet-v1`, `{ done, tries, listened, last, choice }`, always passed
+- **Save** `pocket-quiet-v1`, `{ done, tries, listened, last, choice, streak }`, always passed
   through `sanitizeQuiet` and read afresh on entry, so an import or a reset
   needs nothing more. Backups have it since version 37. On a whole night a bell
   has a time for each hour, `[tower, late, late, late]`, which is version 38,
-  and 39 adds `choice`, from the end; older ones are read as they are.
+  39 adds `choice`, from the end, and 40 `streak`, the almanac's nights in a row
+  (`{ last, run, best }`, by the phone's own date); older ones are read as they are.
 - **A look paints whole pictures.** `water.js` works out the heights and a look
   in `looks.js` turns them into colours in one loop of its own. Asking a look for
   one pixel at a time halved the frame rate. With the processor slowed six

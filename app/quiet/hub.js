@@ -1,6 +1,6 @@
 // The map of Tolling, which the puzzles are chosen from. A part of town goes
 // dark, roof by roof, as its puzzles are solved.
-import { ACROSS, DOWN, LATER, PARTS, PLACES, RIVER } from "./tolling.js";
+import { ACROSS, AFTER, DOWN, LATER, PARTS, PLACES, RIVER } from "./tolling.js";
 import { el, icon } from "./dom.js";
 import { halves } from "./words.js";
 
@@ -41,7 +41,7 @@ export function earOf([x, y]) {
 export function townMap({ parts, chosen, reports, lit = [], picked = null, onPick = null, onChoose }) {
   const of = (id) => parts.find((p) => p.id === id);
   const later = of(LATER.id);
-  const shown = later ? [...PARTS, LATER] : PARTS;
+  const shown = [...PARTS, LATER, AFTER].filter((p) => of(p.id));
   let s = `<path class="qh-map__bank" d="${smooth(RIVER)}"/><path class="qh-map__river" d="${smooth(RIVER)}"/>`;
   if (picked) {
     const [x, y] = PLACES.find((p) => p.id === picked).at.map((n) => n * 100);
@@ -54,6 +54,7 @@ export function townMap({ parts, chosen, reports, lit = [], picked = null, onPic
     }
   }
   for (const { id, at, name } of PLACES) {
+    if (id === "kiln" && of(AFTER.id)) continue;
     if (later && id === "lock") continue; // the last part has it
     const [x, y] = at.map((n) => n * 100);
     const [tx, anchor] = x < 90 ? [12, "start"] : x > 810 ? [888, "end"] : [x, "middle"];
@@ -61,7 +62,8 @@ export function townMap({ parts, chosen, reports, lit = [], picked = null, onPic
   }
   for (const part of shown) {
     const p = of(part.id);
-    const dark = part === LATER ? part.roofs.length : lit.includes(part.id) ? 0 : Math.round((p.done / p.total) * part.roofs.length);
+    // In the Square it's the other way about: a window lights for whoever has the hour.
+    const dark = part === LATER ? part.roofs.length : part === AFTER ? part.roofs.length - Math.round((p.done / p.total) * part.roofs.length) : lit.includes(part.id) ? 0 : Math.round((p.done / p.total) * part.roofs.length);
     s += part.roofs.map((r, i) => roof(i < dark ? "is-dark" : "is-lit")(r)).join("");
   }
   for (const { at, late } of reports) {

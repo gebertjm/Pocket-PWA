@@ -1,24 +1,35 @@
-// SPOILERS: where the bell that nobody hung is, and what opens after it.
+// SPOILERS: where the bell that nobody hung is, what opens after it, and what
+// opens once it's all over.
 import { REPORTS } from "./story.js";
 import { PLACES } from "./tolling.js";
 import { openIds } from "./save.js";
+import { LEDGER } from "./after.js";
 import { CHAPTERS, TOWNS } from "./towns.js";
 
 export const FIND = "the-stray-bell"; // how the save has it, beside the puzzles
 const BELL = "lock";
-const LAST = CHAPTERS.at(-1);
+const LAST = CHAPTERS.find((c) => c.id === "the-thaw");
+const NEXT = CHAPTERS.find((c) => c.id === "the-square");
 export const IDS = TOWNS.map((t) => t.id);
 export const THAW = IDS.slice(LAST.from, LAST.to);
+export const SQUARE = IDS.slice(NEXT.from, NEXT.to);
+export const PAGES = LEDGER.map((t) => t.id);
 
 export const reportsIn = (save) => REPORTS.filter((r) => save.done[r.after]);
 export const isFound = (save) => Boolean(save.done[FIND]);
 export const isFinding = (save) => !isFound(save) && reportsIn(save).length === REPORTS.length;
-export const isOver = (save) => Boolean(save.done[IDS.at(-1)]);
+export const isOver = (save) => Boolean(save.done[THAW.at(-1)]);
 
-// The puzzles that can be opened. The last part waits for the bell, and its last
-// puzzle for the others there.
+// The parts of town that the map has, and how many puzzles that makes. The count
+// doesn't let on that there's more to come.
+export const chaptersOf = (save) => CHAPTERS.filter((c) => (c === LAST ? isFound(save) : c === NEXT ? isOver(save) : true));
+export const allOf = (save) => (isOver(save) ? IDS : IDS.slice(0, LAST.to));
+
+// The puzzles that can be opened. The last part waits for the bell, its last puzzle
+// for the others there, and what comes after for that one.
 export function openNow(save) {
-  const open = openIds(save, isFound(save) ? IDS : IDS.slice(0, LAST.from));
+  const open = openIds(save, isOver(save) ? IDS : isFound(save) ? IDS.slice(0, LAST.to) : IDS.slice(0, LAST.from));
+  if (isOver(save)) for (const id of openIds(save, PAGES)) open.add(id);
   if (!THAW.slice(0, -1).every((id) => save.done[id]) && !isOver(save)) open.delete(THAW.at(-1));
   return open;
 }
