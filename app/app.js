@@ -11,7 +11,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 33;
+  const BACKUP_VERSION = 34;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -154,7 +154,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   // Its saves, as they are, whether or not it has been opened. Null if there
   // are none. Written after every action, so they are never behind.
-  const PALIMPSEST_KEYS = { run: "pocket-palimpsest-run-v1", notes: "pocket-palimpsest-notes-v1", world: "pocket-palimpsest-world-v1" };
+  const PALIMPSEST_KEYS = { run: "pocket-palimpsest-run-v1", notes: "pocket-palimpsest-notes-v1", world: "pocket-palimpsest-world-v1", bare: "pocket-palimpsest-bare-v1" };
   function readPalimpsest() {
     const saves = Object.entries(PALIMPSEST_KEYS).map(([name, key]) => {
       try {
@@ -412,6 +412,26 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
   $("#palette-list").append(...PALETTES.map(swatch));
 
+  // What isn't finished yet, for this device alone: it isn't in a backup.
+  const PREVIEW_KEY = "pocket-palimpsest-bare-preview-v1"; // the game reads it (palimpsest/save.js)
+  function renderPreview() {
+    try {
+      $("#bare-preview").checked = localStorage.getItem(PREVIEW_KEY) === "on";
+    } catch {
+      // Storage may be blocked: it stays off.
+    }
+  }
+  $("#bare-preview").addEventListener("change", (event) => {
+    try {
+      if (event.target.checked) localStorage.setItem(PREVIEW_KEY, "on");
+      else localStorage.removeItem(PREVIEW_KEY);
+    } catch {
+      toast("Couldn't save that. Storage may be full or blocked.");
+    }
+    renderPreview();
+  });
+  renderPreview();
+
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -443,7 +463,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // 30 is an expedition on two sheets (`on`, `other`) and such a plan (`over`).
   // 31 is the fourth and last grounds, and the sheet that was signed (`signed`).
   // 32 is what comes after it: rooms in pencil (`pencil`) and a sheet between
-  // two others (`up`).
+  // two others (`up`). 34 is Bare Ground (`palimpsest.bare`).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -535,6 +555,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearLoom();
     clearFold();
     resetPalimpsest();
+    renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");

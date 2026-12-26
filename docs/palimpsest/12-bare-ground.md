@@ -4,9 +4,11 @@
 > answers, and nothing of the story. Those are in
 > [spoilers-bare-ground.md](spoilers-bare-ground.md), which also gives away the first game.
 
-**Status: all of it is designed, on paper only** (stages B1 and B2, decision D25). Nothing
-of it is in the app. The name is a working title. `npm run check:bareground` and a unit test
-keep what is said below true. **That command prints answers.**
+**Status: the first building can be played, and the rest is on paper** (stages B1 to B3,
+decision D25). It has been in the app since 1.49.0, off unless it's turned on in Settings →
+Preview, and even then there's no sign of it until the last sheet of the first game has been
+signed. The name is a working title. `npm run check:bareground` and unit tests keep what is
+said below true. **That command prints answers.**
 
 ## The idea
 
@@ -26,7 +28,7 @@ left for you. Here, you choose what to leave for the next surveyor.**
 **It isn't a test of memory.** Whatever was found out the first time is on the screen when
 it's needed.
 
-## The rules on trial
+## The rules
 
 1. **Lift any room that you can walk to,** if every other can still be walked to
    afterwards. A place without doors is stepped into over a wall, once there's bare ground
@@ -36,12 +38,14 @@ it's needed.
    another room still stands. These are the first game's own rules, unchanged. The room says
    what its job is, and why.
 3. **Weather.** After each lift, every doorway that stands open on nothing counts one.
-4. **Any lift can be taken back,** as often as you like. In the first game a lay can't be,
-   because it shows you new plates. Here nothing is hidden, so there's nothing to protect.
+4. **Any lift can be taken back,** the last one first, as often as you like. In the first
+   game a lay can't be, because it shows you new plates. Here nothing is hidden, so there's
+   nothing to protect. (Rooms put back in any order at all would be a way round the jobs.)
 
 **A card** has nine lines, all true, and room for five. Choose five that allow one order and
 no other. If they allow more, the game shows one that you didn't mean, and leaves it on the
-table for you to look at.
+table for you to look at. Of all those it could show, it takes the one that agrees with most
+of the nine lines, because that says most about which are needed.
 
 **A machine** that took several moves to start takes several to shut down, and going back the
 way it was started doesn't do. There are three. Its room goes when it's shut.
@@ -115,7 +119,7 @@ that a simulated player designed.
 | **Will any jobs do?** | No. I tried 221,184 sets on the house of 1941. 126,072 can be done, and in six out of ten of those the habit of breaking nothing wins more than nine times in ten. Jobs have to be chosen by measuring |
 | **Should a doorway be paid for once, or after every lift?** | After every lift. Paid once, every order costs exactly the same (15), and there's nothing to decide |
 | **Is choosing clues a puzzle?** | Yes. Each of the six cards has one right choice in 126, and taking the strongest-looking lines each time gets every one of them wrong |
-| **Does being shown a wrong order help?** | Yes. A player who does no more than rule out what they've been shown needs between 8 and 18 tries, depending on the card. A guesser needs 80 to 100 |
+| **Does being shown a wrong order help?** | Yes. A player who does no more than rule out what they've been shown needs between 7 and 14 tries, depending on the card. (It was 8 to 18 before the game chose which to show.) A guesser needs 80 to 100 |
 | **Is the house of 1937 too small?** | It was, with heat and light alone: only three of its rooms could have a job that mattered. Letting a job depend on another room fixed that, and it's now the second hardest |
 | **Can your own house have last jobs too?** | No. I tried a full set, and not one house could then be taken down. With the hardest left out, about half could. So nothing stops you there. How well it went is noted, as the weather is elsewhere |
 
@@ -137,7 +141,8 @@ player who asks the right question each time isn't a person who has to think of 
 - **Something is found in every building** that couldn't be got at while it stood: a line
   when each room goes, and one paper in each.
 - **All the words are written:** the letters, the last jobs, the cards, what is found and
-  the end. They want reading aloud before they're built.
+  the end. Those of the first building are in the app. The others want reading aloud
+  before they are.
 
 ## What stays as it is
 
@@ -149,7 +154,7 @@ player who asks the right question each time isn't a person who has to think of 
 
 | Risk | Response |
 |---|---|
-| It's homework: all logic and no discovery | Something is found in taking a room away that couldn't be while it stood. It's written now. If it doesn't read well to somebody who has finished the first game, stop |
+| It's homework: all logic and no discovery | Something is found in taking a room away that couldn't be while it stood. The first building has it. If it doesn't read well to somebody who has finished the first game, stop |
 | A dead end shows long after the mistake | It does, by six to eight lifts. Any lift can be taken back, and the game says which room can't go any more, once it's asked |
 | Rebuilding the player's own house on screen is slow or hard to follow | One room at a time, in the order that the surveyor worked it out. It can be skipped |
 | Choosing clues feels like trying combinations | Show the wrong order. It turns "no" into something to think about |
@@ -162,19 +167,20 @@ player who asks the right question each time isn't a person who has to think of 
 |---|---|---|
 | **B1. Paper: one building** (done) | The rules, one building, two cards | The tables above |
 | **B2. Paper: all of it** (done) | The end, the other three buildings, the rest of the cards, three machines, and every word | The tables above, and a check that all of it can be done, and reasoned out |
-| **B3. One building to play** | The first building and its cards, behind a Preview switch | Somebody who has finished the first game plays it. Go on only if they want more |
+| **B3. One building to play** (built, 1.49.0; not yet played) | The first building and its cards, behind a Preview switch | Somebody who has finished the first game plays it. Go on only if they want more |
 | **B4. The rest, and release** | The other buildings and the end; every screen size, both themes, offline, backups | One release |
 
-**Size:** the rules, the buildings and the words come to about 55 KB as they stand, more than
-I guessed after B1. With a screen for it I expect 75 to 90 KB. The game is within 1 KB of
-its 700 KB limit, so B3 needs a higher one, and 800 KB would be just enough.
+**Size:** B3 came to 48 KB, and most of that is the rules and the screen, which the rest will
+use too. The game is now at 747 KB of a limit of 800 KB. I expect B4 to need 30 to 45 KB more,
+so it should fit, without much to spare.
 
-## To decide
+## Decided for B3 (26 December 2026)
 
-1. **When to go on.** I recommend B3 only after the owner has played the first game to its
-   end. Which puzzles were liked decides which are worth turning round, and only somebody
-   who has solved them can say whether this is any good.
-2. **Where the room comes from.** I recommend a limit of 800 KB. A separate download is more
-   to go wrong when there's no connection, and an update already fetches only what changed.
-3. **When it can be played.** I recommend from the first ending on, openly, as another way to
-   play.
+1. **When to go on.** I had recommended waiting for the owner to finish the first game. The
+   owner asked for the next phase before that, so it was built, and the switch does nothing
+   until then. **B4 should still wait:** whether this is any good is something that only a
+   person who has solved the puzzles can say.
+2. **Where the room comes from.** The limit went from 700 to 800 KB. A separate download is
+   more to go wrong when there's no connection, and an update already fetches only what
+   changed.
+3. **When it can be played.** From the first ending on, openly, as another way to play.

@@ -1,5 +1,7 @@
 // SPOILERS. How different players get on with Bare Ground's rules: from one who
 // doesn't look to one who sees some lifts ahead.
+import { otherwise } from "../../app/palimpsest/engine/bare.js";
+
 export function chance(seed = 7) {
   let s = seed;
   return () => (s = (s * 48271) % 2147483647) / 2147483647;
@@ -17,23 +19,9 @@ export function harmless(b, mask) {
 }
 // Asking of each room by itself: could this one still go, one day? Every other
 // room's job is left out of it, which is as much as anybody can hold in mind.
-function hope(b) {
-  if (!b.hopes) {
-    const memo = new Map();
-    b.hopes = (mask, i) => {
-      const key = mask * 32 + i;
-      if (!memo.has(key)) {
-        const only = { [b.names[i]]: b.jobs[b.names[i]] };
-        memo.set(key, !b.why(mask, i, only) || b.lifts(mask, only).some((j) => j !== i && b.hopes(b.without(mask, j), i)));
-      }
-      return memo.get(key);
-    };
-  }
-  return b.hopes;
-}
 export function hopeful(b, mask) {
   const all = b.lifts(mask);
-  const ok = all.filter((i) => b.names.every((name, j) => j === i || !((mask >> j) & 1) || !b.jobs[name] || hope(b)(b.without(mask, i), j)));
+  const ok = all.filter((i) => !b.hopeless(b.without(mask, i)).length);
   return ok.length ? ok : all;
 }
 const cheapest = (b, mask, list) => { const least = Math.min(...list.map((i) => b.price(mask, i))); return list.filter((i) => b.price(mask, i) === least); };
@@ -74,26 +62,20 @@ export function play(b, player, rnd) {
 
 // ---------- The cards ----------
 
-export function* permutations(list) {
-  if (list.length < 2) { yield list; return; }
-  for (let i = 0; i < list.length; i++) for (const rest of permutations([...list.slice(0, i), ...list.slice(i + 1)])) yield [list[i], ...rest];
-}
 export function* choose(list, n, from = 0) {
   if (!n) { yield []; return; }
   for (let i = from; i <= list.length - n; i++) for (const rest of choose(list, n - 1, i + 1)) yield [list[i], ...rest];
 }
-export const fits = (card, lines) => [...permutations([...card.answer])].filter((l) => lines.every((x) => x.holds(l)));
-
-// Tries until the card is right. After each, the game shows one other order that
-// the lines allow, and leaves it on the table: this player chooses any lines that
-// rule out everything shown so far.
+// Tries until the card is right. After each, the game shows another order that the
+// lines allow, and leaves it on the table: this player chooses any lines that rule
+// out everything shown so far.
 export function tries(card, rnd, shows = true) {
   const sets = [...choose(card.lines, card.room)];
   const shown = [];
   for (let n = 1; ; n++) {
     const set = pick(shows ? sets.filter((s) => shown.every((l) => s.some((x) => !x.holds(l)))) : sets, rnd);
-    const wrong = card.left(set).filter((l) => l.join() !== card.answer.join());
-    if (!wrong.length) return n;
-    shown.push(pick(wrong, rnd));
+    const wrong = otherwise(card, [], shown, card.left(set));
+    if (!wrong) return n;
+    if (!wrong.again) shown.push(wrong.order);
   }
 }

@@ -45,7 +45,7 @@ export function needWords(content, plan, now, room) {
 // Where water or air comes from, by the plate that gives it here.
 const giver = (content, kind) => { const p = Object.keys(content.plates).find((id) => content.plates[id].emits === kind); return p ? the(content, p) : "anywhere"; };
 
-function needWord(content, plan, now, room, needs) {
+export function needWord(content, plan, now, room, needs) {
   const ok = now[needs].has(room);
   // How warmth and power get about. Over an older sheet, it's by its pipes.
   const way = content.beneath?.pipes ? "a shared wall or a run of old pipe" : "a shared wall or a Passage or Crossing";
@@ -54,6 +54,7 @@ function needWord(content, plan, now, room, needs) {
   if (needs === "aired") return ok ? `Air comes in from ${the(content, now.aired.get(room).plate)}.` : `No air. It needs a way by open doors from ${giver(content, "aired")}; Passages and Crossings send it on.`;
   if (needs === "dry") return ok ? "Dry." : `Not dry: water comes in from ${the(content, now.wet.get(room).plate)}.`;
   if (needs === "still") return ok ? "Still." : `Not still: air comes in from ${the(content, now.aired.get(room).plate)}.`;
+  if (needs === "steady") return ok ? "It isn't shaking." : `${cap(from("shaken"))} shakes it.`;
   if (needs === "cold") return ok ? "Cold, as it ought to be." : `Not cold: ${from("warm")} warms it.`;
   if (needs === "warm" && !content.plates[room.plate].emits) return ok ? `Warm, from ${from("warm")}.` : `Cold. It needs ${Object.values(content.beneath?.plates || {}).some((p) => p.flue) ? "a chimney under it, with the fire lit" : `warmth, through ${way}`}.`;
   if (needs === "warm") return now.idle.has(room) ? `Warm, from ${from("warm")}, but nobody has started it.` : ok ? `Warm, from ${from("warm")}: it makes power.` : `Cold. It needs warmth from the Furnace Room, through ${way}.`;

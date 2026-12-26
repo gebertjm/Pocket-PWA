@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.48.0";
+const VERSION = "1.49.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "908bec3d3f93fd9c",
-  "app.js": "f03101600898d334",
+  "./": "b444e157686540d0",
+  "app.js": "824081e3945c7a0e",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -69,6 +69,7 @@ const PRECACHE = {
   "palimpsest/content/annexe-puzzles.js": "86906e65f459988c",
   "palimpsest/content/annexe-scenes.js": "1b6cc0180df123eb",
   "palimpsest/content/annexe.js": "138cd7a6ed6cf02c",
+  "palimpsest/content/bare.js": "607cf1c652fc0f5a",
   "palimpsest/content/below-documents.js": "2209851d8a2031c6",
   "palimpsest/content/below-puzzles.js": "ebcf46605a452c96",
   "palimpsest/content/below-scenes.js": "d6928accc9d185c2",
@@ -83,13 +84,14 @@ const PRECACHE = {
   "palimpsest/content/fair-puzzles.js": "a9f8b5b84cc77613",
   "palimpsest/content/fair-scenes.js": "3ef3ec8258e27077",
   "palimpsest/content/fair.js": "ab9097dbc7ae6caa",
-  "palimpsest/content/index.js": "e5bac0529dca1a67",
+  "palimpsest/content/index.js": "24ff11248c9a6b98",
   "palimpsest/content/middle-scenes.js": "70dff662146aa5a1",
   "palimpsest/content/middle.js": "3b5d53aca25a58fa",
   "palimpsest/content/plates.js": "b4d9afca39ac7e12",
   "palimpsest/content/puzzles.js": "debbca701da0414d",
   "palimpsest/content/scenes.js": "ce38f7cee2b26c7f",
   "palimpsest/content/truth.js": "85c52e968a401cef",
+  "palimpsest/engine/bare.js": "735b58bf4859a23f",
   "palimpsest/engine/cabinet.js": "5510e173a168e2d1",
   "palimpsest/engine/conditions.js": "f8a3dd5c55b0a9fe",
   "palimpsest/engine/expedition.js": "d4e8dcbde417132d",
@@ -103,10 +105,10 @@ const PRECACHE = {
   "palimpsest/engine/rules.js": "94af9576ffff52e3",
   "palimpsest/journal.js": "9f1ce95a04beb454",
   "palimpsest/letters.js": "2c1d1e65e4617f2a",
-  "palimpsest/main.js": "b88fa900014569ce",
-  "palimpsest/palimpsest.css": "7b13bb2aad0754fc",
+  "palimpsest/main.js": "e39ad9e7cdc8bcf3",
+  "palimpsest/palimpsest.css": "90fa292510726f13",
   "palimpsest/restore.js": "902547a965b353b3",
-  "palimpsest/save.js": "37cb9b85fa8b96ac",
+  "palimpsest/save.js": "f9a5b95b72cbc6a4",
   "palimpsest/scenes/apparatus.js": "3ae1cb28554bd2a2",
   "palimpsest/scenes/boardroom.js": "01ae14b3c03f6424",
   "palimpsest/scenes/cartshed.js": "3cc29ac4bfdbbceb",
@@ -163,20 +165,21 @@ const PRECACHE = {
   "palimpsest/scenes/waiting.js": "6415d30b2bf7cc07",
   "palimpsest/scenes/yours.js": "887bbfd13be100e1",
   "palimpsest/trestle.js": "1c9be908a7acb06f",
-  "palimpsest/ui/board.js": "e861679a991d575f",
+  "palimpsest/ui/bare.js": "c77461e0a4b0a8b3",
+  "palimpsest/ui/board.js": "e01af2de492a9312",
   "palimpsest/ui/document.js": "525aff675ab3a951",
   "palimpsest/ui/dom.js": "bb4a2089b0808e98",
   "palimpsest/ui/expedition.js": "f6840bfddaf47b96",
-  "palimpsest/ui/hub.js": "701b42c28d193b6d",
+  "palimpsest/ui/hub.js": "2fa1902d1015b16c",
   "palimpsest/ui/inspector.js": "5041f4390e98c81f",
   "palimpsest/ui/journal.js": "385518fb01b0e699",
   "palimpsest/ui/keep.js": "afd0639f3424ae50",
   "palimpsest/ui/middle.js": "31e21f21f1819e71",
-  "palimpsest/ui/plan.js": "e3aae0a15016db2f",
-  "palimpsest/ui/scene.js": "3e2f3ade87591f99",
+  "palimpsest/ui/plan.js": "b8bbf018c5ee3bdb",
+  "palimpsest/ui/scene.js": "a0b69b29fc431d29",
   "palimpsest/ui/trestle.js": "2aeaa98cda743a58",
   "palimpsest/ui/wishes.js": "12acbe52bbee519e",
-  "palimpsest/ui/words.js": "4dba085559175459",
+  "palimpsest/ui/words.js": "c6c213c3b3665d1c",
   "styles.css": "3def8cda324e3ed3",
   "themes.js": "43f8a2845ce91a95",
 };

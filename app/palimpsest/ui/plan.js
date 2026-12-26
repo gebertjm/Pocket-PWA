@@ -18,7 +18,9 @@ const WIND = "M-7 -2.5H2.5A2.6 2.6 0 1 0 0 -5.2M-7 1H5A2.6 2.6 0 1 1 2.6 4.2M-7 
 // The two that ask for something not to be there: the same, struck through.
 const STRUCK = "M-7 7L7 -7";
 const FLAKE = "M0 -7V7M-6 -3.5L6 3.5M-6 3.5L6 -3.5";
-const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK, cold: FLAKE };
+// A plumb line, for what mustn't shake.
+const PLUMB = "M0 -7.5V0M0 0L3.4 3.4L0 7.5L-3.4 3.4Z";
+const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK, cold: FLAKE, steady: PLUMB };
 
 // Walls with gaps for doors and panes for windows. `scale` is a cell's size.
 export function drawRoom(room, { x, y, u = U, cls = "", swing = true, label = null } = {}) {
@@ -161,12 +163,17 @@ function relic(s, x, y) {
 const violet = (content, run) => Boolean(content.blank && run && !Object.keys(run.machines).some((id) => content.puzzles[id].signs));
 export const inkWords = (content, run) => (violet(content, run) ? " Drawn in violet." : " Drawn in ink.");
 
+// The weather, coming in at a doorway.
+export const draughtMark = () => draw("g", { class: "pal-draught" }, [draw("circle", { r: 7 }), draw("path", { d: "M-4 -1.6q2 -2 4 0t4 0M-4 1.8q2 -2 4 0t4 0" })]);
+
 // `plan` is what look() gives. `ghost` is a lay being considered; `cell` the
 // doorway chosen; `wall` a wall being considered for a cut. `ink` has the
 // places in the sheet of rooms in ink, and `wet` those that just became so.
 // `other` is what there is to see of the other of two sheets: { rooms, pipes,
-// hollows, flues, place }.
-export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null } = {}) {
+// hollows, flues, place }. `tasks` are the rooms where something has to be done
+// (ui/bare.js), as { room, kind, on }; `draughts`, doors that open on nothing; and
+// `words` what is said of a room, by its place in the plan.
+export function drawPlan(content, plan, { run = null, ghost = null, cell = null, wall = null, walls = null, chosen = null, live = true, ink = new Set(), wet = null, label = null, under = [], other = null, tasks = [], draughts = [], words = null } = {}) {
   const { svg, x, y } = ground(content, { class: `pal-plan${violet(content, run) ? " is-violet" : ""}`, role: live ? "group" : "img", "aria-label": label || (live ? "The plan" : "A finished plan") });
   for (const r of other?.rooms || []) svg.append(drawRoom(r, { x, y, cls: "is-other", swing: false }));
   for (const o of under) svg.append(drawRoom(stand(content, o), { x, y, cls: "is-under", swing: false }));
@@ -198,7 +205,7 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
       letter.textContent = wish.mark;
       whose.push(draw("g", { class: `pal-wish${so(content, run, wish.when) ? " is-met" : ""}`, transform: `translate(${x(c) + U - 14} ${y(c) + (other ? 14 : U - 14)})` }, [draw("circle", { r: 9 }), letter]));
     }
-    if (live) press(g, { room: i }, `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? inkWords(content, run) : ""}`);
+    if (live) press(g, { room: i }, words ? words(i) : `${p.name}, ${where(room)}. ${roomWords(content, run, room)}${i === 0 || ink.has(i) ? inkWords(content, run) : ""}`);
     svg.append(g);
   }
 
@@ -208,6 +215,15 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
   for (const f of other?.flues || []) svg.append(flue(f, x, y));
   if (other?.place?.length) svg.append(ring(other.place, x, y));
   svg.append(...whose);
+  for (const { room, kind, on } of tasks) {
+    const c = [...room.cells].sort((a, b) => a[1] - b[1] || b[0] - a[0])[0];
+    svg.append(draw("g", { class: `pal-wish${on ? " is-met" : ""}`, transform: `translate(${x(c) + U - 13} ${y(c) + U - 13})` }, [draw("circle", { r: 9.5 }), draw("path", { d: MARKS[kind], transform: "scale(.72)" })]));
+  }
+  for (const d of draughts) {
+    const [l, t] = [x(d.at), y(d.at)];
+    const [mx, my] = { N: [l + 32, t - 9], S: [l + 32, t + U + 9], E: [l + U + 9, t + 32], W: [l - 9, t + 32] }[d.side];
+    svg.append(draw("g", { transform: `translate(${mx} ${my})` }, draughtMark()));
+  }
   for (const { at, side } of other?.hollows || []) svg.append(hollow([at, side], x, y));
 
   // The Standing Door, over whatever has been laid across it.

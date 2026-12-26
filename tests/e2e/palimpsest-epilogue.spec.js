@@ -77,8 +77,8 @@ test("the switch it had until 1.48.0 is gone, and what was left of it does nothi
   await seed(page, { run: run(["early-crossing", "early-stair"], ["old-kitchen"], { inside: 2 }), notes: notes(), world: world() });
   await page.addInitScript(() => { if (!sessionStorage.getItem("was")) { sessionStorage.setItem("was", "1"); localStorage.setItem("pocket-palimpsest-preview-v1", "on"); } });
   await page.goto("./#/settings");
-  await expect(page.getByRole("heading", { name: "Preview" })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "After The Palimpsest" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Bare Ground" })).not.toBeChecked();
   // Whoever had never turned it on has it all the same.
   await page.evaluate(() => localStorage.removeItem("pocket-palimpsest-preview-v1"));
   await page.goto("./#/palimpsest");
@@ -333,7 +333,7 @@ test("a backup carries it to another phone, and an older one still opens", async
   // From before there was any of this.
   await page.goto("./#/settings");
   const old = JSON.parse(buffer.toString());
-  expect(old.version).toBe(33);
+  expect(old.version).toBe(34);
   old.version = 31;
   old.data.palimpsest.run = null;
   delete old.data.palimpsest.world.pencil;

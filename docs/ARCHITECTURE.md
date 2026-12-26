@@ -1721,7 +1721,7 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **The signed house is kept in the world** (`world.signed`: the expedition's
   number, its rooms and doorways). It is cleaned on reading like the rest, can be
   signed over, and marks the end of the story for the first screen.
-- **The game's files may come to 700 KB** (D19, D24), and since 1.47.0 they nearly do. They stay in one precache: files
+- **The game's files may come to 800 KB** (D19, D24, D25; 747 KB in 1.49.0). They stay in one precache: files
   fetched only when a ground is found would not be there offline.
 - **Developer tools** are at `#/palimpsest/inspect`, linked from nowhere.
 - **Balance.** `npm run balance:palimpsest` rewrites
@@ -1750,11 +1750,25 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **`scripts/epilogue/` holds proofs, not content**: the solutions and the checks that use
   them. They aren't deployed. They read the app's own files, so a unit test fails if a
   change breaks them.
-- **Bare Ground is on paper only** (`docs/palimpsest/12-bare-ground.md`). `scripts/bareground/`
-  has its rules, four buildings, six cards, three machines, its end and its words, outside
-  `app/`, so none of it is deployed. It uses the released plans, puzzles and engine, so a unit
-  test fails if a change to those breaks it. Its end works on any house that can be signed
-  (`house.mjs`), and a unit test compares that with trying every arrangement.
+- **Bare Ground is behind Settings → Preview** (1.49.0; `docs/palimpsest/12-bare-ground.md`),
+  off by default. The switch is this device's own (`pocket-palimpsest-bare-preview-v1`): it
+  isn't in a backup, and a reset turns it off. `field()` in `main.js` also asks for
+  `world.signed`, so turning it on early shows nothing. Its screen is `#/palimpsest/bare`.
+- **It keeps a record of its own** (`pocket-palimpsest-bare-v1`, `palimpsest.bare` in a
+  backup, backup version 34) and writes to nothing else. An older backup leaves the record as
+  it is. Only the rooms lifted are kept, in order: what stands, what it has cost and what can
+  go next are worked out from them again (`after()` in `engine/bare.js`), so a record that
+  can't have happened stops where it goes wrong.
+- **It has no drawings or room words of its own.** `standing()` in `ui/bare.js` makes a run
+  out of the rooms left standing, with every puzzle solved, and the plan, the rooms and their
+  words are made from that as in the first game.
+- **One building is in the game** (`content/bare.js`), as data, down to what each line of a
+  card means (`so`, read by `says()` in the engine). The other three, their cards and
+  machines, and the end are still on paper in `scripts/bareground/`, outside `app/`, so
+  nobody downloads them. Those checks read the rules and the first building from the app, so
+  there's one copy of each, and a unit test fails if a change to the first game breaks any
+  of it. The end works on any house that can be signed (`house.mjs`), and a unit test
+  compares that with trying every arrangement.
 
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.

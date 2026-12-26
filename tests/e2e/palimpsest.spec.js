@@ -442,7 +442,7 @@ test("a backup carries the game to another phone, and one from before leaves it 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const file = JSON.parse(text);
-  expect([file.version, file.data.palimpsest]).toEqual([33, before]);
+  expect([file.version, file.data.palimpsest]).toEqual([34, { ...before, bare: null }]);
   // Reset, and put it back: with the game already loaded, it goes on from there.
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();

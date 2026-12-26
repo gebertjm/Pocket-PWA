@@ -1,56 +1,36 @@
 // SPOILERS. Every word of Bare Ground that isn't a last job (plan.mjs), a card's
 // line (plan.mjs) or a machine (machines.mjs). " / " is a new paragraph, as in the
 // game's own documents. It never mentions the epilogue, or anything that would
-// make somebody look for it.
+// make somebody look for it. What belongs to the first building is in the app
+// (content/bare.js), and comes from there.
+import { BARE } from "../../app/palimpsest/content/bare.js";
+
+const [FIRST] = BARE.houses;
+const joined = (lines) => lines.join(" / ");
 
 export const LETTERS = {
-  begin: "To the Surveyor. / The old houses are still down there. Nobody lives in them now, and nobody has turned anything off. / The last time one was taken down, it went in the water with the pot on and the beds made, and you know what came of that. I should like these to be done properly: a room at a time, and everything seen to. Then Miss Pell can have them for the sack. / You'll know your way about. You put them up. / One thing more. What you find out stays found out, but only for you. Somebody will come after us, and they'll have it all to do again. So would you leave word as you go? Not everything. Enough. / C. Wray",
+  begin: joined(BARE.letter.lines),
   "1941-annexe": "To the Surveyor. / You've left the house tidy, I hear. Now mine. / The pump never minded who turned it, and it won't stop for asking. The cress is ready. There's a sheet on the line that I hung up myself and never went back for. / Mind the moth. / Nan Pell",
   1937: "To the Surveyor. / You will find that this one was built for people who don't wish to meet. Everything in it waits for something else: a hat for me, five plates for the Trustees, a parcel for somebody to own up to it. / I let it go on for years. It wants somebody to go round in the right order. / I shan't come down. I should only sit in the Study. / O. Sarr",
   1924: "To the Surveyor. / This is the one I did first, so you'll find some mistakes in it. Some of them are load-bearing. / Please put the fire out nicely. It was the first thing they asked for. / The cart comes to the shed, and there's only one trip in it. / H. Lorne",
   own: "To the Surveyor. / I have copied your house. For once I was asked to. It's the best thing that I ever copied, and I want it taken down. / Only the copy. The house stays where it is, with the kettle on. / Somebody has written to us. They have a field, and some paper, and nobody to tell them anything. We thought they might start with yours. / So take my copy down, and leave them enough to find where every room was. It'll have to be papers: each room has left one, to say what was through its doors. The grass will be black where the fire was, and that's all it will tell them. / Don't leave the lot. They'd only copy it, and I know where that gets you. / We shall each see our own room out, and be home for supper. / C. Wray",
 };
 
-export const HOW = [
-  "Everything stands. Tap a room on the plan to lift it. You have to be able to walk to it, and afterwards you still have to be able to walk to all the rest.",
-  "Some rooms have one last thing to be done in them. The room says what it is, and what it takes.",
-  "You can put any room back, as often as you like. Nothing here is hidden, and nothing gets lost.",
-  "Every doorway that opens on nothing lets the weather in. It's counted after each lift. It never stops you: it's for those who'd like to do it well.",
-  "On a card, every line is true, and there's only room for some. Leave the ones that nobody could take two ways.",
-];
+export const HOW = BARE.how;
 
 // What a card asks for, in the hand of whoever knew the order first.
 export const CARD_NOTES = {
-  keys: "Somebody will have the round after me. They've six hooks and six keys, and I'm not one for writing. Five lines, and no more. T.F.",
-  seats: "I should like the table laid as it was. I won't have it said that I told them where to sit. Five remarks will do. O.S.",
+  ...Object.fromEntries(Object.entries(FIRST.cards).map(([id, card]) => [id, card.note])),
   size: "I've had this in my head for thirty years. If I write it out they'll follow it, and if they follow it they won't think. Give them five things to think about. N.P.",
   model: "One figure to a room, as they were that night, and one put by. I'd sooner not be asked. Five lines. M.E.",
   bells: "No names on them still. Whoever's new will have to work it out as I did. Five hints is four more than I got. N. Pell",
   pegs: "I use them in this order, and I've been asked why often enough. Five reasons, please, and then we can all stop. H.L.",
 };
-export const CARD_SAY = {
-  right: "There's only one way to take that.",
-  wrong: "Somebody could take that another way. They've left you theirs, to look at.",
-  full: "There's no more room on the card.",
-};
+export const CARD_SAY = BARE.card;
 
 // Said as each room goes: what there is when it isn't there.
 export const FOUND = {
-  1941: {
-    "passage-south": "The skirting goes last. That's where all the pencils went.",
-    "passage-north": "Without its walls, it's a draught.",
-    crossing: "Four doors, folded one on another like a hand of cards.",
-    furnace: "The grass is warm. A cat you had never met gets up and leaves.",
-    dynamo: "Four bolt holes, a good way apart. It was always trying to walk.",
-    lodge: "Under the counter is every umbrella that anybody ever asked for.",
-    refectory: "The table was too big for the door. It must have been here first.",
-    records: "The shelves go, and for a moment the boxes stay where they were.",
-    drawing: "One board comes up more easily than the others. There's a page under it.",
-    laboratory: "It smells of violets, and then of rain.",
-    twelfth: "The bed was never slept in. The chair by the window was.",
-    darkroom: "You had forgotten what colour the walls were. So had they.",
-    yard: "The coal cart rolls a yard by itself, and stops. It has waited years to do that.",
-  },
+  1941: FIRST.found,
   "1941-annexe": {
     "crossing-gate": "The heights go up the wall as far as a tall child's, and stop. Nobody has said whose.",
     "crossing-middle": "Wet footprints. They go one way, and they've dried.",
@@ -103,7 +83,7 @@ export const FOUND = {
 // One paper to each house, under a floor or in a sack. None of them could be got
 // at while the room stood.
 export const HIDDEN = {
-  1941: { room: "drawing", name: "A page that was left out", text: "Rules of the drawing office. / 7. If you don't know what to leave out, leave it in. / That has been struck through. / 7. Leave out whatever they can work out for themselves. They'll like you better for it, and they'll remember it longer. / That has been struck through as well, more slowly, and beside it there's a note: Too long. They'll see it for themselves. C.W." },
+  1941: { ...FIRST.hidden, text: joined(FIRST.hidden.lines) },
   "1941-annexe": { room: "rags", name: "Miss Pell's tin", text: "Buttons. / One off every coat that ever came in the sack. A shirt doesn't mind what it turns into, but a button likes to stay a button. / Horn: the Doctor's. Brass, with ink on it: Mr Wray's, left cuff. Two alike: Mr Hale's, and he never noticed. Bone: Dr Ellery's. The big one is off Fenn's greatcoat, and he did. / I've kept them for when there's a coat to put them on. / N.P." },
   1937: { room: "old-music", name: "The music", text: "It's the tune that Mr Wray plays. The left hand is in black, and he has worn the corner through with turning. / Where the right hand should be, he has written: For whoever turns up. / Somebody has. It's in violet, and it's upside down, as if it had been put in from underneath. / You try it over on the edge of the lid. It fits." },
   1924: { room: "early-drafting", name: "An envelope: To whoever takes it down", text: "I expect that somebody will, in the end. I hope it's somebody who goes round and says goodbye to the rooms. / Don't take up the front door. I didn't put it there, and it isn't ours. / Leave the grass as you would like to find it. And if you can spare a word or two for whoever comes next, do. I'd have been glad of one. / H.L." },
@@ -111,7 +91,7 @@ export const HIDDEN = {
 
 // Said once a house is down.
 export const DOWN = {
-  1941: "The field is as you first saw it, but there's nothing left in it to trip over.",
+  1941: FIRST.down,
   "1941-annexe": "Grass, and a grating with a long way down under it. Miss Pell has taken the sack.",
   1937: "Somewhere a piano is being tried, with one hand. Then, after a bit, with two.",
   1924: "There's nothing behind the front door but the field. It looks as if it could wait.",

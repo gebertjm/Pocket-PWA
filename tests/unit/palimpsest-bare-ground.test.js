@@ -1,13 +1,15 @@
-// That Bare Ground, which is on paper only, still works on the game as it is.
+// That the whole of Bare Ground, most of which is on paper only, still works on the
+// game as it is. What is in the game is in palimpsest-bare.test.js.
 // Spoilers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FAIR } from "../../app/palimpsest/content/index.js";
+import { building } from "../../app/palimpsest/engine/bare.js";
 import { beyond, inside, layout, through } from "../../app/palimpsest/engine/grid.js";
 import { step } from "../../app/palimpsest/engine/puzzles.js";
 import { FIELDS, FIRST, byLift, ending, faults, firsts, needed, odds, once, right, shutdown } from "../../scripts/bareground/check.mjs";
 import { houses, marksOf, nameOf, papersOf, plainly, survey } from "../../scripts/bareground/house.mjs";
-import { building, solve } from "../../scripts/bareground/lift.mjs";
+import { solve } from "../../scripts/bareground/lift.mjs";
 import { MACHINES } from "../../scripts/bareground/machines.mjs";
 import { farewells } from "../../scripts/bareground/own.mjs";
 import { BUILDINGS, CARDS } from "../../scripts/bareground/plan.mjs";

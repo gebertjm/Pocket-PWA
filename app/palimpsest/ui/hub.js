@@ -116,9 +116,30 @@ function houseCard(house, { signed, solved, over }) {
   ]);
 }
 
+// The way into Bare Ground, with what still stands there.
+function bareCard({ bare, field, record, run, onOpen }) {
+  const { content, b, name, down, weather } = field;
+  const { lifted, best, cards } = record;
+  const left = Object.values(cards).filter((c) => c.done).length;
+  const all = Object.keys(cards).length;
+  const begun = lifted.length || best !== null || left;
+  const rooms = b.names.length - lifted.length;
+  return html("div", { class: "card pal-bare" }, [
+    html("h3", { class: "card__title", text: bare.name }),
+    html("div", { class: "pal-stays" }, [
+      html("div", { class: "pal-stays__plan" }, planPicture(content, { sheet: run.sheets[content.sheet], cut: [], ink: run.sheets[content.sheet].map((_, i) => i) }, `${name}, as it stands`)),
+      html("div", { class: "pal-stays__pins" }, [
+        html("p", { text: begun ? `${name}: ${rooms ? `${rooms} ${rooms === 1 ? "room" : "rooms"} still standing` : "it's down"}. Cards written: ${left} of ${all}.` : bare.about }),
+        best === null ? null : html("p", { text: `${rooms ? "" : `${down} `}The least weather let in: ${best} ${best === 1 ? "doorway" : "doorways"}${best > weather ? "" : ", a tidy job"}.` }),
+      ]),
+    ]),
+    html("div", { class: "button-row" }, html("button", { type: "button", class: "button", text: begun ? "Go on" : "Begin", "aria-label": `${begun ? "Go on with" : "Begin"} ${bare.name}`, onclick: onOpen })),
+  ]);
+}
+
 // `content` is the ground chosen, and `grounds` those that have been found.
 // `again(id)` shows the page for another of them.
-export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, middle, closed, onSetOut, onResume, onJournal, onWorld }) {
+export function renderHub(content, view, { grounds, again, run, notes, world, notice, letter, middle, bare, closed, onSetOut, onResume, onJournal, onWorld }) {
   const plans = [...notes.plans].reverse();
   const ink = [...inkPanels(content, world, onWorld), ...(middle ? middlePanel(middle, world) : [])];
   const tools = toolPanel(content, world, onWorld);
@@ -139,6 +160,7 @@ export function renderHub(content, view, { grounds, again, run, notes, world, no
       ]),
     ]),
     ...(house ? [houseCard(house, world)] : []),
+    ...(bare ? [bareCard(bare)] : []),
     ...(ink.length ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "In ink" }), ...ink])] : []),
     ...(tools ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Tools" }), tools])] : []),
     ...(notes.expeditions && !world.over ? [html("div", { class: "card" }, [html("h3", { class: "card__title", text: "Letters" }), lettersPanel(content, world, letter, onWorld, onJournal)])] : []),

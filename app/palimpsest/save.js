@@ -1,10 +1,11 @@
 // The Palimpsest's saves, all in localStorage: the expedition under way; the
 // notes (past plans, documents found, and what the player wrote); and the world
 // (rooms in ink, pins, puzzles solved for good, tools, and the sheet that was
-// signed).
+// signed). Bare Ground keeps a record of its own beside them.
 // They're written after every action.
 // When an expedition ends, what lasts is written first, so closing the app
 // between the two writes can repeat a plan but never lose one.
+import { cleanBare } from "./engine/bare.js";
 import { checkRun, checkSheet, cleanCuts, onSheet, sheetOf } from "./engine/expedition.js";
 import { facesOf, facing, groundNamed, groundOfRun, groundsOf, over, tagOf } from "./engine/grounds.js";
 import { attest, cleanWorld, endOn, gain, solve, trueRooms } from "./engine/ink.js";
@@ -15,7 +16,10 @@ import { cleanTrestle } from "./trestle.js";
 export const RUN_KEY = "pocket-palimpsest-run-v1";
 export const NOTES_KEY = "pocket-palimpsest-notes-v1";
 export const WORLD_KEY = "pocket-palimpsest-world-v1";
+export const BARE_KEY = "pocket-palimpsest-bare-v1";
 export const PLANS_KEPT = 40;
+// Settings has a switch for Bare Ground, which isn't finished yet (app.js writes it).
+export const PREVIEW_KEY = "pocket-palimpsest-bare-preview-v1";
 
 function read(key) {
   try {
@@ -30,6 +34,22 @@ function write(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function forget(...keys) {
+  try {
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // Nothing was kept, so there is nothing to clear.
+  }
+}
+
+export function previewOn() {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) === "on";
   } catch {
     return false;
   }
@@ -139,13 +159,7 @@ export function keepGrants(content, grants, number) {
 // whether that sheet is the one with no plates.
 export const saveRun = (run, open = true, inside = null, up = false) => write(RUN_KEY, { ...run, open, inside, ...(up ? { up } : {}) });
 
-export function clearRun() {
-  try {
-    localStorage.removeItem(RUN_KEY);
-  } catch {
-    // Nothing was kept, so there is nothing to clear.
-  }
-}
+export const clearRun = () => forget(RUN_KEY);
 
 // { run, open, inside, up, closed }. A run that can't be played any more is dropped; if its
 // plan can still be drawn it joins the past plans, and `closed` is its number.
@@ -189,12 +203,21 @@ export function endRun(content, run, { after = false } = {}) {
   return { plan, kept };
 }
 
+// ---------- Bare Ground ----------
+
+export const loadBare = (content) => cleanBare(content, read(BARE_KEY));
+export const saveBare = (bare) => write(BARE_KEY, bare);
+
+// ---------- Backups ----------
+
 // Everything from a backup, in place of what is here: all of it or, if there is
 // no room, none (false). The expedition is read like any saved one when the
-// game next loads, so one that can't go on closes and keeps its plan.
-export function restoreSaves(content, { run, notes, world }) {
-  const before = [RUN_KEY, NOTES_KEY, WORLD_KEY].map((key) => [key, read(key)]);
-  if (saveNotes(cleanNotes(content, notes)) && saveWorld(wholeWorld(content, world))) {
+// game next loads, so one that can't go on closes and keeps its plan. A backup
+// from before Bare Ground has nothing to say of it, and leaves it as it is.
+export function restoreSaves(content, { run, notes, world, bare }) {
+  const before = [RUN_KEY, NOTES_KEY, WORLD_KEY, BARE_KEY].map((key) => [key, read(key)]);
+  if (saveNotes(cleanNotes(content, notes)) && saveWorld(wholeWorld(content, world)) && (!bare || saveBare(cleanBare(content, bare)))) {
+    if (bare === null) forget(BARE_KEY);
     if (!run || typeof run !== "object") {
       clearRun();
       return true;
@@ -206,12 +229,4 @@ export function restoreSaves(content, { run, notes, world }) {
   return false;
 }
 
-export function clearPalimpsest() {
-  clearRun();
-  try {
-    localStorage.removeItem(NOTES_KEY);
-    localStorage.removeItem(WORLD_KEY);
-  } catch {
-    // As above.
-  }
-}
+export const clearPalimpsest = () => forget(RUN_KEY, NOTES_KEY, WORLD_KEY, BARE_KEY);
