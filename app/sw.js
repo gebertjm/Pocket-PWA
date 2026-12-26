@@ -3,7 +3,7 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.54.0";
+const VERSION = "1.55.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
@@ -184,24 +184,24 @@ const PRECACHE = {
   "palimpsest/ui/trestle.js": "2aeaa98cda743a58",
   "palimpsest/ui/wishes.js": "12acbe52bbee519e",
   "palimpsest/ui/words.js": "68441b785c225dd4",
-  "quiet/art.js": "afb9db25d64df37d",
+  "quiet/art.js": "55008f713ba95082",
   "quiet/dom.js": "76efe6f39af72874",
-  "quiet/hub.js": "655be2b6f7be8c47",
-  "quiet/looks.js": "c0bad7f1365cbedd",
-  "quiet/main.js": "b67cded58c530e21",
+  "quiet/hub.js": "63f17c8730236e0c",
+  "quiet/looks.js": "fbeae5ac35f2f7ef",
+  "quiet/main.js": "d8febb05d4792f1d",
   "quiet/paper.js": "9ff55859ca99731a",
-  "quiet/people.js": "398f752fb7c519c0",
-  "quiet/play.js": "36d7f83bc1de88ec",
-  "quiet/quiet.css": "7293a3a1258880f2",
-  "quiet/ring.js": "5b4f692f626ba1d2",
+  "quiet/people.js": "255d3559eca9c16f",
+  "quiet/play.js": "e65a98504f63d1d0",
+  "quiet/quiet.css": "27c0c12e4e5b3599",
+  "quiet/ring.js": "f6d8e3cf44c88669",
   "quiet/save.js": "dcf11b85d7b7d98d",
-  "quiet/sound.js": "2bee6719eac0666c",
-  "quiet/story.js": "ea9f489dda52be6e",
-  "quiet/strip.js": "b1240af18fe1bc25",
-  "quiet/tolling.js": "a493ff5a45f923d6",
-  "quiet/towns.js": "2187431cc8a7ae15",
-  "quiet/water.js": "7a00e13eccce62f3",
-  "quiet/words.js": "271bce7b43a9b523",
+  "quiet/sound.js": "c2885bfc62d7b35b",
+  "quiet/story.js": "5746971de3faba83",
+  "quiet/strip.js": "8804f4bcbedec457",
+  "quiet/tolling.js": "b4e1eb5ca7d13b3f",
+  "quiet/towns.js": "bc1bc09f68d75756",
+  "quiet/water.js": "d08f2d87ba58e7fb",
+  "quiet/words.js": "16f15854ce428497",
   "styles.css": "80d299a34745e8db",
   "themes.js": "43f8a2845ce91a95",
 };

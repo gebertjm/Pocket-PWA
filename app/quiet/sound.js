@@ -3,8 +3,9 @@
 // who wakes, so what is seen and what is judged can't disagree.
 //
 // A town is 7 by 9 steps. Sound covers one step in one tick, spreads in rings
-// and bends round walls. Snow takes twice as long. Two sounds of opposite voice
-// that arrive together cancel, and two of the same voice count as two at once.
+// and bends round walls. Snow takes twice as long, and a frozen river half. Two
+// sounds of opposite voice that arrive together cancel, and two of the same voice
+// count as two at once.
 // (docs/quiet/README.md says why it is waves and not squares.)
 
 export const COLS = 7;
@@ -20,18 +21,48 @@ export const LATEST = 5; // ticks after the clock
 export const HALF = 0.5; // a bell is timed in half ticks
 export const TOGETHER = 0.3; // ticks apart, at most, for two sounds to be at once
 export const SNOW = 2; // ticks to a step of snow
+export const ICE = 0.5; // ticks to a step of the frozen river
 export const STRIDE = 0.5; // steps a tick, for somebody walking
+export const BEHIND = 1; // ticks after the clock that a second one strikes
+export const BARK = 3.5; // steps
+
+// The middle of a river, as short straight pieces: a curve through each of its
+// points. `wide` is how far it is across. The screen draws the same pieces.
+export function bed({ through }) {
+  const out = [through[0]];
+  for (let i = 1; i < through.length; i++) {
+    const [a, b, c, d] = [through[i - 2] ?? through[i - 1], through[i - 1], through[i], through[i + 1] ?? through[i]];
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8;
+      out.push([0, 1].map((n) => b[n] + 0.5 * t * (c[n] - a[n] + t * (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n] + t * (3 * b[n] - a[n] - 3 * c[n] + d[n])))));
+    }
+  }
+  return out;
+}
+// How far a place is from the middle of a river, squared.
+export function fromBed(pieces, [x, y]) {
+  let least = Infinity;
+  for (let i = 1; i < pieces.length; i++) {
+    const [[a, b], [c, d]] = [pieces[i - 1], pieces[i]];
+    const long = (c - a) * (c - a) + (d - b) * (d - b);
+    const t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (y - b) * (d - b)) / long));
+    const [u, v] = [a + t * (c - a) - x, b + t * (d - b) - y];
+    least = Math.min(least, u * u + v * v);
+  }
+  return least;
+}
 
 // The ground: the ticks sound takes to cross a step of it, and 0 in a wall. A
-// wall is [x, y, w, h], and snow is [x, y, r], a round drift.
-export function groundOf(walls, snow = []) {
-  const ground = new Uint8Array(W * H).fill(1);
-  for (const [x, y, r] of snow) {
-    for (let i = 0; i < ground.length; i++) {
-      const dx = ((i % W) + 0.5) / FINE - x;
-      const dy = (Math.floor(i / W) + 0.5) / FINE - y;
-      if (dx * dx + dy * dy < r * r) ground[i] = SNOW;
-    }
+// wall is [x, y, w, h], snow is [x, y, r], a round drift, and a river is
+// { through, wide }.
+export function groundOf(walls, snow = [], river = null) {
+  const ground = new Float32Array(W * H).fill(1);
+  const each = (fn) => { for (let i = 0; i < ground.length; i++) fn(i, ((i % W) + 0.5) / FINE, (Math.floor(i / W) + 0.5) / FINE); };
+  for (const [x, y, r] of snow) each((i, u, v) => { if ((u - x) * (u - x) + (v - y) * (v - y) < r * r) ground[i] = SNOW; });
+  if (river) {
+    const pieces = bed(river);
+    const half = (river.wide * river.wide) / 4;
+    each((i, u, v) => { if (fromBed(pieces, [u, v]) < half) ground[i] = ICE; });
   }
   for (const [x, y, w, h] of walls) {
     for (let b = Math.floor(y * FINE); b < (y + h) * FINE && b < H; b++) {
@@ -43,7 +74,9 @@ export function groundOf(walls, snow = []) {
 
 // How long sound takes from one point to every cell (fast marching). Infinity
 // inside walls. Only + - * / and sqrt, which every browser rounds the same way.
-export function travel(ground, [px, py]) {
+// Or, in place of a point, from a list of cells that it leaves at different times:
+// [cell, ticks].
+export function travel(ground, from) {
   const time = new Float64Array(W * H).fill(Infinity);
   const done = new Uint8Array(W * H);
   const exact = new Uint8Array(W * H);
@@ -75,17 +108,19 @@ export function travel(ground, [px, py]) {
     }
     return top;
   };
-  // Exact close to the source, so that rings start round, as far as the ground is
-  // the same as under it.
-  const under = ground[Math.min(H - 1, Math.floor(py * FINE)) * W + Math.min(W - 1, Math.floor(px * FINE))];
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const dx = (x + 0.5) / FINE - px;
-      const dy = (y + 0.5) / FINE - py;
+  if (Array.isArray(from[0])) for (const [i, t] of from) { exact[i] = 1; push(i, t); }
+  else {
+    // Exact close to the source, so that rings start round, as far as the ground is
+    // the same as under it.
+    const [px, py] = from;
+    const under = ground[Math.min(H - 1, Math.floor(py * FINE)) * W + Math.min(W - 1, Math.floor(px * FINE))];
+    for (let i = 0; i < W * H; i++) {
+      const dx = ((i % W) + 0.5) / FINE - px;
+      const dy = (Math.floor(i / W) + 0.5) / FINE - py;
       const d = Math.sqrt(dx * dx + dy * dy);
-      if (d >= 0.5 || !ground[y * W + x] || ground[y * W + x] !== under) continue;
-      exact[y * W + x] = 1;
-      push(y * W + x, d * under);
+      if (d >= 0.5 || !ground[i] || ground[i] !== under) continue;
+      exact[i] = 1;
+      push(i, d * under);
     }
   }
   // The slope of the wave along one axis, from whichever side it comes. With two
@@ -129,20 +164,46 @@ export function travel(ground, [px, py]) {
 
 export const at = (map, [x, y]) => map[Math.min(H - 1, Math.floor(y * FINE)) * W + Math.min(W - 1, Math.floor(x * FINE))];
 
-// Where sound goes from the clock (maps[0]) and from each tower (maps[1 + i]).
-export function mapsOf(town) {
-  const ground = groundOf(town.walls, town.snow);
-  return [town.clock, ...town.towers].map((from) => travel(ground, from));
+// The rock face [x, y, w, h] sends the clock back. Its echo leaves each bit of the
+// face when the stroke gets there, so its times run on from the clock's.
+function echoOf(ground, clock, [x, y, w, h]) {
+  const by = [];
+  for (let i = 0; i < W * H; i++) {
+    const [u, v] = [((i % W) + 0.5) / FINE, (Math.floor(i / W) + 0.5) / FINE];
+    if (ground[i] && u > x - 1 / FINE && u < x + w + 1 / FINE && v > y - 1 / FINE && v < y + h + 1 / FINE) by.push([i, clock[i]]);
+  }
+  return travel(ground, by);
 }
 
-// Everything that sounds: the clock first, then each bell that has been hung.
-// A plan has one { tower, late } for each bell, with tower null in the hand.
-export function soundsOf(town, plan) {
-  return [
-    { map: 0, bell: null, voice: HIGH, late: 0, reach: CLOCK_REACH },
-    ...plan.flatMap(({ tower, late }, i) => (tower === null ? [] : [{ map: tower + 1, bell: i, ...town.bells[i], late }])),
-  ];
+const dogOf = (town) => town.houses?.find((h) => h.dog);
+// Where sound goes from the clock (maps[0]) and from each tower (maps[1 + i]), and
+// then, where there are such things, from a second clock, the echo and the dog.
+export function mapsOf(town) {
+  const ground = groundOf(town.cliff ? [...town.walls, town.cliff] : town.walls, town.snow, town.river);
+  const maps = [town.clock, ...town.towers].map((from) => travel(ground, from));
+  if (town.second) maps.second = travel(ground, town.second);
+  if (town.cliff) maps.echo = echoOf(ground, maps[0], town.cliff);
+  const dog = dogOf(town);
+  if (dog) maps.dog = travel(ground, dog.place);
+  return maps;
 }
+
+// Everything that sounds: the clock first, then what comes of it, then each bell
+// that has been hung, and last the dog. `by` says what it is if it isn't a bell,
+// and `starts` when it's first heard anywhere, if that isn't `late`. A plan has one
+// { tower, late } for each bell, with tower null in the hand.
+export function soundsOf(town, plan, maps) {
+  const sounds = [{ map: 0, bell: null, by: "clock", voice: HIGH, late: 0, reach: CLOCK_REACH }];
+  if (town.second) sounds.push({ map: "second", bell: null, by: "second", voice: HIGH, late: BEHIND, reach: CLOCK_REACH });
+  if (town.cliff) sounds.push({ map: "echo", bell: null, by: "echo", voice: HIGH, late: 0, reach: CLOCK_REACH, starts: maps.echo.reduce((a, b) => Math.min(a, b)) });
+  plan.forEach(({ tower, late }, i) => { if (tower !== null) sounds.push({ map: tower + 1, bell: i, ...town.bells[i], late }); });
+  // The dog barks once, in a low voice, at the first sound to reach her.
+  const dog = dogOf(town);
+  const woken = dog && !dog.out ? wakes(maps, sounds, dog) : null;
+  if (woken !== null) sounds.push({ map: "dog", bell: null, by: "dog", voice: LOW, late: woken, reach: BARK });
+  return sounds;
+}
+export const startOf = (s) => s.starts ?? s.late;
 
 // Where somebody on a walk is, `t` ticks after the clock strikes. They set off
 // with the clock, and stand still at the end. A walk is a list of places.
@@ -165,14 +226,15 @@ export function farTo(map, late, { place, walk }) {
   return Infinity;
 }
 
-// What reaches somebody, in order: { bell, voice, time, faint, gone }. `faint`
+// What reaches somebody, in order: { bell, by, voice, time, faint, gone }. `faint`
 // is how much of its reach it has used up, and `gone` the place in the list of
-// the sound it cancels with, or null if it is left.
+// the sound it cancels with, or null if it is left. The dog doesn't hear herself.
 export function hear(maps, sounds, house) {
   const list = sounds
-    .map(({ map, bell, voice, late, reach }) => ({ bell, voice, far: farTo(maps[map], late, house), late, reach }))
+    .filter(({ by }) => !house.dog || by !== "dog")
+    .map((s) => ({ ...s, far: farTo(maps[s.map], s.late, house) }))
     .filter(({ far, reach }) => far <= reach)
-    .map(({ bell, voice, far, late, reach }) => ({ bell, voice, time: far + late, faint: far / reach, gone: null }))
+    .map(({ bell, by, voice, far, late, reach }) => ({ bell, by, voice, time: far + late, faint: far / reach, gone: null }))
     .sort((a, b) => a.time - b.time || b.voice - a.voice);
   const of = (voice) => list.flatMap((s, i) => (s.voice === voice ? [i] : []));
   const high = of(HIGH);
@@ -204,11 +266,11 @@ export function wakes(maps, sounds, house) {
 }
 
 // Whether each house has what it needs: nothing heard if asleep, something if
-// awake, and anything at all if they're out.
+// awake, and anything at all if they're out. The dog may do as she likes.
 export function judge(town, maps, plan) {
-  const sounds = soundsOf(town, plan);
+  const sounds = soundsOf(town, plan, maps);
   return town.houses.map((house) => {
     const time = wakes(maps, sounds, house);
-    return { time, right: Boolean(house.out) || (time === null) === house.asleep };
+    return { time, right: Boolean(house.out || house.dog) || (time === null) === house.asleep };
   });
 }

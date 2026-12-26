@@ -25,12 +25,13 @@ export function frameOf({ roofs }) {
 }
 
 // Where what somebody heard is written: beside the frame they live in, on the side
-// nearer to them, an ear over a number.
+// nearer to them, an ear over a number. It keeps below the name of their street,
+// which can be wider than the frame.
 export function earOf([x, y]) {
   const part = PARTS.find((p) => p.roofs.some(([a, b]) => a === x && b === y));
-  const { left, wide } = frameOf(part);
+  const { left, top, wide } = frameOf(part);
   const right = x > left + wide / 2;
-  return { right, left: right ? left + wide + 0.06 : left - 0.7, top: y - 0.38, wide: 0.64, tall: 0.76 };
+  return { right, left: right ? left + wide + 0.06 : left - 0.7, top: Math.max(y - 0.38, top + 0.55), wide: 0.64, tall: 0.76 };
 }
 
 // `done` and `total` count each part's puzzles, `chosen` is the part shown under
@@ -45,24 +46,21 @@ export function townMap({ parts, chosen, reports, onChoose }) {
   }
   for (const part of PARTS) {
     const p = of(part.id);
-    const dark = p ? Math.round((p.done / p.total) * part.roofs.length) : 0;
-    s += part.roofs.map((r, i) => roof(!p ? "is-later" : i < dark ? "is-dark" : "is-lit")(r)).join("");
+    const dark = Math.round((p.done / p.total) * part.roofs.length);
+    s += part.roofs.map((r, i) => roof(i < dark ? "is-dark" : "is-lit")(r)).join("");
   }
   for (const { at, late } of reports) {
     const [x, y] = at.map((n) => n * 100);
     const ear = earOf(at);
     const edge = (ear.right ? ear.left : ear.left + ear.wide) * 100;
-    s += `<g class="qh-map__ear"><circle cx="${x}" cy="${y}" r="25"/><text x="${edge}" y="${y + 36}" text-anchor="${ear.right ? "start" : "end"}">${halves(late)}</text><g transform="translate(${edge + (ear.right ? 27 : -27)} ${y - 18}) scale(1.15)">${EAR}</g></g>`;
+    s += `<g class="qh-map__ear"><circle cx="${x}" cy="${y}" r="25"/><text x="${edge}" y="${ear.top * 100 + 74}" text-anchor="${ear.right ? "start" : "end"}">${halves(late)}</text><g transform="translate(${edge + (ear.right ? 27 : -27)} ${ear.top * 100 + 20}) scale(1.15)">${EAR}</g></g>`;
   }
   // A step, for anyone who wants to measure.
   if (reports.length) s += '<g class="qh-map__step"><path d="M186 682V670H286V682"/><text x="236" y="656" text-anchor="middle">1 step</text></g>';
 
   const buttons = PARTS.map((part) => {
     const p = of(part.id);
-    const cls = `qh-map__part${p ? "" : " is-later"}`;
-    const node = p
-      ? el("button", { class: cls, type: "button", "aria-pressed": String(part.id === chosen), "aria-label": `${part.name}, ${p.done} of ${p.total} solved`, onclick: () => onChoose(part.id), text: part.name })
-      : el("span", { class: cls }, [part.name, el("span", { class: "visually-hidden", text: ", not built yet" })]);
+    const node = el("button", { class: "qh-map__part", type: "button", "aria-pressed": String(part.id === chosen), "aria-label": `${part.name}, ${p.done} of ${p.total} solved`, onclick: () => onChoose(part.id), text: part.name });
     const { left, top, wide, tall } = frameOf(part);
     Object.assign(node.style, { left: `${(left / ACROSS) * 100}%`, top: `${(top / DOWN) * 100}%`, width: `${(wide / ACROSS) * 100}%`, height: `${(tall / DOWN) * 100}%` });
     return node;

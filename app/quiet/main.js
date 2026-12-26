@@ -58,6 +58,14 @@ const howTo = (seen) => el("div", { class: "card" }, [
       point("Snow is slow. Sound takes twice as long to cross it, and gets half as far."),
       point("Somebody with a dotted trail sets off when the clock strikes. Tap them to see where each sound catches up."),
     ] : []),
+    ...(seen("the-waterside") ? [
+      point("The frozen river is quick. Sound takes half as long to cross it, and gets twice as far."),
+      point("Button barks once, in a low voice, at the first sound to reach her. She may bark or sleep: only people have to be right."),
+    ] : []),
+    ...(seen("the-far-bank") ? [
+      point("The Far Bank has a clock of its own. It strikes a tick after the first."),
+      point("The rock face sends the clock back. Your bells are too small to echo."),
+    ] : []),
   ]),
   el("p", { class: "card__text card__text--small", text: "Stars: solve it, and solve it on the first strike without a hint." }),
 ]);
@@ -89,7 +97,6 @@ function lookAndSound(part) {
   const town = TOWN["one-window"];
   let maps = null;
   const plan = town.answer.map(([tower, late]) => ({ tower, late }));
-  const sounds = soundsOf(town, plan);
   const picture = (look, i) => {
     const light = look.light[part];
     const canvas = el("canvas");
@@ -97,6 +104,7 @@ function lookAndSound(part) {
     setTimeout(() => {
       if (!canvas.isConnected) return;
       maps ??= mapsOf(town);
+      const sounds = soundsOf(town, plan, maps);
       const water = makeWater(canvas, light);
       water.load(maps);
       water.light(town);
@@ -127,7 +135,7 @@ function reportCard(reports) {
     el("h3", { class: "card__title", id: "quiet-reports", tabindex: "-1", text: STRAY.title }),
     ...reports.map((r) => el("blockquote", { class: "qh-report" }, [el("p", { text: `“${r.says}”` }), el("p", { class: "qh-report__who", text: r.who })])),
     el("p", { class: "card__text", text: STRAY.clerk[reports.length - 1] }),
-    el("p", { class: "card__text card__text--small", text: "It’s marked on the map. Out in the open, sound goes straight, a step a tick." }),
+    el("p", { class: "card__text card__text--small", text: "It’s marked on the map. That was before the snow and the ice, so sound went straight, a step a tick." }),
   ]);
 }
 

@@ -1,6 +1,6 @@
 // Makes and rates puzzles for Quiet Hours. Nothing here ships: the ones that
 // are chosen are written into app/quiet/towns.js.
-import { CLOCK_REACH, COLS, FINE, H, HIGH, LATEST, LOW, ROWS, TOGETHER, W, along, at, farTo, groundOf, travel } from "../../app/quiet/sound.js";
+import { BARK, BEHIND, CLOCK_REACH, COLS, FINE, H, HIGH, LATEST, LOW, ROWS, TOGETHER, W, along, at, bed, farTo, fromBed, mapsOf } from "../../app/quiet/sound.js";
 
 export const LATE = Array.from({ length: LATEST * 2 + 1 }, (_, i) => i / 2);
 export const LOOSE = 0.5; // what might look quiet: no other plan may come this close
@@ -67,13 +67,44 @@ function walkFrom(r, from, free) {
 }
 const offWalk = (walk, p) => Math.min(...Array.from({ length: 41 }, (_, k) => apart(along(walk, k / 4), p)));
 
+// A frozen river from one side of town to another, with a bend or two.
+function riverIn(r) {
+  const down = r() < 0.5;
+  const [long, wide] = down ? [ROWS, COLS] : [COLS, ROWS];
+  const over = () => 1.5 + quarter(r() * (wide - 3));
+  const a = over();
+  const b = Math.min(wide - 1.25, Math.max(1.25, a + quarter(r() * 4 - 2)));
+  const c = Math.min(wide - 1.25, Math.max(1.25, b + quarter(r() * 4 - 2)));
+  const d = Math.min(wide - 1, Math.max(1, c + quarter(r() * 3 - 1.5)));
+  const through = [[a, -0.5], [b, quarter(long / 3)], [c, quarter((long * 2) / 3)], [d, long + 0.5]];
+  return { through: down ? through : through.map(([x, y]) => [y, x]), wide: 1.25 + quarter(r() * 0.5) };
+}
+// The rock face, along one side of town.
+function cliffIn(r) {
+  const side = Math.floor(r() * 3);
+  const long = 3.5 + quarter(r() * 2.5);
+  if (side) return [side === 1 ? COLS - 0.5 : 0, quarter(r() * (ROWS - long)), 0.5, long];
+  return [quarter(r() * (COLS - long)), 0, long, 0.5];
+}
+
 // `homes` are the places to live, and then, if asked for, the walks to take:
 // `walks` has a walk for each of those, and nothing for the others. `far` is how
-// long a bell in tower `a`, ringing `late`, takes to get to home `h`.
-export function makeTown(r, { towers = 5, walls: n = 4, snow = 0, walkers = 0 } = {}) {
+// long a bell in tower `a`, ringing `late`, takes to get to home `h`. `without`
+// has the same town with each of its new things taken away, to see if they matter.
+export function makeTown(r, { towers = 5, walls: n = 4, snow = 0, walkers = 0, river = false, second = false, cliff = false, dog = false } = {}) {
   for (;;) {
-    const W4 = walls(r, n);
-    const free = ([x, y], m = 0.45) => W4.every(([a, b, w, h]) => x <= a - m || y <= b - m || x >= a + w + m || y >= b + h + m);
+    const water = river ? riverIn(r) : null;
+    const pieces = water && bed(water);
+    const bank = (p, m) => !water || fromBed(pieces, p) >= (water.wide / 2 + m) ** 2;
+    const face = cliff ? cliffIn(r) : null;
+    const W4 = walls(r, n).filter(([x, y, w, h]) => {
+      if (face && x < face[0] + face[2] + 1 && face[0] < x + w + 1 && y < face[1] + face[3] + 1 && face[1] < y + h + 1) return false;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) if (!bank([x + (w * i) / 8, y + (h * j) / 8], 0.15)) return false;
+      return true;
+    });
+    if (W4.length < Math.min(n, 2)) continue;
+    const solid = face ? [...W4, face] : W4;
+    const free = ([x, y], m = 0.45) => bank([x, y], m - 0.05) && solid.every(([a, b, w, h]) => x <= a - m || y <= b - m || x >= a + w + m || y >= b + h + m);
     const spots = [];
     for (let y = 0.75; y <= ROWS - 0.5; y += 0.25) for (let x = 0.5; x <= COLS - 0.5; x += 0.25) if (free([x, y])) spots.push([x, y]);
     // Snow lies in drifts of two or three rounds, away from the clock and towers.
@@ -86,12 +117,21 @@ export function makeTown(r, { towers = 5, walls: n = 4, snow = 0, walkers = 0 } 
     }
     const dry = (p) => drifts.every(([x, y, q]) => apart(p, [x, y]) > q + 0.3);
     const pts = [];
-    for (const p of shuffled(r, spots)) { if (pts.length > towers) break; if (dry(p) && pts.every((q) => apart(p, q) >= 1.5)) pts.push(p); }
+    for (const p of shuffled(r, spots)) { if (pts.length > towers + (second ? 1 : 0)) break; if (dry(p) && pts.every((q) => apart(p, q) >= 1.5)) pts.push(p); }
+    const other = second ? pts.splice(1, 1)[0] : null;
     const [clock, ...tw] = pts;
+    if (other && (tw.length < towers || apart(clock, other) < 2.5)) continue;
     if (tw.length < towers || apart(clock, [COLS / 2, ROWS / 2]) > 3) continue;
+    if (other) pts.push(other);
+    if (water) {
+      // A tower or more on each bank.
+      const sides = tw.map((p) => at(sideOf(water), p));
+      if (new Set(sides).size < 2) continue;
+    }
     const homes = spots.filter((p) => pts.every((q) => apart(p, q) >= 1.05));
-    const ground = groundOf(W4, drifts);
-    const maps = pts.map((p) => travel(ground, p));
+    const pet = dog ? Math.floor(r() * homes.length) : -1;
+    const town = { walls: W4, snow: drifts, river: water, cliff: face, second: other, clock, towers: tw, houses: pet < 0 ? [] : [{ dog: true, place: homes[pet] }] };
+    const maps = mapsOf(town);
     if (homes.length < 50 || spots.some((p) => !(at(maps[0], p) < 99))) continue;
     const walks = [];
     if (walkers) {
@@ -104,18 +144,45 @@ export function makeTown(r, { towers = 5, walls: n = 4, snow = 0, walkers = 0 } 
       }
       if (homes.length === stay) continue;
     }
-    // The same without the snow, to see whether it matters.
-    const plain = snow ? pts.map((p) => travel(groundOf(W4), p)) : null;
+    const see = (t, w = walks) => seen(homes, w, mapsOf(t), tw.length, t.houses.length ? pet : -1);
+    const without = {};
+    for (const [name, none] of [["snow", { snow: [] }], ["river", { river: null }], ["cliff", { cliff: null }], ["second", { second: null }], ["dog", { houses: [] }]]) {
+      if (town[name === "dog" ? "houses" : name]?.length === 0 || !town[name === "dog" ? "houses" : name]) continue;
+      // Without the echo, the face is a wall like any other.
+      without[name] = see({ ...town, ...none, ...(name === "cliff" && { walls: solid }) });
+    }
     // And the same with everybody standing still.
-    const stood = walkers ? seen(homes, [], maps, tw.length) : null;
-    return { walls: W4, snow: drifts, clock, towers: tw, ...seen(homes, walks, maps, tw.length), plain: plain && seen(homes, walks, plain, tw.length), stood };
+    const stood = walkers ? see(town, []) : null;
+    return { ...town, ...see(town), without, plain: without.snow, stood };
   }
 }
-export function seen(homes, walks, maps, towers) {
+// Which bank of the river a place is on: 1 for all that joins on to the first.
+function sideOf({ through, wide }) {
+  const pieces = bed({ through });
+  const dry = Uint8Array.from({ length: W * H }, (_, i) => (fromBed(pieces, [((i % W) + 0.5) / FINE, (Math.floor(i / W) + 0.5) / FINE]) >= (wide * wide) / 4 ? 1 : 0));
+  const side = new Uint8Array(W * H);
+  const todo = [dry.indexOf(1)];
+  while (todo.length) {
+    const i = todo.pop();
+    if (side[i] || !dry[i]) continue;
+    side[i] = 1;
+    const x = i % W;
+    for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H) todo.push(j);
+  }
+  return side;
+}
+// `more` has when a second clock and the echo get to each home, `brink` whether
+// either only just does, and `pd` how far each home is from the dog's, `dog`.
+export function seen(homes, walks, maps, towers, dog = -1) {
   const to = (h) => ({ place: homes[h], walk: walks[h] });
+  const extra = [[maps.second, BEHIND], [maps.echo, 0]].filter(([m]) => m);
+  const far = homes.map((_, h) => extra.map(([m, late]) => [farTo(m, late, to(h)), late]));
   return {
-    homes, walks, maps,
+    homes, walks, maps, dog, said: null,
     cd: homes.map((_, h) => farTo(maps[0], 0, to(h))),
+    more: far.map((list) => list.filter(([d]) => d <= CLOCK_REACH).map(([d, late]) => d + late)),
+    brink: far.map((list) => list.some(([d]) => Math.abs(d - CLOCK_REACH) < 0.4)),
+    pd: homes.map((p, h) => (dog < 0 || walks[h] ? Infinity : at(maps.dog, p))),
     td: Array.from({ length: towers }, (_, a) => homes.map((p, h) => (walks[h] ? NaN : at(maps[a + 1], p)))),
     wd: homes.map((_, h) => (walks[h] ? Array.from({ length: towers }, (__, a) => LATE.map((l) => farTo(maps[a + 1], l, to(h)))) : null)),
   };
@@ -139,15 +206,32 @@ export function plansOf(towers, bells) {
   return out;
 }
 
+// When the dog barks, or null: at the first sound that gets to her and isn't
+// cancelled. It's asked for again and again for the same plan, so it's kept.
+export function barks(t, bells, p, tol = TOGETHER) {
+  if (t.dog < 0) return null;
+  if (tol === TOGETHER && t.said?.p === p && t.said.bells === bells) return t.said.bark;
+  const [hi, lo] = arrivals(t, bells, p, t.dog);
+  for (let i = 0, j = 0; i < hi.length && j < lo.length;) {
+    if (Math.abs(hi[i] - lo[j]) <= tol) { hi.splice(i, 1); lo.splice(j, 1); } else if (hi[i] < lo[j]) i++;
+    else j++;
+  }
+  const first = Math.min(hi[0] ?? Infinity, lo[0] ?? Infinity);
+  const bark = first === Infinity ? null : first;
+  if (tol === TOGETHER) t.said = { p, bells, bark };
+  return bark;
+}
+
 // When each high and each low sound gets to home h, in order.
 function arrivals(t, bells, p, h) {
-  const hi = [];
+  const hi = [...t.more[h]];
   const lo = [];
   if (t.cd[h] <= CLOCK_REACH) hi.push(t.cd[h]);
   for (let i = 0; i < bells.length; i++) {
     const d = farOf(t, p[2 * i], p[2 * i + 1], h);
     if (d <= bells[i].reach) (bells[i].voice > 0 ? hi : lo).push(d + p[2 * i + 1]);
   }
+  if (t.dog >= 0 && h !== t.dog && t.pd[h] <= BARK) { const b = barks(t, bells, p); if (b !== null) lo.push(b + t.pd[h]); }
   if (hi.length > 1) hi.sort((a, b) => a - b);
   if (lo.length > 1) lo.sort((a, b) => a - b);
   return [hi, lo];
@@ -159,7 +243,11 @@ export function quiet(t, bells, p, h, tol = TOGETHER) {
   for (let i = 0; i < hi.length; i++) if (Math.abs(hi[i] - lo[i]) > tol) return false;
   return true;
 }
-export const heard = (t, bells, p, h) => (t.cd[h] <= CLOCK_REACH) + bells.reduce((n, b, i) => n + (farOf(t, p[2 * i], p[2 * i + 1], h) <= b.reach), 0);
+export const heard = (t, bells, p, h) => arrivals(t, bells, p, h).reduce((n, list) => n + list.length, 0);
+// Whether some sound only just gets to home h, or only just doesn't.
+export const brink = (t, bells, p, h) => Math.abs(t.cd[h] - CLOCK_REACH) < 0.4 || t.brink[h] || bells.some((b, i) => Math.abs(farOf(t, p[2 * i], p[2 * i + 1], h) - b.reach) < 0.4) || (h !== t.dog && t.dog >= 0 && Math.abs(t.pd[h] - BARK) < 0.4);
+// Whether the dog knows her own mind: she'd do the same if things were a bit out.
+export const settled = (t, bells, p) => t.dog < 0 || (!brink(t, bells, p, t.dog) && barks(t, bells, p, ON) === barks(t, bells, p, LOOSE));
 
 // The least time between two sounds of one voice, once those within `tol` have
 // cancelled. Infinity if there aren't two left.
@@ -192,12 +280,14 @@ export const beside = (p) => (q) => q.every((v, i) => (i % 2 ? Math.abs(v - p[i]
 // One puzzle in this town, or { fail }. `asleep` and `awake` are how many
 // ordinary houses to end with, `silent` how many sleepers no sound is meant to
 // reach, `deaf` and `heavy` how many are awake or asleep and only hear two at
-// once, and `walker` is "a" or "z" for somebody awake or asleep on a walk. With
-// `decide`, heavy sleepers have to settle the answer too. They seldom do: what
-// they add is a bed that may be left noisy.
-export function make(r, t, bells, plans, { asleep = 3, awake = 2, silent = 0, deaf = 0, heavy = 0, walker = null, decide = false, answer = null } = {}) {
+// once, and `walker` is "a" or "z" for somebody awake or asleep on a walk.
+// `dog` is "bark" or "hush", for what the answer has her do. With `decide`, heavy
+// sleepers have to settle the answer too. They seldom do: what they add is a bed
+// that may be left noisy.
+export function make(r, t, bells, plans, { asleep = 3, awake = 2, silent = 0, deaf = 0, heavy = 0, walker = null, decide = false, dog = null, answer = null } = {}) {
   const p = answer ?? plans[Math.floor(r() * plans.length)];
-  const edge = (h) => Math.abs(t.cd[h] - CLOCK_REACH) < 0.4 || bells.some((b, i) => Math.abs(farOf(t, p[2 * i], p[2 * i + 1], h) - b.reach) < 0.4);
+  if (!settled(t, bells, p)) return { fail: "a dog in two minds" };
+  if (dog && (barks(t, bells, p) !== null) !== (dog === "bark")) return { fail: "the dog" };
   const stood = { ...t, ...t.stood };
   const calm = [];
   const still = [];
@@ -206,7 +296,7 @@ export function make(r, t, bells, plans, { asleep = 3, awake = 2, silent = 0, de
   const single = [];
   const walks = [];
   t.homes.forEach((_, h) => {
-    if (edge(h)) return;
+    if (h === t.dog || brink(t, bells, p, h)) return;
     const n = heard(t, bells, p, h);
     // Somebody on a walk has to be served because they move: the answer would be
     // wrong for them if they stayed where they set off.
@@ -221,7 +311,7 @@ export function make(r, t, bells, plans, { asleep = 3, awake = 2, silent = 0, de
   });
   if (calm.length < (asleep ? 2 : 0) || double.length < deaf || single.length < heavy || (walker && !walks.length)) return { fail: "no calm" };
   const hs = [];
-  const room = (h) => hs.every((x) => apart(t.homes[h], t.homes[x.h]) >= 1.25 && [[h, x.h], [x.h, h]].every(([a, b]) => !t.walks[a] || offWalk(t.walks[a], t.homes[b]) >= 0.65));
+  const room = (h) => (t.dog < 0 || apart(t.homes[h], t.homes[t.dog]) >= 1.25) && hs.every((x) => apart(t.homes[h], t.homes[x.h]) >= 1.25 && [[h, x.h], [x.h, h]].every(([a, b]) => !t.walks[a] || offWalk(t.walks[a], t.homes[b]) >= 0.65));
   const add = (list, n, who) => { for (const h of shuffled(r, list)) { if (n <= 0) break; if (room(h)) { hs.push({ h, ...who }); n--; } } };
   if (walker) add(walks, 1, { asleep: walker === "z", walk: true });
   add(double, deaf, { asleep: false, two: true });
@@ -259,6 +349,14 @@ export function make(r, t, bells, plans, { asleep = 3, awake = 2, silent = 0, de
   if (plans.some((q) => near(q) && q.some((v, i) => v !== p[i]) && kept.every((x) => suits(t, bells, q, x)))) return { fail: "half a tick out" };
   // Everybody else with something new about them is needed for there to be one answer.
   if (hs.some((x, i) => i < fixed && (decide || !(x.two && x.asleep)) && only(keep & ~(1 << i)))) return { fail: "for show" };
+  // Whatever is new about the town has to matter: without it the answer would be
+  // wrong. For a dog who is to be left asleep, there would be other answers.
+  for (const [name, was] of Object.entries(t.without)) {
+    const bare = { ...t, ...was };
+    if (kept.some((x) => !suits(bare, bells, p, x))) continue;
+    if (name === "dog" && dog === "hush" && plans.some((q) => !near(q) && kept.every((x) => suits(bare, bells, q, x)))) continue;
+    return { fail: `${name} for show` };
+  }
   return { p, hs: kept };
 }
 // Whether some of the bells would do.
@@ -287,6 +385,10 @@ export function rate(t, bells, plans, { p, hs }) {
     own: sl.filter((x) => heard(t, bells, p, x.h) > (reached(x) ? 2 : 0)).length, // your bells hide each other
     wakes: hs.map((x) => (x.two && x.asleep ? +(plans.filter((q) => !suits(t, bells, q, x)).length / plans.length).toFixed(3) : null)).filter((n) => n !== null), // how many plans wake a heavy sleeper
     bite: hs.map((x, i) => (x.two || x.walk ? plans.filter((q) => hs.every((y, j) => suits(t, bells, q, y) === (j !== i))).length : null)).filter((n) => n !== null), // plans that only somebody new spoils
+    barks: t.dog < 0 ? null : barks(t, bells, p), // when the dog does, if she does
+    shade: t.dog < 0 ? 0 : hs.filter((x) => x.asleep && t.pd[x.h] <= BARK && barks(t, bells, p) !== null).length, // sleepers who hear her, if nothing hid her
+    need: Object.fromEntries(Object.entries(t.without ?? {}).map(([name, was]) => [name, hs.filter((x) => !suits({ ...t, ...was }, bells, p, x)).length])), // wrong without it
+    twice: hs.filter((x) => t.more[x.h].length && t.cd[x.h] <= CLOCK_REACH && x.asleep).length, // sleepers with two strokes to hide
     snow: flat ? hs.filter((x) => !suits(flat, bells, p, x)).length : 0, // wrong if snow were nothing
     stands: hs.filter((x) => x.walk && !suits({ ...t, ...t.stood }, bells, p, x)).length, // wrong if walkers stood still
   };
@@ -327,8 +429,8 @@ export function fiddler(r, t, bells, { hs }, runs = 5, cap = 5000) {
 
 // How a chosen puzzle is written in app/quiet/towns.js.
 export const written = (t, bells, m) => ({
-  walls: t.walls, snow: t.snow, clock: t.clock, towers: t.towers, bells,
-  houses: m.hs.map((x) => ({ place: t.homes[x.h], asleep: x.asleep, two: x.two, walk: t.walks[x.h] })),
+  walls: t.walls, snow: t.snow, river: t.river, cliff: t.cliff, second: t.second, clock: t.clock, towers: t.towers, bells,
+  houses: [...m.hs.map((x) => ({ place: t.homes[x.h], asleep: x.asleep, two: x.two, walk: t.walks[x.h] })), ...(t.dog < 0 ? [] : [{ place: t.homes[t.dog], asleep: true, dog: true }])],
   answer: m.p,
 });
 export { FINE, H, W };

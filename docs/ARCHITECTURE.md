@@ -1792,7 +1792,8 @@ The fifth game, about sound. The rules, and why they are as they are, are in
 [quiet/README.md](quiet/README.md). Phase 1 (1.52.0) was 18 puzzles; phase 2
 (1.53.0) added a whole night, the town's people and slips, a map, bells aloud and
 three looks, which all stay; phase 3 (1.54.0) adds 22 puzzles with people who only
-hear two sounds at once, snow, and people out walking.
+hear two sounds at once, snow, and people out walking; phase 4 (1.55.0) adds 22
+more with a frozen river, a dog, a second clock and an echo.
 
 - **Behind Settings → Preview, off by default** (`pocket-quiet-preview-v1`).
   Off, it isn't listed and its address leads Home. The switch belongs to the
@@ -1800,7 +1801,7 @@ hear two sounds at once, snow, and people out walking.
 - **Loaded when opened**, like The Palimpsest: both are now entries in
   `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
   Only `quiet/save.js` loads with the app, for the switch and the backup. The
-  whole game must stay under 220 KB (a unit test), and is 154 KB.
+  whole game must stay under 220 KB (a unit test), and is 191 KB.
 - **One map draws and judges.** `quiet/sound.js` works out how long sound takes
   from the clock and each tower to every eighth of a step, and the water, the
   strip and the result all read that. So a bed that looks calm is calm.
@@ -1824,6 +1825,14 @@ hear two sounds at once, snow, and people out walking.
   the time is where the sound catches up with them. Slow ground is a weight in the
   one map of travel times, so the water, the strip and the result all follow it
   too, and nothing else knows about snow.
+- **A sound can come of a sound.** `soundsOf()` takes the maps, because the echo
+  sets off when the clock reaches the rock face, and the dog barks when the first
+  sound reaches her. Each has a map of travel times like any tower's, so drawing
+  and judging them needed nothing new. Whatever isn't a bell says what it is in
+  `by`. The echo is one more wave from every cell beside the face, each starting
+  when the clock gets there, which is what a reflection is; a unit test holds it
+  against the mirror image. The river's curve is made once, in `bed()`, for the
+  rules and for the picture.
 - **The Sound switch is shared.** `quiet/ring.js` is the one file that reaches
   outside the game, for the audio context and the switch every game follows. What
   is rung comes from `score()`, which is pure and tested.

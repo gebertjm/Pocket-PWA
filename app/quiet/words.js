@@ -13,7 +13,8 @@ export function bellName(bells, i) {
   const alike = bells.flatMap((b, j) => (b.voice === bells[i].voice ? [j] : []));
   return `${alike.length > 1 ? `${ORDER[alike.indexOf(i)]} ` : ""}${bells[i].voice === HIGH ? "high" : "low"} bell`;
 }
-const soundName = (bells, s) => (s.bell === null ? "the clock" : `the ${bellName(bells, s.bell)}`);
+const OTHERS = { second: "the second clock", echo: "the echo", dog: "Button" };
+const soundName = (bells, s) => (s.bell === null ? OTHERS[s.by] ?? "the clock" : `the ${bellName(bells, s.bell)}`);
 // Several of them. Two low bells that are all there are of them go together.
 function named(bells, sounds) {
   const low = sounds.filter((s) => s.bell !== null && bells[s.bell].voice !== HIGH);
@@ -23,7 +24,11 @@ function named(bells, sounds) {
 
 // What somebody hears at their window, from sound.js's hear().
 export function atWindow(town, house, heard) {
-  const { who, asleep, out, two, walk } = house;
+  const { who, asleep, out, two, walk, dog } = house;
+  if (dog) {
+    const first = heard.find((s) => s.gone === null);
+    return `${who.label}, asleep. ${first ? `${cap(soundName(town.bells, first))} reaches her, and she barks once.` : heard.length ? "The sounds cancel out, so she sleeps on." : "Nothing reaches her."}`;
+  }
   if (out) return `${who.label}, out for now. Nothing here can wake them.`;
   const left = heard.filter((s) => s.gone === null);
   const all = (list) => named(town.bells, list);
@@ -32,7 +37,7 @@ export function atWindow(town, house, heard) {
   const what = !heard.length ? (walk ? "No sound catches up." : "Nothing reaches this window.")
     : !left.length ? `The sounds cancel out, so it’s quiet${walk ? "" : " here"}.`
       : pair ? `${hears} ${all(pair)} together.`
-        : two ? (left.length > 2 ? `${left.length === 3 ? "Three" : "Four"} sounds arrive, one at a time.` : `${cap(all(left))} ${left.length > 1 ? "arrive apart" : "arrives alone"}.`)
+        : two ? (left.length > 2 ? `${["Three", "Four", "Five", "Six"][left.length - 3]} sounds arrive, one at a time.` : `${cap(all(left))} ${left.length > 1 ? "arrive apart" : "arrives alone"}.`)
           : `${hears} ${all(left)}.`;
   return `${who.label}, ${walk ? `${asleep ? "walking asleep" : "awake and walking"}` : asleep ? "asleep" : "awake"}. ${two ? `${who.two}: it takes two at once. ` : ""}${what}`;
 }

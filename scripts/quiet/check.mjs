@@ -8,16 +8,16 @@ import { proveNight } from "./night.mjs";
 
 // A town as the maker sees it, with only its own houses.
 export function asMade(town) {
-  return { ...town, ...seen(town.houses.map((h) => h.place), town.houses.map((h) => h.walk), mapsOf(town), town.towers.length) };
+  return { ...town, ...seen(town.houses.map((h) => h.place), town.houses.map((h) => h.walk), mapsOf(town), town.towers.length, town.houses.findIndex((h) => h.dog)) };
 }
-const housesOf = (town) => town.houses.map(({ asleep, two, walk }, h) => ({ h, asleep, two, walk }));
+const housesOf = (town) => town.houses.flatMap(({ asleep, two, walk, dog }, h) => (dog ? [] : [{ h, asleep, two, walk }]));
 const planOf = (p) => p.reduce((plan, v, i) => (i % 2 ? [...plan.slice(0, -1), { tower: p[i - 1], late: v }] : [...plan, null]), []);
 
 // The same for a whole night: one way to hang the bells, and one timing an hour.
 // `alone` is how many ways to hang them would serve each hour by itself.
 export function proveWhole(town) {
   const t = asMade(town);
-  const hours = town.hours.map((_, h) => atHour(town, h).houses.flatMap(({ asleep, two, out }, i) => (out ? [] : [{ h: i, asleep, two }])));
+  const hours = town.hours.map((_, h) => atHour(town, h).houses.flatMap(({ asleep, two, out, dog }, i) => (out || dog ? [] : [{ h: i, asleep, two }])));
   const answer = { on: town.answer.map(([tower]) => tower), late: town.hours.map((_, h) => town.answer.map(([, late]) => late[h])) };
   const judged = town.hours.every((_, h) => { const one = atHour(town, h); return judge(one, t.maps, one.answer.map(([tower, late]) => ({ tower, late }))).every((x) => x.right); });
   return { ...proveNight(t, town.bells, hours, answer), judged };
