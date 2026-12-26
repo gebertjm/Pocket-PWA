@@ -1,10 +1,10 @@
 # Quiet Hours
 
-**Status: phase 3, a preview, in 1.54.0.** 41 puzzles, three of them whole nights, behind Settings →
-Preview → Quiet Hours, off by default. There are no answers on this page, and
-nothing about where the story goes. **`scripts/quiet/stray.mjs` gives that
-away**: Pocket's owner is playing blind, so keep what's in it out of chat, docs,
-issues and pull requests.
+**Status: phase 3, a preview, in 1.54.0.** 41 puzzles, three of them whole
+nights, behind Settings → Preview → Quiet Hours, off by default. There are no
+answers on this page, and nothing about where the story goes.
+**`scripts/quiet/stray.mjs` gives that away**: Pocket's owner is playing blind,
+so keep what's in it out of chat, docs, issues and pull requests.
 
 A town clock strikes and can't be stopped. Some people are asleep and must hear
 nothing; others are awake and must hear the hour. You can't silence the clock,
@@ -77,8 +77,9 @@ so you hang bells whose sound meets it and cancels it over the beds.
   plan was to keep one; the owner liked all three. So whatever is new has to be
   drawn in each, and all three say everything by shape as well as colour.
 - **One new idea at a time.** A part of town brings in two at most. The first
-  puzzle with a new idea has it alone and says what it is in a line or two, and
-  the ones after it say nothing. A unit test checks both.
+  puzzle with a new idea has it alone and says what it is in a line or two (a
+  unit test checks both). A later one only says something where the idea shows a
+  new side, such as the clock being half of a pair.
 - **What's new has to matter.** A walker is only used where the answer would be
   wrong if they stood still, and snow where it would be wrong without the snow.
   Heavy sleepers seldom settle a puzzle: what they add is a bed that may be left
@@ -112,7 +113,8 @@ fiddles. They were chosen from those by eye, and one was built by hand.
 
 `npm run check:quiet`, and a unit test for each puzzle, prove that:
 
-- exactly one plan solves it, out of 11 for the first and 39,930 where there are three bells;
+- exactly one plan solves it, out of 11 for the first and 39,930 where there are
+  three bells;
 - no other plan comes near, even if sounds half a tick apart cancelled (but for
   the answer's own neighbours, half a tick out);
 - none of those neighbours works either (for somebody walking away from a bell,
