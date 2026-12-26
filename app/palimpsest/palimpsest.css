@@ -2074,6 +2074,10 @@
   margin-top: 14px;
 }
 
+.pal-bare .pal-chips {
+  margin-bottom: 10px;
+}
+
 .pal-dial__red {
   fill: none;
   stroke: var(--pal-red);
@@ -2190,6 +2194,49 @@
 
 .pal-order--table li:first-child {
   grid-column: 1 / -1;
+}
+
+.pal-order--rooms ol {
+  padding-left: 0;
+  list-style: none;
+}
+
+.pal-order--rooms small {
+  color: var(--pal-soft);
+  font-size: 13px;
+}
+
+/* The rooms that a card is about. */
+.pal-places {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  color: var(--pal-soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.pal-places .pal-plan {
+  flex: none;
+  width: min(190px, 52%);
+  height: auto;
+}
+
+.pal-fire__damper {
+  fill: none;
+  stroke: var(--pal-ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.pal-fire__flame,
+.pal-fire__ember {
+  fill: var(--pal-red);
+}
+
+.pal-fire__ash {
+  fill: var(--pal-soft);
 }
 
 .pal-lines {

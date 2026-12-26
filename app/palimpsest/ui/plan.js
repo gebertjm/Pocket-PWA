@@ -20,7 +20,9 @@ const STRUCK = "M-7 7L7 -7";
 const FLAKE = "M0 -7V7M-6 -3.5L6 3.5M-6 3.5L6 -3.5";
 // A plumb line, for what mustn't shake.
 const PLUMB = "M0 -7.5V0M0 0L3.4 3.4L0 7.5L-3.4 3.4Z";
-const MARKS = { warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK, cold: FLAKE, steady: PLUMB };
+// Another room of the house, for what waits for one.
+const HOUSE = "M-7 0L0 -6.5L7 0M-4.8 -1.6V6.5H4.8V-1.6";
+const MARKS = { stands: HOUSE, gone: HOUSE + STRUCK, warm: FLAME, powered: BOLT, lit: SUN, dark: MOON, wet: DROP, aired: WIND, dry: DROP + STRUCK, still: WIND + STRUCK, cold: FLAKE, steady: PLUMB };
 
 // Walls with gaps for doors and panes for windows. `scale` is a cell's size.
 export function drawRoom(room, { x, y, u = U, cls = "", swing = true, label = null } = {}) {
@@ -222,7 +224,9 @@ export function drawPlan(content, plan, { run = null, ghost = null, cell = null,
   for (const d of draughts) {
     const [l, t] = [x(d.at), y(d.at)];
     const [mx, my] = { N: [l + 32, t - 9], S: [l + 32, t + U + 9], E: [l + U + 9, t + 32], W: [l - 9, t + 32] }[d.side];
-    svg.append(draw("g", { transform: `translate(${mx} ${my})` }, draughtMark()));
+    // One at the edge of the field stays on the sheet.
+    const [w, h] = [content.footprint.columns, content.footprint.rows].map((n) => n * U + PAD * 2);
+    svg.append(draw("g", { transform: `translate(${Math.min(w - 8, Math.max(8, mx))} ${Math.min(h - 8, Math.max(8, my))})` }, draughtMark()));
   }
   for (const { at, side } of other?.hollows || []) svg.append(hollow([at, side], x, y));
 

@@ -58,6 +58,7 @@ export function needWord(content, plan, now, room, needs) {
   if (needs === "cold") return ok ? "Cold, as it ought to be." : `Not cold: ${from("warm")} warms it.`;
   if (needs === "warm" && !content.plates[room.plate].emits) return ok ? `Warm, from ${from("warm")}.` : `Cold. It needs ${Object.values(content.beneath?.plates || {}).some((p) => p.flue) ? "a chimney under it, with the fire lit" : `warmth, through ${way}`}.`;
   if (needs === "warm") return now.idle.has(room) ? `Warm, from ${from("warm")}, but nobody has started it.` : ok ? `Warm, from ${from("warm")}: it makes power.` : `Cold. It needs warmth from the Furnace Room, through ${way}.`;
+  if (needs === "lit") return ok ? (now.lit.get(room) ? `Light comes in from ${the(content, now.lit.get(room).plate)}.` : "Daylit.") : "Dark. It needs a window onto open ground, or a door to a room that has one.";
   if (needs === "powered") return ok ? `It has power, from ${from("powered")}.` : `No power. It needs a working Dynamo Room, through ${way}.`;
   if (!ok) {
     const lamp = now.lit.get(room);

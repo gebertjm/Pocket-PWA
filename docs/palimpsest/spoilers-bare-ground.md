@@ -3,11 +3,10 @@
 > **Stop here if you want to play this, or the first game.** The plan without
 > spoilers is [12-bare-ground.md](12-bare-ground.md).
 
-The first building is in the game: its jobs, cards, shutdown and words are data in
-[`app/palimpsest/content/bare.js`](../../app/palimpsest/content/bare.js). The rest is in
-[`scripts/bareground/`](../../scripts/bareground/), which reads the first building from the
-game: the jobs and cards in `plan.mjs`, the shutdowns in `machines.mjs`, the words in
-`words.mjs`.
+The four buildings are in the game: their jobs, cards, shutdowns and words are data in
+[`app/palimpsest/content/`](../../app/palimpsest/content/), the first in `bare.js` and the
+others in `bare-rest.js`. The end is in [`scripts/bareground/`](../../scripts/bareground/):
+its rules in `house.mjs` and `own.mjs`, and its words in `words.mjs`.
 `npm run check:bareground` prints the answers. Where this page and those files differ, the
 files are right.
 

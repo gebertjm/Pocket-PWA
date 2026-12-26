@@ -11,7 +11,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 34;
+  const BACKUP_VERSION = 35;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -463,7 +463,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // 30 is an expedition on two sheets (`on`, `other`) and such a plan (`over`).
   // 31 is the fourth and last grounds, and the sheet that was signed (`signed`).
   // 32 is what comes after it: rooms in pencil (`pencil`) and a sheet between
-  // two others (`up`). 34 is Bare Ground (`palimpsest.bare`).
+  // two others (`up`). 34 is Bare Ground (`palimpsest.bare`), and 35
+  // all four of its buildings, where there was one.
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {

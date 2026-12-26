@@ -3,6 +3,7 @@
 // the end works for any house, and that there are words for all of it.
 //   npm run check:bareground
 import { pathToFileURL } from "node:url";
+import { BARE } from "../../app/palimpsest/content/bare.js";
 import { FAIR } from "../../app/palimpsest/content/index.js";
 import { building, fits } from "../../app/palimpsest/engine/bare.js";
 import { step } from "../../app/palimpsest/engine/puzzles.js";
@@ -114,7 +115,7 @@ function machines() {
     if (!way || way.length < 3) out.push(`${id} can't be shut down, or in too few moves`);
     if (stuck.length) out.push(`${id} can't be shut down any more from ${stuck}`);
     if (!says) out.push(`${id} has a move that says nothing`);
-    if (!machine.card) out.push(`${id} has no card`);
+    if (!machine.card.length || !machine.say || !machine.does || !machine.leave || !machine.left) out.push(`${id} has no card, or too few words`);
   }
   for (const { id, machine, rooms } of BUILDINGS) if (machine && (!rooms[machine.room] || !MACHINES[machine.puzzle])) out.push(`${id}: there's no ${machine.room} to shut down`);
   return out;
@@ -152,15 +153,16 @@ function words() {
   const out = [];
   const all = [];
   const text = (x) => (typeof x === "string" ? all.push(x) : Object.values(x || {}).forEach(text));
-  text([WORDS.LETTERS, WORDS.HOW, WORDS.CARD_NOTES, WORDS.CARD_SAY, WORDS.FOUND, WORDS.HIDDEN, WORDS.DOWN, WORDS.LEAVE, MACHINES, CARDS, BUILDINGS.map((b) => b.jobs)]);
+  text([BARE, WORDS.LETTER, WORDS.LEAVE]);
   all.push(WORDS.NEXT.done, WORDS.NEXT.end, WORDS.NEXT.letter(FAIR, 3), WORDS.NEXT.letter(FAIR, 4, "study"));
   // It has to keep quiet about what the first game leaves for people to notice.
   for (const t of all) if (/eighth|\beight\b|1931|\bpencil(led)? note\b|second house/i.test(t)) out.push(`this gives something away: "${t.slice(0, 60)}"`);
-  for (const { id, rooms, cards: list } of BUILDINGS) {
-    for (const name of Object.keys(rooms)) if (!WORDS.FOUND[id][name]) out.push(`${id}: nothing is said when ${name} goes`);
-    if (!rooms[WORDS.HIDDEN[id]?.room]) out.push(`${id}: nothing is hidden in it`);
-    if (!WORDS.DOWN[id] || !(WORDS.LETTERS[id] || id === "1941")) out.push(`${id} has no beginning, or no end`);
-    for (const card of list) if (!CARDS[card] || !WORDS.CARD_NOTES[card]) out.push(`${id}: there's no card for ${card}`);
+  for (const { id, name, rooms, letter, rules, found, hidden, down, cards: list } of BARE.houses.map((h, i) => ({ ...h, rooms: BUILDINGS[i].rooms }))) {
+    for (const room of Object.keys(rooms)) if (!found[room]) out.push(`${id}: nothing is said when ${room} goes`);
+    for (const room of Object.keys(found)) if (!rooms[room]) out.push(`${id}: there's no ${room} to find anything in`);
+    if (!rooms[hidden.room] || !hidden.name || !hidden.lines.length) out.push(`${id}: nothing is hidden in it`);
+    if (!name || !letter.title || !letter.lines.length || !rules.length || !down) out.push(`${id} has no beginning, or no end`);
+    for (const [card, { name: title, note }] of Object.entries(list)) if (!title || !note) out.push(`${id}: nobody asks for the card for ${card}`);
   }
   for (const w of FAIR.wishes) if (w.id !== "table" && !WORDS.LEAVE[w.id]?.glad) out.push(`${w.who} says nothing`);
   return out;

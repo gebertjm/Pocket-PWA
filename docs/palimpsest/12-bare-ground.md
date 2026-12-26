@@ -4,10 +4,10 @@
 > answers, and nothing of the story. Those are in
 > [spoilers-bare-ground.md](spoilers-bare-ground.md), which also gives away the first game.
 
-**Status: the first building can be played, and the rest is on paper** (stages B1 to B3,
-decision D25). It has been in the app since 1.49.0, off unless it's turned on in Settings →
-Preview, and even then there's no sign of it until the last sheet of the first game has been
-signed. The name is a working title. `npm run check:bareground` and unit tests keep what is
+**Status: all four buildings can be played, and the end is on paper** (stages B1 to B3 and
+the first half of B4, decision D25). It has been in the app since 1.49.0, off unless it's
+turned on in Settings → Preview, and even then there's no sign of it until the last sheet of
+the first game has been signed. The name is a working title. `npm run check:bareground` and unit tests keep what is
 said below true. **That command prints answers.**
 
 ## The idea
@@ -140,9 +140,10 @@ player who asks the right question each time isn't a person who has to think of 
   has to find the very best answer to see the end.
 - **Something is found in every building** that couldn't be got at while it stood: a line
   when each room goes, and one paper in each.
+- **The buildings come in order.** The next one opens once this one is down, and stays open.
+  Cards can be written at any time, before or after. The end asks for all of them.
 - **All the words are written:** the letters, the last jobs, the cards, what is found and
-  the end. Those of the first building are in the app. The others want reading aloud
-  before they are.
+  the end.
 
 ## What stays as it is
 
@@ -168,18 +169,19 @@ player who asks the right question each time isn't a person who has to think of 
 | **B1. Paper: one building** (done) | The rules, one building, two cards | The tables above |
 | **B2. Paper: all of it** (done) | The end, the other three buildings, the rest of the cards, three machines, and every word | The tables above, and a check that all of it can be done, and reasoned out |
 | **B3. One building to play** (built, 1.49.0; not yet played) | The first building and its cards, behind a Preview switch | Somebody who has finished the first game plays it. Go on only if they want more |
-| **B4. The rest, and release** | The other buildings and the end; every screen size, both themes, offline, backups | One release |
+| **B4. The rest, and release** (first half done, 1.50.0) | The other buildings, and then the end; every screen size, both themes, offline, backups | Two releases. The second takes it out of Preview |
 
-**Size:** B3 came to 48 KB, and most of that is the rules and the screen, which the rest will
-use too. The game is now at 747 KB of a limit of 800 KB. I expect B4 to need 30 to 45 KB more,
-so it should fit, without much to spare.
+**Size:** B3 came to 48 KB, and most of that is the rules and the screen, which the rest uses
+too. The other three buildings came to 27 KB. The game is now at 774 KB of a limit of 800 KB,
+and I expect the end to need 20 to 25 KB, so it should just fit.
 
 ## Decided for B3 (26 December 2026)
 
 1. **When to go on.** I had recommended waiting for the owner to finish the first game. The
    owner asked for the next phase before that, so it was built, and the switch does nothing
-   until then. **B4 should still wait:** whether this is any good is something that only a
-   person who has solved the puzzles can say.
+   until then. **B4 was asked for in the same way.** I had said it should wait, because
+   whether this is any good is something that only a person who has solved the puzzles can
+   say. That's still not known.
 2. **Where the room comes from.** The limit went from 700 to 800 KB. A separate download is
    more to go wrong when there's no connection, and an update already fetches only what
    changed.
