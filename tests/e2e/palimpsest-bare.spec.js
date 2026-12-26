@@ -363,7 +363,7 @@ test("a backup carries it, one from before it leaves it as it is, and a reset cl
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const backup = JSON.parse((await readFile(await download.path())).toString());
-  expect(backup.version).toBe(38);
+  expect(backup.version).toBe(39);
   expect(backup.data.palimpsest.bare).toEqual(bare);
   const reset = async () => {
     page.once("dialog", (d) => d.accept());

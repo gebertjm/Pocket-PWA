@@ -2,8 +2,8 @@
 // in the ones that aren't. Included in the backup file. app.js loads this with
 // the app; the rest of the game waits until it is opened.
 export const QUIET_KEY = "pocket-quiet-v1";
-// The Preview switch, for this device alone: it isn't in a backup.
-export const PREVIEW_KEY = "pocket-quiet-preview-v1";
+// The switch it had before 1.56.0. It's only ever cleared.
+const PREVIEW_KEY = "pocket-quiet-preview-v1";
 // Which of the looks in looks.js. Also for this device alone.
 export const LOOK_KEY = "pocket-quiet-look-v1";
 
@@ -11,8 +11,9 @@ export const LOOK_KEY = "pocket-quiet-look-v1";
 // strike and no hints. `tries` has a puzzle under way: its bells as [tower or
 // null, ticks late], with a time for each hour on a whole night, and the strikes
 // and hints so far. `listened` lists the puzzles where somebody has listened at a
-// window. `last` was opened last.
-const empty = () => ({ done: {}, tries: {}, listened: [], last: null });
+// window. `last` was opened last. `choice` is the answer to the council's question
+// at the very end, "strike" or "rest".
+const empty = () => ({ done: {}, tries: {}, listened: [], last: null, choice: null });
 
 const ID = /^[a-z][a-z0-9-]{0,31}$/;
 const MOST = 500; // puzzles, so a broken file can't fill the storage
@@ -31,6 +32,7 @@ export function sanitizeQuiet(raw) {
   }
   out.listened = (Array.isArray(input.listened) ? input.listened : []).filter((id, i, all) => typeof id === "string" && ID.test(id) && all.indexOf(id) === i).slice(0, MOST);
   out.last = typeof input.last === "string" && ID.test(input.last) ? input.last : null;
+  out.choice = ["strike", "rest"].includes(input.choice) ? input.choice : null;
   return out;
 }
 
@@ -59,24 +61,6 @@ export function clearQuiet() {
     localStorage.removeItem(LOOK_KEY);
   } catch {
     // Storage may be blocked, and then there is nothing to clear.
-  }
-}
-
-export function previewOn() {
-  try {
-    return localStorage.getItem(PREVIEW_KEY) === "on";
-  } catch {
-    return false;
-  }
-}
-
-export function setPreview(on) {
-  try {
-    if (on) localStorage.setItem(PREVIEW_KEY, "on");
-    else localStorage.removeItem(PREVIEW_KEY);
-    return true;
-  } catch {
-    return false;
   }
 }
 

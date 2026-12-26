@@ -208,4 +208,30 @@ function engraved(canvas, { ground, ink, dim, calm: hot, swell: gold }) {
   };
 }
 
+// The flood, on a canvas of its own over the sound: `at(t)` draws how far it has
+// come, and at(null) takes it away. `rows` is for the engraved look, in lines.
+export function makeFlood(canvas, map, { tint, foam, rows = false }) {
+  canvas.width = PW;
+  canvas.height = PH;
+  const ctx = canvas.getContext("2d");
+  const image = ctx.createImageData(PW, PH);
+  const px = new Uint32Array(image.data.buffer);
+  const when = smooth(map, UP);
+  // From nothing through the foam at its edge to the water, a hundredth of a tick each.
+  const mixed = (a, b, t) => { const [r, g, bl, al] = a.map((v, k) => v + (b[k] - v) * t); return ((al << 24) | (bl << 16) | (g << 8) | r) >>> 0; };
+  const ramp = Uint32Array.from({ length: 50 }, (_, n) => (n < 15 ? mixed([...foam.slice(0, 3), 0], foam, n / 15) : n < 30 ? mixed(foam, foam, 0) : mixed(foam, rows ? [...foam.slice(0, 3), 0] : tint, (n - 30) / 20)));
+  const body = mixed(tint, tint, 0);
+  return {
+    canvas,
+    at(t) {
+      if (t === null) { ctx.clearRect(0, 0, PW, PH); return; }
+      for (let i = 0; i < px.length; i++) {
+        const deep = t - when[i];
+        px[i] = deep < 0 || when[i] === 0 ? 0 : deep < 0.5 ? ramp[(deep * 100) | 0] : rows && ((i / PW) | 0) % 7 > 1 ? 0 : body;
+      }
+      ctx.putImageData(image, 0, 0);
+    },
+  };
+}
+
 export const makeWater = (canvas, { paint, lines }) => (lines ? engraved(canvas, lines) : painted(canvas, paint));

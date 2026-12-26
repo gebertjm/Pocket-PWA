@@ -6,13 +6,13 @@ import { loadLoom, saveLoom, cleanLoom, clearLoom } from "./lattice/loom-save.js
 import "./lattice/loom-ui.js";
 import { loadFold, saveFold, sanitizeFold, clearFold } from "./fold/save.js";
 import "./fold/main.js";
-import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet, previewOn, setPreview } from "./quiet/save.js";
+import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet } from "./quiet/save.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 38;
+  const BACKUP_VERSION = 39;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -104,7 +104,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
-    if (name === "quiet" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -418,18 +417,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
   $("#palette-list").append(...PALETTES.map(swatch));
 
-  // What isn't finished yet, for this device alone: it isn't in a backup.
-  function renderPreview() {
-    const on = previewOn();
-    $("#quiet-preview").checked = on;
-    $("#quiet-card").hidden = !on;
-  }
-  $("#quiet-preview").addEventListener("change", (event) => {
-    if (!setPreview(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
-    renderPreview();
-  });
-  renderPreview();
-
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -464,7 +451,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // two others (`up`). 34 is Bare Ground (`palimpsest.bare`), 35 all
   // four of its buildings, where there was one, and 36 its end (`bare.own`).
   // 37 adds Quiet Hours (`quiet`: puzzles solved and under way).
-  // 38 lets a bell in it have a time for each hour of a night.
+  // 38 lets a bell in it have a time for each hour of a night, and 39 adds the
+  // answer given at its end (`quiet.choice`).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -559,7 +547,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearFold();
     resetPalimpsest();
     clearQuiet();
-    renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");

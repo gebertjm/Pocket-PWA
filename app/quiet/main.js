@@ -3,6 +3,8 @@
 //   #/quiet          the map, and the puzzles of one part of town
 //   #/quiet/<id>     one of them
 //   #/quiet/reports  the map again, at what people have heard
+//   #/quiet/morning  the map again, at what is there once it's all over
+import { halves } from "./words.js";
 import { mapsOf, soundsOf } from "./sound.js";
 import { CHAPTERS, TOWN, TOWNS } from "./towns.js";
 import { townArt } from "./art.js";
@@ -11,13 +13,14 @@ import { townMap } from "./hub.js";
 import { LOOKS, lookOf } from "./looks.js";
 import { playScreen, stars } from "./play.js";
 import { hush, pitch, ring, setSound, soundOn, wake } from "./ring.js";
-import { loadQuiet, lookId, openIds, saveQuiet, setLook, solved } from "./save.js";
-import { CLERK, LETTER, REPORTS, SLIPS, STRAY } from "./story.js";
+import { loadQuiet, lookId, saveQuiet, setLook, solved } from "./save.js";
+import { CHOICES, CLERK, FOUND, LETTER, MORNING, REPORTS, SLIPS, STRAY, VANE } from "./story.js";
+import { FIND, IDS, THAW, doubt, isFinding, isFound, isOver, openNow, reportsIn } from "./stray.js";
+import { LIGHTS, PLACES } from "./tolling.js";
 import { makeWater } from "./water.js";
 
 const view = document.querySelector('[data-view="quiet"]');
 const root = document.querySelector("#quiet");
-const IDS = TOWNS.map((t) => t.id);
 let screen = null;
 
 const LOCK = '<path d="M7 10V8a5 5 0 0 1 10 0v2h1v10H6V10zm2 0h6V8a3 3 0 0 0-6 0z"/>';
@@ -33,12 +36,14 @@ function tile(town, i, save, open) {
 // The part of town shown under the map: the one last chosen here, or where the
 // next puzzle is.
 let chosen = null;
+// The last part isn't there until it's found.
+const chaptersOf = (save) => (isFound(save) ? CHAPTERS : CHAPTERS.slice(0, -1));
 const partOf = (id) => CHAPTERS.find(({ from, to }) => { const i = IDS.indexOf(id); return i >= from && i < to; });
 function partNow(save) {
   if (chosen) return chosen;
   const last = save.last && partOf(save.last);
   const open = (c) => TOWNS.slice(c.from, c.to).some((t) => !save.done[t.id]);
-  return (last && open(last) ? last : CHAPTERS.find(open) ?? last ?? CHAPTERS[0]).id;
+  return (last && open(last) ? last : chaptersOf(save).find(open) ?? last ?? CHAPTERS[0]).id;
 }
 
 const point = (text) => el("li", {}, [el("span", { class: "dot", "aria-hidden": "true" }), el("span", { text })]);
@@ -66,14 +71,19 @@ const howTo = (seen) => el("div", { class: "card" }, [
       point("The Far Bank has a clock of its own. It strikes a tick after the first."),
       point("The rock face sends the clock back. Your bells are too small to echo."),
     ] : []),
+    ...(seen("the-thaw") ? [
+      point("When the ice goes there is no clock, only your bells. Everybody has to hear one, and Button too, before the water gets to them."),
+      point("The number on a house is how many ticks it stays dry."),
+      point("A high bell and a low one still cancel out. Put the calm where nobody lives."),
+    ] : []),
   ]),
   el("p", { class: "card__text card__text--small", text: "Stars: solve it, and solve it on the first strike without a hint." }),
 ]);
-const letter = () => [
-  el("p", { class: "qh-slip__date", text: LETTER.date }),
-  el("p", { class: "qh-slip__title", text: LETTER.title }),
-  ...LETTER.lines.map((text) => el("p", { text })),
-  el("p", { class: "qh-slip__signed", text: CLERK }),
+const letter = ({ date, title, lines } = LETTER, signed = CLERK) => [
+  el("p", { class: "qh-slip__date", text: date }),
+  el("p", { class: "qh-slip__title", text: title }),
+  ...lines.map((text) => el("p", { text })),
+  el("p", { class: "qh-slip__signed", text: signed }),
 ];
 
 // What has been written so far, to read again.
@@ -82,12 +92,12 @@ function winter(save) {
   return el("details", { class: "card qh-winter" }, [
     el("summary", { class: "card__title", text: "The winter so far" }),
     el("div", { class: "qh-slip" }, letter()),
-    ...read.map((t) => el("div", { class: "qh-slip" }, [
+    ...read.flatMap((t) => [...(t.id === THAW[0] ? [el("div", { class: "qh-slip" }, letter(FOUND, VANE))] : []), el("div", { class: "qh-slip" }, [
       el("p", { class: "qh-slip__date", text: SLIPS[t.id].date }),
       el("p", { class: "qh-slip__title", text: t.name }),
       el("p", { text: SLIPS[t.id].slip }),
       el("p", { class: "qh-slip__after", text: SLIPS[t.id].after }),
-    ])),
+    ])]),
   ]);
 }
 
@@ -139,26 +149,78 @@ function reportCard(reports) {
   ]);
 }
 
+// Once every report is in: where was it rung from? `picked` is a place on the map.
+let picked = null;
+let doubted = null; // what was wrong with the last one looked at
+const placeName = (id) => { const { name } = PLACES.find((p) => p.id === id); return `the ${name[0].toLowerCase()}${name.slice(1)}`; };
+const rang = (n) => (n === 0 ? "with the clock" : `${halves(Math.abs(n))} ${Math.abs(n) <= 1 ? "tick" : "ticks"} ${n < 0 ? "before the clock" : "after it"}`);
+function findCard(again) {
+  const look = () => {
+    const save = loadQuiet();
+    const tried = save.tries[FIND]?.strikes ?? 0;
+    const why = doubt(picked);
+    if (why) {
+      const [a, b] = why;
+      doubted = `You walk out to ${placeName(picked)}, and there’s no bell. It rang once that night. From there, to reach ${a.who} when it did, it would have rung ${rang(a.at)}. To reach ${b.who}, ${rang(b.at)}.`;
+      saveQuiet({ ...save, tries: { ...save.tries, [FIND]: { bells: [], strikes: tried + 1, hints: 0 } } });
+      again();
+      return;
+    }
+    saveQuiet(solved(save, FIND, tried === 0));
+    [picked, doubted, chosen] = [null, null, "the-thaw"];
+    list();
+    const note = view.querySelector("#quiet-found");
+    note.scrollIntoView({ block: "start" });
+    note.focus({ preventScroll: true });
+  };
+  return el("div", { class: "card qh-find" }, [
+    el("h3", { class: "card__title", text: "Where was it?" }),
+    el("p", { class: "card__text", role: "status", text: doubted ?? (picked ? `The rings are a step apart. If the bell was at ${placeName(picked)}, all five of them heard it from there.` : "It rang once, and five people heard it. Tap a place on the map to try it.") }),
+    el("button", { type: "button", class: "button", disabled: !picked || Boolean(doubted), onclick: look, text: doubted ? "Choose another place" : picked ? `Go out to ${placeName(picked)}` : "Choose a place" }),
+  ]);
+}
+
+// What the council writes when it's over, and what comes of the answer.
+function ending(save) {
+  const choose = (choice) => { saveQuiet({ ...loadQuiet(), choice }); list(); const title = view.querySelector("#quiet-morning"); title.scrollIntoView({ block: "center" }); title.focus({ preventScroll: true }); };
+  const made = CHOICES[save.choice];
+  return el("div", { class: "qh-slip qh-letter" }, [
+    ...(made ? [
+      el("p", { class: "qh-slip__title", id: "quiet-morning", tabindex: "-1", text: made.says }),
+      ...made.lines.map((text) => el("p", { text })),
+      el("button", { type: "button", class: "button button--ghost", text: "Think again", onclick: () => choose(null) }),
+    ] : [
+      ...letter(MORNING),
+      el("div", { class: "qh-choice", id: "quiet-morning", tabindex: "-1", role: "group", "aria-label": "Your answer" }, Object.entries(CHOICES).map(([id, { says }]) => el("button", { type: "button", class: "button", text: says, onclick: () => choose(id) }))),
+    ]),
+  ]);
+}
+
 function list() {
   const save = loadQuiet();
-  const open = openIds(save, IDS);
+  const open = openNow(save);
+  const finding = isFinding(save);
+  const chapters = chaptersOf(save);
   const count = IDS.filter((id) => save.done[id]).length;
   const first = IDS.filter((id) => save.done[id]?.first).length;
   const listened = IDS.filter((id) => save.listened.includes(id)).length;
-  const reports = REPORTS.filter((r) => save.done[r.after]);
+  const reports = reportsIn(save);
+  const lit = Object.entries(LIGHTS).flatMap(([id, parts]) => (save.done[id] ? parts : []));
   const at = partNow(save);
   const seen = (id) => { const { from, to } = CHAPTERS.find((c) => c.id === id); return IDS.slice(from, to).some((i) => open.has(i)); };
-  const parts = CHAPTERS.map((c) => ({ id: c.id, total: c.to - c.from, done: IDS.slice(c.from, c.to).filter((id) => save.done[id]).length }));
+  const parts = chapters.map((c) => ({ id: c.id, total: c.to - c.from, done: IDS.slice(c.from, c.to).filter((id) => save.done[id]).length }));
   const street = el("div", { class: "qh-street" });
   const shown = el("div");
   const show = (id, focus = false) => {
     const { name, from, to } = CHAPTERS.find((c) => c.id === id);
-    shown.replaceChildren(townMap({ parts, chosen: id, reports, onChoose: (next) => { chosen = next; show(next, true); } }));
+    const map = townMap({ parts, chosen: id, reports, lit, picked: finding ? picked : null, onChoose: (next) => { chosen = next; show(next, true); },
+      onPick: finding ? (place) => { picked = place; doubted = null; show(id); shown.querySelector('.qh-map__pick[aria-pressed="true"]').focus({ preventScroll: true }); } : null });
+    shown.replaceChildren(map, ...(finding ? [findCard(() => show(id))] : []));
     street.replaceChildren(el("section", { class: "qh-chapter", "aria-labelledby": `qh-${id}` }, [
       el("h3", { class: "qh-chapter__name", id: `qh-${id}` }, [name, el("span", { class: "qh-chapter__count", text: `${parts.find((p) => p.id === id).done} of ${to - from}` })]),
       el("div", { class: "qh-tiles" }, TOWNS.slice(from, to).map((t, i) => tile(t, from + i, save, open.has(t.id)))),
     ]));
-    if (focus) shown.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    if (focus) shown.querySelector('.qh-map__part[aria-pressed="true"]').focus({ preventScroll: true });
   };
   show(at);
   view.replaceChildren(
@@ -166,12 +228,15 @@ function list() {
     el("h2", { class: "view__title", id: "quiet-title", tabindex: "-1", text: "Quiet Hours" }),
     el("p", { class: "view__lead", text: "The town clock can’t be stopped. Hang bells that cancel it over the beds of everyone asleep." }),
     ...(count ? [] : [el("div", { class: "qh-slip qh-letter" }, letter())]),
+    ...(isOver(save) ? [ending(save)] : isFound(save) && !THAW.some((id) => save.done[id]) ? [el("div", { class: "qh-slip qh-letter", id: "quiet-found", tabindex: "-1" }, letter(FOUND, VANE))] : []),
     shown,
+    ...(finding ? [reportCard(reports)] : []),
     street,
     el("p", { class: "footnote qh-tally", text: count === IDS.length
-      ? `That’s all ${IDS.length} for now. ${first} on the first strike, and you listened at a window in ${listened}.`
+      ? `All ${IDS.length} solved, ${first} of them on the first strike. You listened at a window in ${listened}.`
+      : finding && !IDS.some((id) => open.has(id) && !save.done[id]) ? `${count} of ${IDS.length} solved. The rest have to do with a bell that nobody hung.`
       : `${count} of ${IDS.length} solved. Three are always open, so you can leave a hard one for later.` }),
-    ...(reports.length ? [reportCard(reports)] : []),
+    ...(reports.length && !finding ? [reportCard(reports)] : []),
     ...(count ? [winter(save), lookAndSound(at), howTo(seen)] : [howTo(seen), lookAndSound(at)]),
   );
 }
@@ -179,7 +244,7 @@ function list() {
 // The next one to play: the first that isn't solved after this one, or before it.
 function after(save, id) {
   const at = IDS.indexOf(id);
-  const open = openIds(save, IDS);
+  const open = openNow(save);
   return [...IDS.slice(at + 1), ...IDS.slice(0, at)].map((i) => TOWN[i]).find((t) => !save.done[t.id] && open.has(t.id)) || null;
 }
 
@@ -193,7 +258,7 @@ function play(town) {
   screen = playScreen(root, town, {
     number: IDS.indexOf(id) + 1,
     light: look.light[partOf(id).id],
-    story: SLIPS[id],
+    story: THAW.includes(id) ? { ...SLIPS[id], signed: VANE } : SLIPS[id],
     done: save.done[id],
     tried: save.tries[id],
     onChange: (tried) => { const now = loadQuiet(); saveQuiet({ ...now, tries: { ...now.tries, [id]: tried } }); },
@@ -203,7 +268,7 @@ function play(town) {
       const now = solved(was, id, first);
       const report = !was.done[id] && REPORTS.find((r) => r.after === id);
       const next = after(now, id);
-      const then = report ? { to: "#/quiet/reports", says: `What ${report.who} heard` } : next ? { to: `#/quiet/${next.id}`, says: `Next: ${next.name}` } : { to: "#/quiet", says: "The town map" };
+      const then = id === THAW.at(-1) ? { to: "#/quiet/morning", says: "In the morning" } : report ? { to: "#/quiet/reports", says: `What ${report.who} heard` } : next ? { to: `#/quiet/${next.id}`, says: `Next: ${next.name}` } : { to: "#/quiet", says: "The town map" };
       return { kept: saveQuiet(now), done: now.done[id], then };
     },
   });
@@ -219,18 +284,18 @@ function stop() {
 export function enter(id) {
   stop();
   const save = loadQuiet();
-  const reports = id === "reports" && REPORTS.some((r) => save.done[r.after]);
+  const at = id === "reports" && reportsIn(save).length ? "#quiet-reports" : id === "morning" && isOver(save) ? "#quiet-title" : null;
   const town = Object.hasOwn(TOWN, id ?? "") ? TOWN[id] : null;
-  if (id && !reports && !(town && openIds(save, IDS).has(id))) {
+  if (id && !at && !(town && openNow(save).has(id))) {
     location.replace("#/quiet");
     return;
   }
   cover(Boolean(town));
   if (town) play(town);
   else list();
-  if (reports) {
-    const title = view.querySelector("#quiet-reports");
-    title.closest(".card").scrollIntoView({ block: "center" });
+  if (at) {
+    const title = view.querySelector(at);
+    (title.closest(".card") ?? title).scrollIntoView({ block: "center" });
     title.focus({ preventScroll: true });
   }
 }

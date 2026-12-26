@@ -14,6 +14,11 @@ export const PARTS = [
   { id: "the-far-bank", name: "The Far Bank", at: [7.5, 4.35], roofs: [[7.05, 3.95], [7.45, 3.85], [7.9, 3.95], [7.1, 4.75], [7.55, 4.85], [7.95, 4.75]] },
 ];
 
+// The last part, which the map only has once it's found. In its place, near enough.
+export const LATER = { id: "the-thaw", name: "The Thaw", at: [7.9, 1.2], roofs: [[7.5, 0.95], [8.25, 1.45], [7.65, 1.5]] };
+// Whose windows light up again as each of its puzzles is solved.
+export const LIGHTS = { "no-clock": ["the-far-bank"], "sound-asleep": ["high-street"], "put-it-elsewhere": ["the-lanes"], "a-good-dog": ["the-waterside"], "the-thaw": ["church-row", "midwinter"] };
+
 // Places outside the streets, where nobody sleeps.
 export const PLACES = [
   { id: "kiln", name: "Kiln", at: [1, 0.9] },

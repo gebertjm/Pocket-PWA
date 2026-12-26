@@ -85,9 +85,9 @@ folder is the whole site. Four games, listed in the Play tab:
   rooms from a cabinet of old plans and lay them on a lost building's empty
   footprint, then go into them, look around, solve what was left behind and
   keep a journal. Four stories, each on ground of its own, and an ending. See [docs/palimpsest/](docs/palimpsest/README.md).
-- **Quiet Hours** (a preview: turn it on in Settings → Preview): a town clock
-  that can't be stopped, and people trying to sleep. Hang bells that cancel it
-  over the beds. 63 puzzles so far, in six parts of town. See [docs/quiet/](docs/quiet/README.md).
+- **Quiet Hours**: a town clock that can't be stopped, and people trying to
+  sleep. Hang bells that cancel it over the beds. 68 puzzles in seven parts, a
+  bell that nobody hung, and an ending. See [docs/quiet/](docs/quiet/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

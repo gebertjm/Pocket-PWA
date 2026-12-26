@@ -6,6 +6,8 @@
 // and bends round walls. Snow takes twice as long, and a frozen river half. Two
 // sounds of opposite voice that arrive together cancel, and two of the same voice
 // count as two at once.
+// In a flood there is no clock, only bells, and everybody has to hear something
+// before the water gets to them.
 // (docs/quiet/README.md says why it is waves and not squares.)
 
 export const COLS = 7;
@@ -25,6 +27,7 @@ export const ICE = 0.5; // ticks to a step of the frozen river
 export const STRIDE = 0.5; // steps a tick, for somebody walking
 export const BEHIND = 1; // ticks after the clock that a second one strikes
 export const BARK = 3.5; // steps
+export const FLOOD = 2; // ticks the water takes to cover a step
 
 // The middle of a river, as short straight pieces: a curve through each of its
 // points. `wide` is how far it is across. The screen draws the same pieces.
@@ -175,9 +178,21 @@ function echoOf(ground, clock, [x, y, w, h]) {
   return travel(ground, by);
 }
 
+// When the water gets to each place, out of the river and round the walls.
+function floodOf(ground, river) {
+  const pieces = bed(river);
+  const half = (river.wide * river.wide) / 4;
+  const wet = [];
+  for (let i = 0; i < W * H; i++) if (ground[i] && fromBed(pieces, [((i % W) + 0.5) / FINE, (Math.floor(i / W) + 0.5) / FINE]) < half) wet.push([i, 0]);
+  return travel(ground, wet).map((t) => t * FLOOD);
+}
+// The last half tick at which a place is still dry.
+export const dryUntil = (maps, place) => Math.floor(at(maps.flood, place) * 2) / 2;
+
 const dogOf = (town) => town.houses?.find((h) => h.dog);
 // Where sound goes from the clock (maps[0]) and from each tower (maps[1 + i]), and
-// then, where there are such things, from a second clock, the echo and the dog.
+// then, where there are such things, from a second clock, the echo and the dog, and
+// where the water does.
 export function mapsOf(town) {
   const ground = groundOf(town.cliff ? [...town.walls, town.cliff] : town.walls, town.snow, town.river);
   const maps = [town.clock, ...town.towers].map((from) => travel(ground, from));
@@ -185,6 +200,7 @@ export function mapsOf(town) {
   if (town.cliff) maps.echo = echoOf(ground, maps[0], town.cliff);
   const dog = dogOf(town);
   if (dog) maps.dog = travel(ground, dog.place);
+  if (town.flood) maps.flood = floodOf(ground, town.flood);
   return maps;
 }
 
@@ -193,7 +209,7 @@ export function mapsOf(town) {
 // and `starts` when it's first heard anywhere, if that isn't `late`. A plan has one
 // { tower, late } for each bell, with tower null in the hand.
 export function soundsOf(town, plan, maps) {
-  const sounds = [{ map: 0, bell: null, by: "clock", voice: HIGH, late: 0, reach: CLOCK_REACH }];
+  const sounds = town.flood ? [] : [{ map: 0, bell: null, by: "clock", voice: HIGH, late: 0, reach: CLOCK_REACH }];
   if (town.second) sounds.push({ map: "second", bell: null, by: "second", voice: HIGH, late: BEHIND, reach: CLOCK_REACH });
   if (town.cliff) sounds.push({ map: "echo", bell: null, by: "echo", voice: HIGH, late: 0, reach: CLOCK_REACH, starts: maps.echo.reduce((a, b) => Math.min(a, b)) });
   plan.forEach(({ tower, late }, i) => { if (tower !== null) sounds.push({ map: tower + 1, bell: i, ...town.bells[i], late }); });
@@ -266,11 +282,13 @@ export function wakes(maps, sounds, house) {
 }
 
 // Whether each house has what it needs: nothing heard if asleep, something if
-// awake, and anything at all if they're out. The dog may do as she likes.
+// awake, and anything at all if they're out. The dog may do as she likes. In a
+// flood everybody has to hear something, and the dog too, by `last`.
 export function judge(town, maps, plan) {
   const sounds = soundsOf(town, plan, maps);
   return town.houses.map((house) => {
     const time = wakes(maps, sounds, house);
+    if (town.flood) { const last = dryUntil(maps, house.place); return { time, last, right: time !== null && time <= last }; }
     return { time, right: Boolean(house.out || house.dog) || (time === null) === house.asleep };
   });
 }
