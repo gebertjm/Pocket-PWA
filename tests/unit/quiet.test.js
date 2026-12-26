@@ -671,6 +671,7 @@ test("each look draws a river, a rock face, a second clock and a dog, all by sha
     // The two clocks aren't alike, and nor are a dog that sleeps and one that barks.
     assert.notEqual(shapes(art.clock), shapes(art.second));
     const dog = { houses: [{ place: [2, 2], asleep: true, dog: true, who: PEOPLE.button }] };
+    for (const heard of [[false], [true]]) assert.doesNotMatch(drawn(dog, { heard }), /style=/, "the app allows no inline styles");
     assert.notEqual(shapes(drawn(dog, { heard: [false] })), shapes(drawn(dog, { heard: [true] })), look.id);
   }
   const signs = Object.values(SIGNS);

@@ -1801,7 +1801,7 @@ more with a frozen river, a dog, a second clock and an echo.
 - **Loaded when opened**, like The Palimpsest: both are now entries in
   `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
   Only `quiet/save.js` loads with the app, for the switch and the backup. The
-  whole game must stay under 220 KB (a unit test), and is 191 KB.
+  whole game must stay under 220 KB (a unit test), and is 190 KB.
 - **One map draws and judges.** `quiet/sound.js` works out how long sound takes
   from the clock and each tower to every eighth of a step, and the water, the
   strip and the result all read that. So a bed that looks calm is calm.

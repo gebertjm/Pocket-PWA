@@ -187,7 +187,7 @@ const PRECACHE = {
   "quiet/art.js": "55008f713ba95082",
   "quiet/dom.js": "76efe6f39af72874",
   "quiet/hub.js": "63f17c8730236e0c",
-  "quiet/looks.js": "fbeae5ac35f2f7ef",
+  "quiet/looks.js": "3376cc4c27ca3ce6",
   "quiet/main.js": "d8febb05d4792f1d",
   "quiet/paper.js": "9ff55859ca99731a",
   "quiet/people.js": "255d3559eca9c16f",
