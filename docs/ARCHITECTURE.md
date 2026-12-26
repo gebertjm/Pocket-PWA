@@ -1786,6 +1786,29 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 CI runs the browser tests as one job per device, side by side, because a single
 job had come close to its time limit.
 
+## Quiet Hours, a preview (since 1.52.0)
+
+The fifth game, about sound. The rules, and why they are as they are, are in
+[quiet/README.md](quiet/README.md). Phase 1 is 18 puzzles; it has no story and
+makes no sound yet.
+
+- **Behind Settings → Preview, off by default** (`pocket-quiet-preview-v1`).
+  Off, it isn't listed and its address leads Home. The switch belongs to the
+  device and isn't in a backup; a reset turns it off.
+- **Loaded when opened**, like The Palimpsest: both are now entries in
+  `FETCHED` in `app.js`, each a module with `enter(id, { fresh })` and `exit()`.
+  Only `quiet/save.js` loads with the app, for the switch and the backup. The
+  whole game must stay under 220 KB (a unit test), and is 66 KB.
+- **One map draws and judges.** `quiet/sound.js` works out how long sound takes
+  from the clock and each tower to every eighth of a step, and the water, the
+  strip and the result all read that. So a bed that looks calm is calm.
+- **The same on every phone.** The rules use only `+ - * /`, square roots and
+  comparisons, which every browser rounds alike, so a puzzle proved in Node is
+  proved everywhere. A unit test lists the `Math` functions allowed.
+- **Save** `pocket-quiet-v1`, `{ done, tries, listened, last }`, always passed
+  through `sanitizeQuiet` and read afresh on entry, so an import or a reset
+  needs nothing more. Backups are version 37 with it; older ones leave it alone.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between
@@ -1803,8 +1826,8 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 32, exportedAt, data: {
-  preferences, game, lattice, loom, fold, palimpsest } }`. Imports reject other formats and newer versions. Exports use
+- Backup file: `{ format: "pocket-backup", version: 37, exportedAt, data: {
+  preferences, game, lattice, loom, fold, palimpsest, quiet } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates

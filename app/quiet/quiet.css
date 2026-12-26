@@ -1,0 +1,436 @@
+/* Quiet Hours. Loaded with the game. The town is always at night; everything
+   round it follows the app's mode and colour theme. */
+.qh-open,
+.qh-open body {
+  overflow: hidden;
+}
+
+.qh {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 520px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-content: center;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--bg);
+  color: var(--text);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.qh[hidden] {
+  display: none;
+}
+
+/* The bell in the hand is orange everywhere: on the town, the strip and its button. */
+.qh {
+  --qh-hand: #b2492a;
+  --qh-hand-text: #ffffff;
+}
+
+[data-theme="dark"] .qh {
+  --qh-hand: #ff9d7a;
+  --qh-hand-text: #2a1009;
+}
+
+/* ---------- The top ---------- */
+.qh-top {
+  display: flex;
+  align-items: center;
+  padding: 2px 6px;
+}
+
+.qh-top__title {
+  display: grid;
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  outline: none;
+}
+
+.qh-top__sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.qh-plain {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.qh-plain svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.qh-plain:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- The town ---------- */
+.qh-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  margin: 0 8px;
+  container-type: size;
+}
+
+.qh-town {
+  position: relative;
+  width: min(100cqw, 100cqh * 7 / 9);
+  aspect-ratio: 7 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #2c5f66;
+  cursor: pointer;
+}
+
+.qh-town > canvas,
+.qh-town > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qh-tap {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.qh-hint {
+  fill: #ffe9a8;
+  font-size: 30px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #0f2a30;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+/* ---------- Under the town ---------- */
+.qh-panel {
+  display: grid;
+  gap: 6px;
+  padding: 6px 12px calc(10px + var(--safe-bottom));
+}
+
+.qh-say {
+  display: grid;
+  align-content: center;
+  min-height: 42px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.qh-strip {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+}
+
+.qh-step {
+  width: 44px;
+  height: 52px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.qh-step:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.qh-strip__track {
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.qh-strip__track[aria-disabled="true"] {
+  cursor: default;
+}
+
+.qh-strip__art {
+  display: block;
+  width: 100%;
+}
+
+.qh-strip__art path {
+  fill: none;
+}
+
+.qh-strip__line {
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.qh-strip__each {
+  stroke: var(--muted);
+  stroke-width: 1.25;
+  opacity: 0.6;
+}
+
+.qh-strip__each.is-mine {
+  stroke: var(--qh-hand);
+  opacity: 1;
+}
+
+.qh-strip__sum {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.qh-strip__stem {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.qh-strip__art .qh-strip__mark path,
+.qh-strip__mark circle {
+  fill: var(--text);
+}
+
+.qh-strip__art .qh-strip__mark .qh-strip__hands {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.qh-strip__art .qh-strip__mark.is-mine path,
+.qh-strip__mark.is-mine circle {
+  fill: var(--qh-hand);
+}
+
+.qh-strip__late {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.qh-strip__now {
+  stroke: var(--qh-hand);
+  stroke-width: 2;
+}
+
+.qh-foot {
+  display: flex;
+  gap: 8px;
+}
+
+.qh-bells {
+  display: flex;
+  gap: 6px;
+}
+
+.qh-bells[hidden] {
+  display: none;
+}
+
+.qh-bell {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 62px;
+  min-height: 50px;
+  padding: 0 8px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.qh-bell svg {
+  width: 20px;
+  height: 25px;
+  fill: currentColor;
+}
+
+.qh-bell[aria-pressed="true"] {
+  border-color: var(--qh-hand);
+  background: var(--qh-hand);
+  color: var(--qh-hand-text);
+}
+
+.qh-go {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+}
+
+.qh-go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Stars ---------- */
+.qh-stars {
+  display: inline-flex;
+}
+
+.qh-stars svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.75;
+}
+
+.qh-stars svg.is-on {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+/* ---------- The list ---------- */
+.qh-chapter__name {
+  margin: 22px 4px 10px;
+  font-size: 18px;
+}
+
+.qh-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.qh-tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.qh-tile__n {
+  grid-row: span 2;
+  min-width: 1.3em;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.qh-tile__name {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.qh-tile.is-last {
+  border-color: var(--accent);
+}
+
+.qh-tile.is-shut {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+}
+
+.qh-tile.is-shut .qh-tile__n {
+  color: var(--muted);
+}
+
+.qh-tile.is-shut svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+/* ---------- Focus, and other shapes of screen ---------- */
+.qh :focus-visible,
+.qh-tile:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.qh .qh-top__title:focus-visible {
+  outline: none;
+}
+
+.qh .qh-tap:focus-visible {
+  outline-color: #eef3e6;
+}
+
+@media (min-aspect-ratio: 1 / 1) {
+  .qh {
+    grid-template-columns: minmax(0, 620px) minmax(280px, 400px);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .qh-stage {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    margin: 8px 0 calc(8px + var(--safe-bottom));
+  }
+
+  .qh-top,
+  .qh-panel {
+    grid-column: 2;
+  }
+
+  .qh-panel {
+    align-content: center;
+    overflow-y: auto;
+  }
+}

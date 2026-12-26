@@ -1,6 +1,6 @@
 {
   "name": "pocket-pwa",
-  "version": "1.51.0",
+  "version": "1.52.0",
   "private": true,
   "description": "Pocket: a mobile-first, offline-first PWA in plain HTML, CSS and JavaScript. No build step.",
   "type": "module",
@@ -20,6 +20,7 @@
     "check:palimpsest": "node scripts/palimpsest-check.mjs",
     "check:epilogue": "node scripts/epilogue/check.mjs",
     "check:bareground": "node scripts/bareground/check.mjs",
+    "check:quiet": "node scripts/quiet/check.mjs",
     "balance:palimpsest": "node scripts/palimpsest-balance.mjs --write"
   },
   "devDependencies": {
