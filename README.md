@@ -2,7 +2,7 @@
 
 A mobile-first, offline-first personal web app (PWA), built and maintained by
 Claude Code. Plain HTML, CSS and JavaScript with **no build step**: the `app/`
-folder is the whole site. Four games, listed in the Play tab:
+folder is the whole site. The games are listed in the Play tab:
 
 - **Stash & Dash**: a puzzle platformer where you pocket one piece
   of the level and put it down somewhere better. 37 levels across nine worlds
@@ -89,6 +89,10 @@ folder is the whole site. Four games, listed in the Play tab:
   sleep. Hang bells that cancel it over the beds. 68 puzzles in seven parts, a
   bell that nobody hung, an ending, 22 more puzzles after it, and an almanac
   with one for every date. See [docs/quiet/](docs/quiet/README.md).
+- **Stopover** (a preview: turn it on in Settings → Preview): birds from far
+  away, and a stall on a roof. Work out a made-up language by selling them things,
+  order stock in it, and answer a letter. Every flock has a language of its own,
+  made and proved fair on the phone. See [docs/stopover/](docs/stopover/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

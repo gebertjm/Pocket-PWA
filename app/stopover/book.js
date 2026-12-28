@@ -1,0 +1,86 @@
+// The notebook: every symbol heard so far with the player's own guess, and a page for
+// each with everywhere it has come up. It never says whether a guess is right.
+import { el } from "../quiet/dom.js";
+import { WORDS } from "./tongue.js";
+import { NOTES_MAX, OWN_MAX } from "./save.js";
+import { glyph, good, guessText } from "./pieces.js";
+import { brought, cap, inShort, wordsBy } from "./words.js";
+import { cameOf, heardSoFar, symbolsHeard, whereIs } from "./week.js";
+
+export function makeBook({ flock, get, set }) {
+  const node = el("dialog", { class: "so-book", "aria-label": "Notebook" });
+  let page = null; // a symbol, or null for all of them
+
+  const guessed = (s, change) => {
+    const week = get();
+    const guess = { ...week.guess, [s]: { words: [], own: "", ...week.guess[s], ...change } };
+    if (!guess[s].words.length && !guess[s].own) delete guess[s];
+    set({ ...week, guess });
+  };
+  const phrase = (symbols) => el("div", { class: "so-phrase so-phrase--mini", role: "group", "aria-label": symbols.map((s) => flock.sounds[s]).join(" ") }, symbols.map((s) => el("button", { type: "button", class: `so-sym${s === page ? " is-page" : ""}`, onclick: () => turn(s) }, [
+    glyph(flock.glyphs[s]), el("b", { text: flock.sounds[s] }), el("span", { class: guessText(get(), s) ? "so-sym__guess" : "so-sym__guess is-blank", text: guessText(get(), s) || "?" }),
+  ])));
+  const when = (e) => (e.line !== undefined ? `The letter, line ${e.line + 1}` : `Day ${e.day + 1}${e.order ? ", your order" : e.here ? ", now" : ""}`);
+  const entry = (e) => el("li", {}, [
+    el("p", { class: "so-when", text: when(e) }),
+    phrase(e.phrase),
+    ...(e.order ? (whereIs(get()).phase !== "evening" || e.day < whereIs(get()).day ? [el("p", { text: brought(cameOf(flock, e.phrase)) })] : []) : (e.tries ?? []).map((o) => el("p", { class: "so-offer" }, [good(o[0]), el("span", { text: inShort(e.m, o) })]))),
+  ]);
+  const log = (entries) => el("ul", { class: "so-log" }, [...entries].reverse().map(entry));
+  const top = (inside) => el("div", { class: "so-book__top" }, [...inside, el("button", { type: "button", class: "so-small", "data-key": "done", text: "Done", onclick: () => node.close() })]);
+
+  function draw() {
+    const week = get();
+    const key = node.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    const all = heardSoFar(flock, week);
+    if (page === null) {
+      const notes = el("textarea", { class: "so-input", id: "so-notes", maxlength: String(NOTES_MAX), rows: "3", placeholder: "Word order, hunches, anything" });
+      notes.value = week.notes;
+      notes.addEventListener("input", () => set({ ...get(), notes: notes.value }));
+      const heard = symbolsHeard(flock, week);
+      node.replaceChildren(top([el("h2", { text: "Notebook" })]), el("div", { class: "so-book__in" }, [
+        el("p", { text: heard.length ? "Tap a symbol to write down what you think it means." : "Nothing in it yet. Symbols appear here as you hear them." }),
+        heard.length ? el("div", { class: "so-keys" }, heard.map((s) => el("button", { type: "button", class: "so-sym", "data-key": `page-${s}`, onclick: () => turn(s) }, [
+          glyph(flock.glyphs[s]), el("b", { text: flock.sounds[s] }), el("span", { class: guessText(week, s) ? "so-sym__guess" : "so-sym__guess is-blank", text: guessText(week, s) || "?" }),
+        ]))) : null,
+        el("label", { class: "so-field", for: "so-notes" }, [el("span", { text: "Your own notes" }), notes]),
+        ...(all.length ? [el("h3", { text: "Everything so far" }), log(all)] : []),
+      ]));
+    } else {
+      const s = page;
+      const { words = [], own = "" } = week.guess[s] ?? {};
+      const input = el("input", { class: "so-input", id: "so-own", maxlength: String(OWN_MAX), autocomplete: "off", enterkeyhint: "done", "data-key": "own" });
+      input.value = own;
+      input.addEventListener("input", () => guessed(s, { own: input.value }));
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } });
+      node.replaceChildren(top([glyph(flock.glyphs[s]), el("h2", { text: flock.sounds[s] })]), el("div", { class: "so-book__in" }, [
+        el("h3", { text: "What do you think it means?" }),
+        el("div", { class: "so-means", role: "group", "aria-label": "What do you think it means?" }, wordsBy(whereIs(week).day).map((w) => el("button", {
+          type: "button", class: "so-choice", "data-key": `mean-${w}`, "aria-pressed": String(words.includes(w)),
+          onclick: () => { guessed(s, { words: words.includes(w) ? words.filter((x) => x !== w) : [...words, w] }); draw(); },
+        }, [w < 8 ? good(w) : null, el("span", { text: cap(WORDS[w]) })]))),
+        el("p", { class: "so-hint", text: "Pick more than one if you’re not sure." }),
+        el("label", { class: "so-field", for: "so-own" }, [el("span", { text: "Or in your own words" }), input]),
+        el("h3", { text: "Where you’ve heard it" }),
+        log(all.filter((e) => e.phrase.includes(s))),
+        el("button", { type: "button", class: "so-small", "data-key": "whole", text: "The whole notebook", onclick: () => turn(null) }),
+      ]));
+    }
+    if (key) node.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+  }
+  function turn(s) {
+    page = s;
+    draw();
+    node.scrollTop = 0;
+    node.querySelector('[data-key="done"]').focus({ preventScroll: true });
+  }
+  // A tap beside it closes it.
+  node.addEventListener("click", (e) => { if (e.target === node) node.close(); });
+
+  return {
+    node,
+    isOpen: () => node.open,
+    open(s = null) { if (!node.open) node.showModal(); turn(s); },
+    close() { if (node.open) node.close(); },
+  };
+}

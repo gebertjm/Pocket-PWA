@@ -78,7 +78,7 @@ test("Quiet Hours is under Play with the others, loads only when it's opened, an
   await page.goto("./#/settings");
   await expect(page.getByRole("checkbox", { name: "Quiet Hours" })).toHaveCount(0);
   await page.locator('[data-tab="play"]').click();
-  await expect(page.locator(".game-card__name")).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours"]);
+  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours"]);
   expect(fetched.get(page)).toEqual([]);
   await page.getByRole("link", { name: "Quiet Hours" }).click();
   await expect(page.locator("#quiet-title")).toHaveText("Quiet Hours");
@@ -870,7 +870,7 @@ test("a backup carries it to another phone, an older one leaves it alone, and a 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const kept = { ...save, last: "one-window" };
-  expect(JSON.parse(text)).toMatchObject({ version: 40, data: { quiet: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 41, data: { quiet: kept } });
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();
