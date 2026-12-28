@@ -110,6 +110,11 @@
           <span><strong class="game-card__name">Quiet Hours</strong>
           <span class="card__text">A town clock that never stops, and people trying to sleep. Hang bells that cancel it.</span></span>
         </a></li>
+        <li id="stopover-card" hidden><a class="card game-card" href="#/stopover">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M9 20v-3M13 20v-3M5 9c0-3 2-5 5-5s5 2 5 5l4-2M15 9c0 5-2 8-5 8s-6-3-5-8M10 8h.01"/></svg>
+          <span><strong class="game-card__name">Stopover <span class="game-card__preview">Preview</span></strong>
+          <span class="card__text">Birds from far away, and a stall. Work out what they’re saying by selling them things.</span></span>
+        </a></li>
       </ul>
     </section>
 
@@ -213,6 +218,9 @@
     <!-- So does Quiet Hours. -->
     <section class="view" data-view="quiet" aria-label="Quiet Hours" hidden></section>
 
+    <!-- And Stopover. -->
+    <section class="view" data-view="stopover" aria-label="Stopover" hidden></section>
+
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
       <h2 class="view__title" id="settings-title">Settings</h2>
 
@@ -248,6 +256,15 @@
           <span>Vibration <span class="card__text--inline">(Android)</span></span>
           <input type="checkbox" class="switch" id="game-vibrate">
         </label>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">Preview</h3>
+        <label class="switch-row">
+          <span>Stopover</span>
+          <input type="checkbox" class="switch" id="stopover-preview" aria-describedby="stopover-preview-note">
+        </label>
+        <p class="card__text card__text--small" id="stopover-preview-note">A game about working out a language, still being made. Turn it on to find it under Play.</p>
       </div>
 
       <div class="card">
@@ -293,6 +310,8 @@
   <div class="pal" id="palimpsest" role="region" aria-label="The Palimpsest, expedition" hidden></div>
 
   <div class="qh" id="quiet" role="region" aria-label="Quiet Hours, puzzle" hidden></div>
+
+  <div class="so so-week" id="stopover" role="region" aria-label="Stopover, the stall" hidden></div>
 
   <div class="game" id="game" hidden>
     <canvas class="game__canvas" id="game-canvas" aria-label="Game"></canvas>

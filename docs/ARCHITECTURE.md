@@ -1853,6 +1853,37 @@ it, and a puzzle for every date.
   outside the game, for the audio context and the switch every game follows. What
   is rung comes from `score()`, which is pure and tested.
 
+## Stopover (a preview since 1.58.0)
+
+The sixth game, about working out a language. The rules, and why they are as they
+are, are in [stopover/README.md](stopover/README.md).
+
+- **Behind Settings → Preview**, off by default (`pocket-stopover-preview-v1`, this
+  device's own, not in a backup). While it's off its route shows Home and nothing but
+  `stopover/save.js` is fetched. Loaded when opened, through `FETCHED` in `app.js`.
+- **A flock is a number.** `makeFlock(seed)` makes the language, the writing, the
+  forty birds and the letter, always the same, so the number is all that's saved and
+  flocks never run out. The price is that `flock.js` can't change under somebody's
+  week: a unit test pins four flocks. When the generator has to change (phase 3 adds
+  habits), new flocks need a new kind of number, and old numbers the old generator.
+- **Proved on the phone, before it lands.** `fair.js` plays each flock's week with two
+  pretend players and turns away any that can't be worked out. About a tenth of a
+  second with a desktop slowed six times, so it happens as the button is tapped.
+- **The week is derived, not stored.** The save has the offers made and the orders
+  sent; `whereIs()` in `week.js` works out the day, the bird and the screen from how
+  many there are. So a save can't contradict itself, and a broken one is caught by
+  counting.
+- **Save** `pocket-stopover-v1`, `{ week, done }`, always passed through
+  `sanitizeStopover`. In backups since version 41.
+- **The picture is redrawn only when it would be another one.** Everything else is
+  rebuilt after each tap. A bird's answer is an attribute on the picture
+  (`data-pose`) that the CSS turns into where its parts end up; motion only gets it
+  there, so nothing is lost without it.
+- **The buttons at the bottom rest for 0.3 seconds after one is used**, because they
+  change under the player's thumb. A double tap would otherwise skip an answer, waste
+  a try, order nothing or lose the results.
+- **`quiet/dom.js` is shared.** It only builds elements and icons.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

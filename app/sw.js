@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.57.0";
+const VERSION = "1.58.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "713dcbd7a6ac1cf4",
-  "app.js": "3b7b8b8cf3665d37",
+  "./": "90bd16b1ef895c1e",
+  "app.js": "0faf33ce7e7c948a",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -208,7 +208,19 @@ const PRECACHE = {
   "quiet/towns.js": "a4d9c318fd120b98",
   "quiet/water.js": "3cafb41e72eca991",
   "quiet/words.js": "daea4820c3676830",
-  "styles.css": "3def8cda324e3ed3",
+  "stopover/art.js": "7931954b9d9c4b92",
+  "stopover/book.js": "546e1f00fd3c11ab",
+  "stopover/fair.js": "e9350d0198aa4e8a",
+  "stopover/flock.js": "da52e07915e52e8d",
+  "stopover/main.js": "566626b7abc6e836",
+  "stopover/pieces.js": "b414c6fc7e5ef5e2",
+  "stopover/play.js": "8cb5f81ff605185e",
+  "stopover/save.js": "62f4041349e6aa17",
+  "stopover/stopover.css": "03b9be411f3f83ca",
+  "stopover/tongue.js": "61ff3c5afc9f9498",
+  "stopover/week.js": "d476abf4144ad5ef",
+  "stopover/words.js": "6773dde1fc661c8b",
+  "styles.css": "80d299a34745e8db",
   "themes.js": "43f8a2845ce91a95",
 };
 

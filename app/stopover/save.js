@@ -1,0 +1,123 @@
+// Stopover on this device: the flock on the roof, and how the ones before it went.
+// Included in the backup file. app.js loads this with the app; the rest of the game
+// waits until it is opened, so nothing here may import it.
+export const STOPOVER_KEY = "pocket-stopover-v1";
+// The switch in Settings while the game is a preview. For this device alone.
+export const PREVIEW_KEY = "pocket-stopover-preview-v1";
+
+// `week` is the flock on the roof, or null. Everything about the flock comes from
+// `seed`, its number. What has happened is:
+//   birds   the offers made to each bird that has gone, in order, eight a day
+//   tries   the offers made so far to the bird that is here
+//   orders  what was ordered each evening, a list of symbols, or [] for nothing
+//   open    whether today's stall is open
+//   order   the order being written
+//   guess   what the player thinks each symbol means: words by number, and their own
+//   notes   anything else they wrote
+//   pack    what is packed for each line of the letter, or null
+//   sealed  whether the crate has gone
+// An offer is [thing, how many, size], with size 0 before there are any.
+// `done` is how each flock that has been seen through went, oldest first.
+const empty = () => ({ week: null, done: [] });
+export const freshWeek = (seed) => ({ seed, birds: [], tries: [], orders: [], open: false, order: [], guess: {}, notes: "", pack: [null, null, null, null, null, null], sealed: false });
+
+export const OWN_MAX = 24;
+export const NOTES_MAX = 2000;
+export const ORDER_MAX = 6;
+const PER_DAY = 8;
+const ALL = 40;
+const LINES = 6;
+const MOST = 2000; // flocks, so a broken file can't fill the storage
+
+const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const whole = (n, from, to) => Number.isInteger(n) && n >= from && n <= to;
+const isSeed = (n) => whole(n, 0, 2 ** 30 - 1);
+const isSymbol = (n) => whole(n, 0, 15);
+const isOffer = (o) => Array.isArray(o) && o.length === 3 && whole(o[0], 0, 7) && whole(o[1], 1, 4) && [0, 13, 14].includes(o[2]);
+const isTries = (t) => Array.isArray(t) && t.length <= 2 && t.every(isOffer);
+const isOrder = (o) => Array.isArray(o) && o.length <= ORDER_MAX && o.every(isSymbol);
+
+// Null when it can't be made sense of.
+function cleanWeek(raw) {
+  if (!plain(raw) || !isSeed(raw.seed)) return null;
+  const { birds, tries, orders } = raw;
+  if (!Array.isArray(birds) || birds.length > ALL || !birds.every((t) => isTries(t) && t.length)) return null;
+  if (!Array.isArray(orders) || !orders.every(isOrder)) return null;
+  // The evening of each day comes between its last bird and the next day's first.
+  const days = Math.floor(birds.length / PER_DAY);
+  const evenings = Math.min(4, days);
+  if (orders.length !== evenings && !(birds.length % PER_DAY === 0 && days < 5 && orders.length === evenings - 1)) return null;
+  const week = freshWeek(raw.seed);
+  week.birds = birds.map((t) => t.map((o) => [...o]));
+  week.orders = orders.map((o) => [...o]);
+  week.tries = isTries(tries) && birds.length < ALL ? tries.map((o) => [...o]) : [];
+  week.open = raw.open === true || week.tries.length > 0 || birds.length % PER_DAY > 0;
+  if (orders.length < evenings) [week.open, week.tries] = [false, []]; // it's evening
+  week.order = isOrder(raw.order) ? [...raw.order] : [];
+  for (const [s, g] of Object.entries(plain(raw.guess) ? raw.guess : {})) {
+    if (!/^\d{1,2}$/.test(s) || !isSymbol(Number(s)) || !plain(g)) continue;
+    const words = (Array.isArray(g.words) ? g.words : []).filter((w, i, all) => whole(w, 0, 15) && all.indexOf(w) === i);
+    const own = typeof g.own === "string" ? g.own.slice(0, OWN_MAX) : "";
+    if (words.length || own) week.guess[Number(s)] = { words, own };
+  }
+  week.notes = typeof raw.notes === "string" ? raw.notes.slice(0, NOTES_MAX) : "";
+  if (birds.length === ALL && Array.isArray(raw.pack)) week.pack = week.pack.map((_, i) => (isOffer(raw.pack[i]) ? [...raw.pack[i]] : null));
+  week.sealed = raw.sealed === true && week.pack.every(Boolean);
+  return week;
+}
+
+const SCORES = { letter: LINES, sold: ALL, first: ALL, words: 16, heard: 16 };
+function cleanDone(raw) {
+  if (!plain(raw) || !isSeed(raw.seed) || !Object.entries(SCORES).every(([k, most]) => whole(raw[k], 0, most))) return null;
+  return { seed: raw.seed, ...Object.fromEntries(Object.keys(SCORES).map((k) => [k, raw[k]])) };
+}
+
+export function sanitizeStopover(raw) {
+  const input = plain(raw) ? raw : {};
+  return { week: cleanWeek(input.week), done: (Array.isArray(input.done) ? input.done : []).map(cleanDone).filter(Boolean).slice(-MOST) };
+}
+
+export function loadStopover() {
+  try {
+    return sanitizeStopover(JSON.parse(localStorage.getItem(STOPOVER_KEY)));
+  } catch {
+    return empty();
+  }
+}
+
+// False if the browser wouldn't keep it.
+export function saveStopover(next) {
+  try {
+    localStorage.setItem(STOPOVER_KEY, JSON.stringify(sanitizeStopover(next)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearStopover() {
+  try {
+    localStorage.removeItem(STOPOVER_KEY);
+    localStorage.removeItem(PREVIEW_KEY);
+  } catch {
+    // Storage may be blocked, and then there is nothing to clear.
+  }
+}
+
+export function previewOn() {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function setPreview(on) {
+  try {
+    if (on) localStorage.setItem(PREVIEW_KEY, "on");
+    else localStorage.removeItem(PREVIEW_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}

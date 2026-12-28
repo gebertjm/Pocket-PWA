@@ -1,0 +1,473 @@
+import { readFile } from "node:fs/promises";
+import { test, expect } from "@playwright/test";
+import { BIG, NOT, SMALL, WANT } from "../../app/stopover/tongue.js";
+import { isFair, isUnlike } from "../../app/stopover/fair.js";
+import { makeFlock } from "../../app/stopover/flock.js";
+import { freshWeek } from "../../app/stopover/save.js";
+import { cap, thing } from "../../app/stopover/words.js";
+
+const problems = new WeakMap();
+const fetched = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  const found = [];
+  const files = [];
+  problems.set(page, found);
+  fetched.set(page, files);
+  page.on("pageerror", (error) => found.push(error.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
+  });
+  page.on("request", (r) => { if (/\/stopover\/(?!save\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
+});
+test.afterEach(async ({ page }) => {
+  expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
+});
+
+const KEY = "pocket-stopover-v1";
+const SWITCH = "pocket-stopover-preview-v1";
+const SEED = 1000003; // counts by adding
+const TWICE = 1000007; // has no word for two
+const DONE = { seed: 7, letter: 5, sold: 31, first: 20, words: 12, heard: 15 };
+// A save, once: a reload keeps what the page wrote.
+const seed = (page, week, done = [DONE]) => page.addInitScript(([key, on, text]) => {
+  if (sessionStorage.getItem("seeded")) return;
+  sessionStorage.setItem("seeded", "1");
+  localStorage.setItem(on, "on");
+  localStorage.setItem(key, text);
+}, [KEY, SWITCH, JSON.stringify({ week, done })]);
+const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+
+const game = (page) => page.locator("#stopover");
+const go = (page) => game(page).locator(".so-go");
+const says = (page) => game(page).getByRole("status");
+const pose = (page) => game(page).locator(".so-scene");
+const book = (page) => page.getByRole("dialog", { name: "Notebook" });
+const choice = (page, group, name) => game(page).getByRole("group", { name: group }).getByRole("button", { name, exact: true });
+const GOOD = ["Seed", "Crust", "Berry", "String", "Button", "Twig", "Cap", "Shell"];
+const NUMBER = ["", "One", "Two", "Three", "Four"];
+async function put(page, { g, n = 1, z = 0 }) {
+  await choice(page, "What", GOOD[g]).click();
+  if (await game(page).getByRole("group", { name: "How many" }).count()) await choice(page, "How many", NUMBER[n || 1]).click();
+  if (await game(page).getByRole("group", { name: "Which size" }).count()) await choice(page, "Which size", z === SMALL ? "Small" : "Big").click();
+}
+const right = (m) => (m.not ? { g: (m.g + 1) % 8 } : m);
+// The week so far, everything sold at the first try, up to bird `n` (0 to 40).
+function weekAt(n, { id = SEED, ...more } = {}) {
+  const flock = makeFlock(id);
+  const all = flock.days.flat().map((m) => { const o = right(m); return [[o.g, o.n || 1, o.z || BIG]]; });
+  return { ...freshWeek(id), birds: all.slice(0, n), orders: Array(Math.min(4, Math.floor(n / 8))).fill([]), open: true, ...more };
+}
+const evening = (n, more) => { const w = weekAt(n, more); return { ...w, orders: w.orders.slice(1), open: false, ...more }; };
+const start = async (page, week, done) => {
+  await seed(page, week, done);
+  await page.goto("./#/stopover/week");
+  await expect(game(page).getByRole("heading").first()).toBeVisible();
+};
+
+test("Stopover is hidden and not fetched until it's turned on in Settings, and the switch stays", async ({ page }) => {
+  await page.goto("./#/stopover");
+  await expect(page.locator('[data-view="home"]')).toBeVisible();
+  await page.goto("./#/games");
+  await expect(page.locator(".game-card", { hasText: "Stopover" })).toBeHidden();
+  await page.goto("./#/settings");
+  const toggle = page.getByRole("checkbox", { name: "Stopover" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await page.locator('[data-tab="play"]').click();
+  expect(fetched.get(page)).toEqual([]);
+  await page.getByRole("link", { name: "Stopover Preview" }).click();
+  await expect(page.getByRole("heading", { name: "Stopover", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "An empty roof" })).toBeVisible();
+  expect(fetched.get(page).length).toBeGreaterThan(5);
+  // There's no stall without a flock.
+  await page.goto("./#/stopover/week");
+  await expect(page).toHaveURL(/#\/stopover$/);
+  await page.goto("./#/settings");
+  await toggle.uncheck();
+  await page.goto("./#/games");
+  await expect(page.locator(".game-card", { hasText: "Stopover" })).toBeHidden();
+});
+
+test("a whole stay, by tapping: forty birds, four orders, a letter, and another flock", async ({ page }) => {
+  test.slow();
+  await page.addInitScript((on) => localStorage.setItem(on, "on"), SWITCH);
+  await page.goto("./#/stopover");
+  await page.getByRole("link", { name: "Open a stall" }).click();
+  await expect(game(page).locator(".so-how li")).toHaveCount(5);
+  const { week } = await saved(page);
+  const flock = makeFlock(week.seed);
+  expect(isFair(flock) && isUnlike(week.seed, null)).toBe(true);
+  await expect(game(page).locator(".so-label")).toHaveText(`The ${flock.name} have landed`);
+  for (const [d, birds] of flock.days.entries()) {
+    await go(page).click();
+    for (const [b, m] of birds.entries()) {
+      await expect(game(page).getByRole("heading").first()).toHaveText(`Day ${d + 1}, bird ${b + 1} of 8`);
+      await expect(game(page).locator(".so-label .so-sym b")).toHaveText(flock.phrase(m).map((s) => flock.sounds[s]));
+      await put(page, right(m));
+      await go(page).click();
+      await expect(says(page)).toHaveText("It bobs twice and pays.");
+      await go(page).click();
+    }
+    if (d === 4) break;
+    await expect(game(page).getByRole("heading").first()).toHaveText(`Day ${d + 1}, evening`);
+    const order = { g: d, n: d ? 3 : 0, z: 0 };
+    for (const s of flock.phrase(order)) await game(page).locator(`[data-key="say-${s}"]`).click();
+    await go(page).click();
+    await expect(says(page)).toHaveText(`${cap(thing(order))} came.`);
+  }
+  await expect(says(page)).toHaveText("The flock has gone. This came from its next stop: six things to send on.");
+  for (const m of flock.letter) {
+    await put(page, m);
+    await go(page).click();
+  }
+  await expect(go(page)).toHaveText("Seal the crate");
+  await go(page).click();
+  await expect(game(page).locator(".so-verdict")).toContainText("6 of 6");
+  await expect(game(page).locator(".so-verdict")).toContainText("40 of 40 birds went away pleased, 40 of them at the first try.");
+  const after = await saved(page);
+  expect(after.done).toMatchObject([{ seed: week.seed, letter: 6, sold: 40, first: 40, words: 0 }]);
+
+  // The page can be left and come back to, and the crate isn't counted twice.
+  await page.reload();
+  await expect(game(page).locator(".so-verdict")).toContainText("6 of 6");
+  await go(page).click();
+  const next = await saved(page);
+  expect(next.done).toHaveLength(1);
+  expect(isUnlike(next.week.seed, week.seed)).toBe(true);
+  await expect(game(page).locator(".so-label")).toHaveText(`The ${makeFlock(next.week.seed).name} have landed`);
+  await expect(game(page).locator(".so-how li")).toHaveCount(0);
+  await game(page).getByRole("link", { name: "Leave the stall" }).click();
+  await expect(page.locator(".so-seen li")).toHaveText([`The ${flock.name}6 of 6 lines, 40 of 40 birds pleased`]);
+});
+
+test("birds answer with their bodies: too few, too many, wrong size, wrong thing, and the one thing refused", async ({ page }) => {
+  const flock = makeFlock(SEED);
+  const all = flock.days.flat();
+  const find = (test) => all.findIndex((m, i) => i >= 24 && test(m));
+  const few = find((m) => m.n === 3 && m.z);
+  await start(page, weekAt(few));
+  await put(page, { ...all[few], n: 1 });
+  await go(page).click();
+  await expect(says(page)).toHaveText("It holds out a foot. Too few. One more try.");
+  await expect(pose(page)).toHaveAttribute("data-pose", "few");
+  await expect(go(page)).toHaveText("It has just seen that");
+  await expect(go(page)).toBeDisabled();
+  await put(page, { ...all[few], n: 4, z: BIG + SMALL - all[few].z });
+  await expect(pose(page)).toHaveAttribute("data-pose", "");
+  await go(page).click();
+  await expect(says(page)).toHaveText("It nudges some back. Too many, and the wrong size. It flies on, and you lose the sale.");
+  await expect(pose(page)).toHaveAttribute("data-pose", "many size");
+  await expect(game(page).locator(".so-tries li")).toHaveCount(2);
+  await expect(game(page).locator(".so-tries li").first()).toContainText(": too few.");
+
+  const cases = [
+    [find((m) => m.n === 2 && m.z), (m) => ({ ...m, z: BIG + SMALL - m.z }), "It turns it over and gives it back. Right number, wrong size. One more try.", "size"],
+    [find((m) => !m.not), (m) => ({ ...m, g: (m.g + 1) % 8 }), "It tilts its head. Wrong thing. One more try.", "thing"],
+    [find((m) => m.not), (m) => ({ g: m.g }), "It turns its back. That’s the one thing it didn’t want. One more try.", "back"],
+  ];
+  for (const [i, wrong, says_, pose_] of cases) {
+    await page.goto("./#/stopover");
+    await page.evaluate(([key, week]) => localStorage.setItem(key, JSON.stringify({ week, done: [] })), [KEY, weekAt(i)]);
+    await page.goto("./#/stopover/week");
+    await put(page, wrong(all[i]));
+    await go(page).click();
+    await expect(says(page)).toHaveText(says_);
+    await expect(pose(page)).toHaveAttribute("data-pose", pose_);
+  }
+});
+
+test("a double tap on the offer doesn't skip the answer, and the keyboard keeps its place", async ({ page }) => {
+  const m = makeFlock(SEED).days[0][0];
+  await start(page, weekAt(0));
+  await put(page, m);
+  await go(page).dblclick();
+  await expect(says(page)).toHaveText("It bobs twice and pays.");
+  expect((await saved(page)).week.birds).toHaveLength(0);
+  await expect(go(page)).toBeEnabled();
+  await go(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(game(page).getByRole("heading").first()).toBeFocused();
+  await expect(game(page).getByRole("heading").first()).toHaveText("Day 1, bird 2 of 8");
+  await go(page).click();
+  await expect(says(page)).not.toHaveText("What do you offer?");
+  while (await go(page).textContent() !== "Next bird") {
+    await choice(page, "What", "String").click();
+    await go(page).click();
+  }
+  await go(page).dblclick();
+  await expect(game(page).getByRole("heading").first()).toHaveText("Day 1, bird 3 of 8");
+  await expect(go(page)).toBeEnabled();
+  expect((await saved(page)).week.tries, "a double tap on the last one doesn't use up a try").toEqual([]);
+  await choice(page, "What", "Crust").focus();
+  await page.keyboard.press("Enter");
+  await expect(choice(page, "What", "Crust")).toBeFocused();
+  await expect(choice(page, "What", "Crust")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("closing the stall with a double tap doesn't order nothing, and ordering nothing doesn't skip the morning", async ({ page }) => {
+  const m = right(makeFlock(SEED).days[0][7]);
+  await start(page, weekAt(7, { tries: [[m.g, 1, 0]] }));
+  await expect(go(page)).toHaveText("Close the stall");
+  // "Order nothing" turns up under the left end of it.
+  const { x, y, height } = await go(page).boundingBox();
+  await page.mouse.dblclick(x + 20, y + height / 2);
+  await expect(game(page).getByRole("heading").first()).toHaveText("Day 1, evening");
+  const nothing = game(page).getByRole("button", { name: "Order nothing" });
+  await expect(nothing).toBeEnabled();
+  expect((await saved(page)).week.orders).toEqual([]);
+  await nothing.dblclick();
+  await expect(says(page)).toHaveText("You didn’t order anything.");
+  await expect(go(page)).toBeEnabled();
+  expect((await saved(page)).week).toMatchObject({ orders: [[]], open: false });
+});
+
+test("a crate that's packed but not sealed can be sealed after a reload", async ({ page }) => {
+  const pack = makeFlock(SEED).letter.map((m) => [m.g, m.n || 1, m.z || BIG]);
+  await start(page, weekAt(40, { pack }));
+  await expect(go(page)).toHaveText("Seal the crate");
+  await go(page).click();
+  await expect(game(page).locator(".so-verdict")).toContainText("6 of 6");
+});
+
+test("the notebook keeps guesses, words of your own and notes, and never says if they're right", async ({ page }) => {
+  const flock = makeFlock(SEED);
+  const want = flock.symbolOf[WANT];
+  const said = flock.phrase(flock.days[0][2]);
+  await start(page, weekAt(2));
+  await game(page).locator(".so-label .so-sym").nth(said.indexOf(want)).click();
+  await expect(book(page).getByRole("heading").first()).toHaveText(flock.sounds[want]);
+  await expect(book(page).locator(".so-log > li")).toHaveCount(3);
+  await expect(book(page).locator(".so-log > li").first()).toContainText("Day 1, now");
+  // Only words that could have come up by now.
+  await expect(book(page).locator(".so-means button")).toHaveText(["Seed", "Crust", "Berry", "String", "Want", "One"]);
+  await book(page).getByRole("button", { name: "Want", exact: true }).click();
+  await book(page).getByRole("button", { name: "One", exact: true }).click();
+  await book(page).getByRole("textbox", { name: "Or in your own words" }).fill("<i>hm</i>");
+  await book(page).getByRole("button", { name: "Done" }).click();
+  await expect(game(page).locator(".so-label .so-sym__guess").nth(said.indexOf(want))).toHaveText("want or one or <i>hm</i>");
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await book(page).getByRole("textbox", { name: "Your own notes" }).fill("</textarea><b>last?");
+  await page.keyboard.press("Escape");
+  await expect(book(page)).toBeHidden();
+  await page.reload();
+  await expect(game(page).locator(".so-label .so-sym__guess").nth(said.indexOf(want))).toHaveText("want or one or <i>hm</i>");
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await expect(book(page).getByRole("textbox", { name: "Your own notes" })).toHaveValue("</textarea><b>last?");
+  // From one symbol to another, and back to all of them.
+  await book(page).locator(".so-keys .so-sym").first().click();
+  await book(page).locator(".so-log .so-sym:not(.is-page)").first().click();
+  await expect(book(page).locator(".so-means [aria-pressed=true]")).toHaveCount(0);
+  await book(page).getByRole("button", { name: "The whole notebook" }).click();
+  await expect(book(page).getByRole("heading", { name: "Everything so far" })).toBeVisible();
+  const { guess } = (await saved(page)).week;
+  expect(guess).toEqual({ [want]: { words: [WANT, 8], own: "<i>hm</i>" } });
+});
+
+test("an evening's order brings what was said: a thing, everything but one, nonsense, or nothing", async ({ page }) => {
+  const flock = makeFlock(TWICE);
+  const key = (s) => game(page).locator(`[data-key="say-${s}"]`);
+  await start(page, evening(32, { id: TWICE }));
+  await expect(go(page)).toBeDisabled();
+  const [want, not] = [flock.symbolOf[WANT], flock.symbolOf[NOT]];
+  await key(want).click();
+  await key(not).click();
+  await game(page).getByRole("group", { name: "Your order" }).getByRole("button").nth(1).click();
+  await expect(game(page).getByRole("group", { name: "Your order" }).getByRole("button")).toHaveCount(1);
+  await key(want).click();
+  // It's still there after a look elsewhere.
+  await page.reload();
+  await expect(game(page).getByRole("group", { name: "Your order" }).getByRole("button")).toHaveCount(2);
+  await go(page).click();
+  await expect(says(page)).toHaveText("Nothing came. They couldn’t make sense of it.");
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await expect(book(page).locator(".so-log > li").first()).toContainText("Day 4, your order");
+  await expect(book(page).locator(".so-log > li").first()).toContainText("Nothing came.");
+
+  const again = async (week) => {
+    await page.goto("./#/stopover");
+    await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, week]);
+    await page.goto("./#/stopover/week");
+  };
+  await again(evening(32, { id: TWICE, order: flock.phrase({ g: 2, n: 0, z: 0, not: true }) }));
+  await go(page).click();
+  await expect(says(page)).toHaveText("One of everything came, except berries.");
+  await again(evening(16, { id: TWICE, order: flock.phrase({ g: 1, n: 2, z: 0 }) }));
+  await go(page).click();
+  await expect(says(page)).toHaveText("Two crusts came.");
+  await again(evening(16, { id: TWICE }));
+  await game(page).getByRole("button", { name: "Order nothing" }).click();
+  await expect(says(page)).toHaveText("You didn’t order anything.");
+  // Repeating a bird is one tap.
+  await again(evening(16, { id: TWICE }));
+  await game(page).locator('[data-key="echo-0"]').click();
+  await expect(game(page).getByRole("group", { name: "Your order" }).locator("b")).toHaveText(flock.phrase(flock.days[1][0]).map((s) => flock.sounds[s]));
+});
+
+test("a letter's lines can be changed until the crate is sealed, then the dictionary opens beside your guesses", async ({ page }) => {
+  const flock = makeFlock(SEED);
+  const pack = flock.letter.map((m) => [m.g, m.n || 1, m.z || BIG]);
+  pack[1] = [(pack[1][0] + 1) % 8, 1, BIG];
+  pack[4] = null;
+  const [want, not] = [flock.symbolOf[WANT], flock.symbolOf[NOT]];
+  await start(page, weekAt(40, { pack, guess: { [want]: { words: [WANT], own: "" }, [not]: { words: [BIG], own: "" } } }));
+  await expect(game(page).locator(".so-label")).toContainText("The letter, line 5 of 6");
+  await put(page, { g: (flock.letter[4].g + 1) % 8 });
+  await go(page).click();
+  await expect(go(page)).toHaveText("Seal the crate");
+  await game(page).getByRole("button", { name: /^Line 5, / }).click();
+  await put(page, flock.letter[4]);
+  await go(page).click();
+  // A double tap seals it, and doesn't go on to the next flock.
+  await expect(go(page)).toHaveText("Seal the crate");
+  await go(page).dblclick();
+  await expect(game(page).locator(".so-verdict")).toContainText("5 of 6");
+  expect((await saved(page)).done).toHaveLength(2);
+  await expect(game(page).locator(".so-line", { hasText: "Wrong" })).toHaveCount(1);
+  await expect(game(page).locator(".so-line", { hasText: "Wrong" })).toContainText(`It said ${thing(flock.letter[1])}.`);
+  const row = (s) => game(page).locator(".so-words tbody tr").filter({ has: page.locator("span span", { hasText: new RegExp(`^${flock.sounds[s]}$`) }) }).locator("td");
+  await expect(row(want)).toHaveText([flock.sounds[want], "want", "The same"]);
+  await expect(row(not)).toHaveText([flock.sounds[not], "not", "big"]);
+  expect((await saved(page)).done.at(-1)).toMatchObject({ letter: 5, words: 1 });
+});
+
+test("another flock instead is asked about first, and isn't counted", async ({ page }) => {
+  await seed(page, weekAt(5));
+  await page.goto("./#/stopover");
+  await expect(page.locator(".so-roof")).toContainText("Day 1 of 5, bird 6 of 8.");
+  await page.getByRole("button", { name: "Another flock instead" }).click();
+  await page.getByRole("button", { name: "Keep them" }).click();
+  expect((await saved(page)).week.seed).toBe(SEED);
+  await page.getByRole("button", { name: "Another flock instead" }).click();
+  await page.getByRole("button", { name: "Send them on" }).click();
+  await expect(page.locator(".so-roof")).toContainText("Just landed.");
+  const now = await saved(page);
+  expect(isUnlike(now.week.seed, SEED)).toBe(true);
+  expect(now.done).toEqual([DONE]);
+});
+
+test("a backup carries it, an older one leaves it alone, and a reset clears it and its switch", async ({ page }) => {
+  const kept = { week: weekAt(11, { notes: "hm" }), done: [DONE] };
+  await seed(page, kept.week);
+  await page.addInitScript(() => { delete Navigator.prototype.canShare; });
+  await page.goto("./#/settings");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
+  const text = await readFile(await download.path(), "utf8");
+  expect(JSON.parse(text)).toMatchObject({ version: 41, data: { stopover: kept } });
+  expect(text).not.toContain("preview");
+  const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
+  await restore(JSON.stringify({ format: "pocket-backup", version: 40, data: { preferences: {} } }));
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  expect(await saved(page)).toEqual(kept);
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#reset-data").click();
+  await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
+  expect(await saved(page)).toBeNull();
+  await expect(page.locator("#stopover-preview")).not.toBeChecked();
+  await restore(text);
+  await expect(page.locator("#toast")).toHaveText("Backup imported.");
+  expect(await saved(page)).toEqual(kept);
+});
+
+// Every part of a stay, with the longest phrases and guesses there are.
+const LONG = Object.fromEntries(Array.from({ length: 16 }, (_, s) => [s, { words: [3, 4], own: "perhapsitmeanssomething" }]));
+const longest = (flock, from, to) => { const at = flock.days.flat().map((m, i) => [flock.phrase(m).length, i]).filter(([, i]) => i >= from && i < to); return at.reduce((a, b) => (b[0] > a[0] ? b : a))[1]; };
+const MOMENTS = {
+  landing: () => ({ ...freshWeek(SEED) }),
+  "first bird": () => weekAt(0),
+  "longest phrase": () => weekAt(longest(makeFlock(SEED), 24, 40), { guess: LONG }),
+  evening: () => evening(32, { guess: LONG, order: [0, 1, 2, 3, 4, 5] }),
+  morning: () => weekAt(32, { open: false, orders: [[], [], [], makeFlock(SEED).phrase({ g: 1, n: 0, z: 0, not: true })], guess: LONG }),
+  letter: () => weekAt(40, { guess: LONG }),
+  over: () => weekAt(40, { guess: LONG, pack: Array(6).fill([5, 4, SMALL]), sealed: true }),
+};
+for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": { width: 320, height: 568 }, "on its side": { width: 740, height: 360 } })) {
+  test(`every part of it fits ${name}, with nothing too small to tap or hidden`, async ({ page }) => {
+    if (size) await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: "reduce" }); // birds that have landed
+    await seed(page, null);
+    await page.goto("./#/stopover");
+    for (const [moment, week] of Object.entries(MOMENTS)) {
+      await page.goto("./#/stopover");
+      await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, week()]);
+      await page.goto("./#/stopover/week");
+      await expect(go(page)).toBeInViewport({ ratio: 1 });
+      const look = await page.evaluate(() => {
+        const root = document.querySelector("#stopover");
+        const box = (el) => el.getBoundingClientRect();
+        const small = [...root.querySelectorAll("button, a, input, textarea")].filter((el) => el.checkVisibility()).filter((el) => box(el).height < 43.5 || box(el).width < 43.5).map((el) => `${el.className} ${el.textContent}`);
+        const label = root.querySelector(".so-label");
+        const bird = root.querySelector(".so-bird .so-head");
+        return {
+          small,
+          wide: Math.max(document.documentElement.scrollWidth - innerWidth, root.scrollWidth - root.clientWidth, root.querySelector(".so-panel").scrollWidth - root.querySelector(".so-panel").clientWidth),
+          tall: root.scrollHeight - root.clientHeight,
+          covered: label.checkVisibility() && bird?.checkVisibility() ? box(label).bottom - box(bird).top : 0,
+          cut: label.checkVisibility() ? Math.max(0, box(label).right - innerWidth, -box(label).left) : 0,
+        };
+      });
+      expect(look.small, moment).toEqual([]);
+      expect(look.wide, `${moment}: wider than the screen`).toBeLessThanOrEqual(0);
+      expect(look.tall, `${moment}: taller than the screen`).toBeLessThanOrEqual(0);
+      expect(look.covered, `${moment}: the label is over the bird`).toBeLessThanOrEqual(0);
+      expect(look.cut, `${moment}: the label is cut off`).toBeLessThanOrEqual(0);
+    }
+    await page.goto("./#/stopover");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`its words can be read in every paint, in ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("pocket-preferences-v1", JSON.stringify({ theme: t })), theme);
+    await start(page, weekAt(0));
+    const poor = await page.evaluate(() => {
+      const root = document.querySelector("#stopover");
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const probe = root.appendChild(document.createElement("i"));
+      const light = (name) => {
+        probe.className = "";
+        probe.style.color = `var(${name})`;
+        ctx.fillStyle = getComputedStyle(probe).color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const out = [];
+      for (let paint = 0; paint < 6; paint++) {
+        root.dataset.paint = paint;
+        for (const [text, on] of [["--so-ink", "--so-bg"], ["--so-ink", "--so-paper"], ["--so-soft", "--so-bg"], ["--so-soft", "--so-paper"], ["--so-field-ink", "--so-field"], ["--so-press-text", "--so-press"]]) {
+          const [a, b] = [light(text), light(on)].sort((x, y) => y - x);
+          if ((a + 0.05) / (b + 0.05) < 4.5) out.push(`${paint} ${text} on ${on}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
+        }
+      }
+      probe.remove();
+      return out;
+    });
+    expect(poor).toEqual([]);
+  });
+}
+
+test("with less motion asked for, a bird still shows its answer, and holds still", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const m = makeFlock(SEED).days[0][0];
+  await start(page, weekAt(0));
+  await put(page, { g: (m.g + 1) % 4 });
+  await go(page).click();
+  await expect(says(page)).toHaveText("It tilts its head. Wrong thing. One more try.");
+  expect(await game(page).evaluate((root) => root.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await game(page).locator(".so-head").evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
+});
+
+test("it lands a flock and plays offline, even if it was never opened before", async ({ page, context }) => {
+  await page.addInitScript((on) => localStorage.setItem(on, "on"), SWITCH);
+  await page.goto("./");
+  await expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
+  await context.setOffline(true);
+  await page.goto("./#/stopover");
+  await page.getByRole("link", { name: "Open a stall" }).click();
+  await go(page).click();
+  await go(page).click();
+  await expect(says(page)).toHaveText(/^It (bobs|tilts)/);
+});
