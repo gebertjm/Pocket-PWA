@@ -93,9 +93,10 @@ folder is the whole site. The games are listed in the Play tab:
   order stock in it, and answer a letter. Every flock has a language of its own,
   made and proved fair on the phone. There's an atlas of the flocks you've met,
   one for everybody each day, harder flocks for those who ask, and four looks to choose from. See [docs/stopover/](docs/stopover/README.md).
-- **Last Ferry** (a preview: turn it on in Settings → Preview): the last boat of the night, and a quay full of people.
-  Seat them so that they pay and the boat stays level, and cast off before one too many. Three crossings a night,
-  a code for any night, and one for everybody each evening, in three looks and three kinds of sound. See [docs/ferry/](docs/ferry/README.md).
+- **Last Ferry**: the last boat of the night, and a quay full of people.
+  Seat them so that they pay and the boat stays level, and cast off before one too many. The fares light eight
+  lamps along a dark estuary, and each opens a landing with its own boat, water and passengers. There's a code for
+  any night, one for everybody each evening, three looks and three kinds of sound. See [docs/ferry/](docs/ferry/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

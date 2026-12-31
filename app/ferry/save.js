@@ -2,54 +2,83 @@
 // Included in the backup file. app.js loads this with the app; the rest of the game waits
 // until it's opened, so nothing here may import it.
 export const FERRY_KEY = "pocket-ferry-v1";
-// The switch in Settings while the game is a preview. For this device alone.
-export const PREVIEW_KEY = "pocket-ferry-preview-v1";
+// The switch in Settings while the game was a preview, up to 1.64.0. Only cleared now.
+const PREVIEW_KEY = "pocket-ferry-preview-v1";
 // Which look (looks.js) and which sound (tune.js). For this device alone, too.
 export const LOOK_KEY = "pocket-ferry-look-v1";
 export const SOUND_KEY = "pocket-ferry-sound-v1";
 export const NIGHTS = 4277856; // as many as there are codes for (code.js)
 
-// `night` is the one under way or just finished, { seed, moves, again }, or null. Everything
-// about it comes from its number and its moves (rules.js). `again` is whether it had been
+// The lamps, along each shore from the quay to the sea. Lighting one opens its landing
+// (landings.js). A code counts them in this order, so it can't change.
+export const SHORES = [["mill", "yard", "rock", "light"], ["sands", "eel", "fair", "isle"]];
+export const LAMPS = SHORES.flat();
+export const PARTS = 5; // of each regular's story (stories.js)
+export const price = (lit) => 100 + 50 * lit; // of the next lamp, with this many lit
+const spent = (lit) => Array.from({ length: lit }, (_, i) => price(i)).reduce((a, b) => a + b, 0);
+export const purse = (save) => save.earned - spent(save.lit.length);
+// The next dark lamp along each shore, or the next two along the shore that isn't finished.
+export function inReach({ lit }) {
+  const dark = SHORES.map((shore) => shore.filter((id) => !lit.includes(id)));
+  return dark.every((d) => d.length) ? dark.map((d) => d[0]) : dark.flat().slice(0, 2);
+}
+
+// `night` is the one under way or just finished, { seed, moves, again }, or null, with the
+// landing it sails from as `from` unless that's the home quay. Everything about it comes from
+// those (rules.js). `again` is whether it had been
 // finished before, so the end of it can say that its fares were counted then.
 // `daily` is tonight's crossing, the same with its `day`, or null. It stays until another is met.
 // `done` is every night with a boat ashore, oldest first: { seed, pays }, with what each
-// crossing paid the first time, or null for a lost boat. `day` is there for a nightly one.
-// `earned` is every coin ever brought ashore. It's for lighting the estuary.
-const empty = () => ({ night: null, daily: null, done: [], earned: 0 });
+// crossing paid the first time, or null for a lost boat, and `from` as above. `day` is there
+// for a nightly one, and `told` is the part of a regular's story that was heard that night.
+// `earned` is every coin ever brought ashore. What's left of it after the lamps is the purse.
+// `lit` is the lamps, in the order they were lit. `told` counts the parts heard, by landing.
+const empty = () => ({ night: null, daily: null, done: [], earned: 0, lit: [], told: {} });
 
 const MOST = 2000; // nights, so a broken file can't fill the storage
 const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const whole = (n, from, to) => Number.isInteger(n) && n >= from && n <= to;
 const isSeed = (n) => whole(n, 0, NIGHTS - 1);
+const isLamp = (id) => LAMPS.includes(id);
 const isDay = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d));
+const same = (a, b) => a.seed === b.seed && a.from === b.from;
+export const findNight = (save, { from = "home", seed }) => save.done.find((d) => d.seed === seed && (d.from ?? "home") === from);
 const sum = (pays) => pays.reduce((a, b) => a + b, 0);
 
 // Null when it can't be made sense of. A move that can't be made is found when it's replayed.
-const cleanNight = (raw) => (plain(raw) && isSeed(raw.seed) && typeof raw.moves === "string" && /^[.!|a-oA-N]{0,120}$/.test(raw.moves) ? { seed: raw.seed, moves: raw.moves, again: raw.again === true } : null);
+const cleanNight = (raw) => (plain(raw) && isSeed(raw.seed) && typeof raw.moves === "string" && /^[.!|a-oA-N]{0,120}$/.test(raw.moves) ? { ...(isLamp(raw.from) ? { from: raw.from } : {}), seed: raw.seed, moves: raw.moves, again: raw.again === true } : null);
 function cleanDaily(raw) {
   const night = plain(raw) && isDay(raw.day) ? cleanNight(raw) : null;
-  return night && { day: raw.day, ...night };
+  return night && { day: raw.day, seed: night.seed, moves: night.moves, again: night.again }; // always from the home quay
 }
 function cleanDone(raw) {
   if (!plain(raw) || !isSeed(raw.seed) || !Array.isArray(raw.pays) || !whole(raw.pays.length, 1, 3) || !raw.pays.every((p) => p === null || whole(p, 0, 200))) return null;
-  return { seed: raw.seed, pays: [...raw.pays], ...(isDay(raw.day) ? { day: raw.day } : {}) };
+  return { ...(isLamp(raw.from) ? { from: raw.from } : {}), seed: raw.seed, pays: [...raw.pays], ...(isDay(raw.day) ? { day: raw.day } : {}), ...(whole(raw.told, 1, PARTS) ? { told: raw.told } : {}) };
 }
 
 export function sanitizeFerry(raw) {
   const input = plain(raw) ? raw : {};
-  const done = (Array.isArray(input.done) ? input.done : []).map(cleanDone).filter((d, i, all) => d && all.findIndex((x) => x?.seed === d.seed) === i).slice(-MOST);
+  const done = (Array.isArray(input.done) ? input.done : []).map(cleanDone).filter((d, i, all) => d && all.findIndex((x) => x && same(x, d)) === i).slice(-MOST);
   const least = done.reduce((all, { pays }) => all + sum(pays), 0);
-  return { night: cleanNight(input.night), daily: cleanDaily(input.daily), done, earned: Math.max(least, whole(input.earned, 0, 1e9) ? input.earned : 0) };
+  const lit = (Array.isArray(input.lit) ? input.lit : []).filter((id, i, all) => isLamp(id) && all.indexOf(id) === i);
+  const told = plain(input.told) ? Object.fromEntries(["home", ...LAMPS].filter((id) => whole(input.told[id], 1, PARTS)).map((id) => [id, input.told[id]])) : {};
+  return { night: cleanNight(input.night), daily: cleanDaily(input.daily), done, earned: Math.max(least, spent(lit.length), whole(input.earned, 0, 1e9) ? input.earned : 0), lit, told };
 }
 
+// A lamp is lit, if it's in reach and there's enough for it.
+export const canLight = (save, id) => inReach(save).includes(id) && purse(save) >= price(save.lit.length);
+export const light = (save, id) => (canLight(save, id) ? { ...save, lit: [...save.lit, id] } : save);
+
 // A boat has landed, or been lost: the first, second or third (0 to 2) of a night. Each
-// crossing of a night pays once, however often that night is played.
-export function withBoat(save, { seed, crossing, pay, day }) {
-  const before = save.done.find((d) => d.seed === seed) ?? { seed, pays: [], ...(day ? { day } : {}) };
+// crossing of a night pays once, however often that night is played. If the landing's regular
+// was brought ashore on it (`regular`), their story moves on by a part.
+export function withBoat(save, { from = "home", seed, crossing, pay, day, regular = false }) {
+  const before = findNight(save, { from, seed }) ?? { ...(from === "home" ? {} : { from }), seed, pays: [], ...(day ? { day } : {}) };
   if (before.pays.length !== crossing) return save;
-  const now = { ...before, pays: [...before.pays, pay] };
-  return { ...save, done: [...save.done.filter((d) => d !== before), now], earned: save.earned + (pay ?? 0) };
+  const heard = save.told[from] ?? 0;
+  const tells = regular && pay !== null && !before.told && heard < PARTS;
+  const now = { ...before, pays: [...before.pays, pay], ...(tells ? { told: heard + 1 } : {}) };
+  return { ...save, done: [...save.done.filter((d) => d !== before), now], earned: save.earned + (pay ?? 0), told: tells ? { ...save.told, [from]: heard + 1 } : save.told };
 }
 
 export function loadFerry() {
@@ -94,24 +123,6 @@ export function chosen(key) {
 export function choose(key, id) {
   try {
     localStorage.setItem(key, id);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function previewOn() {
-  try {
-    return localStorage.getItem(PREVIEW_KEY) === "on";
-  } catch {
-    return false;
-  }
-}
-
-export function setPreview(on) {
-  try {
-    if (on) localStorage.setItem(PREVIEW_KEY, "on");
-    else localStorage.removeItem(PREVIEW_KEY);
     return true;
   } catch {
     return false;

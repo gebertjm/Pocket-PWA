@@ -121,6 +121,15 @@ const VOICES = {
     osc("sine", 11, t, secs, 0, by);
     osc("sawtooth", f, t, secs, f * 0.82, shiver);
   },
+  meow(t, to, { hz: f, loud, secs }) {
+    const mouth = filter("bandpass", 900, 1.5, shape(t, secs, loud * 2, to, { rise: 0.08, hold: secs * 0.4 }));
+    mouth.frequency.setValueAtTime(800, t);
+    mouth.frequency.linearRampToValueAtTime(1500, t + secs * 0.4);
+    mouth.frequency.linearRampToValueAtTime(700, t + secs);
+    const o = osc("sawtooth", f, t, secs, 0, mouth);
+    o.frequency.linearRampToValueAtTime(f * 1.4, t + secs * 0.35);
+    o.frequency.linearRampToValueAtTime(f * 0.85, t + secs);
+  },
   snore(t, to, { loud }) {
     osc("sawtooth", 46, t, 0.95, 62, filter("lowpass", 1000, 1, shape(t, 0.95, loud, to, { rise: 0.45, hold: 0.2 })));
     tone(1150, t + 1.15, 0.6, loud * 0.16, to, { slide: 860, rise: 0.12 });
@@ -226,6 +235,13 @@ export function hear(what, more) {
   }
   if (lost) rig.hush = t + room;
   play(notes, t, rig.out);
+}
+// One thing by itself, away from the boat, with the sea around it.
+export function once(what) {
+  start("still");
+  if (!kind) return;
+  hear(what);
+  ending = setTimeout(stop, 4500);
 }
 // A few bars, with a boatful, to choose by.
 export function sample(id) {

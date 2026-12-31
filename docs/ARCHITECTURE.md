@@ -1917,21 +1917,26 @@ are, are in [stopover/README.md](stopover/README.md).
   a try, order nothing or lose the results.
 - **`quiet/dom.js` is shared.** It only builds elements and icons.
 
-## Last Ferry (a preview since 1.63.0)
+## Last Ferry
 
-The seventh game, about when to stop. The rules, the numbers behind them and what is
-still to come are in [ferry/README.md](ferry/README.md).
+The seventh game, about when to stop. The rules, the numbers behind them and the
+landings are in [ferry/README.md](ferry/README.md).
 
-- **Behind Settings → Preview** (`pocket-ferry-preview-v1`, on this device only and not in
-  a backup) and loaded when opened, through `FETCHED` in `app.js`. Only `ferry/save.js`
-  comes with the app. With the switch off, its address shows Home, and what's saved stays.
-- **A night is a number and a string of moves**, one character each: a seat, wait, cast
-  off, or on to the next crossing. `rules.js` is pure, and `replay()` makes everything on
-  screen from those two, so a save can't contradict itself and a reload shows the same
+- **Released in 1.65.0**, and loaded when opened, through `FETCHED` in `app.js`. Only
+  `ferry/save.js` comes with the app. In 1.63.0 and 1.64.0 it was behind Settings →
+  Preview. A reset still clears that switch (`pocket-ferry-preview-v1`).
+- **A night is a landing, a number and a string of moves**, one character each: a seat,
+  wait, cast off, or on to the next crossing. `rules.js` is pure, and `replay()` makes everything on
+  screen from those three, so a save can't contradict itself and a reload shows the same
   moment. Moves that can't have happened are left out, with everything after them.
 - **So the crowd and the rolls can't change under a night.** Codes, nights begun and
-  nightly dates would all mean something else. A unit test pins four nights and three
-  dates. If the crowd has to change, new nights need a new kind of number.
+  nightly dates would all mean something else. A unit test pins four nights from home, one
+  from each landing and three dates. If a crowd has to change, new nights need a new kind
+  of number.
+- **What's different at a landing is data** (`landings.js`): its crowd, its waves, the seats
+  its boat hasn't got, and how that starts and leans. `rules.js` knows the few keys it can
+  use. Home is the empty one, so nothing there can change a night from home. A new
+  passenger goes at the end of `KINDS` with none in the usual crowd, for the same reason.
 - **Two lists come from the number**: the queue, and one roll for each wait. How anybody
   is seated doesn't change either, which is what makes the same night a fair comparison.
 - **The skippers only know what the player does.** `odds()` counts who it could be from
@@ -1940,14 +1945,21 @@ still to come are in [ferry/README.md](ferry/README.md).
 - **Water is always whole drops.** The sleeper's two seats would make half steps of lean
   with an odd weight, so a test holds lean and drops to whole numbers.
 - **Codes** (`code.js`) are the number times 251 plus 97 in 32 letters, so any one wrong
-  letter, or two next to each other the wrong way round, is always caught.
+  letter, or two next to each other the wrong way round, is always caught. A landing puts
+  its place in `LAMPS` in front, which makes a seventh letter, so older codes are the same
+  and that order can't change.
 - **The nightly crossing** comes from the date (`nightOf`), with nothing fetched, and has a
   slot of its own in the save. There's no streak.
-- **Save** `pocket-ferry-v1`, `{ night, daily, done, earned }`, always passed through
-  `sanitizeFerry`, and in backups since version 45. `done` has what each crossing of a
+- **Save** `pocket-ferry-v1`, `{ night, daily, done, earned, lit, told }`, always passed
+  through `sanitizeFerry`, and in backups since version 45. Version 46 (1.65.0) added `lit`,
+  the lamps in the order they were lit, `told`, how much of each regular's story has been
+  heard, and `from` on a night that isn't from home. A save without them has no lamps lit. `done` has what each crossing of a
   night paid, and `withBoat` lets each pay once, so a night can be sailed again for fun but
-  not for fares. `earned` only grows. It's what the estuary's lamps will be bought with,
-  and is never less than what `done` adds up to.
+  not for fares. `earned` only grows, and is never less than `done` adds up to or the
+  lit lamps cost. The purse is worked out from it and never saved, so the two can't differ.
+- **The map is drawn once, in full, and shown through a mask** with a hole for each lit lamp
+  (`map.js`). A landing's page shows the same drawing close up. The names on it are links
+  laid over the picture, so they can be tapped, read out and tabbed to.
 - **What a drop did is said four ways**: it's stamped on the boat as it rocks, it lands in
   one of four boxes with its cause, the water in the boat rises, and the panel says what
   one more would cost. Only the first needs motion. The rest stays until the next move.
@@ -1959,6 +1971,7 @@ still to come are in [ferry/README.md](ferry/README.md).
   A test holds every rule in `looks.css` to this game's own `lf-` classes, because the
   styles of every game that has been opened stay on the page.
 - **Every look has to pass the same tests**: everything in sight at four sizes of screen,
+  at home and at the fullest moments of a night from each landing,
   and contrast by evening and after dark. A new look only needs its id in the lists.
 - **The look and the sound are kept on the device** (`pocket-ferry-look-v1`,
   `pocket-ferry-sound-v1`), not in the save or a backup.

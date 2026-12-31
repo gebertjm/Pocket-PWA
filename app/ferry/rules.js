@@ -1,5 +1,8 @@
 // The rules of Last Ferry (docs/ferry/). No screen, no clock and no chance in here: a
-// night is a number and the moves made in it, and the same two always give the same night.
+// night is a landing, a number and the moves made in it, and the same three always give the
+// same night.
+import { LANDINGS } from "./landings.js";
+
 export const COLS = 5;
 export const SEATS = 15;
 export const DROPS = 4; // as many as sink the boat
@@ -20,7 +23,17 @@ export const KINDS = {
   gambler: { size: 1, weight: 2, fare: 0, many: 5 },
   smith: { size: 2, weight: 4, fare: 5, many: 3 },
   goat: { size: 0, weight: 1, fare: 4, many: 5 },
+  // Each of these boards at one landing only (landings.js).
+  baker: { size: 1, weight: 2, fare: 7, many: 0 },
+  pilot: { size: 1, weight: 2, fare: 2, many: 0 },
+  hermit: { size: 1, weight: 2, fare: 0, many: 0 },
+  reporter: { size: 1, weight: 2, fare: 0, many: 0 },
+  child: { size: 0, weight: 1, fare: 5, many: 0 },
+  fisher: { size: 1, weight: 2, fare: 2, many: 0 },
+  balloonist: { size: 2, weight: -2, fare: 2, many: 0 },
+  cat: { size: 0, weight: 1, fare: 4, many: 0 },
 };
+export const STEADY = 2; // how much further a boat can lean with a pilot aboard
 
 export const random = (seed) => {
   let s = seed;
@@ -49,12 +62,28 @@ export function beside(set) {
 
 // ---------- The boat ----------
 // Never changed, only replaced. `who` is everybody aboard, in the order they sat; a lean to
-// the left is below 0; `drops` is what let each drop of water in.
-export const EMPTY = Object.freeze({ taken: 0, who: Object.freeze([]), load: 0, lean: 0, drops: Object.freeze([]) });
+// the left is below 0; `drops` is what let each drop of water in. `from` is the landing it
+// sails from. Seats a boat doesn't have are taken from the start.
+export const EMPTY = Object.freeze({ taken: 0, who: Object.freeze([]), load: 0, lean: 0, drops: Object.freeze([]), from: "home" });
+export const gone = (from) => (LANDINGS[from].gone ?? []).reduce((set, s) => set | (1 << s), 0);
+export function emptyBoat(from) {
+  const { pull = 0, leak = 0 } = LANDINGS[from];
+  return { ...EMPTY, taken: gone(from), lean: pull, drops: Array(leak).fill("leak"), from };
+}
 export const aboard = (boat, kind) => boat.who.reduce((set, p) => (p.kind === kind ? set | p.at : set), 0);
-export const limit = (boat) => 6 - Math.floor(boat.load / 4); // how far it can lean and stay dry
+// How far it can lean and stay dry.
+export const limit = (boat) => 6 + (LANDINGS[boat.from].bears ?? 0) - Math.floor(Math.max(0, boat.load) / 4) + STEADY * boat.who.filter((p) => p.kind === "pilot").length;
 export const isLost = (boat) => boat.drops.length >= DROPS;
-export const waveBrings = (boat) => 1 + Math.floor(Math.abs(boat.lean) / 3);
+export const waveBrings = (boat) => (LANDINGS[boat.from].flat ? 1 : 1 + Math.floor(Math.abs(boat.lean) / 3));
+// A wave is 1 in this many, if you wait now: 1 when it's sure to come, and Infinity when it can't.
+export function oneIn({ crossing, boat }) {
+  const { every, still, wind, often } = LANDINGS[boat.from];
+  const waits = boat.who.length; // this one counted
+  if (still) return Infinity;
+  if (every) return waits % every[crossing] ? Infinity : 1;
+  if (wind) return Math.max(2, wind[crossing] - waits);
+  return (often ?? CHANCE)[crossing];
+}
 export const withWave = (boat) => ({ ...boat, drops: [...boat.drops, ...Array(waveBrings(boat)).fill("wave")] });
 
 // What each of them pays, sitting as they are now.
@@ -64,20 +93,33 @@ export function pays(boat) {
   const calm = beside(inspectors);
   const gamblers = boat.who.filter((p) => p.kind === "gambler").length;
   const loud = beside(boat.who.reduce((set, p) => (p.kind === "goose" && !(p.at & calm) ? set | p.at : set), 0));
-  return boat.who.map(({ kind, at }) => {
+  const kinds = new Set(boat.who.map((p) => p.kind)).size;
+  return boat.who.map(({ kind, at }, i) => {
     if (at & loud) return 0;
     if (kind === "twin") return beside(at) & twins ? 4 : KINDS.twin.fare;
     if (kind === "fiddler") { const near = beside(at); return boat.who.filter((p) => p.at & near).length; }
     if (kind === "smuggler") return inspectors ? 0 : KINDS.smuggler.fare;
     if (kind === "gambler") return gamblers;
+    if (kind === "baker") return Math.max(0, KINDS.baker.fare - (boat.who.length - 1 - i));
+    if (kind === "hermit") return 2 * seatsOf(beside(at) & ~boat.taken).length;
+    if (kind === "reporter") return kinds;
+    if (kind === "child") return Math.abs(off(seatsOf(at)[0])) === 2 ? KINDS.child.fare : 0;
+    if (kind === "fisher") return KINDS.fisher.fare + 2 * boat.drops.length;
     return KINDS[kind].fare;
   });
 }
 export const extra = (boat) => Math.max(0, boat.who.length - 7) * 3; // for a fuller boat
 export const pot = (boat) => pays(boat).reduce((sum, x) => sum + x, 0) + extra(boat);
 
-// Where somebody could sit.
+// Where somebody could sit. A cat has only one place in mind: beside as many people as it
+// can be, and of those the nearest to the front and then the left.
 export function places(boat, kind) {
+  if (kind === "cat") {
+    const people = boat.taken & ~gone(boat.from);
+    const near = (at) => seatsOf(beside(at) & people).length;
+    const free = places(boat, "clerk");
+    return free.length ? [free.reduce((a, b) => (near(b) > near(a) ? b : a))] : [];
+  }
   const out = [];
   for (let s = 0; s < SEATS; s++) {
     if (KINDS[kind].wide && s % COLS === COLS - 1) continue;
@@ -94,7 +136,7 @@ export function seat(boat, kind, at) {
   const seats = seatsOf(at);
   const load = boat.load + weight;
   const lean = boat.lean + (weight * seats.reduce((sum, s) => sum + off(s), 0)) / seats.length;
-  const next = { taken: boat.taken | at, who: [...boat.who, { kind, at }], load, lean, drops: boat.drops };
+  const next = { ...boat, taken: boat.taken | at, who: [...boat.who, { kind, at }], load, lean, drops: boat.drops };
   const dips = Math.max(0, Math.abs(lean) - limit(next));
   const fights = kind === "goat" && aboard(boat, "goat") && !(at & beside(aboard(boat, "inspector"))) ? 3 : 0;
   if (dips || fights) next.drops = [...boat.drops, ...Array(dips).fill("lean"), ...Array(fights).fill("goats")];
@@ -115,16 +157,17 @@ export const seatIn = (m) => (m.length !== 1 ? 0 : ONE.includes(m) ? 1 << ONE.in
 // cast off, "ashore" when a boat has landed or been lost, and "over". `at` counts who has
 // left the quay. `landed` is each crossing so far, { how, pay, aboard }, with null for the
 // pay of a lost boat. `wave` is what the last wait brought.
-export function night(seed) {
+export const crowd = (from) => Object.fromEntries(Object.entries(KINDS).map(([kind, { many }]) => [kind, LANDINGS[from].crowd?.[kind] ?? many]).filter(([, many]) => many));
+export function night(seed, from = "home") {
   const deal = random(seed);
-  const queue = Object.entries(KINDS).flatMap(([kind, { many }]) => Array(many).fill(kind));
+  const queue = Object.entries(crowd(from)).flatMap(([kind, many]) => Array(many).fill(kind));
   for (let i = queue.length - 1; i > 0; i--) {
     const j = Math.floor(deal() * (i + 1));
     [queue[i], queue[j]] = [queue[j], queue[i]];
   }
   const sea = random(seed ^ 0x77777);
   const rolls = Array.from({ length: CROSSINGS }, () => Array.from({ length: SEATS + 1 }, sea));
-  return { seed, queue, rolls, at: 0, crossing: 0, boat: EMPTY, stage: "seat", wave: 0, landed: [], moves: "" };
+  return { seed, from, queue, rolls, at: 0, crossing: 0, boat: emptyBoat(from), stage: "seat", wave: 0, landed: [], moves: "" };
 }
 
 const land = (g, how) => ({ ...g, stage: "ashore", landed: [...g.landed, { how, pay: isLost(g.boat) ? null : pot(g.boat), aboard: g.boat.who.length }] });
@@ -134,7 +177,7 @@ export function move(g, m) {
   const next = { ...g, wave: 0, moves: g.moves + m };
   if (g.stage === "choose" && m === CAST) return land(next, "cast");
   if (g.stage === "choose" && m === WAIT) {
-    if (g.rolls[g.crossing][g.boat.who.length] < 1 / CHANCE[g.crossing]) {
+    if (g.rolls[g.crossing][g.boat.who.length] < 1 / oneIn(g)) {
       next.wave = waveBrings(g.boat);
       next.boat = withWave(g.boat);
     }
@@ -147,13 +190,13 @@ export function move(g, m) {
     if (isLost(next.boat)) return land(next, next.boat.drops.at(-1));
     return next.at < g.queue.length ? { ...next, stage: "choose" } : land(next, "last");
   }
-  if (g.stage === "ashore" && m === ON) return g.landed.length === CROSSINGS || g.at >= g.queue.length ? { ...next, stage: "over" } : { ...next, crossing: g.crossing + 1, boat: EMPTY, stage: "seat" };
+  if (g.stage === "ashore" && m === ON) return g.landed.length === CROSSINGS || g.at >= g.queue.length ? { ...next, stage: "over" } : { ...next, crossing: g.crossing + 1, boat: emptyBoat(g.from), stage: "seat" };
   return null;
 }
 
 // As far as the moves make sense.
-export function replay(seed, moves) {
-  let g = night(seed);
+export function replay(seed, moves, from = "home") {
+  let g = night(seed, from);
   for (const m of moves) {
     const next = move(g, m);
     if (!next) break;

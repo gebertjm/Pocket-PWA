@@ -8,13 +8,13 @@ import { loadFold, saveFold, sanitizeFold, clearFold } from "./fold/save.js";
 import "./fold/main.js";
 import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet } from "./quiet/save.js";
 import { loadStopover, saveStopover, sanitizeStopover, clearStopover } from "./stopover/save.js";
-import { loadFerry, saveFerry, sanitizeFerry, clearFerry, previewOn, setPreview } from "./ferry/save.js";
+import { loadFerry, saveFerry, sanitizeFerry, clearFerry } from "./ferry/save.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 45;
+  const BACKUP_VERSION = 46;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -106,7 +106,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
-    if (name === "ferry" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -422,18 +421,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
   $("#palette-list").append(...PALETTES.map(swatch));
 
-  // What isn't finished yet, for this device alone: it isn't in a backup.
-  function renderPreview() {
-    const on = previewOn();
-    $("#ferry-preview").checked = on;
-    $("#ferry-card").hidden = !on;
-  }
-  $("#ferry-preview").addEventListener("change", (event) => {
-    if (!setPreview(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
-    renderPreview();
-  });
-  renderPreview();
-
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -474,7 +461,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // roof, and how the others went), and 42 the flock of a day (`stopover.daily`).
   // 43 keeps the player's rules for a flock and the evenings they pointed (`rules`, `asked`), and
   // 44 has advanced flocks (`stopover.on`, longer numbers and longer offers). 45 adds
-  // Last Ferry (`ferry`: the nights under way, the log and the fares).
+  // Last Ferry (`ferry`: the nights under way, the log and the fares), and 46 its lamps
+  // (`ferry.lit`), the regulars' stories (`told`) and nights from other landings (`from`).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -575,7 +563,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearQuiet();
     clearStopover();
     clearFerry();
-    renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");

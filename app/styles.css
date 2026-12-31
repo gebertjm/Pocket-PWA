@@ -1220,17 +1220,6 @@ body.in-game {
   font-size: 18px;
 }
 
-.game-card__preview {
-  margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 650;
-  vertical-align: 2px;
-}
-
 .game-card .card__text {
   display: block;
   margin: 0;

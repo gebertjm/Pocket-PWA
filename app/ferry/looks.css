@@ -9,6 +9,9 @@
 .lf-fig .lf-sh { fill: var(--sh); }
 .lf-fig .lf-ln { fill: none; stroke: var(--line); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .lf-fig .lf-lc { fill: none; stroke: var(--c2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lf-fig .lf-tl { fill: none; stroke: var(--co); stroke-width: 4; stroke-linecap: round; }
+.lf-fig .lf-wl { fill: none; stroke: var(--c2); stroke-width: 2.6; }
+.lf-fig .lf-wh[d*="h.01"] { fill: none; stroke: var(--wh); stroke-width: 2.6; stroke-linecap: round; }
 .lf-fig .lf-ey { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; }
 .lf-fig .lf-me[d*="h.01"] { fill: none; stroke: var(--me); stroke-width: 2.6; stroke-linecap: round; }
 .lf-f-under, .lf-f-cut { display: none; }
@@ -112,6 +115,7 @@
 [data-look="paper"] .lf-could button > span { padding: 0 2px; border-radius: 3px; background: #fff6e6; font-weight: 650; }
 @media (max-width: 380px), (max-height: 480px) { [data-look="paper"] :is(.lf-seat > span:last-child, .lf-could button > span) { padding-inline: 1px; font-stretch: 68%; } }
 @media (max-width: 350px) { [data-look="paper"] :is(.lf-seat > span:last-child, .lf-could button > span) { padding-inline: 0; font-weight: 550; } }
+:is(.lf-seat, .lf-could button)[data-kind="balloonist"] > span:last-child { padding-inline: 0 !important; font-stretch: 62%; letter-spacing: -0.02em; }
 [data-look="paper"] .lf-could b { left: 2px; padding: 0 3px; border-radius: 3px; background: #ffd25e; }
 [data-look="paper"] .lf-panel { border-radius: 5px; box-shadow: 2px 4px 0 var(--drop); }
 [data-look="paper"] .lf-foot button { border-radius: 6px; box-shadow: 2px 4px 0 var(--drop); }
@@ -160,6 +164,14 @@
 [data-look="tile"] .lf-fig[data-who="smuggler"] { --co: var(--ink); --sh: var(--wash); }
 [data-look="tile"] .lf-fig[data-who="smuggler"] .lf-ey { stroke: var(--ink); }
 [data-look="tile"] .lf-fig[data-who="fiddler"] { --co: var(--pale); --hr: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="baker"] { --co: var(--pale); --c2: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="pilot"] { --co: var(--wash); --hr: var(--pale); --me: #ffffff; }
+[data-look="tile"] .lf-fig[data-who="hermit"] { --sh: var(--ink); --c2: var(--ink); }
+[data-look="tile"] .lf-fig[data-who="reporter"] { --co: var(--pale); --hr: var(--wash); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="child"] { --co: var(--pale); --hr: var(--wash); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="fisher"] { --co: var(--pale); --hr: var(--wash); --c2: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="balloonist"] { --c2: var(--gold); --hr: var(--wash); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="cat"] { --co: var(--pale); --sh: var(--wash); --sk: #ffffff; }
 [data-look="tile"] .lf-sea { background: linear-gradient(var(--grout) 0 2px, transparent 2px) 0 48px / 48px 48px, linear-gradient(90deg, var(--grout) 0 2px, transparent 2px) 0 0 / 48px 48px, radial-gradient(circle at 12px 34px, transparent 0 7px, var(--tw) 7.5px 9px, transparent 9.5px) 0 48px / 24px 48px, var(--tb); --tw: #7f9fd6; --tb: #fbfcfa; }
 [data-theme="dark"] [data-look="tile"] .lf-sea { --tw: #4468b8; --tb: #1b3576; }
 [data-look="tile"] .lf-sea i { display: none; }
@@ -216,6 +228,68 @@
 [data-look="paper"] .lf-s-glow { opacity: 0.55; }
 [data-look="tile"] .lf-s-glow { opacity: 0.45; }
 
+/* ---------- The estuary by night, on its own page. It's as dark in the light mode. ---------- */
+.lf-art[data-look="lamp"] {
+  --lf-map-ink: #fff2d6; --lf-map-tag: #0c1c26; --lf-map-near: #ffb84d; --lf-map-near-ink: #2c1700;
+  --m-night: #0b1a24; --m-nightland: #12242f; --m-sea: #2c6278; --m-land: #6a7a4e; --m-wave: #8fc3c9; --m-trees: #4c5c3a;
+  --m-wall: #ecd2a4; --m-roof: #a4512f; --m-pane: #ffd676; --m-wood: #7d5136; --m-line: #3e2417; --m-boat: #c0713e;
+  --m-rock: #8d8577; --m-sand: #dfc486; --m-seal: #5a6670; --m-dark: #3a3f45; --m-stripe: #c5472f; --m-ring: #f1c25e; --m-reed: #b9b060;
+  --m-off: #7a94a0; --m-flame: #ffd676; --m-halo: #ffc66b;
+}
+.lf-art[data-look="paper"] {
+  --lf-map-ink: #fff6e6; --lf-map-tag: #2b2148; --lf-map-near: #f0503f; --lf-map-near-ink: #240407;
+  --m-night: #231a3d; --m-nightland: #30264f; --m-sea: #3f8fa3; --m-land: #7fae7c; --m-wave: #eafaf4; --m-trees: #4f8262;
+  --m-wall: #fff3dc; --m-roof: #e0604a; --m-pane: #ffd25e; --m-wood: #a5603f; --m-line: #4b3157; --m-boat: #d9694c;
+  --m-rock: #a493b4; --m-sand: #f7d9a0; --m-seal: #6d6288; --m-dark: #4b3157; --m-stripe: #f0503f; --m-ring: #ffd25e; --m-reed: #e8c95c;
+  --m-off: #a493cc; --m-flame: #ffd25e; --m-halo: #ffd25e;
+}
+.lf-art[data-look="tile"] {
+  --lf-map-ink: #ffffff; --lf-map-tag: #112a63; --lf-map-near: #f39a2d; --lf-map-near-ink: #2a1300;
+  --m-night: #0f2252; --m-nightland: #1a3270; --m-sea: #a9c2ea; --m-land: #fbfcfa; --m-wave: #1d3f8f; --m-trees: #7f9fd6;
+  --m-wall: #ffffff; --m-roof: #1d3f8f; --m-pane: #f39a2d; --m-wood: #7f9fd6; --m-line: #1d3f8f; --m-boat: #ffffff;
+  --m-rock: #c9d9f1; --m-sand: #e9f0f4; --m-seal: #1d3f8f; --m-dark: #1d3f8f; --m-stripe: #1d3f8f; --m-ring: #1d3f8f; --m-reed: #1d3f8f;
+  --m-off: #7f9fd6; --m-flame: #ffc46b; --m-halo: #f39a2d;
+}
+.lf-m-night { fill: var(--m-night); }
+.lf-m-nightland { fill: var(--m-nightland); }
+.lf-m-sea { fill: var(--m-sea); }
+.lf-m-land { fill: var(--m-land); }
+.lf-m-wall { fill: var(--m-wall); }
+.lf-m-roof { fill: var(--m-roof); }
+.lf-m-pane { fill: var(--m-pane); }
+.lf-m-wood { fill: var(--m-wood); }
+.lf-m-boat { fill: var(--m-boat); }
+.lf-m-rock { fill: var(--m-rock); }
+.lf-m-sand { fill: var(--m-sand); }
+.lf-m-seal { fill: var(--m-seal); }
+.lf-m-dark { fill: var(--m-dark); }
+.lf-m-stripe { fill: var(--m-stripe); }
+.lf-m-car { fill: var(--m-roof); }
+.lf-m-wave { fill: none; stroke: var(--m-wave); stroke-width: 1.4; stroke-linecap: round; opacity: 0.55; }
+.lf-m-line { fill: none; stroke: var(--m-line); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.lf-m-reed { fill: none; stroke: var(--m-reed); stroke-width: 1.6; stroke-linecap: round; }
+.lf-m-ring { fill: none; stroke: var(--m-ring); stroke-width: 2.6; }
+.lf-m-trees { fill: none; stroke: var(--m-trees); stroke-width: 12; stroke-linecap: round; }
+.lf-m-pole { fill: none; stroke: var(--m-off); stroke-width: 2.2; stroke-linecap: round; }
+.lf-m-lamp { fill: none; stroke: var(--m-off); stroke-width: 1.5; stroke-linejoin: round; }
+.lf-m-cap { fill: var(--m-off); }
+.lf-m-ringed { fill: none; }
+.lf-m-post:not([data-state="lit"], [data-state="lighting"]) .lf-m-halo { display: none; }
+.lf-m-h1 { stop-color: var(--m-halo); stop-opacity: 0.85; }
+.lf-m-h2 { stop-color: var(--m-halo); stop-opacity: 0; }
+.lf-m-post[data-state="dark"] { opacity: 0.6; }
+.lf-m-post[data-state="near"] .lf-m-ringed { stroke: var(--m-flame); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.lf-m-post:is([data-state="lit"], [data-state="lighting"]) .lf-m-lamp { fill: var(--m-flame); stroke: var(--m-line); }
+.lf-m-post:is([data-state="lit"], [data-state="lighting"]) .lf-m-pole { stroke: var(--m-line); }
+.lf-m-post:is([data-state="lit"], [data-state="lighting"]) .lf-m-cap { fill: var(--m-line); }
+[data-look="paper"] :is(.lf-m-land, .lf-m-rock, .lf-m-sand) { stroke: #f6e6cf; stroke-width: 2.4; }
+[data-look="tile"] :is(.lf-m-land, .lf-m-rock, .lf-m-sand, .lf-m-wall, .lf-m-boat) { stroke: #1d3f8f; stroke-width: 1.3; stroke-linejoin: round; }
+.lf-s-lit { fill: #ffe39a; }
+[data-look="lamp"] .lf-gap { color: #3e2417; }
+[data-look="paper"] .lf-gap { color: #7a2f36; }
+[data-look="tile"] .lf-gap { color: #1d3f8f; }
+.lf-hull[data-from="isle"] .lf-gap { margin-block: -5px; background: var(--lf-water); }
+
 /* What everybody wears, in the two looks with colours. */
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig { --co: #7a8a92; --c2: #c9482f; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="clerk"] { --co: #56708a; --c2: #c9482f; --hr: #2f3640; }
@@ -228,6 +302,14 @@
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="gambler"] { --co: #7d2f4c; --c2: #d6322f; --hr: #29222c; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="smith"] { --co: #b36a3d; --c2: #5a4538; --hr: #a3401f; --me: #a9b2b6; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="goat"] { --co: #e9dcc0; --c2: #dba98b; --sh: #b9a582; --me: #9a7a52; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="baker"] { --co: #b9745a; --c2: #d99a4a; --hr: #6b3a24; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="pilot"] { --co: #2c4a63; --c2: #9a5b2e; --hr: #d5d6cf; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="hermit"] { --co: #6f6a4e; --c2: #8a5a34; --sh: #38342a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="reporter"] { --co: #b0803a; --c2: #a8324a; --hr: #55301f; --sh: #333a44; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="child"] { --co: #e0b03a; --c2: #2f7f86; --hr: #8a4a26; --sh: #8b98a4; --me: #7a4a20; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="fisher"] { --co: #a9a184; --c2: #4f7a5c; --hr: #5d6a48; --me: #9db7c4; --wh: #e6e2d6; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="balloonist"] { --co: #5b4a86; --c2: #d8483f; --hr: #3a2a2e; --sh: #4f9a8c; --me: #efb53f; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="cat"] { --co: #d98a3d; --c2: #a8324a; --sh: #a75f22; --sk: #f2b9a0; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-look="lamp"] .lf-sea i { animation: lf-sea 9s ease-in-out infinite alternate; }
@@ -243,3 +325,6 @@
   :is([data-look="paper"], [data-look="tile"]) .lf-gauge { padding-block: 3px 0; gap: 3px; }
   :is([data-look="paper"], [data-look="tile"]) .lf-panel { margin-top: 2px; }
 }
+
+/* The lines in a picture are only lines: without this the browser fills them black. */
+:is(.lf-s-stars, .lf-s-ripple, .lf-s-pole, .lf-s-rail, .lf-s-strake) { fill: none; }

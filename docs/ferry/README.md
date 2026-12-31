@@ -1,13 +1,16 @@
 # Last Ferry
 
-**Status: a preview since 1.63.0**, behind Settings → Preview. It has the whole of a night,
-the nightly crossing, codes and saves, and since 1.64.0 its three looks and its sound. The
-estuary is still to come (see the end).
+**Status: released in 1.65.0**, with the estuary. It was a preview from 1.63.0.
 
 You run the last boat of the night. People queue on the quay, and you see only the outline
-of whoever is next. Seat them well, and cast off before one too many.
+of whoever is next. Seat them well, and cast off before one too many. The fares light the
+lamps along the estuary, which have gone out, and each lamp opens another landing.
+
+This page gives away what is different at each landing. It doesn't tell the stories.
 
 ## Rules
+
+These are the rules at the home quay. Each landing changes one or two of them.
 
 - **A night is three crossings**, on calm, choppy and rough water, with one crowd of 34
   between them. Whoever isn't taken on one boat is still waiting for the next.
@@ -40,15 +43,45 @@ Goat | 5 | 1 | small | 4, but a second goat fights and brings 3 drops
 
 “Beside” is left, right, in front or behind.
 
+## The estuary
+
+- **A lamp costs 100 coins, and each one after it 50 more**: 2,200 for all eight. The first
+  is about two nights' fares, and all of them about four weeks of a night a day.
+- **Two are in reach at any time**, the next dark one on each shore. When one shore is done
+  it's the next two on the other. What's there can be read before it's paid for.
+- **A lit lamp stays lit**, and a night can be sailed from any lit landing or from home.
+- **Landings are different, never better.** Each has its own boat or water, and one kind of
+  passenger who boards nowhere else. Every crowd is 34. An old hand earns about the same
+  everywhere, and a unit test holds each landing to a range.
+- **The nightly crossing always sails from home**, so it's the same for everybody whatever
+  they have lit.
+
+Landing | What's different | Who boards only there
+--- | --- | ---
+Mill Stairs | The steamer passes on time: a wave on every 6th, 4th or 3rd wait, and no others | Baker: 7, less 1 for each who boards after them
+The Boatyard | No waves, and a boat that can lean 3 less | Pilot: 2, and the boat can lean 2 further
+Hermit Rock | A mast in the middle seat, and a boat that can lean 1 more | Hermit: 2 for each free seat beside them
+The Lighthouse | A wave is 1 in 15, 11 or 8, less 1 for each passenger aboard | Reporter: 1 for each different kind aboard
+The Sands | A wave is 1 in 6, 4 or 3, and brings one drop however far the boat leans | Child: 5 in an outside seat, or nothing
+Eel Bank | Each crossing starts with a drop in. The boat can lean 2 more, and a wave is 1 in 20, 14 or 9 | Fisher: 2, and 2 for each drop in the boat
+Fairground Pier | A current leans the boat 3 to the right before anybody sits | Balloonist: 2, and lifts their side by 2
+Cat Island | No middle seats, and a boat that can lean 2 more | Cat: 4, and picks its own seat, beside the most people
+
+**The regulars.** At home and at each landing, the first of one kind to board in a night is
+always the same person. Bring them ashore and the end of the night has a part of their
+story, one part a night and five in all. What's been heard stays on the landing's page.
+When the eighth lamp is lit there's an ending, and the nights go on.
+
 ## Nights and fares
 
-- **A night is a number**, with a code of six letters. The code brings the same passengers
+- **A night is a number**, with a code of six letters, or seven from a
+  landing. The code brings the same passengers
   in the same order, and the same waves, on any phone.
 - **Tonight's crossing** is the same for everybody. It has a boat of its own, so one you're
   already filling waits. If it isn't finished by midnight it stays until another is begun.
   There's no streak.
 - **Fares are put by as each boat lands.** Each crossing of a night pays once, so sailing it
-  again is for fun. They'll light the estuary's lamps. Until those come they add up.
+  again is for fun.
 - **At the end**, two pretend skippers have had the same night. The old hand weighs up every
   wait from what the player could know. Force of habit leaves with ten aboard, one sooner if
   the next is big, or with three drops in.
@@ -76,7 +109,7 @@ one. It all follows the Sound switch that every game shares.
 
 ## Checks
 
-`npm run check:ferry` plays 2,000 nights with both skippers. In 1.63.0:
+`npm run check:ferry` plays 2,000 nights from home with both skippers:
 
 Skipper | Coins a night | Boats lost | Passengers a night
 --- | --- | --- | ---
@@ -86,7 +119,20 @@ Force of habit | 73 | 23% | 25
 So judgement is worth about 11 coins a night, and a careless night still pays. Water comes
 from all three causes, waves most of all. `tests/unit/ferry.test.js` holds both to a range.
 
-## Still to come
+`npm run check:ferry -- 1000 1 all` does it for every landing. In 1.65.0 (coins a night,
+and boats lost):
 
-- **The estuary**: a dark map with eight lamps to light with the fares. Each opens a landing,
-  with new passengers, other waters and boats that are different, never better.
+Landing | The old hand | Force of habit
+--- | --- | ---
+Home | 85, 7% | 74, 21%
+Mill Stairs | 85, 1% | 65, 34%
+The Boatyard | 84, 0% | 63, 23%
+Hermit Rock | 88, 7% | 79, 20%
+The Lighthouse | 91, 6% | 78, 26%
+The Sands | 85, 6% | 76, 24%
+Eel Bank | 84, 7% | 77, 33%
+Fairground Pier | 91, 8% | 76, 20%
+Cat Island | 84, 6% | 74, 20%
+
+Mill Stairs and the Boatyard ask for the most care: there's little luck in either, so habit
+does worst there and judgement is worth the most.
