@@ -19,7 +19,7 @@
 :is(.lf, .lf-art)[data-look="lamp"] {
   --lf-bg: #3b6379; --lf-ink: #fdf3e0; --lf-soft: #d9e2e2; --lf-line: #7ea2ae; --lf-paper: #28495d;
   --lf-press: #fdf3e0; --lf-press-text: #1d3444; --lf-warn: #ffd6bb; --lf-shape: #1a2f3f;
-  --lf-plank: #6d4630; --lf-grain: #fff4dd; --lf-cabin: #a8323c; --lf-coral: #ffb84d; --lf-coral-ink: #2c1700;
+  --lf-plank: #6d4630; --lf-grain: #fff4dd; --lf-cabin: #a8323c; --lf-cloth: #fbeccd; --lf-fence: #c98a55; --lf-coral: #ffb84d; --lf-coral-ink: #2c1700;
   --lf-wet: #a7e0ea; --lf-wet-ink: #0a2f3c; --lf-water: #2b728c; --lf-foam: #d8f1ee; --lf-foam-ink: #123848;
   --lf-dark-wood: #3e2417; --lf-wood: #90593a;
   --line: #2a1712; --sk: #f0bd8d; --hr: #3a2620; --me: #e9c46a; --wh: #fbeccd; --sh: #4a3a3a;
@@ -71,7 +71,7 @@
 :is(.lf, .lf-art)[data-look="paper"] {
   --lf-bg: #f3c9a5; --lf-ink: #33213f; --lf-soft: #64486b; --lf-line: #c98f7c; --lf-paper: #fff6e6;
   --lf-press: #33213f; --lf-press-text: #fff6e6; --lf-warn: #a62238; --lf-shape: #4b3157;
-  --lf-plank: #fff6e6; --lf-grain: #33213f; --lf-cabin: #7a2f36; --lf-coral: #f0503f; --lf-coral-ink: #240407;
+  --lf-plank: #fff6e6; --lf-grain: #33213f; --lf-cabin: #7a2f36; --lf-cloth: #fff6e6; --lf-fence: #f3cf9b; --lf-coral: #f0503f; --lf-coral-ink: #240407;
   --lf-wet: #83cfd0; --lf-wet-ink: #0b333a; --lf-water: #2f8f9d; --lf-foam: #eafaf4; --lf-foam-ink: #143d47;
   --lf-dark-wood: #7a2f36; --lf-wood: #d9694c;
   --line: #33213f; --sk: #f7c8a4; --hr: #4b3157; --me: #f2b23c; --wh: #fffdf4; --sh: #7b5c86;
@@ -142,7 +142,7 @@
 :is(.lf, .lf-art)[data-look="tile"] {
   --lf-bg: #e9f0f4; --lf-ink: #112a63; --lf-soft: #46598a; --lf-line: #9fb3d4; --lf-paper: #ffffff;
   --lf-press: #112a63; --lf-press-text: #ffffff; --lf-warn: #a83a12; --lf-shape: #1d3f8f;
-  --lf-plank: #fbfcfa; --lf-grain: #112a63; --lf-cabin: #1d3f8f; --lf-coral: #f39a2d; --lf-coral-ink: #2a1300;
+  --lf-plank: #fbfcfa; --lf-grain: #112a63; --lf-cabin: #1d3f8f; --lf-cloth: #ffffff; --lf-fence: #1d3f8f; --lf-coral: #f39a2d; --lf-coral-ink: #2a1300;
   --lf-wet: #a9c8f0; --lf-wet-ink: #0d2558; --lf-water: #2b57b5; --lf-foam: #ffffff; --lf-foam-ink: #112a63;
   --lf-dark-wood: #1d3f8f; --lf-wood: #c8d8ee;
   --glaze: #fbfcfa; --ink: #1d3f8f; --wash: #7f9fd6; --pale: #c9d9f1; --grout: #c4cfdd; --gold: #f39a2d;
@@ -184,6 +184,18 @@
 [data-look="tile"] .lf-fig[data-who="cabin"] { --co: var(--pale); --c2: var(--ink); --sh: #ffffff; --me: var(--wash); }
 [data-look="tile"] .lf-fig[data-who="keel"] { --co: #ffffff; --c2: var(--ink); --me: var(--wash); }
 [data-look="tile"] .lf-fig[data-who="pump"] { --co: var(--pale); --c2: var(--ink); --me: var(--pale); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="judge"] { --co: var(--ink); --me: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="reveller"] { --co: var(--pale); --c2: var(--wash); --hr: var(--ink); --me: var(--gold); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="pirate"] { --co: var(--wash); --c2: var(--ink); --me: var(--gold); }
+[data-look="tile"] .lf-fig[data-who="acrobat"] { --co: var(--wash); --c2: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="granny"] { --co: var(--pale); --c2: var(--wash); --hr: var(--pale); --me: var(--wash); --sh: var(--gold); }
+[data-look="tile"] .lf-fig[data-who="cook"] { --co: var(--wash); --c2: var(--wash); --me: var(--ink); }
+[data-look="tile"] .lf-fig[data-who="farmer"] { --co: var(--wash); --c2: var(--ink); --me: var(--pale); --sh: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="fox"] { --co: var(--wash); --c2: var(--ink); --me: var(--gold); }
+[data-look="tile"] .lf-fig[data-who="clock"] { --co: var(--pale); --me: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="sail"] { --co: #ffffff; --c2: var(--wash); --me: var(--ink); --sh: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="table"] { --co: var(--wash); --c2: var(--ink); --me: var(--gold); --sh: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="pen"] { --co: var(--pale); --c2: var(--wash); --me: var(--ink); }
 [data-look="tile"] .lf-sea { background: linear-gradient(var(--grout) 0 2px, transparent 2px) 0 48px / 48px 48px, linear-gradient(90deg, var(--grout) 0 2px, transparent 2px) 0 0 / 48px 48px, radial-gradient(circle at 12px 34px, transparent 0 7px, var(--tw) 7.5px 9px, transparent 9.5px) 0 48px / 24px 48px, var(--tb); --tw: #7f9fd6; --tb: #fbfcfa; }
 [data-theme="dark"] [data-look="tile"] .lf-sea { --tw: #4468b8; --tb: #1b3576; }
 [data-look="tile"] .lf-sea i { display: none; }
@@ -334,6 +346,18 @@
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="cabin"] { --co: #a8623a; --c2: #7a2f36; --sh: #ffe29a; --me: #c0453c; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="keel"] { --co: #b3633a; --c2: #c9482f; --me: #7d8a92; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="pump"] { --c2: #c9482f; --me: #c99a4a; --sh: #6fb7c4; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="judge"] { --co: #2f2a3a; --me: #8a5a34; --wh: #f1ead6; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="reveller"] { --co: #3f7f8c; --c2: #e0486a; --hr: #6b3a24; --me: #f2c14a; --sh: #f2c14a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="pirate"] { --co: #8c2f3a; --c2: #35506b; --hr: #2a2426; --me: #f2c14a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="acrobat"] { --co: #d2543c; --c2: #2f7f86; --hr: #4a2f22; --wh: #ffe29a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="granny"] { --co: #5f7f6a; --c2: #b06a8c; --hr: #dcd8cc; --me: #e58a9a; --wh: #fbf1da; --sh: #f2a13a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="cook"] { --co: #8a959c; --c2: #c9482f; --hr: #3a2620; --me: #c99a4a; --wh: #f8f1e2; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="farmer"] { --co: #3f678c; --c2: #a8432f; --hr: #7a4a26; --me: #9aa5aa; --wh: #d9b48a; --sh: #e6bf5a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="fox"] { --co: #d9692c; --c2: #3f5f4c; --hr: #33211c; --me: #f2c14a; --wh: #fbf1da; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="clock"] { --co: #5b3524; --c2: #7a2f36; --me: #c99a4a; --wh: #fbf1da; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="sail"] { --co: #b3633a; --c2: #b4502f; --me: #7d5136; --wh: #e9c890; --sh: #e9c890; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="table"] { --co: #a8623a; --c2: #c0453c; --me: #f2c14a; --wh: #fbf1da; --sh: #9fc3c9; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="pen"] { --co: #b9814e; --c2: #8f5a34; --me: #3a2620; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-look="lamp"] .lf-sea i { animation: lf-sea 9s ease-in-out infinite alternate; }

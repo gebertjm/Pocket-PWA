@@ -76,13 +76,13 @@ When the eighth lamp is lit there's an ending, and the nights go on.
 
 ## Fitting out the boat
 
-- **Four things can be fitted, and one is on the boat at a time.** The first costs 150 coins
-  and each one after it 50 more: 900 for all four, from the same purse as the lamps. What's
-  bought is kept, and can be put on or taken off between nights for nothing.
+- **Eight things can be fitted, and one is on the boat at a time.** The first costs 150 coins
+  and each one after it 50 more: 2,600 for all eight, from the same purse as the lamps. There
+  were four in 1.66.0, and four more since 1.67.0. What's bought is kept, and can be put on or taken off between nights for nothing.
 - **Each brings two kinds of passenger** who board for nothing else. They take places in the
   queue from some of the usual crowd, so it's still 34, and the landing's own passenger is
   always there.
-- **They're harder to please, and pay more for it.** An old hand earns 8 to 15% more with a
+- **They're harder to please, and pay more for it.** An old hand earns 8 to 17% more with a
   fitting than without, taking all the landings together. A swimmer in the cold pays 1.
 - **It goes to every landing**, on top of what's different there. The nightly crossing
   always sails without, so it's the same for everybody.
@@ -94,6 +94,10 @@ The stove | Stands in place of the seat left of the middle | Swimmer (5, weight 
 The cabin | The two seats at the front on the right. Anybody can sit there | Duchess (3, weight 2, middling): 10 in the cabin, or else 1. Poodle (3, weight 1, small): 6 beside a duchess, or else 2
 The deep keel | The boat can lean 2 more | Elephant (3, weight 6, big): 18, or nothing beside a mouse, and takes two seats. Mouse (4, no weight, small): 3
 The pump | A plumber takes a drop out before they sit | Plumber (4, weight 2, middling): 3. Bride (3, weight 2, big): 14 if the boat lands dry, or nothing
+The clock | Nothing | Judge (3, weight 3, big): 12, or nothing with more than 8 aboard. Reveller (4, weight 2, middling): 1 for each passenger already aboard
+The sail | A wave brings one drop, however far the boat leans | Pirate (3, weight 3, big): 2 for each step the boat leans once they've sat down. Acrobat (4, weight 1, small): 8 if it's level then, or else 2
+The long table | Everybody in the middle row is beside everybody else in it, geese and inspectors too | Granny (3, weight 1, small): 12 at the table when every seat at it is taken, or else 2. Cook (4, weight 3, big): 2 for each different kind beside them
+The pen | The seat at the back on the left. A goat in it doesn't fight and a goose in it bothers nobody, and neither pays | Farmer (3, weight 3, big): 2 for each goat and goose aboard. Fox (4, weight 1, small): 8, or nothing with a goat or goose aboard outside the pen
 
 ## Nights and fares
 
@@ -157,7 +161,7 @@ Eel Bank | 84, 7% | 77, 33%
 Fairground Pier | 91, 8% | 76, 20%
 Cat Island | 84, 6% | 74, 20%
 
-`npm run check:ferry -- 1000 1 all stove` does it with a fitting. In 1.66.0, over all nine:
+`npm run check:ferry -- 1000 1 all stove` does it with a fitting. Over all nine:
 
 Fitting | The old hand | Force of habit | The old hand's best and worst landing
 --- | --- | --- | ---
@@ -166,6 +170,10 @@ The stove | 99, 5% | 86, 25% | 103 at the Lighthouse, 94 at Cat Island
 The cabin | 100, 6% | 87, 23% | 103 at Fairground Pier, 96 at Eel Bank
 The deep keel | 96, 4% | 76, 32% | 108 at the Boatyard, 83 at Cat Island
 The pump | 93, 4% | 83, 20% | 99 at Hermit Rock, 85 at Mill Stairs
+The clock | 96, 5% | 76, 26% | 100 at the Lighthouse, 91 at Eel Bank
+The sail | 101, 6% | 89, 20% | 110 at Eel Bank, 91 at the Boatyard
+The long table | 100, 7% | 87, 23% | 108 at Fairground Pier, 92 at the Boatyard
+The pen | 95, 4% | 87, 14% | 106 at Eel Bank, 87 at the Boatyard
 
 Mill Stairs and the Boatyard ask for the most care: there's little luck in either, so habit
 does worst there and judgement is worth the most.

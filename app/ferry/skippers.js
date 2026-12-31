@@ -1,7 +1,7 @@
 // What the odds are, and two pretend skippers to compare a night with. They know what the
 // player knows: how big the next passenger is, who is still on the quay and how often the
 // waves come. Never who is next.
-import { DROPS, KINDS, SEATS, WAIT, CAST, ON, beside, isLost, move, moveTo, night, oneIn, places, pot, random, replay, seat, withWave } from "./rules.js";
+import { DROPS, KINDS, SEATS, WAIT, CAST, ON, isLost, move, moveTo, near, night, oneIn, places, pot, random, replay, seat, table, withWave } from "./rules.js";
 
 const FULL = (1 << SEATS) - 1;
 const count = (set) => { let n = 0; for (let s = set; s; s &= s - 1) n++; return n; };
@@ -13,11 +13,13 @@ function worth(boat) {
   const open = FULL & ~boat.taken;
   let v = pot(boat) - 0.2 * Math.abs(boat.lean) - 1.5 * boat.drops.length;
   for (const { kind, at } of boat.who) {
-    if (kind === "twin" || kind === "fiddler") v += 0.3 * count(beside(at) & open);
-    else if (kind === "hermit") v -= 0.8 * count(beside(at) & open);
-    else if (kind === "snowman") v -= 0.7 * count(beside(at) & open);
-    else if (kind === "duchess") v += 0.5 * count(beside(at) & open) * Number(boat.fit === "cabin");
-    else if (kind === "goose") v -= 0.6 * count(beside(at) & open);
+    if (kind === "twin" || kind === "fiddler") v += 0.3 * count(near(boat, at) & open);
+    else if (kind === "hermit") v -= 0.8 * count(near(boat, at) & open);
+    else if (kind === "snowman") v -= 0.7 * count(near(boat, at) & open);
+    else if (kind === "duchess") v += 0.5 * count(near(boat, at) & open) * Number(boat.fit === "cabin");
+    else if (kind === "granny") v -= count(table(boat.fit) & open) * (at & table(boat.fit) ? 0.5 : 0);
+    else if (kind === "cook") v += 0.6 * count(near(boat, at) & open);
+    else if (kind === "goose") v -= 0.6 * count(near(boat, at) & open);
   }
   return v;
 }

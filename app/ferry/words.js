@@ -34,6 +34,14 @@ export const WHO = {
   mouse: "Pays 3, and weighs nothing at all.",
   plumber: "Pays 3, and pumps out a drop of water before they sit down.",
   bride: "Pays 14 if the boat is dry, and nothing with any water in it.",
+  judge: "Pays 12, or nothing with more than 8 aboard.",
+  reveller: "Pays 1 for each passenger already aboard.",
+  pirate: "Pays 2 for each step of lean, counted as they sit down.",
+  acrobat: "Pays 8 if the boat is level as they sit down, or else 2.",
+  granny: "Pays 2, or 12 at the long table when every seat at it is taken.",
+  cook: "Pays 2 for each different kind of passenger beside them.",
+  farmer: "Pays 2 for each goat and goose aboard.",
+  fox: "Pays 8, or nothing with a goat or goose aboard outside the pen.",
 };
 
 // Each landing, by the names in landings.js. `about` is what's different there, for its own
@@ -55,6 +63,10 @@ export const FITTED = {
   cabin: { name: "The cabin", at: "the cabin", about: "Curtains and cushions around the two seats at the front on the right. Anybody can sit there. Not everybody will sit anywhere else.", rule: ["The cabin", "is the two seats at the front on the right. Anybody can sit in it."] },
   keel: { name: "The deep keel", at: "the deep keel", about: "A great weight of lead under the boat, which can lean 2 further with it. Word gets round among the larger passengers, and the smallest.", rule: ["The deep keel", "lets the boat lean 2 further."] },
   pump: { name: "The pump", at: "the pump", about: "A brass pump that can take water out again, in the right hands. A dry boat is worth a lot to somebody in white.", rule: ["The pump", "takes a drop of water out whenever a plumber boards, if there is one."] },
+  clock: { name: "The clock", at: "the clock", about: "A brass clock on a post. It changes nothing about the boat, but some pay well to be home early, and some are never on time.", rule: ["The clock", "changes nothing about the boat. It’s for those who watch it, and those who don’t."] },
+  sail: { name: "The sail", at: "the sail", about: "A small brown sail that steadies the boat. A wave brings only one drop with it, however far the boat leans.", rule: ["The sail", "steadies the boat, so a wave brings only one drop, however far it leans. Pirates and acrobats pay by how it leans as they sit down, whatever it does later."] },
+  table: { name: "The long table", at: "the long table", about: "A table along the middle row. Everybody sitting at it is beside everybody else at it, for better or worse.", rule: ["The long table", "runs along the middle row. Everybody sitting at it is beside everybody else at it."] },
+  pen: { name: "The pen", at: "the pen", about: "A pen around the seat at the back on the far left. A goat in it doesn’t fight and a goose in it bothers nobody, but neither of them pays.", rule: ["The pen", "is the seat at the back on the far left. A goat in it doesn’t fight and a goose in it bothers nobody, but neither of them pays."] },
 };
 export const broughtBy = (fit) => Object.keys(FITTINGS[fit].brings);
 export const withFit = (fit) => (fit ? ` with ${FITTED[fit].at}` : "");
@@ -63,7 +75,7 @@ export const withFit = (fit) => (fit ? ` with ${FITTED[fit].at}` : "");
 export const guestOf = (from) => Object.keys(crowd(from)).find((kind) => !KINDS[kind].many);
 export const missing = (from) => Object.keys(KINDS).filter((kind) => KINDS[kind].many && !crowd(from)[kind]);
 
-export const manyOf = (n, kind) => count(n, kind, { goose: "geese", child: "children", snowman: "snowmen", duchess: "duchesses", mouse: "mice" }[kind]);
+export const manyOf = (n, kind) => count(n, kind, { goose: "geese", child: "children", snowman: "snowmen", duchess: "duchesses", mouse: "mice", granny: "grannies", fox: "foxes" }[kind]);
 export const SIZES = ["small", "middling", "big"];
 const WATERS = ["calm", "choppy", "rough"];
 export const waterOf = (from, crossing) => (from === "yard" ? "sheltered" : WATERS[crossing]);
@@ -87,7 +99,11 @@ const RULES = [
 ];
 // The rules at a landing, with the fitting's and its own first. Some of them stand in for the one about waves.
 const OWN_WAVES = ["mill", "yard", "light", "sands", "eel"];
-export const rulesAt = (from, fit = "") => [...(fit ? [FITTED[fit].rule] : []), ...(PLACES[from].rule ? [PLACES[from].rule] : []), ...RULES.filter((r) => r !== RULES[3] || !OWN_WAVES.includes(from))];
+export function rulesAt(from, fit = "") {
+  const water = [...(PLACES[from].rule ? [PLACES[from].rule] : []), ...RULES.filter((r) => r !== RULES[3] || !OWN_WAVES.includes(from))];
+  // With a sail a wave is a drop, and no more for how the boat leans.
+  return [...(fit ? [FITTED[fit].rule] : []), ...(FITTINGS[fit]?.flat ? water.map(([lead, rest]) => [lead, rest.replace(", and one more for every 3 of lean", "")]) : water)];
+}
 
 // What waiting now could bring: `text`, and what a wave `brings` if one could come.
 export function waveSays(g) {

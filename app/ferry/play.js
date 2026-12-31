@@ -1,7 +1,7 @@
 // The boat: one screen for the whole of a night. Everything on it comes from the night and
 // the seat being tried, so it's the same after a reload, and motion only gets it there.
 import { el, icon } from "../quiet/dom.js";
-import { CAST, COLS, CROSSINGS, DROPS, KINDS, ON, SEATS, WAIT, ashore, extra, cabin, gone, isLost, letIn, limit, move, moveTo, pays, places, pot, pumped, replay, seat, seatsOf, waveBrings } from "./rules.js";
+import { CAST, COLS, CROSSINGS, DROPS, KINDS, ON, SEATS, WAIT, ashore, cabin, extra, gone, isLost, letIn, limit, move, moveTo, pays, pen, places, pot, pumped, replay, seat, seatsOf, table, waveBrings } from "./rules.js";
 import { couldBe, instead, lastChoice, odds, sail } from "./skippers.js";
 import { drop, fitting, mast, outline, person, scene } from "./art.js";
 import { toCode } from "./code.js";
@@ -24,7 +24,8 @@ const SETTLE = 300;
 export function sailing(root, { from, fit, seed, moves, keep, first, fresh, fitted, again, lit, title: called, purse: fares, story, after, next, hear }) {
   let g = replay(seed, moves, from, fit);
   const none = gone(from, fit);
-  const inside = cabin(fit);
+  // The seats that are part of what's fitted: how they look, and what they're called.
+  const PARTS = [[cabin(fit), "cabin", "in the cabin"], [table(fit) & ~none, "table", "at the table"], [pen(fit) & ~none, "pen", "in the pen"]];
   const guest = guestOf(from);
   let kept = true;
   let trying = null; // the seat or seats being tried
@@ -105,10 +106,11 @@ export function sailing(root, { from, fit, seed, moves, keep, first, fresh, fitt
     const row = [];
     for (let s = 0; s < SEATS; s++) {
       if (none & (1 << s)) { const stove = !(gone(from) & (1 << s)); row.push(el("span", { class: `lf-gap${stove ? " lf-gap--fit" : ""}`, "aria-hidden": "true" }, stove ? fitting(fit) : from === "rock" ? mast() : [])); continue; }
-      const snug = inside & (1 << s) ? " lf-seat--cabin" : "";
+      const [, part, where] = PARTS.find(([seats]) => seats & (1 << s)) ?? [];
+      const snug = part ? ` lf-seat--${part}` : "";
       const i = boat.who.findIndex((p) => p.at & (1 << s));
       if (i < 0) {
-        row.push(el("button", { type: "button", class: `lf-seat lf-seat--free${snug}`, "data-key": `s-${s}`, disabled: !(open & (1 << s)), onclick: () => tryAt(s), "aria-label": `Free seat, row ${Math.floor(s / COLS) + 1}, ${SEAT_NAMES[s % COLS]}${snug ? ", in the cabin" : ""}` }));
+        row.push(el("button", { type: "button", class: `lf-seat lf-seat--free${snug}`, "data-key": `s-${s}`, disabled: !(open & (1 << s)), onclick: () => tryAt(s), "aria-label": `Free seat, row ${Math.floor(s / COLS) + 1}, ${SEAT_NAMES[s % COLS]}${part ? `, ${where}` : ""}` }));
         continue;
       }
       const p = boat.who[i];

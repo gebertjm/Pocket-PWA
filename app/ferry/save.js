@@ -16,7 +16,7 @@ export const LAMPS = SHORES.flat();
 export const PARTS = 5; // of each regular's story (stories.js)
 export const price = (lit) => 100 + 50 * lit; // of the next lamp, with this many lit
 // What the boat can be fitted with (fittings.js), in the order a code counts them, too.
-export const FITS = ["stove", "cabin", "keel", "pump"];
+export const FITS = ["stove", "cabin", "keel", "pump", "clock", "sail", "table", "pen"];
 export const fitPrice = (had) => 150 + 50 * had; // of the next one, whichever it is
 const upTo = (n, cost) => Array.from({ length: n }, (_, i) => cost(i)).reduce((a, b) => a + b, 0);
 const spent = ({ lit, fits }) => upTo(lit.length, price) + upTo(fits.length, fitPrice);
