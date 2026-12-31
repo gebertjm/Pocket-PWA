@@ -93,6 +93,9 @@ folder is the whole site. The games are listed in the Play tab:
   order stock in it, and answer a letter. Every flock has a language of its own,
   made and proved fair on the phone. There's an atlas of the flocks you've met,
   one for everybody each day, harder flocks for those who ask, and four looks to choose from. See [docs/stopover/](docs/stopover/README.md).
+- **Last Ferry** (a preview: turn it on in Settings → Preview): the last boat of the night, and a quay full of people.
+  Seat them so that they pay and the boat stays level, and cast off before one too many. Three crossings a night,
+  a code for any night, and one for everybody each evening. See [docs/ferry/](docs/ferry/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -158,6 +161,9 @@ rules or plates. After changing its rooms, documents or puzzles, run
 `npm run check:palimpsest` (it prints answers, as do `npm run check:epilogue` and `npm run check:bareground`). `npm run room -- <plate>` makes a
 sheet of pictures of a room in `test-results/rooms/` and lists what's wrong with
 it; leave out the plate for every room (about a minute and a half).
+
+Last Ferry: `npm run check:ferry` plays 2,000 nights with both pretend skippers and says
+what they earn and lose, in a few seconds. Run it after changing `app/ferry/rules.js`.
 
 Quiet Hours: `npm run check:quiet` proves that every puzzle has one answer and
 no bell to spare, and rates how hard each is, in a few seconds. It prints no

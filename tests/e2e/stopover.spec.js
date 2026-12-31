@@ -77,7 +77,7 @@ const start = async (page, week, done) => {
 
 test("Stopover is under Play like any other game, and isn't fetched until it's opened", async ({ page }) => {
   await page.goto("./#/settings");
-  await expect(page.getByRole("heading", { name: "Preview" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Stopover" })).toHaveCount(0); // it isn't a preview any more
   await page.locator('[data-tab="play"]').click();
   await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours", "Stopover"]);
   expect(fetched.get(page)).toEqual([]);
@@ -510,7 +510,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 44, data: { stopover: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 45, data: { stopover: kept } });
   expect(text).not.toMatch(/preview|print/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 40, data: { preferences: {} } }));
