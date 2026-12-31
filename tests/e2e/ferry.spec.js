@@ -24,6 +24,7 @@ test.afterEach(async ({ page }) => {
 
 const KEY = "pocket-ferry-v1";
 const PREVIEW = "pocket-ferry-preview-v1";
+const LOOKS = ["lamp", "paper", "tile"];
 const DONE = [{ seed: 9, pays: [31, null, 40] }];
 // Nights stopped where something has just happened.
 const WAVE = { seed: 3, moves: "c.m.h.g.d.b.l.e!|c.i.b.m.j|h.m.c.n.g.I." }; // the third drop
@@ -117,6 +118,7 @@ test("a whole first night, by tapping: three crossings, the fares put by, and an
     if (g.stage !== "over") await expect(heading(page)).toHaveText(`Crossing ${g.crossing + 1} of 3`);
   }
   await expect(game(page).locator(".lf-total")).toHaveText(`${ashore(g)} coins tonight`);
+  await expect(game(page).locator(".lf-total")).toHaveCSS("font-size", "20px"); // and not as small as what's under it
   await expect(game(page).locator(".lf-boats li")).toHaveCount(CROSSINGS);
   await expect(game(page).locator(".lf-panel")).toContainText(`That makes ${ashore(g)} coins put by`);
   await expect(game(page).locator(".lf-bar.is-you b")).toHaveText(String(ashore(g)));
@@ -421,13 +423,15 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
         const free = game(page).locator(".lf-seat--free:not(:disabled)").first();
         if (trying && !(await free.count())) continue;
         if (trying) await free.click();
-        const look = await page.evaluate(() => {
+        for (const look of await page.evaluate((ids) => ids.map((id) => {
           const root = document.querySelector("#ferry");
+          root.dataset.look = id;
           const box = (el) => el.getBoundingClientRect();
           const shown = [...root.querySelectorAll("button, a")].filter((el) => el.checkVisibility());
           const panel = root.querySelector(".lf-panel");
           const level = (el) => el.offsetHeight; // a leaning boat's box is bigger than its seats
           return {
+            id,
             small: shown.filter((el) => level(el) < 44 || el.offsetWidth < 44).map((el) => `${el.className} ${el.textContent}`),
             spilt: [...root.querySelectorAll(".lf-seat, .lf-could button, .lf-water-in > span, .lf-foot button")].filter((el) => el.checkVisibility() && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).map((el) => el.textContent),
             wide: Math.max(document.documentElement.scrollWidth - innerWidth, root.scrollWidth - root.clientWidth, panel.scrollWidth - panel.clientWidth),
@@ -436,8 +440,8 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
             gap: [...panel.querySelectorAll(".lf-scene")].filter((el) => el.checkVisibility()).map((el) => Math.round(box(el).top - box(panel).top)),
             over: root.querySelector(".lf-boat").checkVisibility() && innerHeight > innerWidth ? box(root.querySelector(".lf-gauge")).bottom - box(panel).top : 0,
           };
-        });
-        const where = `${moment}${trying ? ", trying a seat" : ""}`;
+        }), LOOKS)) {
+        const where = `${moment}${trying ? ", trying a seat" : ""}, in ${look.id}`;
         expect(look.small, where).toEqual([]);
         expect(look.spilt, `${where}: more than its button holds`).toEqual([]);
         expect(look.wide, `${where}: wider than the screen`).toBeLessThanOrEqual(0);
@@ -446,6 +450,7 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
         expect(look.over, `${where}: the boat runs into what's under it`).toBeLessThanOrEqual(0);
         // How a night went may be scrolled. While there's a choice to make, everything is in sight.
         if (moment !== "over") expect(look.hidden, `${where}: something to scroll for`).toBeLessThanOrEqual(1);
+        }
       }
     }
     await write(page, { night: MOMENTS.lost.night, daily: { day: "2026-12-30", seed: 5, moves: DIP.before.slice(0, 1) }, done: Array.from({ length: 30 }, (_, i) => ({ seed: i, pays: [31, null, 40], day: "2026-12-30" })), earned: 1234567 });
@@ -453,17 +458,19 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
       await page.goto(`./#/ferry${at_}`);
       await expect(page.locator('[data-view="ferry"] .view__title')).toHaveText(title);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), title).toBeLessThanOrEqual(0);
-      expect(await page.evaluate(() => [...document.querySelectorAll('[data-view="ferry"] :is(a, button, input)')].filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => el.textContent)), title).toEqual([]);
+      expect(await page.evaluate(() => [...document.querySelectorAll('[data-view="ferry"] :is(a, button, input)')].map((el) => el.closest("label") ?? el).filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => el.textContent)), title).toEqual([]);
     }
     await page.getByRole("button", { name: "Show all 30" }).click();
     await expect(page.locator(".lf-nights li")).toHaveCount(30);
   });
 }
 
-for (const theme of ["light", "dark"]) {
-  test(`its words can be read, in ${theme}`, async ({ page }) => {
+for (const theme of ["light", "dark"]) for (const look of LOOKS) {
+  test(`its words can be read, in ${look}, ${theme}`, async ({ page }) => {
+    await page.addInitScript((id) => localStorage.setItem("pocket-ferry-look-v1", id), look);
     await page.addInitScript((t) => localStorage.setItem("pocket-preferences-v1", JSON.stringify({ theme: t })), theme);
     await start(page, at(DIP));
+    await expect(game(page)).toHaveAttribute("data-look", look);
     const poor = await page.evaluate(() => {
       const root = document.querySelector("#ferry");
       const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
@@ -476,7 +483,7 @@ for (const theme of ["light", "dark"]) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
       const out = [];
-      for (const [text, on] of [["--lf-ink", "--lf-bg"], ["--lf-ink", "--lf-paper"], ["--lf-soft", "--lf-bg"], ["--lf-soft", "--lf-paper"], ["--lf-warn", "--lf-bg"], ["--lf-warn", "--lf-paper"], ["--lf-press-text", "--lf-press"], ["--lf-coral-ink", "--lf-coral"], ["--lf-wet-ink", "--lf-wet"], ["--lf-grain", "--lf-plank"]]) {
+      for (const [text, on] of [["--lf-ink", "--lf-bg"], ["--lf-ink", "--lf-paper"], ["--lf-soft", "--lf-bg"], ["--lf-soft", "--lf-paper"], ["--lf-warn", "--lf-bg"], ["--lf-warn", "--lf-paper"], ["--lf-press-text", "--lf-press"], ["--lf-coral-ink", "--lf-coral"], ["--lf-wet-ink", "--lf-wet"], ["--lf-grain", "--lf-plank"], ["--lf-foam-ink", "--lf-foam"]]) {
         const [a, b] = [light(text), light(on)].sort((x, y) => y - x);
         if ((a + 0.05) / (b + 0.05) < 4.5) out.push(`${text} on ${on}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
       }
@@ -486,6 +493,107 @@ for (const theme of ["light", "dark"]) {
     expect(poor).toEqual([]);
   });
 }
+
+test("the look is chosen from pictures, worn by the boat, and kept on this device alone", async ({ page }) => {
+  await seed(page, at(DIP));
+  await page.goto("./#/ferry");
+  const looks = page.getByRole("radiogroup", { name: "Look and sound" });
+  const picture = page.locator(".lf-mine .lf-art");
+  await expect(looks.getByRole("radio")).toHaveCount(3);
+  await expect(looks.getByRole("radio", { name: "Lamplight" })).toBeChecked();
+  await expect(picture).toHaveAttribute("data-look", "lamp");
+  const sky = () => page.locator(".lf-mine .lf-g1").evaluate((el) => getComputedStyle(el).stopColor);
+  const before = await sky();
+  await looks.getByRole("radio", { name: "Paper" }).check({ force: true });
+  await expect(picture).toHaveAttribute("data-look", "paper");
+  expect(await sky()).not.toBe(before);
+  await page.reload();
+  await expect(looks.getByRole("radio", { name: "Paper" })).toBeChecked();
+  await page.getByRole("link", { name: "Back to the boat" }).click();
+  await expect(game(page)).toHaveAttribute("data-look", "paper");
+  // One this version doesn't have is the first.
+  await page.evaluate(() => localStorage.setItem("pocket-ferry-look-v1", "gone"));
+  await page.reload();
+  await expect(game(page)).toHaveAttribute("data-look", "lamp");
+  await page.goto("./#/settings");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
+  expect(Object.keys(JSON.parse(await readFile(await download.path(), "utf8")).data.ferry).sort()).toEqual(["daily", "done", "earned", "night"]);
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#reset-data").click();
+  await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pocket-ferry")))).toEqual([]);
+});
+
+test("the boat is heard while it's on screen, in the sound that was chosen, and never with Sound off", async ({ page }) => {
+  // Counts everything that is started, and what is running at the end of it all.
+  await page.addInitScript(() => {
+    window.heard = 0;
+    for (const Kind of [OscillatorNode, AudioBufferSourceNode]) {
+      const { start } = Kind.prototype;
+      Kind.prototype.start = function (...when) { window.heard += 1; return start.apply(this, when); };
+    }
+  });
+  const heard = () => page.evaluate(() => window.heard);
+  const more = async (than) => expect.poll(heard).toBeGreaterThan(than);
+  const still = async () => { await page.waitForTimeout(300); const n = await heard(); await page.waitForTimeout(1000); expect(await heard()).toBe(n); };
+  await seed(page, at(DIP));
+  await page.goto("./#/ferry");
+  await page.waitForTimeout(400);
+  expect(await heard()).toBe(0); // not before a tap
+  const kinds = page.getByRole("radiogroup", { name: "Sound on the boat" });
+  await expect(kinds.getByRole("radio", { name: "Everybody" })).toBeChecked();
+  await kinds.getByRole("radio", { name: "Fiddles" }).click();
+  await more(0); // a little of it
+  await page.goto("./#/ferry/log");
+  await still();
+
+  await page.goto("./#/ferry");
+  await expect(kinds.getByRole("radio", { name: "Fiddles" })).toBeChecked();
+  let n = await heard();
+  await page.getByRole("link", { name: "Back to the boat" }).click();
+  await more(n); // the tune
+  n = await heard();
+  await spot(page, "l").click();
+  await more(n);
+  await go(page).click();
+  await expect(boxes(page).first()).toHaveText("lean");
+  // Out of sight it stops, and it comes back.
+  const hide = (hidden) => page.evaluate((on) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => on }); document.dispatchEvent(new Event("visibilitychange")); }, hidden);
+  await hide(true);
+  await still();
+  n = await heard();
+  await hide(false);
+  await more(n);
+
+  await page.goto("./#/ferry");
+  await still();
+  await page.getByRole("checkbox", { name: "Sound, in every game" }).uncheck();
+  n = await heard();
+  await page.getByRole("link", { name: "Back to the boat" }).click();
+  await wait(page).click();
+  await page.waitForTimeout(600);
+  expect(await heard()).toBe(n);
+  await page.goto("./#/settings");
+  await expect(page.locator("#game-sound")).not.toBeChecked();
+});
+
+test("in every look, whatever is picked out stands out", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, at(WAVE, WAVE.moves.slice(0, -1)));
+  await game(page).locator(".lf-could button").first().click();
+  // What each look gives a part, by itself and picked out.
+  const both = (part, picked, what) => page.evaluate(([ids, one, two, name]) => ids.map((id) => {
+    const root = document.querySelector("#ferry");
+    root.dataset.look = id;
+    return [one, two].map((q) => getComputedStyle(root.querySelector(q))[name]);
+  }), [LOOKS, part, picked, what]);
+  for (const [plain, picked] of await both(".lf-could button:not(.is-open)", ".lf-could .is-open", "boxShadow")) expect(picked).not.toBe(plain);
+  for (const [plain, picked] of await both(".lf-outline:not(.is-next)", ".lf-outline.is-next", "opacity")) expect(Number(picked)).toBeGreaterThan(Number(plain));
+  await write(page, { done: DONE, ...at(OVER) });
+  await page.reload();
+  await expect(game(page).locator(".lf-bar")).toHaveCount(3);
+  for (const [plain, picked] of await both(".lf-bar:not(.is-you) i", ".lf-bar.is-you i", "backgroundColor")) expect(picked).not.toBe(plain);
+});
 
 test("with less motion asked for, everything is still said, and holds still", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

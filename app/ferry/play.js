@@ -16,7 +16,8 @@ const SETTLE = 300;
 // worked; `boat` is there when one has just landed, { crossing, pay }. `first` is for somebody
 // who hasn't finished a night yet, `again` for a night whose fares have been counted before,
 // `earned()` is every coin so far, and `next()` is what the last button does, `after` its name.
-export function sailing(root, { seed, moves, keep, first, again, title: called, earned, after, next }) {
+// `hear(what, g, more)` is told of everything there is a sound for (tune.js).
+export function sailing(root, { seed, moves, keep, first, again, title: called, earned, after, next, hear }) {
   let g = replay(seed, moves);
   let kept = true;
   let trying = null; // the seat or seats being tried
@@ -48,7 +49,7 @@ export function sailing(root, { seed, moves, keep, first, again, title: called, 
       purse,
       el("button", { type: "button", class: "lf-plain", "data-key": "rules", onclick: () => { rules(); book.showModal(); book.scrollTop = 0; }, text: "Rules" }),
     ]),
-    el("div", { class: "lf-boat" }, [quay, hull, el("div", { class: "lf-gauge" }, [el("div", { class: "lf-level" }, [leans, track]), water])]),
+    el("div", { class: "lf-boat" }, [el("div", { class: "lf-sea", "aria-hidden": "true" }, Array.from({ length: 5 }, () => el("i"))), quay, hull, el("div", { class: "lf-gauge" }, [el("div", { class: "lf-level" }, [leans, track]), water])]),
     panel, foot, voice, book,
   );
 
@@ -75,6 +76,15 @@ export function sailing(root, { seed, moves, keep, first, again, title: called, 
     about = "";
     kept = keep(g.moves, g.landed.length > was.landed.length ? { crossing: was.crossing, pay: g.landed.at(-1).pay } : null);
     draw(true);
+    tellEar(was, m);
+  }
+  function tellEar(was, m) {
+    const drops = came();
+    const more = { kind: g.boat.who.at(-1)?.kind, drops: drops.length, lost: isLost(g.boat) };
+    if (m === ON) { if (g.stage === "seat") hear("on", g); }
+    else if (m === CAST) hear("cast", g);
+    else if (m === WAIT) { if (drops.length) hear("wave", g, more); if (!more.lost) hear("next", g); }
+    else hear(drops.includes("goats") ? "goats" : drops.length ? "lean" : "sit", g, more);
   }
 
   // ---------- The boat, and the water in it ----------
@@ -107,6 +117,7 @@ export function sailing(root, { seed, moves, keep, first, again, title: called, 
     hull.style.setProperty("--wet", Math.min(DROPS, g.boat.drops.length));
     hull.dataset.low = boat.lean > 0 ? "right" : boat.lean < 0 ? "left" : "";
     hull.classList.toggle("is-lost", isLost(g.boat));
+    hull.classList.toggle("is-wet", g.boat.drops.length > 0);
     const most = limit(boat);
     leans.replaceChildren(`${cap(leaning(boat.lean))}, `, el("span", { class: Math.abs(boat.lean) > most ? "lf-warn" : "lf-soft", text: bears(most) }));
     track.style.setProperty("--safe", `${Math.max(0, most) * 10}%`);
@@ -146,6 +157,7 @@ export function sailing(root, { seed, moves, keep, first, again, title: called, 
     trying = open.find((at) => seatsOf(at)[0] === s) ?? open.find((at) => at & (1 << s));
     about = "";
     draw();
+    hear("try", g, { lean: seat(g.boat, g.queue[g.at], trying).lean });
   }
 
   // ---------- What there is to do ----------

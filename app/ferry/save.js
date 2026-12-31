@@ -4,6 +4,9 @@
 export const FERRY_KEY = "pocket-ferry-v1";
 // The switch in Settings while the game is a preview. For this device alone.
 export const PREVIEW_KEY = "pocket-ferry-preview-v1";
+// Which look (looks.js) and which sound (tune.js). For this device alone, too.
+export const LOOK_KEY = "pocket-ferry-look-v1";
+export const SOUND_KEY = "pocket-ferry-sound-v1";
 export const NIGHTS = 4277856; // as many as there are codes for (code.js)
 
 // `night` is the one under way or just finished, { seed, moves, again }, or null. Everything
@@ -71,8 +74,29 @@ export function clearFerry() {
   try {
     localStorage.removeItem(FERRY_KEY);
     localStorage.removeItem(PREVIEW_KEY);
+    localStorage.removeItem(LOOK_KEY);
+    localStorage.removeItem(SOUND_KEY);
   } catch {
     // Storage may be blocked, and then there is nothing to clear.
+  }
+}
+
+// The look or the sound that was chosen, by its key, or null.
+export function chosen(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+// False if the browser wouldn't keep it.
+export function choose(key, id) {
+  try {
+    localStorage.setItem(key, id);
+    return true;
+  } catch {
+    return false;
   }
 }
 

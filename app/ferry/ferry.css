@@ -1,64 +1,9 @@
-/* Last Ferry. Loaded with the game. The boat and the people on it are the same day and
-   night; the water around them, and everything to read, follows the app's mode: a light
-   evening, or after dark. */
-.lf, .lf-mine {
-  --lf-bg: #cfe5e3;
-  --lf-ink: #10312f;
-  --lf-soft: #3a5b59;
-  --lf-line: #8db8b4;
-  --lf-paper: #f6fbf9;
-  --lf-press: #10312f;
-  --lf-press-text: #f6fbf9;
-  --lf-warn: #a02e17;
-  --lf-shape: #15393b;
-  --lf-sky-1: #ffd9b8;
-  --lf-sky-2: #cfe5e3;
-  --lf-shore: #6f9c99;
-  --lf-ripple: #ffffff;
-  --lf-moon: #fff3d2;
-  --lf-wood: #b9794b;
-  --lf-dark-wood: #7d4b2c;
-  --lf-plank: #f4e7d0;
-  --lf-grain: #1b2a2c;
-  --lf-coral: #ff8064;
-  --lf-coral-ink: #2a0d05;
-  --lf-wet: #7fd3f2;
-  --lf-wet-ink: #06303f;
-}
-
-[data-theme="dark"] :is(.lf, .lf-mine) {
-  --lf-bg: #0f3b41;
-  --lf-ink: #dcf2ed;
-  --lf-soft: #a2cbc8;
-  --lf-line: #2f6f75;
-  --lf-paper: #0a2b30;
-  --lf-press: #d5efe9;
-  --lf-press-text: #0a2f34;
-  --lf-warn: #ffb3a1;
-  --lf-shape: #061d21;
-  --lf-sky-1: #0a2230;
-  --lf-sky-2: #1c4a55;
-  --lf-shore: #0b3036;
-  --lf-ripple: #3d8088;
-}
+/* Last Ferry: how everything is laid out. Loaded with the game. What it looks like is in
+   looks.css, in three ways. */
 
 /* ---------- Drawings ---------- */
 .lf-who, .lf-outline, .lf-drop { display: block; fill: currentColor; }
-.lf-mark { fill: #cf4a2f; }
-.lf-line { fill: none; stroke: #cf4a2f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lf-scene { display: block; width: calc(100% + 36px); height: auto; margin: -18px -18px 14px; }
-.lf-sky { fill: var(--lf-sky-1); }
-.lf-moon { fill: var(--lf-moon); }
-.lf-far { fill: var(--lf-shore); }
-.lf-posts { fill: none; stroke: var(--lf-shape); stroke-width: 1.6; }
-.lf-water { fill: var(--lf-bg); }
-.lf-ripple { fill: none; stroke: var(--lf-ripple); stroke-width: 2; stroke-linecap: round; }
-.lf-crowd { fill: var(--lf-shape); }
-.lf-hull-side { fill: var(--lf-wood); }
-.lf-rail { fill: none; stroke: var(--lf-dark-wood); stroke-width: 6; stroke-linecap: round; }
-.lf-pole { fill: none; stroke: var(--lf-dark-wood); stroke-width: 3; }
-.lf-glow { fill: #ffe9b0; opacity: 0.4; }
-.lf-lamp { fill: #ffe9b0; stroke: var(--lf-dark-wood); stroke-width: 1.5; }
 
 /* ---------- The boat ---------- */
 .lf-open,
@@ -107,11 +52,13 @@
 .lf .lf-plain { font-weight: 650; }
 .lf-plain svg { width: 24px; height: 24px; }
 
-.lf-boat { padding: 0 14px; overflow-x: clip; } /* a leaning boat is wider than a level one */
+.lf-boat { position: relative; padding: 0 14px 9px; overflow-x: clip; } /* a leaning boat is wider than a level one */
+.lf-boat > :not(.lf-sea) { position: relative; }
+.lf-sea { position: absolute; inset: 0; overflow: hidden; }
 .lf-quay { display: flex; align-items: flex-end; gap: 3px; height: 42px; margin-bottom: 6px; padding: 0 10px; border-bottom: 5px solid var(--lf-dark-wood); }
 .lf-quay > i { position: relative; width: 3px; height: 34px; margin: 0 10px 0 6px; background: var(--lf-dark-wood); }
 .lf-quay > i::before { content: ""; position: absolute; top: -4px; left: -4px; width: 11px; height: 11px; border-radius: 50%; background: #ffe9b0; box-shadow: 0 0 0 1.5px var(--lf-dark-wood), 0 0 14px 5px rgb(255 233 176 / 55%); }
-.lf-outline { width: 25px; height: 25px; color: var(--lf-shape); opacity: 0.55; }
+.lf-outline { overflow: visible; width: 25px; height: 25px; color: var(--lf-shape); opacity: 0.55; }
 .lf-outline.is-next { width: 38px; height: 38px; opacity: 1; }
 .lf-quay > span { margin-left: auto; padding-bottom: 4px; color: var(--lf-soft); font-size: 14px; white-space: nowrap; }
 
@@ -123,29 +70,31 @@
   --full: calc(var(--wet) * 26%);
 
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   padding: 22px 12px 10px;
   border: 5px solid var(--lf-dark-wood);
   border-radius: 50% 50% 16px 16px / 40px 40px 16px 16px;
-  background: linear-gradient(var(--tilt), #1f83ae 0 calc(var(--full) - 7px), #d3f3fb calc(var(--full) - 6px) calc(var(--full) - 1px), transparent var(--full)), var(--lf-wood);
+  background: linear-gradient(var(--tilt), var(--lf-water) 0 calc(var(--full) - 7px), var(--lf-foam) calc(var(--full) - 6px) calc(var(--full) - 1px), transparent var(--full)), var(--lf-wood);
   transform: rotate(calc(var(--lean) * 0.7deg));
 }
 /* The water lies on the low side. */
 .lf-hull[data-low="left"] { --tilt: 90deg; }
 .lf-hull[data-low="right"] { --tilt: 270deg; }
 
-.lf-seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--lf-seat); gap: 5px; }
+.lf-seats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--lf-seat); gap: 5px; }
 .lf-hull.is-lost .lf-seats { opacity: 0.45; }
-.lf-seat { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-width: 0; padding: 3px 1px 2px; border: 0; border-radius: 9px; background: var(--lf-plank); font-stretch: 76%; line-height: 1.05; }
+.lf-seat { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-width: 0; padding: 2px 0; border: 0; border-radius: 9px; background: var(--lf-plank); font-stretch: 76%; line-height: 1.05; }
 .lf .lf-seat { color: var(--lf-grain); font-size: 14px; font-stretch: 76%; font-weight: 550; line-height: 1.05; }
 .lf-seat--two { grid-column: span 2; }
 .lf-seat--free { background: rgb(0 0 0 / 14%); box-shadow: inset 0 0 0 2px rgb(244 231 208 / 40%); }
 .lf-seat--free:not(:disabled) { box-shadow: inset 0 0 0 2px var(--lf-plank); }
 .lf-seat.is-trying { background: #ffffff; box-shadow: 0 0 0 3px var(--lf-coral); }
-.lf-seat .lf-who { height: 100%; max-width: 100%; min-height: 0; aspect-ratio: 1; }
+.lf-seat .lf-who { height: 100%; max-width: 100%; min-height: 0; overflow: visible; aspect-ratio: 1; }
+.lf-seat .lf-who--wide { aspect-ratio: 84 / 48; }
 .lf-seat > span:last-child { max-width: 100%; }
 .lf-seat em { position: absolute; top: 3px; right: 3px; min-width: 19px; padding: 0 3px; border-radius: 10px; background: #dcc79e; font-size: 14px; font-style: normal; font-weight: 750; line-height: 19px; text-align: center; }
-.lf-seat em.is-new { background: #ffcf8a; }
+.lf-seat em.is-new { outline: 2px solid var(--lf-grain); }
 .lf-seat em.is-none { background: #c9c2b4; }
 .lf-dots { display: inline-flex; gap: 2px; margin-left: 5px; vertical-align: middle; }
 .lf-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -153,10 +102,10 @@
 .lf-seat .lf-dots i { width: 5px; height: 5px; }
 
 /* Water coming in: a wave crosses the boat, and the count is stamped over it. */
-.lf-splash { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.lf-splash b { position: relative; padding: 8px 18px 9px; border-radius: 14px; background: #d3f3fb; color: #0b3c55; font-size: 30px; font-weight: 850; font-stretch: 88%; line-height: 1; opacity: 0; }
+.lf-splash { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
+.lf-splash b { position: relative; padding: 8px 18px 9px; border-radius: 14px; background: var(--lf-foam); color: var(--lf-foam-ink); font-size: 30px; font-weight: 850; font-stretch: 88%; line-height: 1; opacity: 0; }
 .lf-splash.is-lost b { background: var(--lf-coral); color: var(--lf-coral-ink); font-size: 34px; opacity: 1; }
-.lf-splash.is-wave::before { content: ""; position: absolute; inset: -20% 0; border-radius: 50% / 20%; background: linear-gradient(90deg, transparent, #d3f3fb 8%, #1f83ae 22%, #1f83ae 70%, #d3f3fb 88%, transparent); transform: translateX(-115%); }
+.lf-splash.is-wave::before { content: ""; position: absolute; inset: -20% 0; border-radius: 50% / 20%; background: linear-gradient(90deg, transparent, var(--lf-foam) 8%, var(--lf-water) 22%, var(--lf-water) 70%, var(--lf-foam) 88%, transparent); transform: translateX(-115%); }
 
 /* Leaning, and the four drops. */
 .lf-gauge { display: grid; gap: 6px; margin-top: 9px; font-size: 15px; }
@@ -172,7 +121,7 @@
 .lf-water-in > :is(.is-coming, .is-end) { border: 2px solid var(--lf-warn); color: var(--lf-warn); font-weight: 750; }
 .lf-water-in :is(.is-coming, .is-end) .lf-drop { color: var(--lf-warn); }
 
-.lf-panel { display: grid; align-content: start; gap: 9px; min-height: 0; margin: 9px 14px 0; padding: 11px var(--pad); overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lf-paper); }
+.lf-panel { display: grid; align-content: start; gap: 9px; min-height: 0; margin: 0 14px; padding: 11px var(--pad); overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lf-paper); }
 .lf-news { padding: 6px 11px !important; border-radius: 10px; background: var(--lf-wet); color: var(--lf-wet-ink); line-height: 1.3; }
 .lf-news.is-last { background: var(--lf-coral); color: var(--lf-coral-ink); }
 .lf-soft { color: var(--lf-soft); }
@@ -212,8 +161,7 @@
 .lf:is([data-stage="over"], [data-stage="welcome"]) .lf-panel { align-content: safe center; gap: 13px; }
 .lf[data-stage="welcome"] .lf-panel { display: block; align-content: start; }
 .lf[data-stage="welcome"] :is(h3, .lf-how) { margin-top: 12px; }
-.lf-panel .lf-scene { width: calc(100% + 2 * var(--pad)); max-height: 22dvh; margin: -11px calc(-1 * var(--pad)) 0; }
-.lf-panel .lf-scene .lf-water { fill: var(--lf-bg); }
+.lf-panel .lf-scene { width: calc(100% + 2 * var(--pad)); max-height: 20dvh; margin: -11px calc(-1 * var(--pad)) 0; }
 .lf-total { font-size: 20px; font-weight: 700; }
 .lf-total b { font-size: 56px; font-weight: 900; font-stretch: 112%; line-height: 1; }
 .lf-boats li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; border-top: 2px solid var(--lf-line); }
@@ -253,7 +201,7 @@
 /* Short and narrow phones. */
 @media (max-height: 700px) {
   .lf { --pad: 12px; }
-  .lf-panel { gap: 7px; margin-top: 7px; padding-block: 9px; }
+  .lf-panel { gap: 7px; padding-block: 9px; }
   .lf-panel .lf-scene { margin-top: -9px; }
   .lf-foot { padding-block: 7px calc(8px + var(--safe-bottom)); }
 }
@@ -309,6 +257,19 @@
 
 /* ---------- Its page in the app ---------- */
 .lf-mine { overflow: hidden; }
+.lf-looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lf-look { position: relative; display: grid; align-content: start; gap: 4px; cursor: pointer; }
+.lf-look input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lf-look .lf-art { overflow: hidden; border-radius: 10px; outline: 2px solid var(--border); }
+.lf-look .lf-scene { width: 100%; height: 88px; margin: 0; }
+.lf-look__name { font-size: 15px; font-weight: 600; text-align: center; }
+.lf-look input:checked + .lf-art { outline: 3px solid var(--accent); }
+.lf-look input:checked ~ .lf-look__name { color: var(--accent); }
+.lf-look input:focus-visible + .lf-art { outline-offset: 3px; }
+.lf-sounds { display: grid; margin: 14px 0 6px; }
+.lf-sound { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 0; cursor: pointer; }
+.lf-sound input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.lf-sound span span { display: block; color: var(--muted); font-size: 15px; }
 [data-view="ferry"] a.button { text-decoration: none; }
 .lf-ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .lf-ask .card__text { flex-basis: 100%; margin: 0; }

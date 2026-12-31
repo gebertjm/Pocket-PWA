@@ -1952,6 +1952,22 @@ still to come are in [ferry/README.md](ferry/README.md).
   one of four boxes with its cause, the water in the boat rises, and the panel says what
   one more would cost. Only the first needs motion. The rest stays until the next move.
 - **The buttons at the bottom rest for 0.3 seconds** after one is used, as in Stopover.
+- **Three looks over one drawing** (since 1.64.0). `art.js` draws each passenger once, with
+  a class for each part (coat, skin, hair…), and three times over: what lies under them, the
+  paper they're cut from, and themselves. `looks.css` colours the parts under `[data-look]`
+  and shows the copies each look needs. `ferry.css` has the layout and no look of its own.
+  A test holds every rule in `looks.css` to this game's own `lf-` classes, because the
+  styles of every game that has been opened stay on the page.
+- **Every look has to pass the same tests**: everything in sight at four sizes of screen,
+  and contrast by evening and after dark. A new look only needs its id in the lists.
+- **The look and the sound are kept on the device** (`pocket-ferry-look-v1`,
+  `pocket-ferry-sound-v1`), not in the save or a backup.
+- **The sound is notes first.** `tune.js` is pure and says what's heard, by the beat or by
+  what happened, and `sound.js` plays it with Web Audio. So tests can count that every
+  fiddler adds a line and every drop is heard. There are no audio files.
+- **Only a boat on screen makes a sound.** `sound.js` builds everything when a boat opens,
+  after the first tap, and takes it apart when it's left or the app goes out of sight. The
+  audio context is the one every game shares, so it's never suspended or closed from here.
 
 ## Why no build step
 

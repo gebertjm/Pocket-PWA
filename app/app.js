@@ -133,7 +133,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     palimpsest: { name: "The Palimpsest", fetch: () => Promise.all([import("./palimpsest/main.js"), loadStyles("palimpsest/palimpsest.css")]), ready: null, loading: null },
     quiet: { name: "Quiet Hours", fetch: () => Promise.all([import("./quiet/main.js"), loadStyles("quiet/quiet.css")]), ready: null, loading: null },
     stopover: { name: "Stopover", fetch: () => Promise.all([import("./stopover/main.js"), loadStyles("stopover/stopover.css"), loadStyles("stopover/looks.css")]), ready: null, loading: null },
-    ferry: { name: "Last Ferry", fetch: () => Promise.all([import("./ferry/main.js"), loadStyles("ferry/ferry.css")]), ready: null, loading: null },
+    ferry: { name: "Last Ferry", fetch: () => Promise.all([import("./ferry/main.js"), loadStyles("ferry/ferry.css"), loadStyles("ferry/looks.css")]), ready: null, loading: null },
   };
 
   function loadStyles(href) {
