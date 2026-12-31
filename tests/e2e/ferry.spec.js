@@ -3,9 +3,9 @@ import { test, expect } from "@playwright/test";
 import { CAST, CROSSINGS, KINDS, ON, WAIT, ashore, move, night, places, pot, replay, seatIn, seatsOf } from "../../app/ferry/rules.js";
 import { couldBe, sail } from "../../app/ferry/skippers.js";
 import { nightOf, toCode } from "../../app/ferry/code.js";
-import { LAMPS, PARTS } from "../../app/ferry/save.js";
+import { FITS, LAMPS, PARTS } from "../../app/ferry/save.js";
 import { ENDING, REGULARS } from "../../app/ferry/stories.js";
-import { PLACES, WHO, cap, guestOf } from "../../app/ferry/words.js";
+import { FITTED, PLACES, WHO, broughtBy, cap, guestOf } from "../../app/ferry/words.js";
 
 const problems = new WeakMap();
 const fetched = new WeakMap();
@@ -76,6 +76,7 @@ test("it's in the list of games, and fetched when it's opened", async ({ page })
   await expect(page.locator('[data-tab="play"]')).toHaveAttribute("aria-current", "page");
   expect(fetched.get(page).length).toBeGreaterThan(5);
   // There's no boat without a night, no page for a landing out of reach, and no ending yet.
+  await expect(page.locator(".lf-outfit")).toHaveCount(0); // nor anything to fit out before a first night
   for (const nowhere of ["night", "light", "moon", "end"]) {
     await page.goto(`./#/ferry/${nowhere}`);
     await expect(page).toHaveURL(/#\/ferry$/);
@@ -113,7 +114,7 @@ test("a whole first night, by tapping: three crossings, the fares put by, and an
   await expect(game(page).locator(".lf-code b")).toHaveText(toCode(NIGHT));
   // The regular was aboard, and has something to tell.
   await expect(game(page).locator(".lf-tale")).toHaveText(`${REGULARS.home.name}. ${REGULARS.home.parts[0]}`);
-  expect(await saved(page)).toEqual({ night: { seed: NIGHT, moves: all, again: false }, daily: null, done: [{ seed: NIGHT, pays: g.landed.map((b) => b.pay), told: 1 }], earned: ashore(g), lit: [], told: { home: 1 } });
+  expect(await saved(page)).toEqual({ night: { seed: NIGHT, moves: all, again: false }, daily: null, done: [{ seed: NIGHT, pays: g.landed.map((b) => b.pay), told: 1 }], earned: ashore(g), lit: [], fits: [], fit: "", told: { home: 1 } });
   await go(page).click();
   await expect(heading(page)).toHaveText("Crossing 1 of 3");
   await expect(game(page).locator(".lf-next")).toBeVisible(); // no lesson the second time
@@ -355,13 +356,13 @@ test("another night instead is asked about first, and what's ashore stays", asyn
 });
 
 test("a backup carries it, an older one leaves it alone, and a reset clears it and the switch it had", async ({ page }) => {
-  const kept = { night: { seed: 1, moves: DIP.moves, again: false }, daily: { day: "2026-12-31", seed: 5, moves: "", again: false }, done: [...DONE, { seed: 4, pays: [8], day: "2026-12-30" }, { from: "mill", seed: 4, pays: [9], told: 1 }], earned: 400, lit: ["mill", "sands"], told: { home: 2, mill: 1 } };
+  const kept = { night: { seed: 1, moves: DIP.moves, again: false }, daily: { day: "2026-12-31", seed: 5, moves: "", again: false }, done: [...DONE, { seed: 4, pays: [8], day: "2026-12-30" }, { from: "mill", seed: 4, pays: [9], told: 1 }, { from: "mill", fit: "cabin", seed: 4, pays: [3] }], earned: 700, lit: ["mill", "sands"], fits: ["cabin", "pump"], fit: "pump", told: { home: 2, mill: 1 } };
   await seed(page, kept);
   await page.addInitScript(() => { localStorage.setItem("pocket-ferry-preview-v1", "on"); delete Navigator.prototype.canShare; });
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 46, data: { ferry: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 47, data: { ferry: kept } });
   expect(text).not.toMatch(/preview/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 44, data: { preferences: {} } }));
@@ -376,7 +377,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   expect(await saved(page)).toEqual(kept);
   // One from before the lamps still brings its nights and its coins.
   await restore(JSON.stringify({ format: "pocket-backup", version: 45, data: { preferences: {}, ferry: { night: null, daily: null, done: DONE, earned: 300 } } }));
-  await expect.poll(() => saved(page)).toEqual({ night: null, daily: null, done: DONE, earned: 300, lit: [], told: {} });
+  await expect.poll(() => saved(page)).toEqual({ night: null, daily: null, done: DONE, earned: 300, lit: [], fits: [], fit: "", told: {} });
 });
 
 test("moves that can't have happened are left out, and a full phone says so", async ({ page }) => {
@@ -476,13 +477,13 @@ for (const [name, size] of Object.entries(SIZES)) {
 
 // The fullest moments of a night from each landing: the first of all, its own passenger to
 // seat with water coming in, and as many as there can be to choose from.
-function busiest(from) {
+function busiest(from, fit = "", who = guestOf(from)) {
   let [guest, most] = [null, null];
-  const score = (g) => g.boat.drops.length + (g.moves.endsWith(ON) ? 0 : 3 * (g.boat.drops.length > replay(g.seed, g.moves.slice(0, -1), from).boat.drops.length));
+  const score = (g) => g.boat.drops.length + (g.moves.endsWith(ON) ? 0 : 3 * (g.boat.drops.length > replay(g.seed, g.moves.slice(0, -1), from, fit).boat.drops.length));
   for (let n = 0; n < 40; n++) {
-    let g = night(n, from);
-    for (const m of sail(n, "habit", from).moves) {
-      if (g.stage === "seat" && g.queue[g.at] === guestOf(from) && (!guest || score(g) > score(guest))) guest = g;
+    let g = night(n, from, fit);
+    for (const m of sail(n, "habit", from, fit).moves) {
+      if (g.stage === "seat" && g.queue[g.at] === who && (!guest || score(g) > score(guest))) guest = g;
       if (g.stage === "choose") {
         const wide = (h) => 4 * Object.keys(couldBe(h)).length + score(h);
         if (!most || wide(g) > wide(most)) most = g;
@@ -532,6 +533,156 @@ for (const [name, size] of Object.entries(SIZES)) {
     }
   });
 }
+
+for (const [name, size] of Object.entries(SIZES)) {
+  test(`the boat with each thing fitted, and the page to fit it out, fit ${name}`, async ({ page }) => {
+    test.slow();
+    await open(page, size);
+    const all = [...DONE, ...FITS.map((fit) => ({ fit, seed: 5, pays: [1, 2, 3] })), ...LAMPS.map((from) => ({ from, seed: 5, pays: [1, 2, 3] }))];
+    const save = { done: all, earned: 3100, lit: LAMPS, fits: FITS };
+    for (const fit of FITS) {
+      await boatFits(page, `${fit}, new`, { ...save, done: DONE, night: { fit, seed: 5, moves: "" } });
+      for (const from of ["home", "sands"]) {
+        const [a, b] = broughtBy(fit).map((kind) => busiest(from, fit, kind));
+        for (const [moment, g] of Object.entries({ first: a.guest, second: b.guest, most: a.most })) await boatFits(page, `${from} with ${fit}, ${moment}`, { ...save, night: { from, fit, seed: g.seed, moves: g.moves } });
+      }
+    }
+    for (const state of [{ earned: 0 }, { earned: 1200, lit: ["mill"], fits: ["keel", "cabin"], fit: "cabin", night: { fit: "cabin", seed: 5, moves: "" } }]) for (const at_ of ["", "/boat"]) {
+      await page.goto("./#/settings");
+      await write(page, { done: DONE, ...state });
+      await page.goto(`./#/ferry${at_}`);
+      await expect(page.locator('[data-view="ferry"] .view__title')).toHaveText(at_ ? "Your boat" : "Last Ferry");
+      expect(await page.evaluate(() => {
+        const view = document.querySelector('[data-view="ferry"]');
+        return {
+          wide: document.documentElement.scrollWidth - innerWidth,
+          small: [...view.querySelectorAll("a, button, input")].map((el) => el.closest("label") ?? el).filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => el.textContent),
+          spilt: [...view.querySelectorAll(":is(.lf-outfit, .lf-fit), :is(.lf-outfit, .lf-fit) *")].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline" && !el.closest("svg")).map((el) => el.className || el.textContent),
+        };
+      }), `${at_ || "the front page"}, ${state.earned}`).toEqual({ wide: 0, small: [], spilt: [] });
+    }
+  });
+}
+
+test("the boat is fitted out with the fares, one thing on it at a time", async ({ page }) => {
+  await seed(page, { done: DONE, earned: 71 });
+  await page.goto("./#/ferry");
+  await expect(page.locator(".lf-outfit")).toContainText("The first costs 150 coins.");
+  await page.getByRole("link", { name: "Fit out the boat" }).click();
+  await expect(page.getByRole("heading", { name: "Your boat" })).toBeVisible();
+  const cards = page.locator(".lf-fit");
+  await expect(cards).toHaveCount(4);
+  const card = (name) => cards.filter({ has: page.getByRole("heading", { name }) });
+  // It says who comes before it's paid for, and can't be had for less.
+  for (const kind of broughtBy("stove")) await expect(card("The stove")).toContainText(`${cap(kind)}. ${WHO[kind]}`);
+  await expect(card("The stove").getByRole("button")).toBeDisabled();
+  await expect(card("The stove")).toContainText("It needs 79 more.");
+
+  await write(page, { done: DONE, earned: 380 });
+  await page.reload();
+  await card("The stove").getByRole("button", { name: "Fit it for 150 coins" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "stove" })).toHaveText("The stove is on the boat. You have 230 coins left.");
+  await expect(card("The stove").getByRole("button", { name: "Take it off" })).toBeFocused();
+  await expect(card("The stove")).toHaveClass(/is-on/);
+  await card("The pump").getByRole("button", { name: "Fit it for 200 coins" }).click();
+  expect(await saved(page)).toMatchObject({ earned: 380, fits: ["stove", "pump"], fit: "pump" });
+  await expect(page.locator(".lf-fit.is-on")).toHaveCount(1);
+  await expect(card("The cabin").getByRole("button")).toBeDisabled(); // 250, with 30 left
+  await card("The pump").getByRole("button", { name: "Take it off" }).click();
+  await expect(card("The pump").getByRole("status")).toHaveText("The pump is off the boat.");
+  await card("The stove").getByRole("button", { name: "Put it on" }).click();
+  await page.reload();
+  await expect(card("The stove")).toHaveClass(/is-on/);
+  expect(await saved(page)).toMatchObject({ earned: 380, fits: ["stove", "pump"], fit: "stove" });
+
+  // The next night sails with it, says so once, and keeps it whatever is changed meanwhile.
+  await page.getByRole("link", { name: "Back to the quay" }).click();
+  await expect(page.locator(".lf-outfit")).toContainText("It has the stove on it. The next thing to fit costs 250 coins.");
+  await page.getByRole("button", { name: "Start a night" }).or(page.getByRole("link", { name: "Start a night" })).click();
+  await expect(game(page).locator(".lf-panel")).toContainText(FITTED.stove.about);
+  await go(page).click();
+  await expect(game(page).locator(".lf-gap")).toHaveCount(1);
+  await expect(game(page).locator(".lf-seat")).toHaveCount(14);
+  const { night: one } = await saved(page);
+  expect(one).toEqual({ fit: "stove", seed: one.seed, moves: "", again: false });
+  await page.goto("./#/ferry/boat");
+  await expect(page.locator('[data-view="ferry"]')).toContainText("The boat you’re filling now stays as it is.");
+  await card("The stove").getByRole("button", { name: "Take it off" }).click();
+  await page.getByRole("link", { name: "Back to the boat" }).click();
+  await go(page).click(); // nobody has boarded yet, so it begins as it did
+  await expect(game(page).locator(".lf-gap")).toHaveCount(1);
+  // The end of it has its code, and the log says what was on the boat.
+  const plan = sail(one.seed, "odds", "home", "stove");
+  await write(page, { ...(await saved(page)), done: [...DONE, { fit: "stove", seed: one.seed, pays: plan.landed.slice(0, 2).map((b) => b.pay) }], night: { ...one, moves: plan.moves.slice(0, -2) } });
+  await page.reload();
+  await go(page).click();
+  await go(page).click();
+  await expect(game(page).locator(".lf-code b")).toHaveText(toCode(one.seed, "home", "stove"));
+  await page.goto("./#/ferry/log");
+  await expect(page.locator(".lf-nights li").first()).toContainText("With the stove");
+});
+
+test("tonight's crossing sails without whatever is on the boat", async ({ page }) => {
+  await seed(page, { done: DONE, earned: 500, fits: ["stove"], fit: "stove" });
+  await page.goto("./#/ferry");
+  await page.getByRole("button", { name: "Sail tonight’s crossing" }).or(page.getByRole("link", { name: "Sail tonight’s crossing" })).click();
+  await expect(game(page).locator(".lf-seat")).toHaveCount(15);
+  expect((await saved(page)).daily).not.toHaveProperty("fit");
+});
+
+test("a code for a boat fitted out differently says what it needs, and once it's bought it sails", async ({ page }) => {
+  await seed(page, { done: DONE, earned: 500 });
+  await page.goto("./#/ferry/log");
+  const code = toCode(6064, "home", "keel");
+  await page.getByLabel("Code").fill(code);
+  await page.getByRole("button", { name: "Sail it", exact: true }).click();
+  await expect(page.locator('[data-view="ferry"]').getByRole("status")).toHaveText("That night sails with the deep keel, which your boat hasn’t had yet.");
+  await write(page, { done: DONE, earned: 500, fits: ["keel", "stove"], fit: "stove" });
+  await page.reload();
+  await page.getByLabel("Code").fill(code);
+  await page.getByRole("button", { name: "Sail it", exact: true }).click();
+  await expect(go(page)).toHaveText("Let them aboard");
+  expect(await saved(page)).toMatchObject({ night: { fit: "keel", seed: 6064 }, fit: "stove" });
+});
+
+test("a full phone says a fitting couldn't be saved, and keeps the coins", async ({ page }) => {
+  await seed(page, { done: DONE, earned: 200 });
+  await page.goto("./#/ferry/boat");
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+  await page.getByRole("button", { name: "Fit it for 150 coins: the cabin" }).click();
+  await expect(page.locator(".lf-fit").nth(1).getByRole("status")).toContainText("Your coins are safe.");
+  await expect(page.getByRole("button", { name: "Fit it for 150 coins: the cabin" })).toBeEnabled();
+});
+
+test("a plumber's drop is seen going before they sit, and said when they have", async ({ page }) => {
+  // The first night on which one boards with water in the boat, and room to sit without more of it.
+  let found;
+  for (let n = 1; !found; n++) {
+    let g = night(n, "home", "pump");
+    for (const m of sail(n, "odds", "home", "pump").moves) {
+      const next = move(g, m);
+      if (g.stage === "seat" && g.queue[g.at] === "plumber" && g.boat.drops.length && next.boat.drops.length < g.boat.drops.length) { found = { g, m }; break; }
+      g = next;
+    }
+  }
+  const { g, m } = found;
+  const wet = g.boat.drops.length;
+  await start(page, { done: [...DONE, { fit: "pump", seed: 9, pays: [1, 2, 3] }], earned: 500, fits: ["pump"], fit: "pump", night: { fit: "pump", seed: g.seed, moves: g.moves } });
+  await expect(game(page).locator(".lf-water-in .is-in")).toHaveCount(wet);
+  await spot(page, m).click();
+  await expect(game(page).locator(".lf-water-in .is-going")).toHaveText("out");
+  await expect(game(page).locator(".lf-panel")).toContainText("The plumber pumps a drop out.");
+  await go(page).click();
+  await expect(game(page).locator(".lf-water-in .is-in")).toHaveCount(wet - 1);
+  await expect(game(page).locator(".lf-news")).toHaveText("The plumber pumps a drop out.");
+});
+
+test("the cabin's seats look and read as the cabin's", async ({ page }) => {
+  await start(page, { fits: ["cabin"], fit: "cabin", earned: 200, done: [...DONE, { fit: "cabin", seed: 9, pays: [1, 2, 3] }], night: { fit: "cabin", seed: 5, moves: "" } });
+  const seats = game(page).locator(".lf-seat--cabin");
+  await expect(seats).toHaveCount(2);
+  for (const n of [0, 1]) await expect(seats.nth(n)).toHaveAccessibleName(/, in the cabin/);
+});
 
 test("a lamp is lit with the fares, stays lit, and opens its landing", async ({ page }) => {
   await seed(page, { done: DONE, earned: 71 });
@@ -719,7 +870,7 @@ test("the names on the map can be read in every look", async ({ page }) => {
 // A shape no rule colours is filled black by the browser. Until 1.65.0 the lines along the
 // boat in the pictures were, in every look.
 test("nothing in the pictures is left black for want of a colour", async ({ page }) => {
-  await seed(page, { done: DONE, lit: LAMPS, earned: 2200 });
+  await seed(page, { done: DONE, lit: LAMPS, earned: 3100, fits: FITS, fit: "stove" });
   const bare = async () => page.evaluate((looks) => {
     const all = [...document.querySelectorAll(".lf-art")].map((art) => [art, art.dataset.look]);
     const found = looks.flatMap((look) => {
@@ -731,7 +882,7 @@ test("nothing in the pictures is left black for want of a colour", async ({ page
     for (const [art, look] of all) if (look) art.dataset.look = look; else delete art.dataset.look;
     return [...new Set(found)];
   }, LOOKS);
-  for (const at of ["", "/end", ...LAMPS.map((id) => `/${id}`)]) {
+  for (const at of ["", "/boat", "/end", ...LAMPS.map((id) => `/${id}`)]) {
     await page.goto(`./#/ferry${at}`);
     await expect(page.locator(".lf-art svg").first()).toBeVisible();
     expect(await bare(), at).toEqual([]);
@@ -761,7 +912,7 @@ test("the look is chosen from pictures, worn by the boat, and kept on this devic
   await expect(game(page)).toHaveAttribute("data-look", "lamp");
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
-  expect(Object.keys(JSON.parse(await readFile(await download.path(), "utf8")).data.ferry).sort()).toEqual(["daily", "done", "earned", "lit", "night", "told"]);
+  expect(Object.keys(JSON.parse(await readFile(await download.path(), "utf8")).data.ferry).sort()).toEqual(["daily", "done", "earned", "fit", "fits", "lit", "night", "told"]);
   page.once("dialog", (d) => d.accept());
   await page.locator("#reset-data").click();
   await expect(page.locator("#toast")).toHaveText("Pocket was reset.");

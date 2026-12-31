@@ -60,6 +60,14 @@ const PARTS = {
   fisher: (many, bar, b, c) => (bar % 4 === 1 && b === 2 ? [n(0, "plink", { note: c[1] + 12, loud: 0.06 + many * 0.008 })] : []),
   balloonist: (many, bar, b, c) => (bar % 4 === 0 ? [n(0, "pluck", { note: c[b] + 24, loud: 0.035 + many * 0.006 })] : []),
   cat: (many, bar, b) => (bar % 4 === 3 && !b ? [n(0, "meow", { hz: 520, loud: 0.05, secs: 0.5 })] : []),
+  swimmer: (many, bar, b, c) => (bar % 4 === 0 && b === 2 ? [n(0, "plink", { note: c[2] + 12, loud: 0.05 + many * 0.008 }), n(BEAT / 2, "plink", { note: c[1] + 12, loud: 0.04 })] : []),
+  snowman: (many, bar, b, c) => (bar % 2 && !b ? [n(0, "bell", { note: c[2] + 36, loud: 0.02 + many * 0.006, secs: 1.8 })] : []),
+  duchess: (many, bar, b, c) => (bar % 4 === 1 ? [n(0, "bell", { note: c[2 - b] + 12, loud: 0.045 + many * 0.006, secs: 1.2 })] : []),
+  poodle: (many, bar, b, c) => (bar % 4 === 2 && b ? [n(0, "whistle", { note: c[2] + 24, secs: 0.09, loud: 0.02 + many * 0.004 })] : []),
+  elephant: (many, bar, b, c) => (b ? [] : [n(0, "knock", { loud: 0.3 + many * 0.04, hz: 52 }), ...(bar === 5 ? [n(BEAT, "sorry", { note: c[2] + 12, secs: BEAT * 1.4, loud: 0.05 })] : [])]),
+  mouse: (many, bar, b) => (bar % 2 === 0 && b === 2 ? some(Math.min(4, many + 1), (i) => n((i * BEAT) / 4, "tick", { loud: 0.035, hz: 6400 })) : []),
+  plumber: (many, bar, b) => (bar % 4 === 3 && b < 2 ? [n(0, "bell", { note: b ? 91 : 86, loud: 0.03 + many * 0.004, secs: 0.4 })] : []),
+  bride: (many, bar, b, c) => (bar % 8 < 2 && !b ? [n(0, "bell", { note: c[0] + 24, loud: 0.05, secs: 2.4 }), n(BEAT * 1.5, "bell", { note: c[1] + 24, loud: 0.04, secs: 2.4 })] : []),
 };
 
 // One beat of whatever is playing, counted from when it began. `aboard` is how many there are
@@ -112,6 +120,14 @@ const VOICES = {
   fisher: [...some(5, (i) => n(i * 0.045, "tick", { loud: 0.06, hz: 1900 })), n(0.28, "plink", { note: 70, loud: 0.16 })],
   balloonist: some(4, (i) => n(i * 0.07, "pluck", { note: 74 + [0, 4, 7, 12][i], loud: 0.08 })),
   cat: [n(0, "meow", { hz: 500, loud: 0.12, secs: 0.55 })],
+  swimmer: [n(0, "splash", { loud: 0.12, secs: 0.5 }), n(0.2, "shush", { loud: 0.08 })],
+  snowman: some(3, (i) => n(i * 0.1, "bell", { note: 98 - i * 5, loud: 0.05, secs: 1.2 })),
+  duchess: some(3, (i) => n(i * 0.12, "bell", { note: [79, 83, 86][i], loud: 0.08, secs: 1.1 })),
+  poodle: [n(0, "whistle", { note: 86, secs: 0.09, loud: 0.06 }), n(0.16, "whistle", { note: 88, secs: 0.09, loud: 0.06 })],
+  elephant: [n(0, "knock", { loud: 0.4, hz: 50 }), n(0.2, "sorry", { note: 69, secs: 0.6, loud: 0.12 })],
+  mouse: some(4, (i) => n(i * 0.05, "tick", { loud: 0.08, hz: 6400 })),
+  plumber: [n(0, "creak", { loud: 0.1, hz: 260 }), n(0.22, "creak", { loud: 0.1, hz: 220 }), n(0.42, "splash", { loud: 0.1, secs: 0.4 })],
+  bride: [n(0, "bell", { note: 74, loud: 0.1, secs: 1.6 }), n(0.16, "bell", { note: 78, loud: 0.09, secs: 1.6 }), n(0.32, "bell", { note: 81, loud: 0.08, secs: 1.6 })],
 };
 const later = (secs, notes) => notes.map((note) => ({ ...note, at: note.at + secs }));
 const knock = (at, loud = 0.3, hz = 150) => n(at, "knock", { loud, hz });
@@ -128,6 +144,8 @@ const EVENTS = {
   on: () => [bell(0, 74, 0.12)],
   // A lamp is lit: a match, a breath, and a light coming up.
   lamp: () => [n(0, "tick", { loud: 0.14, hz: 4200 }), n(0.08, "shush", { loud: 0.16 }), n(0.5, "swell"), ...[62, 69, 74, 78, 81, 86].map((note, i) => n(0.75 + i * 0.16, "bell", { note, loud: 0.1 - i * 0.008, secs: 2.4 }))],
+  // Something is fitted to the boat: a few taps of a hammer, and the bell to say it's done.
+  fit: () => [...[0, 0.17, 0.34, 0.7].map((at, i) => knock(at, i === 3 ? 0.4 : 0.26, i === 3 ? 190 : 260)), creak(0.5, 0.06, 210), bell(1, 81, 0.09)],
   cast: () => [bell(0, 74, 0.14), bell(0.24, 81, 0.12), splash(0.5, 0.07, 0.8), splash(1.4, 0.055, 0.8), ...[0, 3, 5, 7, 10, 12, 15].map((step, i) => n(0.75 + i * 0.09, "coin", { step }))],
   wave: ({ drops }) => [n(0, "swell"), splash(0.35, 0.34, 1.3), creak(0.5, 0.1, 170), ...water(1.1, drops)],
   lean: ({ drops }) => [knock(0), creak(0.05, 0.12, 160), splash(0.2, 0.17, 0.7), ...water(0.55, drops)],

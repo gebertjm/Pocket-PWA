@@ -2,6 +2,7 @@
 // enter() for each of its routes:
 //   #/ferry        a night of your own, the estuary, tonight's crossing and how to play
 //   #/ferry/<id>   a landing by its name in landings.js: to light its lamp, or sail from it
+//   #/ferry/boat   what the boat can be fitted with, and who comes for it
 //   #/ferry/night  the boat, on a night of your own
 //   #/ferry/today  the boat, on the night everybody has today
 //   #/ferry/log    every night so far, and a night by its code
@@ -11,14 +12,14 @@ import { setSound, soundOn, wake } from "../quiet/ring.js";
 import { CROSSINGS, ashore, replay } from "./rules.js";
 import { fromCode, nightOf, toCode } from "./code.js";
 import { sailing } from "./play.js";
-import { person, scene } from "./art.js";
+import { fitting, person, scene } from "./art.js";
 import { HIGH, SPOTS, WIDE, estuary } from "./map.js";
 import { LOOKS, lookNow, soundNow, tuneTo, wear } from "./looks.js";
 import { SOUNDS } from "./tune.js";
 import * as sound from "./sound.js";
-import { LAMPS, NIGHTS, PARTS, canLight, findNight, inReach, light, loadFerry, price, purse, saveFerry, withBoat } from "./save.js";
+import { FITS, LAMPS, NIGHTS, PARTS, canFit, canLight, findNight, fitOut, fitPrice, inReach, light, loadFerry, price, purse, saveFerry, withBoat } from "./save.js";
 import { AFTER, ENDING, REGULARS } from "./stories.js";
-import { HOW, PLACES, WHO, cap, coins, count, guestOf, manyOf, missing, waterOf } from "./words.js";
+import { FITTED, HOW, PLACES, WHO, broughtBy, cap, coins, count, guestOf, manyOf, missing, waterOf, withFit } from "./words.js";
 
 const view = document.querySelector('[data-view="ferry"]');
 const root = document.querySelector("#ferry");
@@ -34,19 +35,19 @@ const daysIn = (day) => Date.parse(`${day}T00:00:00Z`) / 864e5;
 const dayText = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 // ---------- Which night ----------
-const at = (night) => (night ? replay(night.seed, night.moves, night.from) : null);
+const at = (night) => (night ? replay(night.seed, night.moves, night.from, night.fit) : null);
 const under = (g) => Boolean(g) && g.stage !== "over";
 const wasDone = (save, night) => findNight(save, night)?.pays.length === CROSSINGS;
 const isOpen = (save, from) => from === "home" || save.lit.includes(from);
 const nights = ({ done }) => done.filter((d) => d.pays.length === CROSSINGS);
 const sum = ({ pays }) => pays.reduce((a, b) => a + b, 0);
 // `again` is for the end of it: whether these fares have been counted already.
-const put = (seed, from) => { const save = loadFerry(); saveFerry({ ...save, night: { ...(from === "home" ? {} : { from }), seed, moves: "", again: wasDone(save, { seed, from }) } }); };
+const put = (seed, from, fit = "") => { const save = loadFerry(); saveFerry({ ...save, night: { from, fit, seed, moves: "", again: wasDone(save, { seed, from, fit }) } }); };
 function anyNight(from) {
   const save = loadFerry();
   let seed = 0;
-  do seed = Math.floor(Math.random() * NIGHTS); while (findNight(save, { seed, from }));
-  put(seed, from);
+  do seed = Math.floor(Math.random() * NIGHTS); while (findNight(save, { seed, from, fit: save.fit }));
+  put(seed, from, save.fit);
 }
 const meetToday = () => { const day = today(); const seed = nightOf(daysIn(day)); const save = loadFerry(); saveFerry({ ...save, daily: { day, seed, moves: "", again: wasDone(save, { seed }) } }); };
 
@@ -89,13 +90,14 @@ function mine(save) {
   const g = at(save.night);
   const from = g?.from ?? "home";
   const where = save.lit.length ? ` from ${PLACES[from].at}` : "";
+  const now = `${where}${withFit(under(g) ? g.fit : save.fit)}`;
   return card("lf-mine", [
     picture(lookNow(), under(g) ? g.boat.who.map((p) => p.kind) : []),
     heading("A night of your own"),
-    para(under(g) ? `${where ? `You sailed${where}. ` : ""}${whereText(g)}` : g ? `Last time you brought ${coins(ashore(g))} ashore. Every night has a crowd of its own.` : "Three crossings, and a crowd of its own every time. It takes a few minutes, and waits if you leave it."),
+    para(under(g) ? `${now ? `You sailed${now}. ` : ""}${whereText(g)}` : g ? `Last time you brought ${coins(ashore(g))} ashore. Every night has a crowd of its own.` : "Three crossings, and a crowd of its own every time. It takes a few minutes, and waits if you leave it."),
     under(g) ? link("Back to the boat", "#/ferry/night") : link(g ? "Start another night" : "Start a night", "#/ferry/night", () => anyNight(from)),
     under(g) ? askFirst("mine", "Another night instead", () => { anyNight(from); toBoat(); }) : null,
-    where && !under(g) ? para(`It sails${where}. Tap any lit lamp below to sail from there instead.`, "card__text--small lf-from") : null,
+    now && !under(g) ? para(`It sails${now}.${where ? " Tap any lit lamp below to sail from there instead." : ""}`, "card__text--small lf-from") : null,
   ]);
 }
 
@@ -127,6 +129,61 @@ function theLamps(save) {
     near.length ? null : link("The night they all came down", "#/ferry/end", null, "button--ghost"),
   ]);
 }
+
+// ---------- The boat, and what can be fitted to it ----------
+function theBoat(save) {
+  const left = FITS.length - save.fits.length;
+  const cost = fitPrice(save.fits.length);
+  return card("lf-outfit", [
+    heading("Your boat"),
+    el("div", { class: "lf-art lf-outfit__row", "data-look": lookNow(), "aria-hidden": "true" }, FITS.map((id) => el("span", { class: save.fit === id ? "is-on" : save.fits.includes(id) ? "" : "is-dark" }, fitting(id)))),
+    para(!save.fits.length ? `Something can be fitted to it, and each thing brings passengers who board for nothing else. The first costs ${coins(cost)}.`
+      : `${save.fit ? `It has ${FITTED[save.fit].at} on it.` : "Nothing is fitted to it just now."}${left ? ` The next thing to fit costs ${coins(cost)}.` : ""}`),
+    link("Fit out the boat", "#/ferry/boat", null, "button--ghost"),
+  ]);
+}
+
+// `done` is what has just been done to it, to be said.
+function outfit(done = "", id = "") {
+  const save = loadFerry();
+  const have = purse(save);
+  const cost = fitPrice(save.fits.length);
+  const filling = under(at(save.night));
+  const wearIt = (next) => {
+    const kept = saveFerry({ ...save, fit: next });
+    outfit(!kept ? CANT : next ? `${FITTED[next].name} is on the boat.` : `${FITTED[id].name} is off the boat.`, next || id);
+  };
+  const buy = (next) => {
+    if (!canFit(save, next)) return;
+    const kept = saveFerry(fitOut(save, next));
+    if (kept) { wake(); sound.once("fit"); }
+    outfit(kept ? `${FITTED[next].name} is on the boat. ${have > cost ? `You have ${coins(have - cost)} left.` : "That was the last of your coins."}` : CANT, next);
+  };
+  view.replaceChildren(
+    back("#/ferry", "‹ Last Ferry"),
+    el("h2", { class: "view__title", tabindex: "-1", text: "Your boat" }),
+    el("p", { class: "view__lead", text: "One thing at a time can be on the boat. Each brings two kinds of passenger who board for nothing else. They’re harder to please, and pay more for it." }),
+    el("p", { class: "lf-earned lf-outfit__have" }, [el("b", { text: String(have) }), have === 1 ? " coin put by" : " coins put by", el("span", { text: `${save.fits.length} of ${FITS.length} bought` })]),
+    ...FITS.map((fit) => {
+      const [had, on] = [save.fits.includes(fit), save.fit === fit];
+      const button = !had ? el("button", { type: "button", class: "button", text: `Fit it for ${coins(cost)}`, disabled: have < cost, onclick: () => buy(fit) })
+        : el("button", { type: "button", class: `button${on ? " button--ghost" : ""}`, text: on ? "Take it off" : "Put it on", onclick: () => { id = fit; wearIt(on ? "" : fit); } });
+      button.dataset.fit = fit;
+      button.setAttribute("aria-label", `${button.textContent}: ${FITTED[fit].at}`);
+      return card(`lf-fit${on ? " is-on" : ""}`, [
+        el("div", { class: "lf-guest" }, [el("div", { class: "lf-art", "data-look": lookNow(), "aria-hidden": "true" }, fitting(fit)), heading(FITTED[fit].name)]),
+        para(FITTED[fit].about),
+        ...broughtBy(fit).map((kind) => el("div", { class: "lf-guest" }, [el("div", { class: "lf-art", "data-look": lookNow(), "aria-hidden": "true" }, person(kind)), el("p", { class: "card__text" }, [el("strong", { text: `${cap(kind)}. ` }), WHO[kind]])])),
+        button,
+        !had && have < cost ? para(`It needs ${cost - have} more.`, "card__text--small") : null,
+        done && id === fit ? el("p", { class: "card__text card__text--small", role: "status", text: done }) : null,
+      ]);
+    }),
+    card("", [para(filling ? "The boat you’re filling now stays as it is. Whatever you choose here is for the next night." : "Whatever is on the boat goes with it to every landing. The nightly crossing always sails without."), filling ? link("Back to the boat", "#/ferry/night") : link("Back to the quay", "#/ferry")]),
+  );
+  if (done) view.querySelector(`[data-fit="${id}"]`)?.focus({ preventScroll: true });
+}
+const CANT = "This phone’s storage is full or blocked, so that couldn’t be saved. Your coins are safe.";
 
 // A landing: what's different there, and lighting its lamp or sailing from it.
 function landing(id) {
@@ -225,7 +282,7 @@ function lookAndSound() {
   return card("lf-choose", [
     el("h3", { class: "card__title", id: "lf-looks", text: "Look and sound" }),
     el("div", { class: "lf-looks", role: "radiogroup", "aria-labelledby": "lf-looks" }, LOOKS.map(({ id, name }) => el("label", { class: "lf-look" }, [
-      el("input", { type: "radio", name: "ferry-look", value: id, checked: id === lookNow(), onchange: () => { wear(id); for (const art of view.querySelectorAll(":is(.lf-mine, .lf-estuary) .lf-art")) art.dataset.look = id; } }),
+      el("input", { type: "radio", name: "ferry-look", value: id, checked: id === lookNow(), onchange: () => { wear(id); for (const art of view.querySelectorAll(":is(.lf-mine, .lf-estuary, .lf-outfit) .lf-art")) art.dataset.look = id; } }),
       picture(id, ["smuggler", "goose", "goat"]),
       el("span", { class: "lf-look__name", text: name }),
     ]))),
@@ -247,6 +304,7 @@ function front() {
     el("p", { class: "view__lead", text: "Find everybody a seat, and keep the boat level. Wait for one more fare, or cast off with what you have?" }),
     mine(save),
     theLamps(save),
+    ...(past.length || save.fits.length ? [theBoat(save)] : []),
     nightly(save),
     card("lf-logbook", [
       heading("Your log"),
@@ -266,23 +324,24 @@ function log() {
   const boats = past.flatMap((d) => d.pays);
   const says = el("p", { class: "card__text", role: "status" });
   const input = el("input", { class: "input lf-typed", id: "lf-code", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "10", placeholder: "XXX-XXX" });
-  const sail = (seed, from) => { put(seed, from); toBoat(); };
+  const sail = (seed, from, fit) => { put(seed, from, fit); toBoat(); };
   const meet = (event) => {
     event.preventDefault();
     const night = fromCode(input.value);
     if (!night) { says.textContent = "That isn’t a night’s code. Check each letter and number."; return; }
-    const { seed, from } = night;
-    const code = toCode(seed, from);
+    const { seed, from, fit } = night;
+    const code = toCode(seed, from, fit);
     if (!isOpen(save, from)) says.textContent = `That night sails from ${PLACES[from].at}. Light its lamp first.`;
-    else if (under(g) && g.seed === seed && g.from === from) toBoat();
+    else if (fit && !save.fits.includes(fit)) says.textContent = `That night sails with ${FITTED[fit].at}, which your boat hasn’t had yet.`;
+    else if (under(g) && g.seed === seed && g.from === from && g.fit === fit) toBoat();
     else if (under(g) && says.dataset.asked !== code) {
       says.dataset.asked = code;
       says.textContent = "You’re still filling a boat. Tap again to leave it. What’s already ashore stays yours.";
-    } else sail(seed, from);
+    } else sail(seed, from, fit);
   };
-  const again = ({ seed, from = "home" }) => {
-    const here = under(g) && g.seed === seed && g.from === from;
-    return under(g) && !here ? askFirst(`log-${toCode(seed, from)}`, "Sail it again", () => sail(seed, from)) : button("Sail it again", () => (here ? toBoat() : sail(seed, from)), "button--ghost");
+  const again = ({ seed, from = "home", fit = "" }) => {
+    const here = under(g) && g.seed === seed && g.from === from && g.fit === fit;
+    return under(g) && !here ? askFirst(`log-${toCode(seed, from, fit)}`, "Sail it again", () => sail(seed, from, fit)) : button("Sail it again", () => (here ? toBoat() : sail(seed, from, fit)), "button--ghost");
   };
   view.replaceChildren(
     back("#/ferry", "‹ Last Ferry"),
@@ -290,7 +349,7 @@ function log() {
     el("p", { class: "view__lead", text: past.length ? `${count(past.length, "night")}, and ${boats.filter((p) => p !== null).length} of ${boats.length} boats ashore. Each night is as it went the first time.` : "No nights yet. Each one you finish goes in here." }),
     ...(past.length ? [card("lf-past", [
       el("ul", { class: "lf-nights" }, past.slice(0, all ? past.length : SHOWN).map((d) => el("li", {}, [
-        el("p", {}, [el("strong", { text: coins(sum(d)) }), el("span", { text: d.pays.map((p) => p ?? "lost").join(", ") }), d.day ? el("span", { text: `Nightly crossing, ${dayText(d.day)}` }) : d.from ? el("span", { text: `From ${PLACES[d.from].at}` }) : null, el("span", { class: "lf-nights__code", text: toCode(d.seed, d.from) })]),
+        el("p", {}, [el("strong", { text: coins(sum(d)) }), el("span", { text: d.pays.map((p) => p ?? "lost").join(", ") }), d.day ? el("span", { text: `Nightly crossing, ${dayText(d.day)}` }) : d.from || d.fit ? el("span", { text: cap(`${d.from ? `from ${PLACES[d.from].at}` : ""}${withFit(d.fit)}`.trim()) }) : null, el("span", { class: "lf-nights__code", text: toCode(d.seed, d.from, d.fit) })]),
         again(d),
       ]))),
       !all && past.length > SHOWN ? button(`Show all ${past.length}`, () => { all = true; log(); view.querySelectorAll(".lf-nights li")[SHOWN].querySelector("button").focus(); }, "button--ghost") : null,
@@ -309,28 +368,30 @@ function log() {
 function play(id) {
   const key = id === "today" ? "daily" : "night";
   const save = loadFerry();
-  const { from = "home", seed, moves, day, again } = save[key];
-  const mineToo = { ...(from === "home" ? {} : { from }), seed };
+  const { from = "home", fit = "", seed, moves, day, again } = save[key];
+  const mineToo = { from, fit, seed };
   root.dataset.look = lookNow();
   sound.start(soundNow());
-  sound.follow(replay(seed, moves, from));
+  sound.follow(replay(seed, moves, from, fit));
   screen = sailing(root, {
-    from, seed, moves, again, lit: save.lit,
+    from, fit, seed, moves, again, lit: save.lit,
     hear: (what, g, more) => { sound.follow(g); sound.hear(what, more); },
     title: day ? "Tonight’s crossing" : from === "home" ? "A night of your own" : PLACES[from].name,
     first: !nights(save).length,
     fresh: from !== "home" && !nights(save).some((d) => d.from === from),
+    fitted: Boolean(fit) && !nights(save).some((d) => d.fit === fit),
     purse: () => {
       const s = loadFerry();
       const [have, next] = [purse(s), price(s.lit.length)];
-      if (!inReach(s).length) return { text: `That makes ${coins(have)} put by, and every lamp is lit.` };
-      return have >= next ? { text: `That makes ${coins(have)} put by.`, offer: "Light a lamp" } : { text: `That makes ${coins(have)} put by. The next lamp costs ${next}.` };
+      const made = `That makes ${coins(have)} put by`;
+      if (!inReach(s).length) return s.fits.length < FITS.length && have >= fitPrice(s.fits.length) ? { text: `${made}.`, offer: "Fit out the boat", to: "#/ferry/boat" } : { text: `${made}, and every lamp is lit.` };
+      return have >= next ? { text: `${made}.`, offer: "Light a lamp", to: "#/ferry" } : { text: `${made}. The next lamp costs ${next}.` };
     },
     story: () => {
-      const { told } = findNight(loadFerry(), { from, seed }) ?? {};
+      const { told } = findNight(loadFerry(), { from, fit, seed }) ?? {};
       return told && !again ? { ...REGULARS[from], text: REGULARS[from].parts[told - 1] } : null;
     },
-    keep: (now, boat) => { const s = loadFerry(); const next = { ...s, [key]: { ...s[key], ...mineToo, moves: now } }; return saveFerry(boat ? withBoat(next, { from, seed, day, ...boat }) : next); },
+    keep: (now, boat) => { const s = loadFerry(); const next = { ...s, [key]: { ...s[key], ...mineToo, moves: now } }; return saveFerry(boat ? withBoat(next, { from, fit, seed, day, ...boat }) : next); },
     after: day ? "Back to Last Ferry" : "Start another night",
     next: () => {
       if (day) { location.hash = "#/ferry"; return; }
@@ -358,7 +419,7 @@ export function enter(id) {
   all = false;
   const save = loadFerry();
   const boat = (id === "night" && Boolean(save.night)) || (id === "today" && Boolean(save.daily));
-  const page = id === "log" ? log : id === "end" && save.lit.length === LAMPS.length ? end
+  const page = id === "log" ? log : id === "boat" ? () => outfit() : id === "end" && save.lit.length === LAMPS.length ? end
     : PLACES[id] && (isOpen(save, id) || inReach(save).includes(id)) ? () => landing(id) : null;
   if (id && !boat && !page) {
     location.replace("#/ferry");

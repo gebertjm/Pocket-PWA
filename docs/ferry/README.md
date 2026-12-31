@@ -1,10 +1,12 @@
 # Last Ferry
 
-**Status: released in 1.65.0**, with the estuary. It was a preview from 1.63.0.
+**Status: released in 1.65.0**, with the estuary. It was a preview from 1.63.0. The boat can
+be fitted out since 1.66.0.
 
 You run the last boat of the night. People queue on the quay, and you see only the outline
 of whoever is next. Seat them well, and cast off before one too many. The fares light the
-lamps along the estuary, which have gone out, and each lamp opens another landing.
+lamps along the estuary, which have gone out, and each lamp opens another landing. They
+also fit out the boat, and each fitting brings passengers who board for nothing else.
 
 This page gives away what is different at each landing. It doesn't tell the stories.
 
@@ -72,10 +74,31 @@ always the same person. Bring them ashore and the end of the night has a part of
 story, one part a night and five in all. What's been heard stays on the landing's page.
 When the eighth lamp is lit there's an ending, and the nights go on.
 
+## Fitting out the boat
+
+- **Four things can be fitted, and one is on the boat at a time.** The first costs 150 coins
+  and each one after it 50 more: 900 for all four, from the same purse as the lamps. What's
+  bought is kept, and can be put on or taken off between nights for nothing.
+- **Each brings two kinds of passenger** who board for nothing else. They take places in the
+  queue from some of the usual crowd, so it's still 34, and the landing's own passenger is
+  always there.
+- **They're harder to please, and pay more for it.** An old hand earns 8 to 15% more with a
+  fitting than without, taking all the landings together. A swimmer in the cold pays 1.
+- **It goes to every landing**, on top of what's different there. The nightly crossing
+  always sails without, so it's the same for everybody.
+- **A boat being filled stays as it was** when a fitting is changed.
+
+Fitting | What it does | Who boards only for it
+--- | --- | ---
+The stove | Stands in place of the seat left of the middle | Swimmer (5, weight 2, middling): 8 beside the stove, or else 1. Snowman (3, weight 3, big): 9, less 2 for each neighbour, and nothing beside the stove
+The cabin | The two seats at the front on the right. Anybody can sit there | Duchess (3, weight 2, middling): 10 in the cabin, or else 1. Poodle (3, weight 1, small): 6 beside a duchess, or else 2
+The deep keel | The boat can lean 2 more | Elephant (3, weight 6, big): 18, or nothing beside a mouse, and takes two seats. Mouse (4, no weight, small): 3
+The pump | A plumber takes a drop out before they sit | Plumber (4, weight 2, middling): 3. Bride (3, weight 2, big): 14 if the boat lands dry, or nothing
+
 ## Nights and fares
 
-- **A night is a number**, with a code of six letters, or seven from a
-  landing. The code brings the same passengers
+- **A night is a number**, with a code of six letters, seven from a
+  landing, or eight with something fitted. The code brings the same passengers
   in the same order, and the same waves, on any phone.
 - **Tonight's crossing** is the same for everybody. It has a boat of its own, so one you're
   already filling waits. If it isn't finished by midnight it stays until another is begun.
@@ -133,6 +156,16 @@ The Sands | 85, 6% | 76, 24%
 Eel Bank | 84, 7% | 77, 33%
 Fairground Pier | 91, 8% | 76, 20%
 Cat Island | 84, 6% | 74, 20%
+
+`npm run check:ferry -- 1000 1 all stove` does it with a fitting. In 1.66.0, over all nine:
+
+Fitting | The old hand | Force of habit | The old hand's best and worst landing
+--- | --- | --- | ---
+None | 86, 6% | 74, 25% | 91 and 84
+The stove | 99, 5% | 86, 25% | 103 at the Lighthouse, 94 at Cat Island
+The cabin | 100, 6% | 87, 23% | 103 at Fairground Pier, 96 at Eel Bank
+The deep keel | 96, 4% | 76, 32% | 108 at the Boatyard, 83 at Cat Island
+The pump | 93, 4% | 83, 20% | 99 at Hermit Rock, 85 at Mill Stairs
 
 Mill Stairs and the Boatyard ask for the most care: there's little luck in either, so habit
 does worst there and judgement is worth the most.
