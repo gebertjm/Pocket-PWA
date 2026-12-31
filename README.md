@@ -92,7 +92,7 @@ folder is the whole site. The games are listed in the Play tab:
 - **Stopover**: birds from far away, and a stall on a roof. Work out a made-up language by selling them things,
   order stock in it, and answer a letter. Every flock has a language of its own,
   made and proved fair on the phone. There's an atlas of the flocks you've met,
-  one for everybody each day, and four looks to choose from. See [docs/stopover/](docs/stopover/README.md).
+  one for everybody each day, harder flocks for those who ask, and four looks to choose from. See [docs/stopover/](docs/stopover/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

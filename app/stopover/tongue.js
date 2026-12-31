@@ -8,6 +8,7 @@ export const WANT = 12;
 export const BIG = 13;
 export const SMALL = 14;
 export const NOT = 15;
+export const SEEDS = 2 ** 31; // flocks there can be, before the advanced ones
 export const MOST = 4; // nobody wants more of anything
 // Where numbers change with the thing, these are the second words for two and three.
 export const OTHER_TWO = 16;

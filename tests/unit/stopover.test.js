@@ -6,15 +6,17 @@ import { fileURLToPath } from "node:url";
 import { BIG, COUNTS, FROM, MEANINGS, NOT, ONE, OTHER_THREE, OTHER_TWO, SMALL, SPLITS, WANT, WORDS, isJoined, offersOn, plain, react, read, say } from "../../app/stopover/tongue.js";
 import { BIRDS, DAYS, LATE, LINES, PAINTS, SCRIPTS, SEEDS, SHAPES, kindOf, makeFlock, rng } from "../../app/stopover/flock.js";
 import { Careful, HABITS, Notebook, WAYS, dailyFlock, isFair, isUnlike, nextFlock, playWeek, waysOf } from "../../app/stopover/fair.js";
+import { DEEP_SEEDS, FLIPS, MATCH, MATCH_TOO, MINE, MIXES, POLITE, SHORE, TRAITS, YOURS, isDeep, mixFor, plainDeep, readDeep, sayDeep, traitsOf } from "../../app/stopover/deep.js";
+import { Thorough, isDeepFair, nextDeep, playDeep } from "../../app/stopover/proof.js";
 import { LOOKS } from "../../app/stopover/looks.js";
 import { shaky } from "../../app/stopover/pen.js";
-import { SHAPES as BIRD_SHAPES, plumage } from "../../app/stopover/shapes.js";
+import { SHAPES as BIRD_SHAPES, WEARS_SCARF, dressed, plumage } from "../../app/stopover/shapes.js";
 import { calls, chorus, reply, song } from "../../app/stopover/song.js";
-import { freshWeek, sanitizeStopover } from "../../app/stopover/save.js";
+import { ADVANCED, freshWeek, sanitizeStopover } from "../../app/stopover/save.js";
 import { fromCode, toCode } from "../../app/stopover/code.js";
-import { RULES, choicesFor, isRule, line, truthOf } from "../../app/stopover/rules.js";
-import { kinOf } from "../../app/stopover/kin.js";
-import { HOW, NEWS, RULE_NAMES, VERDICTS, WAY_NAMES, meaningOf, brought, doing, habitsOf, inShort, ruleText, thing, wordsBy } from "../../app/stopover/words.js";
+import { RULES, choicesFor, isRule, line, rulesOf, truthOf } from "../../app/stopover/rules.js";
+import { deepKin, kinOf } from "../../app/stopover/kin.js";
+import { EXTRAS, HOW, NEWS, RULE_NAMES, VERDICTS, WAY_NAMES, meaningOf, brought, deepHabits, deepNews, doing, extrasText, habitsOf, inShort, ruleText, speaker, thing, wholeThing, wordsBy } from "../../app/stopover/words.js";
 import { POINTS, addWord, answerTo, birdNow, cameOf, canAdd, dropWord, heardSoFar, isRight, meantBy, nearly, nextBird, offer, openStall, pack, point, saidFor, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "../../app/stopover/week.js";
 
 const app = fileURLToPath(new URL("../../app/", import.meta.url));
@@ -434,14 +436,14 @@ test("a save is read back as it was, at every point of a week", () => {
   }
   const done = [scoreOf(flock, week)];
   for (const point of points) {
-    const save = { week: point, done: [...done, { ...done[0], seed: SEEDS - 1, day: "2027-01-02" }], daily: { day: "2027-01-03", week: point } };
+    const save = { week: point, done: [...done, { ...done[0], seed: SEEDS - 1, day: "2027-01-02" }], daily: { day: "2027-01-03", week: point }, on: ["shore", "liar"] };
     assert.deepEqual(sanitizeStopover(JSON.parse(JSON.stringify(save))), save);
     assert.deepEqual(whereIs(sanitizeStopover(save).week), whereIs(point));
   }
 });
 
 test("a broken save loses only what's broken", () => {
-  const none = { week: null, done: [], daily: null };
+  const none = { week: null, done: [], daily: null, on: [] };
   for (const raw of [null, 7, "x", [], {}, { week: [], done: {} }, { week: { seed: -1 } }, { week: { seed: 1.5, birds: [], orders: [] } }, { week: { seed: 1 } }]) assert.deepEqual(sanitizeStopover(raw), none);
   const good = freshWeek(9);
   const bird = [[0, 1, 0]];
@@ -452,7 +454,8 @@ test("a broken save loses only what's broken", () => {
   assert.deepEqual(odd, { ...good, rules: { num: 1 }, guess: { 3: { words: [1], own: "y".repeat(24) } } });
   const { rules, asked, ...older } = good;
   assert.deepEqual(sanitizeStopover({ week: older, done: [] }), { ...none, week: good }, "a save from before 1.61.0");
-  assert.deepEqual(sanitizeStopover({ week: { ...good, seed: SEEDS } }), none);
+  assert.deepEqual(sanitizeStopover({ week: { ...good, seed: DEEP_SEEDS } }), none);
+  assert.deepEqual(sanitizeStopover({ on: ["liar", "x", 4, "manners", "liar"] }).on, ["manners", "liar"]);
   for (const daily of [7, [], {}, { day: "2027-01-03" }, { day: "2027-13-03", week: good }, { day: "today", week: good }, { day: "2027-01-03", week: { seed: 1 } }]) assert.deepEqual(sanitizeStopover({ daily }), none);
   const score = { seed: 3, letter: 5, sold: 30, first: 20, words: 12, heard: 15 };
   assert.deepEqual(sanitizeStopover({ done: [score, { ...score, letter: 7 }, null, { ...score, seed: "3" }, { ...score, note: "<b>" }, { ...score, day: "<b>" }] }).done, [score, score, score]);
@@ -525,7 +528,7 @@ test("its words are plain text with its own quotes", () => {
   assert.equal(VERDICTS.length, LINES + 1);
 });
 
-test("the game loads only when it's opened, stays within 200 KB, and shares only what builds a page and the sound", () => {
+test("the game loads only when it's opened, stays within 250 KB, and shares only what builds a page and the sound", () => {
   const shared = new Set();
   for (const f of files.filter((n) => n.endsWith(".js"))) for (const [, from] of source(`stopover/${f}`).matchAll(/from "([^"]+)"/g)) {
     if (from.startsWith("../")) shared.add(from);
@@ -533,14 +536,181 @@ test("the game loads only when it's opened, stays within 200 KB, and shares only
   }
   assert.deepEqual([...shared].sort(), ["../game/audio.js", "../quiet/dom.js", "../quiet/ring.js"]);
   const size = files.reduce((n, f) => n + statSync(`${app}stopover/${f}`).size, 0);
-  assert.ok(size < 200_000 /* four looks */, `${size} bytes`);
+  assert.ok(size < 250_000 /* four looks */, `${size} bytes`);
   const main = source("app.js");
   assert.deepEqual([...main.matchAll(/^import .*stopover\/(\w+)/gm)].map((m) => m[1]), ["save"], "only the save comes with the app");
   assert.match(main, /import\("\.\/stopover\/main\.js"\)/);
   assert.doesNotMatch(source("stopover/save.js"), /^import/m);
-  for (const f of ["tongue", "flock", "fair", "week", "code"]) {
+  for (const f of ["tongue", "flock", "fair", "week", "code", "deep", "proof", "rules"]) {
     const code = source(`stopover/${f}.js`).replace(/\/\/.*$/gm, "");
     assert.doesNotMatch(code, /\b(document|window|localStorage|Date|performance|crypto)\b/, f);
-    assert.deepEqual([...code.matchAll(/Math\.random/g)].length, f === "fair" ? 1 : 0, f);
+    assert.deepEqual([...code.matchAll(/Math\.random/g)].length, f === "fair" || f === "proof" ? 1 : 0, f);
   }
+});
+
+// ---------- Advanced flocks ----------
+const DEEP_PINNED = ["Coppertails 1889659855", "Bramblethroats 3656680356", "Saltwings 345972068", "Frosttails 3324828581", "Bramblebacks 457706516", "Fenthroats 2311942377", "Fentails 1290720936"];
+// One with each mix there is, and one more with each thing by itself and with all of them.
+const DEEP = [];
+{
+  const r = rng(62);
+  for (let mix = 1; mix < MIXES; mix++) DEEP.push(mix * SEEDS + Math.floor(r() * SEEDS));
+  for (const on of [...TRAITS.map((t) => [t]), TRAITS]) DEEP.push(nextDeep(DEEP.slice(-1), on, r));
+}
+
+test("an advanced flock has what was asked for, and nothing else", () => {
+  assert.deepEqual(ADVANCED, TRAITS);
+  assert.deepEqual(Object.keys(EXTRAS), TRAITS);
+  for (const seed of DEEP) {
+    const on = traitsOf(seed);
+    assert.equal(mixFor(on) * SEEDS + (seed % SEEDS), seed);
+    const { days, letter, habits, regulars, glyphs, sounds, wordOf } = makeFlock(seed);
+    const all = [...days.flat(), ...letter];
+    const some = (test) => all.some(test);
+    assert.deepEqual([some((m) => m.polite), some((m) => m.shore), some((m) => m.own), some((m) => m.lies), Boolean(habits.match), Boolean(habits.built)], TRAITS.map((t) => on.includes(t)), String(on));
+    assert.ok(days.length === DAYS && days.every((d) => d.length === BIRDS) && letter.length === LINES);
+    assert.equal(regulars.length, on.includes("liar") ? 3 : 0);
+    assert.ok(wordOf.length <= 24 && new Set(glyphs.map((g) => JSON.stringify(g))).size === wordOf.length && new Set(sounds).size === wordOf.length);
+    // Each thing waits for its day, and the three regulars come daily.
+    assert.ok(!days[0].some((m) => m.shore || m.lies || m.polite || m.own) && !days[1].some((m) => m.polite || m.own));
+    if (on.includes("liar")) for (const day of days.slice(1)) assert.deepEqual(day.map((m) => m.who).filter((w) => w !== undefined).sort(), [0, 1, 2]);
+    for (const m of all) {
+      assert.equal(Boolean(m.lies), m.who !== undefined && m.who === habits.liar);
+      assert.ok(!(m.lies || m.not) || !(m.polite || m.own));
+      assert.ok(makeFlock(seed).phrase(m).filter((s) => !glyphs[s].joins).length <= 6, "room for it on a small phone");
+    }
+    // Only birds from the shore wear scarves, and a regular always looks the same.
+    if (on.includes("shore")) days.flat().forEach((m, n) => assert.equal(dressed({ seed, days, habits, regulars }, n).extra === WEARS_SCARF, Boolean(m.shore)));
+    if (on.includes("liar")) assert.equal(new Set(days.flat().map((m, n) => [m.who, dressed({ seed, days, habits, regulars }, n)]).filter(([w]) => w !== undefined).map((x) => JSON.stringify(x))).size, 3);
+  }
+});
+
+test("no phrase means two things in one dialect, and an order in either is understood", () => {
+  for (const seed of DEEP) {
+    const { habits } = makeFlock(seed);
+    const own = habits.on.includes("mine") ? [0, MINE, YOURS] : [0];
+    const polite = habits.on.includes("manners") ? [false, true] : [false];
+    for (const shore of habits.shore ? [false, true] : [false]) {
+      const seen = new Set();
+      for (const m of MEANINGS) for (const o of m.not ? [0] : own) for (const p of polite) {
+        const said = sayDeep({ ...m, own: o, polite: p, shore }, habits);
+        if (!said) continue;
+        const key = said.join();
+        assert.ok(!seen.has(key), key);
+        seen.add(key);
+        if (m.g !== seed % 8 || p) continue; // a few of them, to be quick
+        const { odd, ...heard } = readDeep(said, habits);
+        assert.deepEqual([odd, heard.g, heard.n, heard.z, heard.not, heard.own], [undefined, m.g, m.n, m.z, m.not, o]);
+      }
+    }
+    if (habits.match) {
+      const said = sayDeep({ g: 2, n: 0, z: BIG }, habits).map((w) => (w === MATCH ? MATCH_TOO : w === MATCH_TOO ? MATCH : w));
+      assert.deepEqual([readDeep(said, habits).odd, readDeep(said, habits).g], [true, 2]);
+    }
+    assert.equal(readDeep([WANT, WANT], habits), undefined);
+  }
+});
+
+test("every advanced flock can be worked out, whatever is mixed, and the truth is never crossed off", () => {
+  const { hear } = Thorough.prototype;
+  let checked = 0;
+  for (const seed of DEEP) {
+    const flock = makeFlock(seed);
+    const last = {};
+    // What it's sure of has to be so.
+    Thorough.prototype.hear = function (phrase, ...rest) { hear.call(this, phrase, ...rest); assert.ok(this.fits.length, "nothing fits"); last.mind = this; };
+    try {
+      for (const luck of [1, 2]) {
+        const { words, heard, rarest, letter, sure } = playDeep(flock, luck);
+        assert.deepEqual({ words, letter, sure }, { words: heard, letter: LINES, sure: LINES }, `${seed} ${traitsOf(seed)}`);
+        assert.ok(rarest >= 3);
+        const [{ a, liar }] = last.mind.fits;
+        for (const [s, w] of Object.entries(a)) assert.equal(w >= 30 ? w - 30 : w === MATCH_TOO ? MATCH : w >= POLITE ? w : plain(w), plainDeep(flock.wordOf[s], flock.habits));
+        if (flock.habits.liar !== undefined) assert.equal(liar, 1 << flock.habits.liar);
+        checked++;
+      }
+    } finally { Thorough.prototype.hear = hear; }
+  }
+  assert.equal(checked, DEEP.length * 2);
+});
+
+test("an advanced flock that says too little is turned away", () => {
+  const flock = makeFlock(DEEP.at(-1));
+  assert.ok(isDeepFair(flock));
+  assert.ok(!isDeepFair({ ...flock, days: flock.days.map((d) => d.map(() => d[0])) }));
+});
+
+test("the same number always gives the same advanced flock", () => {
+  const print = (seed) => {
+    const { name, habits, days, letter, wordOf, sounds, glyphs, regulars } = makeFlock(seed);
+    let h = 0;
+    for (const c of JSON.stringify([name, habits, days, letter, wordOf, sounds, glyphs, regulars])) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+    return `${name} ${h >>> 0}`;
+  };
+  assert.deepEqual([...TRAITS.map((t) => [t]), TRAITS].map((on) => print(mixFor(on) * SEEDS + 1000003)), DEEP_PINNED);
+});
+
+test("an advanced flock's code is longer, comes back as its number, and a slip is noticed", () => {
+  for (const seed of [...DEEP, SEEDS, DEEP_SEEDS - 1]) {
+    const code = toCode(seed);
+    assert.match(code, /^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+    assert.equal(fromCode(` ${code.toLowerCase()}`), seed);
+  }
+  const code = toCode(DEEP[5]);
+  let noticed = 0;
+  for (let i = 0; i < 11; i++) if (code[i] !== "-") { const other = code[i] === "7" ? "8" : "7"; if (fromCode(code.slice(0, i) + other + code.slice(i + 1)) === null) noticed++; }
+  assert.ok(noticed >= 9, `${noticed}`);
+});
+
+test("manners, whose it is and a lie are answered, and only where they matter", () => {
+  const says = (m, o) => answerTo({ g: 1, n: 2, z: 0, not: false, ...m }, o);
+  assert.ok(says({}, [1, 2, BIG, 0, YOURS]).ok && says({}, [1, 2, BIG, 0, MINE]).ok, "from either place, when it doesn't say");
+  assert.deepEqual(["ok", "curt", "grand"].map((k) => says({ polite: true }, [1, 2, BIG, 0, 0])[k]), [false, true, false]);
+  assert.deepEqual(["ok", "curt", "grand"].map((k) => says({}, [1, 2, BIG, 1, 0])[k]), [false, false, true]);
+  assert.deepEqual(["ok", "whose"].map((k) => says({ own: MINE }, [1, 2, BIG, 0, YOURS])[k]), [false, true]);
+  assert.deepEqual(says({ polite: true, own: MINE }, [3, 2, BIG, 0, YOURS]), { ok: false, thing: true }, "a wrong thing says no more than that");
+  assert.ok(says({ lies: true }, [3, 1, BIG, 1, YOURS]).ok && says({ lies: true }, [1, 2, BIG, 0, YOURS]).back);
+  assert.ok(says({ not: true }, [3, 1, BIG, 1, MINE]).ok);
+  const text = [doing(says({ polite: true, own: MINE }, [1, 1, BIG, 0, YOURS])), inShort({ g: 1, n: 2, z: 0, own: MINE }, [1, 2, BIG, 0, YOURS])];
+  assert.deepEqual(text, ["It holds out a foot. Too few, too plain, from the wrong place.", "Two big crusts, from your shelf: from the wrong place."]);
+});
+
+test("“my” in an order is the player's, and in what they say when it's pointed at, theirs", () => {
+  const seed = DEEP.find((s) => traitsOf(s).join() === "mine" && makeFlock(s).habits.count !== "kind");
+  const flock = makeFlock(seed);
+  const order = flock.phrase({ g: 1, n: 2, z: 0, own: MINE });
+  assert.equal(brought(cameOf(flock, order)), "Two crusts came, off your own shelf.");
+  assert.equal(brought(cameOf(flock, order), true), "Two crusts came, out of their own bags.");
+  assert.deepEqual(saidFor(flock, [1, 2, 0, 0, YOURS]), flock.phrase({ g: 1, n: 2, z: 0, own: YOURS }));
+});
+
+test("an advanced week is played, saved and scored like any other", () => {
+  for (const seed of DEEP.slice(-7)) {
+    const how = (m) => [...(m.not || m.lies ? [(m.g + 1) % 8, 1, BIG] : [m.g, m.n || 1, m.z || BIG]), m.polite ? 1 : 0, m.own || (traitsOf(seed).includes("mine") ? YOURS : 0)];
+    const probe = makeFlock(seed);
+    const guess = Object.fromEntries(probe.wordOf.map((w, s) => [s, { words: [plainDeep(w, probe.habits)], own: "" }]));
+    const { flock, week } = played(seed, { offers: (m) => [how(m)], lines: how, guess, order: (f) => f.phrase({ g: 1, n: 2, z: 0 }) });
+    const score = scoreOf(flock, week);
+    assert.deepEqual([score.letter, score.sold, score.first, score.words], [LINES, 40, 40, score.heard]);
+    const save = { week: { ...week, rules: Object.fromEntries(rulesOf(flock).map(([key]) => [key, truthOf(key, flock.habits)])) }, done: [score], daily: null, on: TRAITS };
+    assert.deepEqual(sanitizeStopover(JSON.parse(JSON.stringify(save))), save);
+    assert.ok(rulesOf(flock).every(([key]) => isRule(key, save.week.rules[key], flock, WAYS)));
+    // A base flock's offers aren't an advanced one's, or the other way round.
+    assert.equal(sanitizeStopover({ week: { ...freshWeek(5), birds: [[[0, 1, 0, 0, 0]]] } }).week, null);
+    assert.equal(sanitizeStopover({ week: { ...freshWeek(seed), birds: [[[0, 1, 0]]] } }).week, null);
+  }
+});
+
+test("what's said of advanced flocks is plain text too", () => {
+  for (const seed of DEEP) {
+    const flock = makeFlock(seed);
+    const said = [...deepHabits(flock).flatMap(({ trait, text }) => [text, deepKin(trait, flock.habits)]), ...[0, 1, 2, 3, 4].flatMap((d) => deepNews(flock, d)), ...flock.wordOf.map((w) => meaningOf(w, flock.habits)), extrasText(traitsOf(seed)),
+      ...rulesOf(flock).flatMap(([key]) => [RULE_NAMES[key], ...choicesFor(key, { ways: WAYS }).map((v) => ruleText(key, v, flock))]), ...flock.letter.flatMap((m) => [speaker(flock, m) || "x", wholeThing(m)])];
+    for (const text of said) { assert.ok(text, `${traitsOf(seed)}`); assert.doesNotMatch(text, /[<>"']|—|\s{2}|undefined|NaN/, text); }
+    assert.equal(deepNews(flock, 0).length + deepNews(flock, 1).length + deepNews(flock, 2).length, traitsOf(seed).length);
+    for (const [, from] of [[0, 0]]) assert.deepEqual(wordsBy(from, TRAITS).filter((w) => w > 15), [MATCH]);
+    assert.equal(new Set(Array.from({ length: flock.wordOf.length }, (_, i) => JSON.stringify(song(flock, [i])))).size, flock.wordOf.length, "each has its own call");
+  }
+  assert.deepEqual(FLIPS.length, 2);
+  assert.ok(isDeep(DEEP[0]) && !isDeep(LANDED[0]) && POLITE < SHORE);
 });

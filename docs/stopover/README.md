@@ -2,7 +2,8 @@
 
 **Status: released in 1.60.0, with four looks and sound.** It was a preview from 1.58.0,
 and 1.59.0 added more habits, the atlas and the flock of the day. 1.61.0 added the tools
-for working out a language: rules, pointing, and phrases side by side.
+for working out a language: rules, pointing, and phrases side by side. 1.62.0 added
+advanced flocks, for those who ask for them.
 Nothing here is an answer: every flock is made on the phone, so there are none to
 give away. The notes on habits below do say what kinds of language there are.
 
@@ -74,12 +75,52 @@ in the place of at least one word. The first one ever has a word for each number
 second is plain too. After that each new flock brings a way of speaking that the player
 hasn't met, for as long as there are any. The atlas counts them.
 
+## Advanced flocks
+
+Six more things a language can do, each with a switch on the first page, and all off to
+begin with. Any mix of them will do. The switches are for the next flock, and "Meet one
+now" brings one at once. Whatever is on is said when the flock lands or on the day it
+starts, so the player always knows what to look for, though not how it's done.
+
+- **Manners.** From the third day some birds speak politely, with one more word. They want
+  the offer made politely too, and a plain-spoken bird doesn't like a fuss.
+- **Two dialects.** From the second day some birds are from the shore, and wear a scarf.
+  They have words of their own for three of the first four things, and either "want" or
+  numbers go on the other side.
+- **Yours and mine.** From the third day an offer comes from your shelf or from a box of
+  theirs. "My" and "your" belong to whoever is speaking, so in an order "my" is the player's.
+- **A liar.** From the second day the same three regulars come every day, with names. One of
+  them never wants what it asks for, and is pleased with anything else.
+- **Words that match.** Every thing has one of two endings, and "big" and "small" take the
+  same one. The ending says nothing else. Wrong endings in an order are understood.
+- **Words made of words.** Two of the later things have no word of their own, only two of
+  the first four put together.
+
+"Any" is still as good as it was: a bird that doesn't say whose doesn't mind. A bird that
+lies or refuses is never polite, and never says whose. An advanced flock has up to 24
+symbols, and no phrase in it means two things in one dialect. Pointing still brings the
+flock's own way of saying a thing, never the shore's.
+
+The notebook gains words for these, two more rules, and the regulars to accuse. The atlas
+says which were on. An advanced flock's code has ten characters instead of eight.
+The flock of the day is never an advanced one.
+
+**They're proved another way** (`proof.js`). The careful player in `fair.js` lists every
+language that could be spoken, and there are far too many here. This one keeps only as much
+of a language as it has had to decide, and splits when a phrase could be read two ways. It
+knows which of the six are on. Whichever of four ways its luck falls, it must end sure of
+every word it heard and of every line of the letter. In 500 made with
+`npm run check:stopover -- advanced`, none were turned away, and it pleased about 37 of 40
+birds. **It misses nothing and forgets nothing, so that says only that these can be worked
+out.** There's no notebook player for them, and nobody has measured how hard they are.
+
 ## People who speak that way
 
 Each habit is told at the end with a real language that does the same (`kin.js`).
 Swahili numbers after the thing, the Gumulgal counting words and the Italian endings were
 looked up when it was written. The rest (Japanese, Spanish, Mandarin, Indonesian and
-Turkish) are textbook examples that weren't looked up. No speaker of any of them has
+Turkish) are textbook examples that weren't looked up. Nor were the lines for advanced
+flocks (Japanese, Swahili, Turkish, Spanish, German and English). No speaker of any of them has
 checked these lines.
 
 ## Is a flock fair?
@@ -137,10 +178,18 @@ worked out, not that it's fun or how hard it is for a person.
   the flock's list, which is shuffled, so it says nothing about the meaning. Everything
   heard can also be read.
 
+- **Advanced flocks are asked for, never sent.** Six things at once is a lot, and most
+  people should meet a language that behaves first.
+- **A liar is said to be there.** Without that, a bird that lies looks like a mistake in the
+  player's notes, or in the game.
+- **A stall's picture has names of its own** for its gradients and patterns. The first page
+  stays in the document, and until 1.62.0 some evenings took its daytime sky.
+
 ## Files
 
 All in `app/stopover/`: `tongue.js` (words, grammar, answers), `flock.js` (a flock
-from a number), `fair.js`, `week.js` (what has happened and what comes next),
+from a number), `fair.js`, `deep.js` (advanced flocks), `proof.js` (whether one can be worked
+out), `week.js` (what has happened and what comes next),
 `code.js`, `save.js`, `words.js` (everything it says), `song.js` (its sound), `pieces.js`,
 `rules.js` (the player's rules), `kin.js`, `book.js`, `play.js` (the screens) and `main.js` (its page). How it's put together is in
 [ARCHITECTURE.md](../ARCHITECTURE.md#stopover-since-1580).
@@ -148,8 +197,3 @@ from a number), `fair.js`, `week.js` (what has happened and what comes next),
 The looks: `shapes.js` has the outlines and where things stand; `flat.js`, `print.js`,
 `wash.js` and `light.js` each draw them their own way; `pen.js` makes the notebook's
 shaky lines; `looks.js` lists them, and `looks.css` has their colours.
-
-## What's next
-
-6. **Advanced flocks**, for those who ask for them: politeness, two dialects, yours and
-   mine, a liar, words that match, and words made of other words.

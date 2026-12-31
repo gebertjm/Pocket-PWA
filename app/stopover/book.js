@@ -1,12 +1,12 @@
 // The notebook: every symbol heard so far with the player's own guess, and a page for
 // each with everywhere it has come up. It never says whether a guess is right.
 import { el } from "../quiet/dom.js";
-import { BIG, SMALL, WORDS } from "./tongue.js";
+import { BIG, SMALL } from "./tongue.js";
 import { NOTES_MAX, OWN_MAX } from "./save.js";
 import { aloud, glyph, good, guessOf, guessText, roomIn, soundOf, symbolParts, written } from "./pieces.js";
-import { NUMBERS, RULE_NAMES, brought, cap, inShort, ruleText, wordsBy } from "./words.js";
-import { RULES, choicesFor, line } from "./rules.js";
-import { cameOf, heardSoFar, nearly, symbolsHeard, whereIs } from "./week.js";
+import { NUMBERS, RULE_NAMES, brought, cap, inShort, ruleText, speaker, wordsBy } from "./words.js";
+import { choicesFor, line, rulesOf } from "./rules.js";
+import { cameOf, heardSoFar, nameOf, nearly, symbolsHeard, whereIs } from "./week.js";
 
 // `say(symbols)` lets them be heard. `ways` are the ways of speaking met before this flock.
 export function makeBook({ flock, get, set, say, ways }) {
@@ -24,11 +24,13 @@ export function makeBook({ flock, get, set, say, ways }) {
   const phrase = (symbols) => el("div", { class: "so-phrase so-phrase--mini", role: "group", "aria-label": aloud(flock, symbols) }, written(flock, symbols).map((u) => el("button", {
     type: "button", class: `so-sym${page !== null && (u.s === page || u.mark === page) ? " is-page" : ""}`, onclick: () => turn(u.s, u.mark),
   }, symbolParts(flock, u, roomIn(flock, symbols), guessOf(get(), u)))));
-  const when = (e) => (e.line !== undefined ? `The letter, line ${e.line + 1}` : `Day ${e.day + 1}${e.asked ? ", you pointed" : e.order ? ", your order" : e.here ? ", now" : ""}`);
+  const { on = [] } = flock.habits;
+  const by = (e) => { const who = e.m || e.from ? speaker(flock, e.m ?? e.from) : ""; return who ? `. ${who}` : ""; };
+  const when = (e) => (e.line !== undefined ? `The letter, line ${e.line + 1}${by(e)}` : `Day ${e.day + 1}${e.asked ? ", you pointed" : e.order ? ", your order" : `${e.here ? ", now" : ""}${by(e)}`}`);
   const entry = (e) => el("li", {}, [
     el("p", { class: "so-when", text: when(e) }),
     phrase(e.phrase),
-    ...(e.order ? (whereIs(get()).phase !== "evening" || e.day < whereIs(get()).day ? [el("p", { text: brought(cameOf(flock, e.phrase)) })] : []) : (e.tries ?? []).map((o) => el("p", { class: "so-offer" }, [good(o[0]), el("span", { text: inShort(e.m, o) })]))),
+    ...(e.order ? (whereIs(get()).phase !== "evening" || e.day < whereIs(get()).day ? [el("p", { text: brought(cameOf(flock, e.phrase), e.asked) })] : []) : (e.tries ?? []).map((o) => el("p", { class: "so-offer" }, [good(o[0]), el("span", { text: inShort(e.m, o) })]))),
   ]);
   const log = (entries) => el("ul", { class: "so-log" }, [...entries].reverse().map(entry));
   const top = (inside) => el("div", { class: "so-book__top" }, [...inside, el("button", { type: "button", class: "so-small", "data-key": "done", text: "Done", onclick: () => node.close() })]);
@@ -46,18 +48,19 @@ export function makeBook({ flock, get, set, say, ways }) {
     const made = line(week.rules, week.guess, { g, n, z, not: false });
     return [
       el("p", { text: "Write down how you think they put words together. Nobody will say if you’re right until the crate has gone." }),
-      ...RULES.filter(([, from]) => from <= day).flatMap(([key]) => [
+      ...rulesOf(flock).filter(([, from]) => from <= day).flatMap(([key]) => [
         el("h3", { text: RULE_NAMES[key] }),
-        choices(RULE_NAMES[key], key, choicesFor(key, { ways, marked }), week.rules[key], (v) => rule(key, v), (v) => ruleText(key, v)),
+        choices(RULE_NAMES[key], key, choicesFor(key, { ways, marked }), week.rules[key], (v) => rule(key, v), (v) => ruleText(key, v, flock)),
       ]),
       el("h3", { text: "Try your rules out" }),
       el("p", { class: "so-hint", text: "Pick something, and see how you’d say it. Then listen for a bird that does." }),
-      choices("What", "try-g", wordsBy(day).filter((w) => w < 8), g, put(0), (v) => cap(WORDS[v])),
+      on.some((t) => t !== "liar" && t !== "manners") ? el("p", { class: "so-hint", text: "This keeps to the plainest way. Endings, joined words, “my”, “your” and the shore are left for you." }) : null,
+      choices("What", "try-g", wordsBy(day).filter((w) => w < 8), g, put(0), (v) => cap(nameOf(v))),
       day > 0 ? choices("How many", "try-n", [0, 1, 2, 3, 4], n, put(1), (v) => (v ? cap(NUMBERS[v]) : "Any number")) : null,
-      day > 2 ? choices("Which size", "try-z", [0, BIG, SMALL], z, put(2), (v) => (v ? cap(WORDS[v]) : "Either size")) : null,
+      day > 2 ? choices("Which size", "try-z", [0, BIG, SMALL], z, put(2), (v) => (v ? cap(nameOf(v)) : "Either size")) : null,
       made ? el("div", { class: "so-phrase so-phrase--mini so-made", role: "group", "aria-label": "How you’d say it" }, made.map(({ w, s }) => el("span", { class: "so-sym" }, s === null
-        ? [el("span", { class: "so-made__gap", "aria-hidden": "true", text: "?" }), el("b", { text: "none yet" }), el("span", { class: "so-sym__guess", text: WORDS[w] })]
-        : symbolParts(flock, { s }, null, WORDS[w]))))
+        ? [el("span", { class: "so-made__gap", "aria-hidden": "true", text: "?" }), el("b", { text: "none yet" }), el("span", { class: "so-sym__guess", text: nameOf(w) })]
+        : symbolParts(flock, { s }, null, nameOf(w)))))
         : el("p", { text: "Fill in the rules it needs first." }),
       el("button", { type: "button", class: "so-small", "data-key": "whole", text: "The whole notebook", onclick: () => turn(null) }),
     ];
@@ -104,10 +107,10 @@ export function makeBook({ flock, get, set, say, ways }) {
           type: "button", class: "so-choice", "data-key": `pair-${i}`, "aria-pressed": String(x === s), onclick: () => { page = x; say([x]); draw(); },
         }, [el("span", { text: `${i ? "The mark, " : "The symbol, "}${soundOf(flock, { s: x })}` })]))) : null,
         el("h3", { text: "What do you think it means?" }),
-        el("div", { class: "so-means", role: "group", "aria-label": "What do you think it means?" }, wordsBy(whereIs(week).day).map((w) => el("button", {
+        el("div", { class: "so-means", role: "group", "aria-label": "What do you think it means?" }, wordsBy(whereIs(week).day, on).map((w) => el("button", {
           type: "button", class: "so-choice", "data-key": `mean-${w}`, "aria-pressed": String(words.includes(w)),
           onclick: () => { guessed(s, { words: words.includes(w) ? words.filter((x) => x !== w) : [...words, w] }); draw(); },
-        }, [w < 8 ? good(w) : null, el("span", { text: cap(WORDS[w]) })]))),
+        }, [w < 8 ? good(w) : null, el("span", { text: cap(nameOf(w)) })]))),
         el("p", { class: "so-hint", text: "Pick more than one if you’re not sure." }),
         el("label", { class: "so-field", for: "so-own" }, [el("span", { text: "Or in your own words" }), input]),
         ...pairs(all, s),

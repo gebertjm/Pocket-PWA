@@ -17,5 +17,15 @@ const COUNTING = {
   kind: "Japanese counts by the kind of thing: two sheets of paper are “ni-mai”, and two bottles “ni-hon”.",
 };
 
+const DEEP = {
+  manners: ["Japanese has it in its verbs: “taberu” and “tabemasu” are both “eat”, and the second is polite."],
+  shore: ["English does this: a “tap” in Britain is a “faucet” in America, and it’s the same tap."],
+  mine: ["English puts them first too: “my book”.", "Swahili puts them after too: “kitabu changu” is “book my”."],
+  liar: ["No grammar stops a lie, though some ask how you know. Turkish “geldi” is “it came”, and “gelmiş” is “it came, so I hear”."],
+  match: ["Spanish does it too: “libro rojo” is a red book, and “casa roja” a red house."],
+  built: ["German does it too: a glove is “Handschuh”, hand shoe, and a thimble “Fingerhut”, finger hat."],
+};
+export const deepKin = (trait, habits) => DEEP[trait][trait === "mine" && habits.own ? 1 : 0];
+
 // One for each line of habitsOf (words.js), in the same order.
 export const kinOf = ({ join, count, ...habits }) => [...["want", "num", "size", "not"].map((k) => (join === k ? JOINED[k] : SIDES[k][Number(habits[k])])), COUNTING[count]];
