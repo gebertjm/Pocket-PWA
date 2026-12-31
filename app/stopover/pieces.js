@@ -1,10 +1,13 @@
 // Small parts the stall, the notebook and the atlas all show.
 import { el, icon } from "../quiet/dom.js";
-import { GOOD_BOX, goodMark } from "./art.js";
+import { look } from "./looks.js";
+import { GOOD_BOX } from "./shapes.js";
 import { WORDS, plain } from "./tongue.js";
 import { meaningOf } from "./words.js";
 
-export const good = (g) => icon(GOOD_BOX, goodMark(g), "so-good");
+export const good = (g) => icon(GOOD_BOX, look.art.goodMark(g), "so-good");
+// What the goods are painted with, once on each page that has any.
+export const goodDefs = () => icon("0 0 1 1", look.art.goodDefs, "so-defs");
 
 // A symbol. `mark` is one that goes on it, and `room` a mark to leave space for, so that
 // everything in a phrase lines up. A mark by itself goes on an empty ring.

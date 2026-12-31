@@ -7,7 +7,8 @@ import { aloud, glyph, good, guessOf, guessText, roomIn, soundOf, symbolParts, w
 import { brought, cap, inShort, wordsBy } from "./words.js";
 import { cameOf, heardSoFar, symbolsHeard, whereIs } from "./week.js";
 
-export function makeBook({ flock, get, set }) {
+// `say(symbols)` lets them be heard.
+export function makeBook({ flock, get, set, say }) {
   const node = el("dialog", { class: "so-book", "aria-label": "Notebook" });
   let page = null; // a symbol, or null for all of them
   let pair = []; // a symbol and the mark on it, when it was opened from the two together
@@ -55,7 +56,7 @@ export function makeBook({ flock, get, set }) {
       node.replaceChildren(top([glyph(flock.glyphs[s]), el("h2", { text: soundOf(flock, { s }) })]), el("div", { class: "so-book__in" }, [
         // A symbol with a mark on it has a page for each.
         pair.length ? el("div", { class: "so-pair", role: "group", "aria-label": "The symbol and its mark" }, pair.map((x, i) => el("button", {
-          type: "button", class: "so-choice", "data-key": `pair-${i}`, "aria-pressed": String(x === s), onclick: () => { page = x; draw(); },
+          type: "button", class: "so-choice", "data-key": `pair-${i}`, "aria-pressed": String(x === s), onclick: () => { page = x; say([x]); draw(); },
         }, [el("span", { text: `${i ? "The mark, " : "The symbol, "}${soundOf(flock, { s: x })}` })]))) : null,
         el("h3", { text: "What do you think it means?" }),
         el("div", { class: "so-means", role: "group", "aria-label": "What do you think it means?" }, wordsBy(whereIs(week).day).map((w) => el("button", {
@@ -73,6 +74,7 @@ export function makeBook({ flock, get, set }) {
   }
   function turn(s, mark = null) {
     page = s;
+    if (s !== null) say(mark === null ? [s] : [s, mark]);
     pair = mark === null ? [] : [s, mark];
     draw();
     node.scrollTop = 0;

@@ -25,7 +25,7 @@ test.afterEach(async ({ page }) => {
 });
 
 const KEY = "pocket-stopover-v1";
-const SWITCH = "pocket-stopover-preview-v1";
+const LOOK = "pocket-stopover-look-v1";
 const SEED = 1000003; // counts by adding
 const TWICE = 1000007; // has no word for two
 // The first fair flocks of the newer kind that join a size to its thing, that join "not",
@@ -36,12 +36,11 @@ const JOINED_NOT = first((h) => h.join === "not");
 const KINDS = first((h) => h.count === "kind" && !h.join);
 const DONE = { seed: 7, letter: 5, sold: 31, first: 20, words: 12, heard: 15 };
 // A save, once: a reload keeps what the page wrote.
-const seed = (page, week, done = [DONE], daily = null) => page.addInitScript(([key, on, text]) => {
+const seed = (page, week, done = [DONE], daily = null) => page.addInitScript(([key, text]) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
-  localStorage.setItem(on, "on");
   localStorage.setItem(key, text);
-}, [KEY, SWITCH, JSON.stringify({ week, done, daily })]);
+}, [KEY, JSON.stringify({ week, done, daily })]);
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
 
 const game = (page) => page.locator("#stopover");
@@ -71,35 +70,91 @@ const start = async (page, week, done) => {
   await expect(game(page).getByRole("heading").first()).toBeVisible();
 };
 
-test("Stopover is hidden and not fetched until it's turned on in Settings, and the switch stays", async ({ page }) => {
-  await page.goto("./#/stopover");
-  await expect(page.locator('[data-view="home"]')).toBeVisible();
-  await page.goto("./#/games");
-  await expect(page.locator(".game-card", { hasText: "Stopover" })).toBeHidden();
+test("Stopover is under Play like any other game, and isn't fetched until it's opened", async ({ page }) => {
   await page.goto("./#/settings");
-  const toggle = page.getByRole("checkbox", { name: "Stopover" });
-  await expect(toggle).not.toBeChecked();
-  await toggle.check();
-  await page.reload();
-  await expect(toggle).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Preview" })).toHaveCount(0);
   await page.locator('[data-tab="play"]').click();
+  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours", "Stopover"]);
   expect(fetched.get(page)).toEqual([]);
-  await page.getByRole("link", { name: "Stopover Preview" }).click();
+  await page.locator(".game-card", { hasText: "Stopover" }).click();
   await expect(page.getByRole("heading", { name: "Stopover", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "An empty roof" })).toBeVisible();
   expect(fetched.get(page).length).toBeGreaterThan(5);
   // There's no stall without a flock.
   await page.goto("./#/stopover/week");
   await expect(page).toHaveURL(/#\/stopover$/);
+});
+
+const LOOKS = { light: "Painted light", print: "Poster print", wash: "Field notebook", flat: "Flat colour" };
+test("a look is chosen on its page and stays, and the birds say and do the same in all of them", async ({ page }) => {
+  const [first] = makeFlock(SEED).days[0];
+  await seed(page, weekAt(0));
+  await page.goto("./#/stopover");
+  const looks = page.getByRole("radiogroup", { name: "Look and sound" });
+  await expect(looks.getByRole("radio")).toHaveCount(4);
+  await expect(looks.getByRole("radio", { name: LOOKS.light })).toBeChecked();
+  const said = new Set();
+  const drawn = new Set();
+  for (const id of ["print", "wash", "flat", "light"]) {
+    const name = LOOKS[id];
+    await page.goto("./#/stopover");
+    await looks.getByRole("radio", { name }).check({ force: true });
+    await expect(page.locator(".so-roof")).toHaveAttribute("data-look", id);
+    await expect(looks.getByRole("radio", { name })).toBeFocused();
+    await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, weekAt(0)]);
+    await page.goto("./#/stopover/week");
+    await expect(game(page)).toHaveAttribute("data-look", id);
+    said.add(await game(page).locator(".so-phrase").innerText());
+    drawn.add(await game(page).locator(".so-scene").innerHTML());
+    await put(page, first);
+    await go(page).click();
+    await expect(says(page)).toHaveText("It bobs twice and pays.");
+    await expect(pose(page)).toHaveAttribute("data-pose", "ok");
+    await expect(game(page).locator(".so-coin")).toBeVisible();
+  }
+  expect(said.size).toBe(1);
+  expect(drawn.size).toBe(4);
+  await page.goto("./#/stopover");
+  await looks.getByRole("radio", { name: LOOKS.print }).check({ force: true });
+  await page.reload();
+  await expect(looks.getByRole("radio", { name: LOOKS.print })).toBeChecked();
+  await expect(page.locator(".so-roof")).toHaveAttribute("data-look", "print");
+});
+
+test("with sound on the birds are heard, and with it off nothing is", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.sung = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.sung++; return start.apply(this, args); };
+  });
+  const sung = () => page.evaluate(() => { const n = window.sung; window.sung = 0; return n; });
+  const heard = async (what) => { await expect.poll(() => page.evaluate(() => window.sung), what).toBeGreaterThan(0); await sung(); };
+  await seed(page, freshWeek(SEED));
+  await page.goto("./#/stopover");
+  await page.getByRole("link", { name: "Go to the stall" }).click();
+  await go(page).click();
+  await heard("the first bird says what it wants");
+  await go(page).click();
+  await heard("it answers");
+  await game(page).locator(".so-label .so-sym").first().click();
+  await heard("a symbol by itself, in the notebook");
+  await book(page).getByRole("button", { name: "Done" }).click();
+
+  await page.goto("./#/stopover");
+  await page.getByRole("checkbox", { name: "Sound, in every game" }).uncheck();
+  await page.waitForTimeout(100);
+  await sung();
+  await page.goto("./#/stopover/week");
+  await game(page).locator(".so-label .so-sym").first().click();
+  await book(page).getByRole("button", { name: "Done" }).click();
+  await page.waitForTimeout(500);
+  expect(await sung()).toBe(0);
   await page.goto("./#/settings");
-  await toggle.uncheck();
-  await page.goto("./#/games");
-  await expect(page.locator(".game-card", { hasText: "Stopover" })).toBeHidden();
+  await expect(page.locator("#game-sound")).not.toBeChecked();
 });
 
 test("a whole stay, by tapping: forty birds, four orders, a letter, and another flock", async ({ page }) => {
   test.slow();
-  await page.addInitScript((on) => localStorage.setItem(on, "on"), SWITCH);
   await page.goto("./#/stopover");
   await page.getByRole("link", { name: "Open a stall" }).click();
   await expect(game(page).locator(".so-how li")).toHaveCount(5);
@@ -357,15 +412,16 @@ test("another flock instead is asked about first, and isn't counted", async ({ p
   expect(now.done).toEqual([DONE]);
 });
 
-test("a backup carries it, an older one leaves it alone, and a reset clears it and its switch", async ({ page }) => {
+test("a backup carries it, an older one leaves it alone, and a reset clears it and its look", async ({ page }) => {
   const kept = { week: weekAt(11, { notes: "hm" }), done: [DONE, { ...DONE, seed: SEED, day: "2026-12-30" }], daily: { day: "2026-12-31", week: weekAt(3, { id: JOINED }) } };
   await seed(page, kept.week, kept.done, kept.daily);
+  await page.addInitScript((key) => { if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); localStorage.setItem(key, "print"); localStorage.setItem("pocket-stopover-preview-v1", "on"); } }, LOOK);
   await page.addInitScript(() => { delete Navigator.prototype.canShare; });
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
   expect(JSON.parse(text)).toMatchObject({ version: 42, data: { stopover: kept } });
-  expect(text).not.toContain("preview");
+  expect(text).not.toMatch(/preview|print/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 40, data: { preferences: {} } }));
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
@@ -374,7 +430,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await page.locator("#reset-data").click();
   await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
   expect(await saved(page)).toBeNull();
-  await expect(page.locator("#stopover-preview")).not.toBeChecked();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pocket-stopover")))).toEqual([]);
   await restore(text);
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   expect(await saved(page)).toEqual(kept);
@@ -431,7 +487,7 @@ test("a mark for “not”, and two words for two, are in the dictionary at the 
     const pack = flock.letter.map((m) => [m.g, m.n || 1, m.z || BIG]);
     const guess = Object.fromEntries(rows.map(([w]) => [flock.symbolOf[w], { words: [w === OTHER_TWO ? ONE + 1 : w], own: "" }]));
     await page.goto("./#/stopover");
-    await page.evaluate(([k, on, w]) => { localStorage.setItem(on, "on"); localStorage.setItem(k, JSON.stringify({ week: w, done: [] })); }, [KEY, SWITCH, weekAt(40, { id, pack, guess })]);
+    await page.evaluate(([k, w]) => { localStorage.setItem(k, JSON.stringify({ week: w, done: [] })); }, [KEY, weekAt(40, { id, pack, guess })]);
     await page.goto("./#/stopover/week");
     await go(page).click();
     await expect(game(page).locator(".so-verdict")).toContainText("6 of 6");
@@ -508,7 +564,6 @@ test("today's flock is the same for everybody, has its own stall, and waits if i
   const card = page.locator(".so-daily");
   await page.clock.setFixedTime(new Date(2027, 0, 2, 23, 30));
   // Not until a flock has been seen through.
-  await page.addInitScript((on) => localStorage.setItem(on, "on"), SWITCH);
   await page.goto("./#/stopover");
   await expect(card).toContainText("once you’ve seen your first flock through");
   await expect(card.getByRole("link")).toHaveCount(0);
@@ -568,8 +623,9 @@ const MOMENTS = {
   letter: () => weekAt(40, { guess: LONG }),
   over: () => weekAt(40, { guess: LONG, pack: Array(6).fill([5, 4, SMALL]), sealed: true }),
 };
-for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": { width: 320, height: 568 }, "on its side": { width: 740, height: 360 } })) {
-  test(`every part of it fits ${name}, with nothing too small to tap or hidden`, async ({ page }) => {
+for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": { width: 320, height: 568 }, "on its side": { width: 740, height: 360 } })) for (const [id, called] of Object.entries(LOOKS)) {
+  test(`every part of it fits ${name}, in ${called}, with nothing too small to tap or hidden`, async ({ page }) => {
+    await page.addInitScript(([key, look]) => localStorage.setItem(key, look), [LOOK, id]);
     if (size) await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: "reduce" }); // birds that have landed
     await seed(page, null);
@@ -606,13 +662,13 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
       await page.goto(`./#/stopover${at}`);
       await expect(page.locator('[data-view="stopover"] .view__title')).toHaveText(name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
-      expect(await page.evaluate(() => [...document.querySelectorAll('[data-view="stopover"] :is(.card a, button, input)')].filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => el.textContent)), name).toEqual([]);
+      expect(await page.evaluate(() => [...document.querySelectorAll('[data-view="stopover"] :is(.card a, button, input)')].map((el) => el.closest(".switch-row") ?? el).filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => el.textContent)), name).toEqual([]);
     }
   });
 }
 
 for (const theme of ["light", "dark"]) {
-  test(`its words can be read in every paint, in ${theme}`, async ({ page }) => {
+  test(`its words can be read in every look and paint, in ${theme}`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("pocket-preferences-v1", JSON.stringify({ theme: t })), theme);
     await start(page, weekAt(0));
     const poor = await page.evaluate(() => {
@@ -628,11 +684,12 @@ for (const theme of ["light", "dark"]) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
       const out = [];
-      for (let paint = 0; paint < 6; paint++) {
+      for (const look of ["light", "print", "wash", "flat"]) for (let paint = 0; paint < 6; paint++) {
+        root.dataset.look = look;
         root.dataset.paint = paint;
         for (const [text, on] of [["--so-ink", "--so-bg"], ["--so-ink", "--so-paper"], ["--so-soft", "--so-bg"], ["--so-soft", "--so-paper"], ["--so-field-ink", "--so-field"], ["--so-press-text", "--so-press"]]) {
           const [a, b] = [light(text), light(on)].sort((x, y) => y - x);
-          if ((a + 0.05) / (b + 0.05) < 4.5) out.push(`${paint} ${text} on ${on}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
+          if ((a + 0.05) / (b + 0.05) < 4.5) out.push(`${look} ${paint} ${text} on ${on}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
         }
       }
       probe.remove();
@@ -654,7 +711,6 @@ test("with less motion asked for, a bird still shows its answer, and holds still
 });
 
 test("it lands a flock and plays offline, even if it was never opened before", async ({ page, context }) => {
-  await page.addInitScript((on) => localStorage.setItem(on, "on"), SWITCH);
   await page.goto("./");
   await expect(page.locator("#main [data-offline-status]").first()).toHaveText("Ready", { timeout: 15_000 });
   await context.setOffline(true);

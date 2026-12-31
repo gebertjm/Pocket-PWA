@@ -2,8 +2,10 @@
 // Included in the backup file. app.js loads this with the app; the rest of the game
 // waits until it is opened, so nothing here may import it.
 export const STOPOVER_KEY = "pocket-stopover-v1";
-// The switch in Settings while the game is a preview. For this device alone.
-export const PREVIEW_KEY = "pocket-stopover-preview-v1";
+// Which of the looks in looks.js. For this device alone.
+export const LOOK_KEY = "pocket-stopover-look-v1";
+// The switch it had before 1.60.0. It's only ever cleared.
+const PREVIEW_KEY = "pocket-stopover-preview-v1";
 
 // `week` is the flock on the roof, or null. Everything about the flock comes from
 // `seed`, its number. What has happened is:
@@ -105,26 +107,25 @@ export function saveStopover(next) {
 export function clearStopover() {
   try {
     localStorage.removeItem(STOPOVER_KEY);
+    localStorage.removeItem(LOOK_KEY);
     localStorage.removeItem(PREVIEW_KEY);
   } catch {
     // Storage may be blocked, and then there is nothing to clear.
   }
 }
 
-export function previewOn() {
+export function lookId() {
   try {
-    return localStorage.getItem(PREVIEW_KEY) === "on";
+    return localStorage.getItem(LOOK_KEY);
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function setPreview(on) {
+export function setLook(id) {
   try {
-    if (on) localStorage.setItem(PREVIEW_KEY, "on");
-    else localStorage.removeItem(PREVIEW_KEY);
-    return true;
+    localStorage.setItem(LOOK_KEY, id);
   } catch {
-    return false;
+    // Storage may be full or blocked. The look lasts until the app is closed.
   }
 }

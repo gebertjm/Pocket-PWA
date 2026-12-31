@@ -4,8 +4,11 @@
 import { el, icon } from "../quiet/dom.js";
 import { BIG, GOODS, SMALL, WORDS } from "./tongue.js";
 import { BIRDS, DAYS, LINES, makeFlock } from "./flock.js";
-import { LOW_SCENE, SCENE, backdrop, birdMark, counter, crate, lantern, payment, plumage, rowOf, standing, tray } from "./art.js";
-import { aloud, dictionary, good, guessOf, guessText, roomIn, symbolParts, written } from "./pieces.js";
+import { look } from "./looks.js";
+import { LOW_SCENE, SCENE, plumage } from "./shapes.js";
+import { wake } from "../quiet/ring.js";
+import { THUD, chorus, hush, reply, sing, song } from "./song.js";
+import { aloud, dictionary, good, goodDefs, guessOf, guessText, roomIn, symbolParts, written } from "./pieces.js";
 import { toCode } from "./code.js";
 import { HOW, NEWS, NUMBERS, VERDICTS, brought, cap, doing, habitsOf, inShort, thing } from "./words.js";
 import { addWord, answerTo, asOffer, birdNow, cameOf, canAdd, dropWord, heardSoFar, isRight, meantBy, nextBird, offer, openStall, pack, sameOffer, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "./week.js";
@@ -17,12 +20,15 @@ const BOOK = '<path d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z
 // so a double tap would otherwise skip an answer, waste a try or lose the results.
 const SETTLE = 300;
 
+const poseOf = (a) => (a.ok ? "ok" : a.back ? "back" : a.thing ? "thing" : [a.few && "few", a.many && "many", a.size && "size"].filter(Boolean).join(" "));
+
 // `week` as saved; `keep(week)` saves it and says whether that worked; `finish(score)`
 // is told once, when the crate has gone; `next()` is what comes after, and `after` what its
 // button says. `again` is whether this flock was in the atlas already.
 export function stall(root, { week: start, isFirst, keep, finish, next, after, again }) {
   let week = start;
   const flock = makeFlock(week.seed);
+  const { backdrop, birdMark, counter, crate, lantern, payment, rowOf, standing, tray } = look.art;
   let line = Math.max(0, week.pack.findIndex((p) => !p));
   let pick = week.pack[line] ?? [0, 1, BIG];
   let scene = "";
@@ -32,6 +38,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
   let settling = false;
 
   root.dataset.paint = flock.paint;
+  root.dataset.look = look.id;
   const title = el("h2", { class: "so-top__title", tabindex: "-1" });
   const sub = el("p", { class: "so-top__sub" });
   const picture = icon(SCENE, "", "so-scene");
@@ -41,8 +48,10 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
   const says = el("p", { class: "so-says", role: "status" });
   const panel = el("div", { class: "so-panel" });
   const foot = el("div", { class: "so-foot" });
-  const book = makeBook({ flock, get: () => week, set: (w) => { week = w; kept = keep(week); draw(); } });
+  const book = makeBook({ flock, get: () => week, set: (w) => { week = w; kept = keep(week); draw(); }, say: (symbols) => sing(song(flock, symbols)) });
+  root.onclick = wake; // a phone only starts its sound from a tap
   root.replaceChildren(
+    goodDefs(),
     el("header", { class: "so-top" }, [
       el("a", { class: "so-plain", href: "#/stopover", "aria-label": "Leave the stall" }, icon("0 0 24 24", BACK)),
       el("div", { class: "so-top__name" }, [title, sub]),
@@ -84,9 +93,10 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
 
   // The picture is only redrawn when it would be another one, so a bird that has
   // already answered doesn't do it again.
-  function paint(key, { inside, goods = null, pose = "", night = false, low = false }) {
+  function paint(key, { inside, goods = null, pose = "", night = false, low = false, heard = null }) {
     if (scene !== key) {
       scene = key;
+      if (heard) sing(heard, 380); else hush();
       picture.setAttribute("viewBox", low ? LOW_SCENE : SCENE);
       picture.innerHTML = inside;
     }
@@ -103,7 +113,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
     morning({ day }) {
       if (!day) {
         const three = [0, 1, 2].map((n) => standing(birdMark(flock.shape, plumage(week.seed, n)), 62 + n * 112)).join("");
-        paint("landed", { inside: backdrop() + three + counter });
+        paint("landed", { inside: backdrop() + three + counter, heard: chorus(flock) });
         label.replaceChildren(el("p", { class: "so-label__big", text: `The ${flock.name} have landed` }));
         says.textContent = isFirst ? "They’ll stay five days, and you don’t share a word. Work out their language by selling them things." : "Another flock, another language. No word means what it did before, and they may put words together another way.";
         panel.replaceChildren(el("p", { class: "so-news", text: NEWS[0] }), ...(isFirst ? [el("ul", { class: "so-how" }, HOW.map((text) => el("li", { text })))] : []));
@@ -112,7 +122,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
         const came = cameOf(flock, order);
         const m = came?.m;
         const items = !m ? [] : m.not ? Array.from({ length: GOODS }, (_, g) => ({ g, z: 0 })).filter(({ g }) => g !== m.g) : Array.from({ length: m.n || 1 }, () => ({ g: m.g, z: m.z }));
-        paint(`crate-${day}`, { inside: backdrop() + (came ? crate(items) : "") + counter });
+        paint(`crate-${day}`, { inside: backdrop() + (came ? crate(items) : "") + counter, heard: came && THUD });
         label.replaceChildren(...(order.length ? [el("p", { class: "so-label__small", text: "You ordered" }), phrase(order)] : [el("p", { class: "so-label__big", text: "Good morning" })]));
         says.textContent = brought(came);
         panel.replaceChildren(el("p", { class: "so-news", text: NEWS[day] }));
@@ -128,10 +138,10 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
       const shown = over ? week.tries.at(-1) : now;
       // It holds its answer until something else goes on the tray.
       const settled = last && sameOffer(week.tries.at(-1), shown);
-      const pose = !settled ? "" : last.ok ? "ok" : last.back ? "back" : last.thing ? "thing" : [last.few && "few", last.many && "many", last.size && "size"].filter(Boolean).join(" ");
+      const pose = settled ? poseOf(last) : "";
       paint(`bird-${n}`, {
         inside: backdrop(false, bird) + standing(birdMark(flock.shape, plumage(week.seed, n))) + counter + tray + payment,
-        goods: rowOf(asOffer(shown)), pose,
+        goods: rowOf(asOffer(shown)), pose, heard: answers.length ? null : song(flock, said),
       });
       label.replaceChildren(phrase(said));
       says.textContent = !answers.length ? "What do you offer?" : `${doing(last)}${over && !pleased ? " It flies on, and you lose the sale." : over ? "" : " One more try."}`;
@@ -143,7 +153,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
       } else {
         panel.replaceChildren(...pickers(day).filter(Boolean));
         const again = week.tries.some((o) => sameOffer(o, now));
-        foot.replaceChildren(go(again ? "It has just seen that" : `Offer ${thing(asOffer(now))}`, () => change(offer(flock, week, now)), { disabled: again }));
+        foot.replaceChildren(go(again ? "It has just seen that" : `Offer ${thing(asOffer(now))}`, () => { change(offer(flock, week, now)); sing(reply(flock, poseOf(birdNow(flock, week).answers.at(-1)))); }, { disabled: again }));
       }
     },
 
@@ -160,10 +170,10 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
       says.textContent = "Order one line of stock in their language. What comes is what you say.";
       panel.replaceChildren(
         el("h3", { text: "Symbols you’ve heard" }),
-        el("div", { class: "so-keys" }, heard.map((s) => { const b = symbol({ s, mark: null }, { act: () => change(addWord(flock, week, s)), key: `say-${s}`, hint: "add it to the order" }); b.disabled = !canAdd(flock, week, s); return b; })),
+        el("div", { class: "so-keys" }, heard.map((s) => { const b = symbol({ s, mark: null }, { act: () => { change(addWord(flock, week, s)); sing(song(flock, [s])); }, key: `say-${s}`, hint: "add it to the order" }); b.disabled = !canAdd(flock, week, s); return b; })),
         ...(heard.some(flock.joins) ? [el("p", { class: "so-hint", text: "A mark goes on the symbol before it." })] : []),
         el("h3", { text: "Or say something you heard today" }),
-        el("ul", { class: "so-heard" }, today.map((p, i) => el("li", {}, [phrase(p, "so-phrase so-phrase--mini"), el("button", { type: "button", class: "so-small", "data-key": `echo-${i}`, "aria-label": `Use ${aloud(flock, p)}`, text: "Use", onclick: () => { change({ ...week, order: p }); panel.scrollTop = 0; } })]))),
+        el("ul", { class: "so-heard" }, today.map((p, i) => el("li", {}, [phrase(p, "so-phrase so-phrase--mini"), el("button", { type: "button", class: "so-small", "data-key": `echo-${i}`, "aria-label": `Use ${aloud(flock, p)}`, text: "Use", onclick: () => { change({ ...week, order: p }); sing(song(flock, p)); panel.scrollTop = 0; } })]))),
       );
       foot.replaceChildren(
         el("button", { type: "button", class: "so-small", "data-key": "skip", text: "Order nothing", onclick: () => { settle(); change(sendOrder(week, [])); } }),
@@ -185,7 +195,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
       );
       const same = was && sameOffer(was, now);
       foot.replaceChildren(all && same
-        ? go("Seal the crate", () => { week = seal(week); kept = keep(week); finish(scoreOf(flock, week)); draw(); })
+        ? go("Seal the crate", () => { week = seal(week); kept = keep(week); finish(scoreOf(flock, week)); draw(); sing(THUD); })
         : go(`${was ? "Change it to" : "Pack"} ${thing(asOffer(now))}`, () => {
           const packed = pack(week, line, now);
           const free = packed.pack.findIndex((p) => !p);
@@ -265,5 +275,5 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
   }
 
   draw();
-  return { stop() { clearTimeout(timer); book.close(); } };
+  return { stop() { clearTimeout(timer); hush(); book.close(); } };
 }

@@ -11,7 +11,7 @@ export const DAYS = 5;
 export const BIRDS = 8; // a day
 export const LINES = 6; // in the letter
 export const PAINTS = 6; // colour schemes, in stopover.css
-export const SHAPES = 4; // kinds of bird, in art.js
+export const SHAPES = 4; // kinds of bird, in shapes.js
 export const LATE = 2 ** 30;
 export const SEEDS = 2 ** 31;
 

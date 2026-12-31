@@ -78,7 +78,7 @@ test("Quiet Hours is under Play with the others, loads only when it's opened, an
   await page.goto("./#/settings");
   await expect(page.getByRole("checkbox", { name: "Quiet Hours" })).toHaveCount(0);
   await page.locator('[data-tab="play"]').click();
-  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours"]);
+  await expect(page.locator(".game-card__name").filter({ visible: true })).toHaveText(["Stash & Dash", "Lattice", "Fold", "The Palimpsest", "Quiet Hours", "Stopover"]);
   expect(fetched.get(page)).toEqual([]);
   await page.getByRole("link", { name: "Quiet Hours" }).click();
   await expect(page.locator("#quiet-title")).toHaveText("Quiet Hours");

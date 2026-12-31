@@ -1,7 +1,7 @@
 # Stopover
 
-**Status: a preview since 1.58.0 (phase 2); 1.59.0 (phase 3) adds more habits, the
-atlas and the flock of the day. Turn it on in Settings → Preview.**
+**Status: released in 1.60.0, with four looks and sound.** It was a preview from 1.58.0,
+and 1.59.0 added more habits, the atlas and the flock of the day.
 Nothing here is an answer: every flock is made on the phone, so there are none to
 give away. The notes on habits below do say what kinds of language there are.
 
@@ -107,18 +107,26 @@ worked out, not that it's fun or how hard it is for a person.
 - **The notebook gives a mark a page of its own**, so it can be guessed at by itself.
   Tapping a symbol with a mark offers both. It doesn't say what kind of word a mark is.
 - **The atlas keeps the first time**, because the second time you know the language.
-- **One look, for now.** It was built without choosing between samples first. The
-  finished look is phase 4's.
+- **Four looks, all kept.** Painted light, Poster print and Field notebook were drawn as
+  samples to choose from, and the owner chose all of them. The flat one it had before is
+  the fourth. Painted light comes first, because its goods are the easiest to tell apart.
+- **Every symbol has a call.** With sound on, a bird sings its phrase, and the same
+  symbol always has the same call in its flock. A call comes from the symbol's place in
+  the flock's list, which is shuffled, so it says nothing about the meaning. Everything
+  heard can also be read.
 
 ## Files
 
 All in `app/stopover/`: `tongue.js` (words, grammar, answers), `flock.js` (a flock
 from a number), `fair.js`, `week.js` (what has happened and what comes next),
-`code.js`, `save.js`, `words.js` (everything it says), `art.js`, `pieces.js`, `book.js`,
-`play.js` (the screens) and `main.js` (its page). How it's put together is in
-[ARCHITECTURE.md](../ARCHITECTURE.md#stopover-a-preview-since-1580).
+`code.js`, `save.js`, `words.js` (everything it says), `song.js` (its sound), `pieces.js`,
+`book.js`, `play.js` (the screens) and `main.js` (its page). How it's put together is in
+[ARCHITECTURE.md](../ARCHITECTURE.md#stopover-since-1580).
+
+The looks: `shapes.js` has the outlines and where things stand; `flat.js`, `print.js`,
+`wash.js` and `light.js` each draw them their own way; `pen.js` makes the notebook's
+shaky lines; `looks.js` lists them, and `looks.css` has their colours.
 
 ## What's next
 
-4. **Release**: the finished look, sound, and out of Preview.
 5. **Later**: politeness, two dialects, yours and mine, and perhaps a liar.

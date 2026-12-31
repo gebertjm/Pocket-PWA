@@ -7,7 +7,7 @@ import "./lattice/loom-ui.js";
 import { loadFold, saveFold, sanitizeFold, clearFold } from "./fold/save.js";
 import "./fold/main.js";
 import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet } from "./quiet/save.js";
-import { loadStopover, saveStopover, sanitizeStopover, clearStopover, previewOn, setPreview } from "./stopover/save.js";
+import { loadStopover, saveStopover, sanitizeStopover, clearStopover } from "./stopover/save.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
@@ -105,7 +105,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
-    if (name === "stopover" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -131,7 +130,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   const FETCHED = {
     palimpsest: { name: "The Palimpsest", fetch: () => Promise.all([import("./palimpsest/main.js"), loadStyles("palimpsest/palimpsest.css")]), ready: null, loading: null },
     quiet: { name: "Quiet Hours", fetch: () => Promise.all([import("./quiet/main.js"), loadStyles("quiet/quiet.css")]), ready: null, loading: null },
-    stopover: { name: "Stopover", fetch: () => Promise.all([import("./stopover/main.js"), loadStyles("stopover/stopover.css")]), ready: null, loading: null },
+    stopover: { name: "Stopover", fetch: () => Promise.all([import("./stopover/main.js"), loadStyles("stopover/stopover.css"), loadStyles("stopover/looks.css")]), ready: null, loading: null },
   };
 
   function loadStyles(href) {
@@ -420,18 +419,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
   $("#palette-list").append(...PALETTES.map(swatch));
 
-  // What isn't finished yet, for this device alone: it isn't in a backup.
-  function renderPreview() {
-    const on = previewOn();
-    $("#stopover-preview").checked = on;
-    $("#stopover-card").hidden = !on;
-  }
-  $("#stopover-preview").addEventListener("change", (event) => {
-    if (!setPreview(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
-    renderPreview();
-  });
-  renderPreview();
-
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -567,7 +554,6 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     resetPalimpsest();
     clearQuiet();
     clearStopover();
-    renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");
