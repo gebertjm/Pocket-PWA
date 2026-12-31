@@ -1,7 +1,8 @@
 # Stopover
 
 **Status: released in 1.60.0, with four looks and sound.** It was a preview from 1.58.0,
-and 1.59.0 added more habits, the atlas and the flock of the day.
+and 1.59.0 added more habits, the atlas and the flock of the day. 1.61.0 added the tools
+for working out a language: rules, pointing, and phrases side by side.
 Nothing here is an answer: every flock is made on the phone, so there are none to
 give away. The notes on habits below do say what kinds of language there are.
 
@@ -22,11 +23,20 @@ and at the end pack a crate from a letter that nobody is there to answer.
 - **An evening** follows each of the first four days. Order one line of stock in the
   flock's language, up to six symbols. What was said is what comes in the morning,
   whatever was meant, and nonsense brings nothing.
+- **Pointing.** On two evenings of a stay you can point at something instead of writing
+  an order, and choose any number and size. The flock says it their way, and it comes in
+  the morning like an order. If they have no words for that many, that costs nothing.
 - **The letter** has six lines. Pack one thing for each, changing them as you like
   until the crate is sealed. Then every line is marked and the dictionary opens
   beside your guesses.
 - **The notebook** keeps everything heard, with what came of it. Tap a symbol to
   write down what it might mean. It never says whether a guess is right.
+- **Their rules** are a page of the notebook: where each word goes and how they count.
+  Pick a thing, a number and a size, and it shows how you'd say it by your own rules and
+  guesses. A way of counting you haven't met is only “some other way”. At the end, each
+  rule is marked beside the real habit.
+- **Nearly the same.** A symbol's page sets phrases side by side that differ by that symbol
+  alone, with what came of each.
 - Nothing is lost for good. The next flock lands when you like, for ever.
 - **The atlas** has every flock seen through: its dictionary, habits, letter, how it
   went the first time, and a code. The code brings the same flock again, on any phone.
@@ -64,6 +74,14 @@ in the place of at least one word. The first one ever has a word for each number
 second is plain too. After that each new flock brings a way of speaking that the player
 hasn't met, for as long as there are any. The atlas counts them.
 
+## People who speak that way
+
+Each habit is told at the end with a real language that does the same (`kin.js`).
+Swahili numbers after the thing, the Gumulgal counting words and the Italian endings were
+looked up when it was written. The rest (Japanese, Spanish, Mandarin, Indonesian and
+Turkish) are textbook examples that weren't looked up. No speaker of any of them has
+checked these lines.
+
 ## Is a flock fair?
 
 `app/stopover/fair.js` plays each flock's week before it lands, with two pretend
@@ -98,6 +116,10 @@ worked out, not that it's fun or how hard it is for a person.
   morning crate are the only teachers.
 - **The answer is a pose and a sentence.** The sentence is there for anybody who can't
   see the bird or has asked for less motion.
+- **Pointing is twice a stay, not every evening.** It always tells you something, so
+  without a limit nobody would write an order.
+- **The notebook shows what your rules would say, not whether that's right.** Comparing it
+  with a bird is the player's part.
 - **No timer, no money and no upgrades.** The language is the game.
 - **Counting by adding came forward from phase 3**, because the text test already
   had it and it's the most interesting of the three.
@@ -120,7 +142,7 @@ worked out, not that it's fun or how hard it is for a person.
 All in `app/stopover/`: `tongue.js` (words, grammar, answers), `flock.js` (a flock
 from a number), `fair.js`, `week.js` (what has happened and what comes next),
 `code.js`, `save.js`, `words.js` (everything it says), `song.js` (its sound), `pieces.js`,
-`book.js`, `play.js` (the screens) and `main.js` (its page). How it's put together is in
+`rules.js` (the player's rules), `kin.js`, `book.js`, `play.js` (the screens) and `main.js` (its page). How it's put together is in
 [ARCHITECTURE.md](../ARCHITECTURE.md#stopover-since-1580).
 
 The looks: `shapes.js` has the outlines and where things stand; `flat.js`, `print.js`,
@@ -129,4 +151,5 @@ shaky lines; `looks.js` lists them, and `looks.css` has their colours.
 
 ## What's next
 
-5. **Later**: politeness, two dialects, yours and mine, and perhaps a liar.
+6. **Advanced flocks**, for those who ask for them: politeness, two dialects, yours and
+   mine, a liar, words that match, and words made of other words.

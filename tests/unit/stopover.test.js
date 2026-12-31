@@ -12,8 +12,10 @@ import { SHAPES as BIRD_SHAPES, plumage } from "../../app/stopover/shapes.js";
 import { calls, chorus, reply, song } from "../../app/stopover/song.js";
 import { freshWeek, sanitizeStopover } from "../../app/stopover/save.js";
 import { fromCode, toCode } from "../../app/stopover/code.js";
-import { HOW, NEWS, VERDICTS, WAY_NAMES, meaningOf, brought, doing, habitsOf, inShort, thing, wordsBy } from "../../app/stopover/words.js";
-import { addWord, answerTo, birdNow, cameOf, canAdd, dropWord, heardSoFar, isRight, meantBy, nextBird, offer, openStall, pack, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "../../app/stopover/week.js";
+import { RULES, choicesFor, isRule, line, truthOf } from "../../app/stopover/rules.js";
+import { kinOf } from "../../app/stopover/kin.js";
+import { HOW, NEWS, RULE_NAMES, VERDICTS, WAY_NAMES, meaningOf, brought, doing, habitsOf, inShort, ruleText, thing, wordsBy } from "../../app/stopover/words.js";
+import { POINTS, addWord, answerTo, birdNow, cameOf, canAdd, dropWord, heardSoFar, isRight, meantBy, nearly, nextBird, offer, openStall, pack, point, saidFor, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "../../app/stopover/week.js";
 
 const app = fileURLToPath(new URL("../../app/", import.meta.url));
 const source = (path) => readFileSync(app + path, "utf8");
@@ -341,6 +343,73 @@ test("either word for two is right as “two”", () => {
   }
 });
 
+test("pointing twice in a stay has the flock name something, and brings it", () => {
+  for (const seed of LANDED.slice(0, 12)) {
+    const flock = makeFlock(seed);
+    let week = played(seed).week;
+    week = { ...week, sealed: false, birds: week.birds.slice(0, 32), orders: week.orders.slice(0, 3), order: [1] };
+    const what = [2, 3, SMALL];
+    const next = point(flock, week, what);
+    assert.deepEqual(next.orders[3], flock.phrase({ g: 2, n: 3, z: SMALL, not: false }));
+    assert.deepEqual([next.asked, next.order, whereIs(next).phase], [[3], [], "morning"]);
+    assert.equal(brought(cameOf(flock, next.orders[3])), "Three small berries came.");
+    const entry = heardSoFar(flock, next).at(-1);
+    assert.deepEqual([entry.order, entry.asked, entry.day], [true, true, 3]);
+    const twice = { ...week, asked: [0, 1] };
+    assert.equal(point(flock, twice, what), twice, `${POINTS} times and no more`);
+    // They can't name a number they have no word for.
+    assert.equal(saidFor(flock, [0, 1, 0]) === null, flock.habits.count === "kind");
+    if (flock.habits.count === "kind") assert.equal(point(flock, week, [0, 4, 0]), week);
+    assert.deepEqual(saidFor(flock, [0, 0, 0]), flock.phrase({ g: 0, n: 0, z: 0, not: false }));
+  }
+});
+
+test("a player's rules and guesses, when they're all right, say a line as the flock does", () => {
+  let tried = 0;
+  for (const seed of EVERY) {
+    const flock = makeFlock(seed);
+    const { habits } = flock;
+    const rules = Object.fromEntries(RULES.map(([key]) => [key, truthOf(key, habits)]));
+    const guess = Object.fromEntries(flock.wordOf.map((w, s) => [s, { words: [plain(w)], own: "" }]));
+    for (const m of MEANINGS.filter((x) => !x.not && (habits.count !== "kind" || !x.n))) {
+      assert.deepEqual(line(rules, guess, m).map((x) => x.s), flock.phrase(m));
+      tried++;
+    }
+    assert.ok(RULES.every(([key]) => isRule(key, rules[key], flock, WAYS)));
+    // A rule left out leaves the line out, and an unknown word leaves a gap.
+    assert.equal(line({ ...rules, want: undefined }, guess, MEANINGS[0]), null);
+    assert.deepEqual(line(rules, {}, MEANINGS[0]).map((x) => x.s), [null, null]);
+    // A way of counting that hasn't been met isn't given away, and "some other way" is right.
+    const known = choicesFor("count", { ways: [] });
+    assert.deepEqual(known, ["words", "other"]);
+    assert.equal(isRule("count", "other", flock, []), habits.count !== "words");
+    assert.equal(isRule("count", "other", flock, WAYS), false);
+    assert.equal(isRule("want", undefined, flock, []), false);
+  }
+  assert.ok(tried > 5000);
+  assert.deepEqual([choicesFor("size", { ways: [] }), choicesFor("size", { ways: [], marked: true }), choicesFor("want", { ways: WAYS, marked: true })], [[0, 1], [0, 1, 2], [0, 1]]);
+});
+
+test("phrases set side by side differ by one symbol, and only what's been answered counts", () => {
+  for (const seed of LANDED.slice(0, 20)) {
+    const { flock, week } = played(seed);
+    const all = heardSoFar(flock, week);
+    let found = 0;
+    for (const s of symbolsHeard(flock, week)) {
+      const two = nearly(all, s);
+      assert.ok(two.length <= 4);
+      found += two.length;
+      for (const [a, b] of two) {
+        assert.ok(a.tries.length && b.tries.length && a.phrase.includes(s));
+        const gone = a.phrase.map((_, i) => a.phrase.filter((__, j) => j !== i).join());
+        const swapped = a.phrase.length === b.phrase.length && a.phrase.filter((x, i) => x !== b.phrase[i]).length === 1;
+        assert.ok(swapped || gone.includes(b.phrase.join()));
+      }
+    }
+    assert.ok(found > 8, `${seed}: ${found}`);
+  }
+});
+
 test("the notebook has everything heard, in order, and only ever says what was seen", () => {
   const { flock, week } = played(LANDED[1], { order: (f, day) => (day === 1 ? f.phrase({ g: 0, n: 2, z: 0 }) : []) });
   const all = heardSoFar(flock, week);
@@ -359,9 +428,9 @@ test("a save is read back as it was, at every point of a week", () => {
   const points = [freshWeek(5), openStall(freshWeek(5)), week, { ...week, sealed: false, pack: [[1, 2, BIG], null, null, null, null, null] }];
   for (let n = 1; n <= 40; n++) {
     const nights = Math.min(4, Math.floor(n / 8));
-    const at = { ...freshWeek(week.seed), birds: week.birds.slice(0, n), orders: week.orders.slice(0, nights), open: n % 8 > 0, notes: "x", guess: week.guess };
+    const at = { ...freshWeek(week.seed), birds: week.birds.slice(0, n), orders: week.orders.slice(0, nights), open: n % 8 > 0, notes: "x", guess: week.guess, rules: { want: 1, size: 2, count: "other" }, asked: nights > 1 ? [0, nights - 1] : [] };
     points.push(at);
-    if (n % 8 === 0 && n < 40) points.push({ ...at, orders: at.orders.slice(0, -1), order: [1, 2] }, { ...at, open: true }, { ...at, open: true, tries: [[0, 1, 0]] });
+    if (n % 8 === 0 && n < 40) points.push({ ...at, orders: at.orders.slice(0, -1), asked: [], order: [1, 2] }, { ...at, open: true }, { ...at, open: true, tries: [[0, 1, 0]] });
   }
   const done = [scoreOf(flock, week)];
   for (const point of points) {
@@ -379,9 +448,10 @@ test("a broken save loses only what's broken", () => {
   for (const bad of [{ birds: [[]] }, { birds: [[[9, 1, 0]]] }, { birds: [[[0, 5, 0]]] }, { birds: [[[0, 1, 3]]] }, { birds: Array(41).fill(bird) }, { orders: [[]] }, { birds: Array(8).fill(bird), orders: [[], []] }, { birds: Array(17).fill(bird), orders: [[]] }, { birds: Array(9).fill(bird), orders: [[99]] }]) {
     assert.deepEqual(sanitizeStopover({ week: { ...good, ...bad } }), none, JSON.stringify(bad).slice(0, 60));
   }
-  const odd = sanitizeStopover({ week: { ...good, tries: [[0, 1, 0], 4], order: [77], guess: { 3: { words: [1, 1, 99, "2"], own: "y".repeat(99) }, 44: { words: [1] }, x: 1, 4: { words: [] } }, notes: 5, pack: [[0, 1, 13]], sealed: true, extra: 1 } }).week;
-  assert.deepEqual(odd, { ...good, guess: { 3: { words: [1], own: "y".repeat(24) } } });
-  assert.deepEqual(sanitizeStopover({ week: good, done: [] }), { ...none, week: good }, "a save from 1.58.0");
+  const odd = sanitizeStopover({ week: { ...good, tries: [[0, 1, 0], 4], order: [77], guess: { 3: { words: [1, 1, 99, "2"], own: "y".repeat(99) }, 44: { words: [1] }, x: 1, 4: { words: [] } }, notes: 5, rules: { want: 2, count: "x", num: 1 }, asked: [0, "1"], pack: [[0, 1, 13]], sealed: true, extra: 1 } }).week;
+  assert.deepEqual(odd, { ...good, rules: { num: 1 }, guess: { 3: { words: [1], own: "y".repeat(24) } } });
+  const { rules, asked, ...older } = good;
+  assert.deepEqual(sanitizeStopover({ week: older, done: [] }), { ...none, week: good }, "a save from before 1.61.0");
   assert.deepEqual(sanitizeStopover({ week: { ...good, seed: SEEDS } }), none);
   for (const daily of [7, [], {}, { day: "2027-01-03" }, { day: "2027-13-03", week: good }, { day: "today", week: good }, { day: "2027-01-03", week: { seed: 1 } }]) assert.deepEqual(sanitizeStopover({ daily }), none);
   const score = { seed: 3, letter: 5, sold: 30, first: 20, words: 12, heard: 15 };
@@ -447,14 +517,15 @@ test("every symbol has a call of its own that says nothing about what it means",
 });
 
 test("its words are plain text with its own quotes", () => {
-  const said = [...HOW, ...NEWS, ...VERDICTS, ...Object.values(WAY_NAMES), ...HABITS.flatMap(habitsOf), ...MEANINGS.filter((m) => !m.not).map((m) => brought({ m })), ...offersOn(4).map(thing)];
+  const said = [...HOW, ...NEWS, ...VERDICTS, ...Object.values(WAY_NAMES), ...HABITS.flatMap(habitsOf), ...HABITS.flatMap(kinOf), ...Object.values(RULE_NAMES), ...RULES.flatMap(([key]) => choicesFor(key, { ways: WAYS, marked: true }).map((v) => ruleText(key, v))), ...MEANINGS.filter((m) => !m.not).map((m) => brought({ m })), ...offersOn(4).map(thing)];
   for (const text of said) assert.doesNotMatch(text, /[<>"']|—|\s{2}|undefined/, text);
   assert.deepEqual(Object.keys(WAY_NAMES), WAYS);
+  assert.ok(HABITS.every((h) => kinOf(h).length === habitsOf(h).length && kinOf(h).every(Boolean)));
   assert.equal(NEWS.length, DAYS);
   assert.equal(VERDICTS.length, LINES + 1);
 });
 
-test("the game loads only when it's opened, stays within 180 KB, and shares only what builds a page and the sound", () => {
+test("the game loads only when it's opened, stays within 200 KB, and shares only what builds a page and the sound", () => {
   const shared = new Set();
   for (const f of files.filter((n) => n.endsWith(".js"))) for (const [, from] of source(`stopover/${f}`).matchAll(/from "([^"]+)"/g)) {
     if (from.startsWith("../")) shared.add(from);
@@ -462,7 +533,7 @@ test("the game loads only when it's opened, stays within 180 KB, and shares only
   }
   assert.deepEqual([...shared].sort(), ["../game/audio.js", "../quiet/dom.js", "../quiet/ring.js"]);
   const size = files.reduce((n, f) => n + statSync(`${app}stopover/${f}`).size, 0);
-  assert.ok(size < 180_000 /* four looks */, `${size} bytes`);
+  assert.ok(size < 200_000 /* four looks */, `${size} bytes`);
   const main = source("app.js");
   assert.deepEqual([...main.matchAll(/^import .*stopover\/(\w+)/gm)].map((m) => m[1]), ["save"], "only the save comes with the app");
   assert.match(main, /import\("\.\/stopover\/main\.js"\)/);

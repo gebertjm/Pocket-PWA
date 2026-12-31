@@ -13,6 +13,7 @@ import { hush, sing, song } from "./song.js";
 import { fromCode, toCode } from "./code.js";
 import { WAYS, dailyFlock, nextFlock, waysOf } from "./fair.js";
 import { BIRDS, DAYS, LINES, kindOf, makeFlock } from "./flock.js";
+import { kinOf } from "./kin.js";
 import { dictionary, roomIn, symbolParts, written } from "./pieces.js";
 import { stall } from "./play.js";
 import { freshWeek, loadStopover, saveStopover } from "./save.js";
@@ -229,7 +230,7 @@ function flockPage(seed) {
           : button("Meet them again", again),
     ], dress(seed)),
     card("so", [heading("Their dictionary"), dictionary(flock, symbols)], dress(seed)),
-    card("so", [heading("Their habits"), bullets(habitsOf(flock.habits))], dress(seed)),
+    card("so", [heading("Their habits"), bullets(habitsOf(flock.habits)), heading("People who speak that way"), bullets(kinOf(flock.habits))], dress(seed)),
     card("so", [heading("Their letter"), el("ol", { class: "so-heard" }, flock.letter.map((m) => el("li", { class: "so-line" }, [said(flock.phrase(m)), el("p", { text: `${cap(thing(m))}.` })])))], dress(seed)),
   );
 }
@@ -243,6 +244,7 @@ function play(id) {
     week,
     isFirst: !save.done.length,
     again: known(save, week.seed) && !isOver(week),
+    ways: [...waysMet(save.done.filter((d) => d.seed !== week.seed))],
     keep: (now) => { const s = loadStopover(); return saveStopover(daily ? { ...s, daily: { day, week: now } } : { ...s, week: now }); },
     // The atlas keeps how it went the first time.
     finish: (score) => { const s = loadStopover(); if (!known(s, score.seed)) saveStopover({ ...s, done: [...s.done, daily ? { ...score, day } : score] }); },

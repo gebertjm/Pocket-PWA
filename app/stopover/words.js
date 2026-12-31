@@ -49,7 +49,7 @@ export const HOW = [
   "Each bird says what it wants, in its own language. Put something on the tray and watch what it does.",
   "You get two tries with each bird. Then it flies on.",
   "Tap a symbol to write down what you think it means. Nobody will say if you’re right.",
-  "Each evening, order one line of stock in their language. What comes is what you said, not what you meant.",
+  "Each evening, order one line of stock in their language. What comes is what you said, not what you meant. Twice in their stay you can point at something instead, and hear how they say it.",
   "On the last day a letter comes, and you pack a crate from it.",
 ];
 
@@ -83,5 +83,13 @@ export function habitsOf({ want, num, size, not, count, join = "", split = "" })
 }
 // The ways of speaking the atlas counts, in the order they turn up in WAYS (fair.js).
 export const WAY_NAMES = { words: "A word for each number", twice: "Two is the thing said twice", adding: "Counting by adding", kind: "Numbers that change with the thing", joined: "Marks instead of words" };
+
+// The player's own rules: what each is about, and what it can be.
+export const RULE_NAMES = { want: "Where “want” goes", num: "Where numbers go", size: "Where sizes go", not: "Where “not” goes", count: "How they count" };
+export function ruleText(key, value) {
+  if (key === "count") return value === "other" ? "Some other way" : WAY_NAMES[value];
+  if (value === 2) return "A mark on the thing";
+  return key === "want" ? ["First", "Last"][value] : ["Before the thing", "After the thing"][value];
+}
 
 export const VERDICTS = ["Not one line was right.", "One line was right.", "Two lines were right.", "Half of it was right.", "Four lines were right.", "All but one was right.", "Every line was right."];

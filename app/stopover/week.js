@@ -2,10 +2,11 @@
 // thing the player does changes. Pure. A week is what save.js keeps; nothing here
 // changes one, it gives back the next. An offer is [thing, how many, size].
 import { BIRDS, DAYS, LINES } from "./flock.js";
-import { WORDS, plain, react } from "./tongue.js";
+import { WORDS, plain, react, say } from "./tongue.js";
 import { ORDER_MAX } from "./save.js";
 
 export const TRIES = 2;
+export const POINTS = 2; // evenings they can be asked to name something
 const ALL = DAYS * BIRDS;
 export const asOffer = ([g, n, z]) => ({ g, n, z });
 export const meantBy = (flock, i) => flock.days[Math.floor(i / BIRDS)][i % BIRDS];
@@ -54,6 +55,14 @@ export function dropWord(flock, week, i) {
   return { ...week, order: week.order.filter((_, j) => j < i || j >= i + n) };
 }
 export const sendOrder = (week, order = week.order) => ({ ...week, orders: [...week.orders, order], order: [] });
+// How the flock would say something that's pointed at: a list of symbols, or null if it
+// has no way to. A number or a size of 0 is one that doesn't matter.
+export const saidFor = (flock, [g, n, z]) => say({ g, n, z, not: false }, flock.habits)?.map((w) => flock.symbolOf[w]) ?? null;
+// Pointing at it, in place of writing an order. It comes as if it had been ordered.
+export function point(flock, week, what) {
+  const said = week.asked.length < POINTS ? saidFor(flock, what) : null;
+  return said ? { ...sendOrder(week, said), asked: [...week.asked, week.orders.length] } : week;
+}
 // What came of it: nothing said, no sense in it, or what it meant.
 export function cameOf(flock, order) {
   if (!order.length) return null;
@@ -66,7 +75,7 @@ export const seal = (week) => (week.pack.every(Boolean) ? { ...week, sealed: tru
 
 // ---------- What has been heard ----------
 // Every phrase so far, oldest first: { day, phrase } with the `tries` it met, or
-// `order: true` for the player's own, or `line` for one from the letter.
+// `order: true` for the player's own (and `asked` if they pointed), or `line` for one from the letter.
 export function heardSoFar(flock, week) {
   const { phase, day } = whereIs(week);
   const out = [];
@@ -74,14 +83,31 @@ export function heardSoFar(flock, week) {
     const m = meantBy(flock, i);
     out.push({ day: Math.floor(i / BIRDS), phrase: flock.phrase(m), m, tries });
     const night = (i + 1) / BIRDS - 1;
-    if (Number.isInteger(night) && week.orders[night]?.length) out.push({ day: night, phrase: week.orders[night], order: true });
+    if (Number.isInteger(night) && week.orders[night]?.length) out.push({ day: night, phrase: week.orders[night], order: true, asked: week.asked.includes(night) });
   });
   if (phase === "bird") out.push({ day, phrase: birdNow(flock, week).phrase, m: birdNow(flock, week).m, tries: week.tries, here: true });
   if (phase === "letter" || phase === "over") flock.letter.forEach((m, line) => out.push({ day, phrase: flock.phrase(m), line }));
   return out;
 }
 // The symbols in them, in the order they were first heard.
-export const symbolsHeard = (flock, week) => [...new Set(heardSoFar(flock, week).filter((e) => !e.order).flatMap((e) => e.phrase))];
+export const symbolsHeard = (flock, week) => [...new Set(heardSoFar(flock, week).filter((e) => !e.order || e.asked).flatMap((e) => e.phrase))];
+
+// Pairs of phrases that are the same but for one symbol, `s`: another in its place, or
+// none. Those set side by side say most about it. Only what a bird has answered counts,
+// the latest first, and no phrase twice.
+export function nearly(entries, s, most = 4) {
+  const all = [...new Map(entries.filter((e) => e.tries?.length).map((e) => [e.phrase.join(), e])).values()].reverse();
+  const out = [];
+  for (const a of all.filter((e) => e.phrase.includes(s))) {
+    for (const b of all) {
+      const [p, q] = [a.phrase, b.phrase];
+      const swapped = p.length === q.length && p.filter((x, i) => x !== q[i]).length === 1 && p.some((x, i) => x === s && q[i] !== s);
+      const added = p.length === q.length + 1 && p.some((x, i) => x === s && p.filter((_, j) => j !== i).join() === q.join());
+      if ((swapped || added) && out.length < most) out.push([a, b]);
+    }
+  }
+  return out;
+}
 
 // ---------- How it went ----------
 export function isRight(flock, week, s) {

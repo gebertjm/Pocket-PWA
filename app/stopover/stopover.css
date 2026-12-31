@@ -218,6 +218,7 @@
 .so-amounts { display: flex; gap: 8px; }
 .so-numbers, .so-sizes { display: grid; flex: 4; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .so-sizes { flex: 2.6; }
+.so-amounts--any { display: grid; gap: 6px; }
 .so-numbers .so-choice, .so-sizes .so-choice { padding-inline: 2px; }
 .so-news { font-size: 17px; }
 .so-how { display: grid; gap: 8px; }
@@ -307,6 +308,8 @@
 .so-means { display: flex; flex-wrap: wrap; gap: 6px; }
 .so-means .so-choice { grid-auto-flow: column; gap: 4px; min-width: 60px; padding: 3px 12px; }
 .so-means .so-good { width: 26px; height: 26px; }
+.so-made { align-items: start; padding: 8px; border: 2px dashed var(--so-line); border-radius: 12px; }
+.so-made__gap { display: grid; place-items: center; width: 32px; height: 34px; font-size: 22px; font-weight: 800; }
 .so-field { display: grid; gap: 6px; font-weight: 650; }
 .so-input { width: 100%; min-height: 46px; padding: 10px 12px; border: 2px solid var(--so-line); border-radius: 12px; background: var(--so-paper); color: var(--so-ink); font: inherit; font-size: 16px; font-weight: 450; resize: vertical; }
 .so-log { display: grid; }

@@ -370,6 +370,91 @@ test("an evening's order brings what was said: a thing, everything but one, nons
   await expect(game(page).getByRole("group", { name: "Your order" }).locator("b")).toHaveText(flock.phrase(flock.days[1][0]).map((s) => flock.sounds[s]));
 });
 
+test("twice in a stay they name what's pointed at, and it comes in the morning", async ({ page }) => {
+  const flock = makeFlock(KINDS);
+  await start(page, evening(32, { id: KINDS, order: [1, 2] }));
+  const point = game(page).getByRole("button", { name: "Point at something instead" });
+  await point.click();
+  await expect(says(page)).toContainText("You can do this twice");
+  await game(page).getByRole("button", { name: "Write an order instead" }).click();
+  await expect(game(page).getByRole("group", { name: "Your order" }).locator("b")).toHaveCount(2);
+  await point.click();
+  await choice(page, "What", "Berry").click();
+  await choice(page, "Which size", "Small").click();
+  // They've no word for four, and saying so costs nothing.
+  await choice(page, "How many", "Four").click();
+  await go(page).click();
+  await expect(says(page)).toHaveText("They look at each other. They’ve no words for that many.");
+  await choice(page, "How many", "Three").click();
+  await expect(go(page)).toBeEnabled();
+  await go(page).click();
+  const said = flock.phrase({ g: 2, n: 3, z: SMALL, not: false });
+  await expect(says(page)).toHaveText("Three small berries came.");
+  await expect(game(page).locator(".so-label")).toContainText("You pointed, and they said");
+  await expect(game(page).locator(".so-label .so-sym b")).toHaveText(said.map((s) => flock.sounds[s]));
+  expect((await saved(page)).week).toMatchObject({ asked: [3], order: [], orders: [[], [], [], said] });
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await expect(book(page).locator(".so-log > li").first()).toContainText("Day 4, you pointed");
+  // Twice and no more.
+  await page.goto("./#/stopover");
+  await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, evening(32, { id: KINDS, asked: [0, 1] })]);
+  await page.goto("./#/stopover/week");
+  await expect(go(page)).toBeVisible();
+  await expect(point).toHaveCount(0);
+});
+
+test("the notebook keeps rules for how words go together, tries them out, and says how they were at the end", async ({ page }) => {
+  const flock = makeFlock(SEED); // counts by adding, which hasn't been met
+  const { habits } = flock;
+  const guess = Object.fromEntries([0, WANT, ONE + 1].map((w) => [flock.symbolOf[w], { words: [w], own: "" }]));
+  await start(page, weekAt(8, { guess, open: true, orders: [[]] }), []);
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await book(page).getByRole("button", { name: "How they put words together" }).click();
+  const rule = (group, name) => book(page).getByRole("group", { name: group }).getByRole("button", { name, exact: true });
+  await expect(book(page).getByRole("group", { name: "Where sizes go" })).toHaveCount(0); // nobody has said one yet
+  await expect(book(page).getByRole("group", { name: "How they count" }).getByRole("button")).toHaveText(["A word for each number", "Some other way"]);
+  await expect(book(page)).toContainText("Fill in the rules it needs first.");
+  await rule("Where “want” goes", habits.want ? "Last" : "First").click();
+  await expect(rule("Where “want” goes", habits.want ? "Last" : "First")).toBeFocused();
+  const made = book(page).getByRole("group", { name: "How you’d say it" }).locator("b");
+  await expect(made).toHaveText(flock.phrase({ g: 0, n: 0, z: 0, not: false }).map((s) => flock.sounds[s]));
+  await rule("How many", "Two").click();
+  await expect(made).toHaveCount(0);
+  await rule("Where numbers go", habits.num ? "After the thing" : "Before the thing").click();
+  await rule("How they count", "Some other way").click();
+  await expect(made).toHaveText(flock.phrase({ g: 0, n: 2, z: 0, not: false }).map((s) => flock.sounds[s]));
+  await rule("What", "Crust").click();
+  await expect(made.filter({ hasText: "none yet" })).toHaveCount(1);
+  // Tapping one that's chosen takes it back.
+  await rule("Where numbers go", habits.num ? "After the thing" : "Before the thing").click();
+  const wrong = habits.num ? "Before the thing" : "After the thing";
+  await rule("Where numbers go", wrong).click();
+  const { rules } = (await saved(page)).week;
+  expect(rules).toEqual({ want: Number(habits.want), num: Number(!habits.num), count: "other" });
+
+  await page.goto("./#/stopover");
+  await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, weekAt(40, { rules, pack: flock.letter.map((m) => [m.g, m.n || 1, m.z || BIG]), sealed: true })]);
+  await page.goto("./#/stopover/week");
+  await expect(game(page)).toContainText("You had 2 of 5 right in your notebook.");
+  await expect(game(page)).toContainText(`You thought: ${wrong}. Not this time.`);
+  await expect(game(page)).toContainText("You thought: Some other way. Right.");
+  await expect(game(page)).toContainText("The Gumulgal people of the Torres Strait counted this way");
+});
+
+test("a symbol's page sets phrases side by side that differ by it alone", async ({ page }) => {
+  const flock = makeFlock(SEED);
+  await start(page, weekAt(33));
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await book(page).locator(`[data-key="page-${flock.symbolOf[ONE + 1]}"]`).click();
+  const pairs = book(page).locator("h3", { hasText: "Nearly the same" }).locator("~ .so-log").first().locator("> li");
+  expect(await pairs.count()).toBeGreaterThan(0);
+  for (const pair of await pairs.all()) {
+    await expect(pair.locator(".so-phrase")).toHaveCount(2);
+    await expect(pair.locator(".so-phrase").first().locator(".is-page")).not.toHaveCount(0);
+    await expect(pair.locator(".so-offer")).toHaveCount(2);
+  }
+});
+
 test("a letter's lines can be changed until the crate is sealed, then the dictionary opens beside your guesses", async ({ page }) => {
   const flock = makeFlock(SEED);
   const pack = flock.letter.map((m) => [m.g, m.n || 1, m.z || BIG]);
@@ -420,7 +505,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 42, data: { stopover: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 43, data: { stopover: kept } });
   expect(text).not.toMatch(/preview|print/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 40, data: { preferences: {} } }));
@@ -617,6 +702,7 @@ const MOMENTS = {
   "first bird": () => weekAt(0),
   "longest joined phrase": () => weekAt(longest(makeFlock(LONG_JOINED), 24, 40), { id: LONG_JOINED, guess: LONG }),
   "joined evening": () => evening(32, { id: LONG_JOINED, guess: LONG, order: makeFlock(LONG_JOINED).phrase({ g: 1, n: 4, z: SMALL }) }),
+  pointing: () => evening(32, { id: LONG_JOINED, guess: LONG }),
   "longest phrase": () => weekAt(longest(makeFlock(SEED), 24, 40), { guess: LONG }),
   evening: () => evening(32, { guess: LONG, order: [0, 1, 2, 3, 4, 5] }),
   morning: () => weekAt(32, { open: false, orders: [[], [], [], makeFlock(SEED).phrase({ g: 1, n: 0, z: 0, not: true })], guess: LONG }),
@@ -634,15 +720,20 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
       await page.goto("./#/stopover");
       await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, week()]);
       await page.goto("./#/stopover/week");
+      if (moment === "pointing") {
+        await game(page).locator('[data-key="point"]').click();
+        await game(page).locator('[data-key="n-3"]').click();
+      }
       await expect(go(page)).toBeInViewport({ ratio: 1 });
       const look = await page.evaluate(() => {
         const root = document.querySelector("#stopover");
         const box = (el) => el.getBoundingClientRect();
         const small = [...root.querySelectorAll("button, a, input, textarea")].filter((el) => el.checkVisibility()).filter((el) => box(el).height < 43.5 || box(el).width < 43.5).map((el) => `${el.className} ${el.textContent}`);
+        const spilt = [...root.querySelectorAll(".so-choice")].filter((el) => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
         const label = root.querySelector(".so-label");
         const bird = root.querySelector(".so-bird .so-head");
         return {
-          small,
+          small, spilt,
           wide: Math.max(document.documentElement.scrollWidth - innerWidth, root.scrollWidth - root.clientWidth, root.querySelector(".so-panel").scrollWidth - root.querySelector(".so-panel").clientWidth),
           tall: root.scrollHeight - root.clientHeight,
           covered: label.checkVisibility() && bird?.checkVisibility() ? box(label).bottom - box(bird).top : 0,
@@ -650,6 +741,7 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
         };
       });
       expect(look.small, moment).toEqual([]);
+      expect(look.spilt, `${moment}: wider than its button`).toEqual([]);
       expect(look.wide, `${moment}: wider than the screen`).toBeLessThanOrEqual(0);
       expect(look.tall, `${moment}: taller than the screen`).toBeLessThanOrEqual(0);
       expect(look.covered, `${moment}: the label is over the bird`).toBeLessThanOrEqual(0);

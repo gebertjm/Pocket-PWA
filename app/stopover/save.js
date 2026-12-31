@@ -16,6 +16,8 @@ const PREVIEW_KEY = "pocket-stopover-preview-v1";
 //   order   the order being written
 //   guess   what the player thinks each symbol means: words by number, and their own
 //   notes   anything else they wrote
+//   rules   how they think the language is put together (rules.js)
+//   asked   the evenings, from 0, when they pointed at something instead of writing
 //   pack    what is packed for each line of the letter, or null
 //   sealed  whether the crate has gone
 // An offer is [thing, how many, size], with size 0 before there are any.
@@ -23,7 +25,7 @@ const PREVIEW_KEY = "pocket-stopover-preview-v1";
 // it was met. `day` is there for one that was the flock of a day.
 // `daily` is the flock of a day, { day, week }, or null. It stays until another is met.
 const empty = () => ({ week: null, done: [], daily: null });
-export const freshWeek = (seed) => ({ seed, birds: [], tries: [], orders: [], open: false, order: [], guess: {}, notes: "", pack: [null, null, null, null, null, null], sealed: false });
+export const freshWeek = (seed) => ({ seed, birds: [], tries: [], orders: [], open: false, order: [], guess: {}, notes: "", rules: {}, asked: [], pack: [null, null, null, null, null, null], sealed: false });
 
 export const OWN_MAX = 24;
 export const NOTES_MAX = 2000;
@@ -41,6 +43,8 @@ const isSymbol = (n) => whole(n, 0, 15);
 const isOffer = (o) => Array.isArray(o) && o.length === 3 && whole(o[0], 0, 7) && whole(o[1], 1, 4) && [0, 13, 14].includes(o[2]);
 const isTries = (t) => Array.isArray(t) && t.length <= 2 && t.every(isOffer);
 const isOrder = (o) => Array.isArray(o) && o.length <= ORDER_MAX && o.every(isSymbol);
+
+const RULES = { want: [0, 1], num: [0, 1], size: [0, 1, 2], not: [0, 1, 2], count: ["words", "twice", "adding", "kind", "other"] };
 
 // Null when it can't be made sense of.
 function cleanWeek(raw) {
@@ -66,6 +70,8 @@ function cleanWeek(raw) {
     if (words.length || own) week.guess[Number(s)] = { words, own };
   }
   week.notes = typeof raw.notes === "string" ? raw.notes.slice(0, NOTES_MAX) : "";
+  for (const [key, all] of Object.entries(RULES)) if (plain(raw.rules) && all.includes(raw.rules[key])) week.rules[key] = raw.rules[key];
+  week.asked = (Array.isArray(raw.asked) ? raw.asked : []).filter((n, i, all) => whole(n, 0, orders.length - 1) && all.indexOf(n) === i);
   if (birds.length === ALL && Array.isArray(raw.pack)) week.pack = week.pack.map((_, i) => (isOffer(raw.pack[i]) ? [...raw.pack[i]] : null));
   week.sealed = raw.sealed === true && week.pack.every(Boolean);
   return week;

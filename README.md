@@ -183,9 +183,8 @@ phones download only what changed. After a later change to `app/`, run
 `npm run stamp`. The host must serve the files exactly as they are: leave off
 any setting that rewrites HTML or scripts, or updates will stop.
 
-Check after a merge that the new version is live. The Worker may not build by
-itself: start a build of `main` from its Builds page (Claude does this after
-each release). `app/_headers` sets the
+`main` builds and goes live by itself about a minute after a merge. Check that the
+new version is there, and if it isn't, start a build of `main` from the Worker's Builds page. `app/_headers` sets the
 security headers and keeps `sw.js` uncached. Optionally protect the site with
 Cloudflare Access (free tier) using an email allowlist.
 
