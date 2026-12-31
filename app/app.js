@@ -8,19 +8,20 @@ import { loadFold, saveFold, sanitizeFold, clearFold } from "./fold/save.js";
 import "./fold/main.js";
 import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet } from "./quiet/save.js";
 import { loadStopover, saveStopover, sanitizeStopover, clearStopover } from "./stopover/save.js";
+import { loadFerry, saveFerry, sanitizeFerry, clearFerry, previewOn, setPreview } from "./ferry/save.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 44;
+  const BACKUP_VERSION = 45;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
-  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "quiet", "stopover", "settings"];
+  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "quiet", "stopover", "ferry", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play", quiet: "play", stopover: "play" };
+  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play", quiet: "play", stopover: "play", ferry: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -105,6 +106,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
+    if (name === "ferry" && !previewOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -124,13 +126,14 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
 
   // ---------- Games fetched when they're first opened ----------
-  // The Palimpsest, Quiet Hours and Stopover, so they don't slow the start of the app.
+  // The Palimpsest, Quiet Hours, Stopover and Last Ferry, so they don't slow the start of the app.
   // `ready` is the game's main.js, once it has loaded.
 
   const FETCHED = {
     palimpsest: { name: "The Palimpsest", fetch: () => Promise.all([import("./palimpsest/main.js"), loadStyles("palimpsest/palimpsest.css")]), ready: null, loading: null },
     quiet: { name: "Quiet Hours", fetch: () => Promise.all([import("./quiet/main.js"), loadStyles("quiet/quiet.css")]), ready: null, loading: null },
     stopover: { name: "Stopover", fetch: () => Promise.all([import("./stopover/main.js"), loadStyles("stopover/stopover.css"), loadStyles("stopover/looks.css")]), ready: null, loading: null },
+    ferry: { name: "Last Ferry", fetch: () => Promise.all([import("./ferry/main.js"), loadStyles("ferry/ferry.css")]), ready: null, loading: null },
   };
 
   function loadStyles(href) {
@@ -419,6 +422,18 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
   $("#palette-list").append(...PALETTES.map(swatch));
 
+  // What isn't finished yet, for this device alone: it isn't in a backup.
+  function renderPreview() {
+    const on = previewOn();
+    $("#ferry-preview").checked = on;
+    $("#ferry-card").hidden = !on;
+  }
+  $("#ferry-preview").addEventListener("change", (event) => {
+    if (!setPreview(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
+    renderPreview();
+  });
+  renderPreview();
+
   // ---------- Backup ----------
 
   function buildBackup() {
@@ -426,7 +441,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest(), quiet: loadQuiet(), stopover: loadStopover() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest(), quiet: loadQuiet(), stopover: loadStopover(), ferry: loadFerry() },
     };
   }
 
@@ -458,7 +473,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // solved in a row (`quiet.streak`). 41 adds Stopover (`stopover`: the flock on the
   // roof, and how the others went), and 42 the flock of a day (`stopover.daily`).
   // 43 keeps the player's rules for a flock and the evenings they pointed (`rules`, `asked`), and
-  // 44 has advanced flocks (`stopover.on`, longer numbers and longer offers).
+  // 44 has advanced flocks (`stopover.on`, longer numbers and longer offers). 45 adds
+  // Last Ferry (`ferry`: the nights under way, the log and the fares).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -484,6 +500,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       palimpsest: parsed.version >= 27 && data.palimpsest && typeof data.palimpsest === "object" ? data.palimpsest : null, // cleaned by its own save.js
       quiet: parsed.version >= 37 && data.quiet ? sanitizeQuiet(data.quiet) : null,
       stopover: parsed.version >= 41 && data.stopover ? sanitizeStopover(data.stopover) : null,
+      ferry: parsed.version >= 45 && data.ferry ? sanitizeFerry(data.ferry) : null,
     };
   }
 
@@ -533,6 +550,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       if (backup.fold) saveFold(backup.fold);
       if (backup.quiet) saveQuiet(backup.quiet);
       if (backup.stopover) saveStopover(backup.stopover);
+      if (backup.ferry) saveFerry(backup.ferry);
       const kept = restore ? restore(backup.palimpsest) : true;
       if (restore) FETCHED.palimpsest.ready?.reload();
       gameChanged();
@@ -556,6 +574,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     resetPalimpsest();
     clearQuiet();
     clearStopover();
+    clearFerry();
+    renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();
     toast("Pocket was reset.");

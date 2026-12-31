@@ -1917,6 +1917,42 @@ are, are in [stopover/README.md](stopover/README.md).
   a try, order nothing or lose the results.
 - **`quiet/dom.js` is shared.** It only builds elements and icons.
 
+## Last Ferry (a preview since 1.63.0)
+
+The seventh game, about when to stop. The rules, the numbers behind them and what is
+still to come are in [ferry/README.md](ferry/README.md).
+
+- **Behind Settings → Preview** (`pocket-ferry-preview-v1`, on this device only and not in
+  a backup) and loaded when opened, through `FETCHED` in `app.js`. Only `ferry/save.js`
+  comes with the app. With the switch off, its address shows Home, and what's saved stays.
+- **A night is a number and a string of moves**, one character each: a seat, wait, cast
+  off, or on to the next crossing. `rules.js` is pure, and `replay()` makes everything on
+  screen from those two, so a save can't contradict itself and a reload shows the same
+  moment. Moves that can't have happened are left out, with everything after them.
+- **So the crowd and the rolls can't change under a night.** Codes, nights begun and
+  nightly dates would all mean something else. A unit test pins four nights and three
+  dates. If the crowd has to change, new nights need a new kind of number.
+- **Two lists come from the number**: the queue, and one roll for each wait. How anybody
+  is seated doesn't change either, which is what makes the same night a fair comparison.
+- **The skippers only know what the player does.** `odds()` counts who it could be from
+  the outline and what's left of the crowd, never who is next. A test swaps the next
+  passenger for another of that size and expects the same odds.
+- **Water is always whole drops.** The sleeper's two seats would make half steps of lean
+  with an odd weight, so a test holds lean and drops to whole numbers.
+- **Codes** (`code.js`) are the number times 251 plus 97 in 32 letters, so any one wrong
+  letter, or two next to each other the wrong way round, is always caught.
+- **The nightly crossing** comes from the date (`nightOf`), with nothing fetched, and has a
+  slot of its own in the save. There's no streak.
+- **Save** `pocket-ferry-v1`, `{ night, daily, done, earned }`, always passed through
+  `sanitizeFerry`, and in backups since version 45. `done` has what each crossing of a
+  night paid, and `withBoat` lets each pay once, so a night can be sailed again for fun but
+  not for fares. `earned` only grows. It's what the estuary's lamps will be bought with,
+  and is never less than what `done` adds up to.
+- **What a drop did is said four ways**: it's stamped on the boat as it rocks, it lands in
+  one of four boxes with its cause, the water in the boat rises, and the panel says what
+  one more would cost. Only the first needs motion. The rest stays until the next move.
+- **The buttons at the bottom rest for 0.3 seconds** after one is used, as in Stopover.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

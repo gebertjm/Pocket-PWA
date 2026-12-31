@@ -3,14 +3,23 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.62.0";
+const VERSION = "1.63.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "15091ecda446d42e",
-  "app.js": "2b60602343756387",
+  "./": "e493fc6d935bd7fa",
+  "app.js": "e281a02113d1ac2e",
+  "ferry/art.js": "d369d2f495fa5dba",
+  "ferry/code.js": "46b56bb18af8f35d",
+  "ferry/ferry.css": "dd9cdca25dce5d0b",
+  "ferry/main.js": "3f05027ae380a8d0",
+  "ferry/play.js": "0d26a2f95f48d0ca",
+  "ferry/rules.js": "705f4930673a9bc8",
+  "ferry/save.js": "d8dfb4bcc16b4bcf",
+  "ferry/skippers.js": "ccd2451aed962b42",
+  "ferry/words.js": "f0f7bd84e760955f",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -233,7 +242,7 @@ const PRECACHE = {
   "stopover/wash.js": "4db49de74feb127e",
   "stopover/week.js": "c3e4dafdb857ae25",
   "stopover/words.js": "324c12590430628f",
-  "styles.css": "3def8cda324e3ed3",
+  "styles.css": "80d299a34745e8db",
   "themes.js": "43f8a2845ce91a95",
 };
 

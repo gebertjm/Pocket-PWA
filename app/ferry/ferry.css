@@ -1,0 +1,326 @@
+/* Last Ferry. Loaded with the game. The boat and the people on it are the same day and
+   night; the water around them, and everything to read, follows the app's mode: a light
+   evening, or after dark. */
+.lf, .lf-mine {
+  --lf-bg: #cfe5e3;
+  --lf-ink: #10312f;
+  --lf-soft: #3a5b59;
+  --lf-line: #8db8b4;
+  --lf-paper: #f6fbf9;
+  --lf-press: #10312f;
+  --lf-press-text: #f6fbf9;
+  --lf-warn: #a02e17;
+  --lf-shape: #15393b;
+  --lf-sky-1: #ffd9b8;
+  --lf-sky-2: #cfe5e3;
+  --lf-shore: #6f9c99;
+  --lf-ripple: #ffffff;
+  --lf-moon: #fff3d2;
+  --lf-wood: #b9794b;
+  --lf-dark-wood: #7d4b2c;
+  --lf-plank: #f4e7d0;
+  --lf-grain: #1b2a2c;
+  --lf-coral: #ff8064;
+  --lf-coral-ink: #2a0d05;
+  --lf-wet: #7fd3f2;
+  --lf-wet-ink: #06303f;
+}
+
+[data-theme="dark"] :is(.lf, .lf-mine) {
+  --lf-bg: #0f3b41;
+  --lf-ink: #dcf2ed;
+  --lf-soft: #a2cbc8;
+  --lf-line: #2f6f75;
+  --lf-paper: #0a2b30;
+  --lf-press: #d5efe9;
+  --lf-press-text: #0a2f34;
+  --lf-warn: #ffb3a1;
+  --lf-shape: #061d21;
+  --lf-sky-1: #0a2230;
+  --lf-sky-2: #1c4a55;
+  --lf-shore: #0b3036;
+  --lf-ripple: #3d8088;
+}
+
+/* ---------- Drawings ---------- */
+.lf-who, .lf-outline, .lf-drop { display: block; fill: currentColor; }
+.lf-mark { fill: #cf4a2f; }
+.lf-line { fill: none; stroke: #cf4a2f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lf-scene { display: block; width: calc(100% + 36px); height: auto; margin: -18px -18px 14px; }
+.lf-sky { fill: var(--lf-sky-1); }
+.lf-moon { fill: var(--lf-moon); }
+.lf-far { fill: var(--lf-shore); }
+.lf-posts { fill: none; stroke: var(--lf-shape); stroke-width: 1.6; }
+.lf-water { fill: var(--lf-bg); }
+.lf-ripple { fill: none; stroke: var(--lf-ripple); stroke-width: 2; stroke-linecap: round; }
+.lf-crowd { fill: var(--lf-shape); }
+.lf-hull-side { fill: var(--lf-wood); }
+.lf-rail { fill: none; stroke: var(--lf-dark-wood); stroke-width: 6; stroke-linecap: round; }
+.lf-pole { fill: none; stroke: var(--lf-dark-wood); stroke-width: 3; }
+.lf-glow { fill: #ffe9b0; opacity: 0.4; }
+.lf-lamp { fill: #ffe9b0; stroke: var(--lf-dark-wood); stroke-width: 1.5; }
+
+/* ---------- The boat ---------- */
+.lf-open,
+.lf-open body {
+  overflow: hidden;
+}
+
+.lf {
+  --pad: 14px; /* beside everything in the panel */
+
+  /* A seat takes what's left of a phone's height once everything else has its room. */
+  --lf-seat: clamp(46px, (100dvh - var(--safe-top) - var(--safe-bottom) - 491px) / 3, 86px);
+
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 520px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  justify-content: center;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--lf-bg);
+  color: var(--lf-ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.35;
+  touch-action: manipulation;
+}
+
+.lf[hidden] { display: none; }
+.lf :is(p, h2, h3, ul, ol) { margin: 0; padding: 0; }
+.lf :is(ul, ol) { list-style: none; }
+.lf h3 { font-size: 18px; font-weight: 750; line-height: 1.25; }
+.lf button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.lf button:disabled { cursor: default; }
+.lf :is(a, button):focus-visible { outline: 3px solid var(--lf-ink); outline-offset: 2px; }
+
+.lf-top { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
+.lf-top__name { flex: 1; min-width: 0; }
+.lf-top__title { overflow: hidden; font-size: 18px; font-weight: 800; font-stretch: 108%; line-height: 1.2; outline: none; text-overflow: ellipsis; white-space: nowrap; }
+.lf-top__sub { overflow: hidden; color: var(--lf-soft); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.lf-purse { display: grid; justify-items: center; padding: 0 6px; line-height: 1; }
+.lf-purse b { font-size: 24px; font-weight: 850; }
+.lf-purse span { color: var(--lf-soft); font-size: 13px; }
+.lf-plain { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--lf-ink); font-weight: 650; text-decoration: none; }
+.lf .lf-plain { font-weight: 650; }
+.lf-plain svg { width: 24px; height: 24px; }
+
+.lf-boat { padding: 0 14px; overflow-x: clip; } /* a leaning boat is wider than a level one */
+.lf-quay { display: flex; align-items: flex-end; gap: 3px; height: 42px; margin-bottom: 6px; padding: 0 10px; border-bottom: 5px solid var(--lf-dark-wood); }
+.lf-quay > i { position: relative; width: 3px; height: 34px; margin: 0 10px 0 6px; background: var(--lf-dark-wood); }
+.lf-quay > i::before { content: ""; position: absolute; top: -4px; left: -4px; width: 11px; height: 11px; border-radius: 50%; background: #ffe9b0; box-shadow: 0 0 0 1.5px var(--lf-dark-wood), 0 0 14px 5px rgb(255 233 176 / 55%); }
+.lf-outline { width: 25px; height: 25px; color: var(--lf-shape); opacity: 0.55; }
+.lf-outline.is-next { width: 38px; height: 38px; opacity: 1; }
+.lf-quay > span { margin-left: auto; padding-bottom: 4px; color: var(--lf-soft); font-size: 14px; white-space: nowrap; }
+
+@property --wet { syntax: "<number>"; inherits: true; initial-value: 0; }
+.lf-hull {
+  --wet: 0;
+  --lean: 0;
+  --tilt: 0deg;
+  --full: calc(var(--wet) * 26%);
+
+  position: relative;
+  overflow: hidden;
+  padding: 22px 12px 10px;
+  border: 5px solid var(--lf-dark-wood);
+  border-radius: 50% 50% 16px 16px / 40px 40px 16px 16px;
+  background: linear-gradient(var(--tilt), #1f83ae 0 calc(var(--full) - 7px), #d3f3fb calc(var(--full) - 6px) calc(var(--full) - 1px), transparent var(--full)), var(--lf-wood);
+  transform: rotate(calc(var(--lean) * 0.7deg));
+}
+/* The water lies on the low side. */
+.lf-hull[data-low="left"] { --tilt: 90deg; }
+.lf-hull[data-low="right"] { --tilt: 270deg; }
+
+.lf-seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--lf-seat); gap: 5px; }
+.lf-hull.is-lost .lf-seats { opacity: 0.45; }
+.lf-seat { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-width: 0; padding: 3px 1px 2px; border: 0; border-radius: 9px; background: var(--lf-plank); font-stretch: 76%; line-height: 1.05; }
+.lf .lf-seat { color: var(--lf-grain); font-size: 14px; font-stretch: 76%; font-weight: 550; line-height: 1.05; }
+.lf-seat--two { grid-column: span 2; }
+.lf-seat--free { background: rgb(0 0 0 / 14%); box-shadow: inset 0 0 0 2px rgb(244 231 208 / 40%); }
+.lf-seat--free:not(:disabled) { box-shadow: inset 0 0 0 2px var(--lf-plank); }
+.lf-seat.is-trying { background: #ffffff; box-shadow: 0 0 0 3px var(--lf-coral); }
+.lf-seat .lf-who { height: 100%; max-width: 100%; min-height: 0; aspect-ratio: 1; }
+.lf-seat > span:last-child { max-width: 100%; }
+.lf-seat em { position: absolute; top: 3px; right: 3px; min-width: 19px; padding: 0 3px; border-radius: 10px; background: #dcc79e; font-size: 14px; font-style: normal; font-weight: 750; line-height: 19px; text-align: center; }
+.lf-seat em.is-new { background: #ffcf8a; }
+.lf-seat em.is-none { background: #c9c2b4; }
+.lf-dots { display: inline-flex; gap: 2px; margin-left: 5px; vertical-align: middle; }
+.lf-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.lf-seat .lf-dots { position: absolute; top: 6px; left: 5px; margin: 0; }
+.lf-seat .lf-dots i { width: 5px; height: 5px; }
+
+/* Water coming in: a wave crosses the boat, and the count is stamped over it. */
+.lf-splash { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.lf-splash b { position: relative; padding: 8px 18px 9px; border-radius: 14px; background: #d3f3fb; color: #0b3c55; font-size: 30px; font-weight: 850; font-stretch: 88%; line-height: 1; opacity: 0; }
+.lf-splash.is-lost b { background: var(--lf-coral); color: var(--lf-coral-ink); font-size: 34px; opacity: 1; }
+.lf-splash.is-wave::before { content: ""; position: absolute; inset: -20% 0; border-radius: 50% / 20%; background: linear-gradient(90deg, transparent, #d3f3fb 8%, #1f83ae 22%, #1f83ae 70%, #d3f3fb 88%, transparent); transform: translateX(-115%); }
+
+/* Leaning, and the four drops. */
+.lf-gauge { display: grid; gap: 6px; margin-top: 9px; font-size: 15px; }
+.lf-level { display: grid; grid-template-columns: auto minmax(70px, 1fr); gap: 12px; align-items: center; }
+.lf-track { position: relative; height: 14px; border-radius: 7px; background: #a2473d; }
+.lf-track b { position: absolute; inset: 0 auto 0 calc(50% - var(--safe) / 2); width: var(--safe); border-radius: 7px; background: #5fb3a4; }
+.lf-track i { position: absolute; top: -4px; left: calc(var(--at) - 4px); width: 8px; height: 22px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 2px #0a2f34; }
+.lf-water-in { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.lf-water-in > span { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; border: 2px dashed var(--lf-line); border-radius: 9px; color: var(--lf-soft); line-height: 1; }
+.lf-drop { width: 14px; height: 18px; color: var(--lf-line); }
+.lf-water-in > .is-in { border: 0; background: var(--lf-wet); color: var(--lf-wet-ink); font-weight: 750; }
+.lf-water-in .is-in .lf-drop { color: #0f6d96; }
+.lf-water-in > :is(.is-coming, .is-end) { border: 2px solid var(--lf-warn); color: var(--lf-warn); font-weight: 750; }
+.lf-water-in :is(.is-coming, .is-end) .lf-drop { color: var(--lf-warn); }
+
+.lf-panel { display: grid; align-content: start; gap: 9px; min-height: 0; margin: 9px 14px 0; padding: 11px var(--pad); overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lf-paper); }
+.lf-news { padding: 6px 11px !important; border-radius: 10px; background: var(--lf-wet); color: var(--lf-wet-ink); line-height: 1.3; }
+.lf-news.is-last { background: var(--lf-coral); color: var(--lf-coral-ink); }
+.lf-soft { color: var(--lf-soft); }
+.lf-warn { color: var(--lf-warn); font-weight: 600; }
+.lf-next { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 11px; align-items: center; }
+.lf-next .lf-who { width: 48px; height: 48px; padding: 3px; border-radius: 10px; background: var(--lf-plank); color: var(--lf-grain); }
+.lf-could { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.lf-could button { position: relative; display: grid; justify-items: center; align-content: end; min-height: 58px; padding: 3px 1px 2px; border: 0; border-radius: 9px; background: var(--lf-plank); }
+.lf .lf-could button { color: var(--lf-grain); font-size: 14px; font-stretch: 76%; font-weight: 550; line-height: 1.05; }
+.lf-could .lf-who { width: 34px; height: 34px; }
+.lf-could b { position: absolute; top: 3px; left: 5px; font-weight: 800; }
+.lf-could .is-open { box-shadow: 0 0 0 3px var(--lf-coral); }
+.lf-how { display: grid; gap: 8px; }
+.lf-how li { position: relative; padding-left: 16px; }
+.lf-how li::before { content: ""; position: absolute; top: 0.5em; left: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--lf-coral); }
+
+.lf-foot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; padding: 9px 14px calc(12px + var(--safe-bottom)); }
+.lf-foot button { display: grid; align-content: center; min-height: 54px; padding: 4px 10px; border: 0; border-radius: 14px; line-height: 1.2; }
+.lf .lf-foot button { font-size: 18px; font-weight: 750; }
+.lf .lf-go { background: var(--lf-coral); color: var(--lf-coral-ink); }
+.lf .lf-wait { background: var(--lf-press); color: var(--lf-press-text); }
+.lf-foot small { font-size: 14px; font-weight: 550; }
+.lf .lf-wait:disabled:not([data-resting]) { opacity: 0.5; }
+/* Nothing to press yet, only what to do. */
+.lf .lf-go:disabled:not([data-resting]) { border: 2px dashed var(--lf-line); background: none; color: var(--lf-soft); font-weight: 650; }
+.lf[data-stage="choose"] .lf-foot { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.lf-small { min-height: 44px; padding: 6px 16px; border: 2px solid var(--lf-line); border-radius: 12px; background: none; }
+.lf .lf-small { font-weight: 650; }
+
+/* What the next one could be, and how many like that are left. */
+.lf-coming { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lf-coming small { color: var(--lf-soft); font-size: 15px; font-weight: 550; }
+
+/* Before the first night and after every one there's something to read instead of a boat. */
+.lf:is([data-stage="over"], [data-stage="welcome"]) { grid-template-rows: auto minmax(0, 1fr) auto; }
+.lf:is([data-stage="over"], [data-stage="welcome"]) :is(.lf-boat, .lf-purse) { display: none; }
+.lf:is([data-stage="over"], [data-stage="welcome"]) .lf-panel { align-content: safe center; gap: 13px; }
+.lf[data-stage="welcome"] .lf-panel { display: block; align-content: start; }
+.lf[data-stage="welcome"] :is(h3, .lf-how) { margin-top: 12px; }
+.lf-panel .lf-scene { width: calc(100% + 2 * var(--pad)); max-height: 22dvh; margin: -11px calc(-1 * var(--pad)) 0; }
+.lf-panel .lf-scene .lf-water { fill: var(--lf-bg); }
+.lf-total { font-size: 20px; font-weight: 700; }
+.lf-total b { font-size: 56px; font-weight: 900; font-stretch: 112%; line-height: 1; }
+.lf-boats li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; border-top: 2px solid var(--lf-line); }
+.lf-boats li > :first-child { font-weight: 650; }
+.lf-boats b { font-weight: 800; }
+.lf-boats .is-lost { color: var(--lf-warn); }
+.lf-bars { display: grid; gap: 6px; }
+.lf-bar { display: grid; grid-template-columns: 7.4em minmax(0, 1fr) 2em; gap: 8px; align-items: center; }
+.lf-bar i { width: var(--long); height: 18px; border-radius: 4px; background: #5a9396; }
+.lf-bar.is-you { font-weight: 700; }
+.lf-bar.is-you i { background: var(--lf-coral); }
+.lf-bar b { font-weight: 800; text-align: right; }
+.lf-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lf-code p { color: var(--lf-soft); font-size: 15px; }
+.lf-code b { display: block; color: var(--lf-ink); font-size: 24px; font-weight: 800; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lf-hull { transition: transform 350ms, --wet 900ms; }
+  .lf-track :is(b, i) { transition: 350ms; }
+  .lf-hull.is-rocking { animation: lf-rock 700ms; }
+  .lf-splash b { animation: lf-stamp 2200ms; }
+  .lf-splash.is-lost b { animation: lf-land 500ms; }
+  .lf-splash.is-wave::before { animation: lf-sweep 1000ms ease-in; }
+  .lf-water-in .is-new { animation: lf-fall 550ms 350ms backwards; }
+  .lf-water-in .is-new--1 { animation-delay: 550ms; }
+  .lf-water-in .is-new--2 { animation-delay: 750ms; }
+  .lf-water-in .is-new--3 { animation-delay: 950ms; }
+  .lf-water-in .is-end { animation: lf-throb 1400ms infinite; }
+  @keyframes lf-rock { 25% { transform: rotate(calc(var(--lean) * 0.7deg + 4deg)); } 65% { transform: rotate(calc(var(--lean) * 0.7deg - 3deg)); } }
+  @keyframes lf-stamp { 0% { opacity: 0; transform: scale(0.4); } 12% { opacity: 1; transform: scale(1.12); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  @keyframes lf-land { 0% { opacity: 0; transform: scale(1.8); } }
+  @keyframes lf-sweep { to { transform: translateX(115%); } }
+  @keyframes lf-fall { 0% { opacity: 0; transform: translateY(-46px) scale(1.5); } 70% { transform: translateY(3px); } }
+  @keyframes lf-throb { 50% { background: color-mix(in srgb, var(--lf-coral) 32%, transparent); } }
+}
+
+/* Short and narrow phones. */
+@media (max-height: 700px) {
+  .lf { --pad: 12px; }
+  .lf-panel { gap: 7px; margin-top: 7px; padding-block: 9px; }
+  .lf-panel .lf-scene { margin-top: -9px; }
+  .lf-foot { padding-block: 7px calc(8px + var(--safe-bottom)); }
+}
+@media (max-height: 610px) {
+  .lf { --lf-seat: clamp(46px, (100dvh - var(--safe-top) - var(--safe-bottom) - 430px) / 3, 60px); font-size: 15px; }
+  .lf-top { padding-block: 0; }
+  .lf-quay { height: 32px; margin-bottom: 4px; }
+  .lf-quay > i { height: 26px; }
+  .lf-outline.is-next { width: 28px; height: 28px; }
+  .lf-outline { width: 21px; height: 21px; }
+  .lf-hull { padding: 14px 10px 7px; border-width: 4px; }
+  .lf-gauge { gap: 4px; margin-top: 6px; }
+  .lf-water-in > span { height: 26px; }
+  .lf-panel { gap: 5px; padding-block: 6px; }
+  .lf-panel .lf-scene { margin-top: -6px; }
+  .lf-could button { min-height: 48px; }
+  .lf-could .lf-who { width: 26px; height: 26px; }
+  .lf-foot button { min-height: 48px; }
+}
+@media (max-width: 350px) {
+  .lf-boat { padding-inline: 10px; }
+  .lf-panel { margin-inline: 10px; }
+  .lf .lf-seat, .lf .lf-could button { font-size: 13px; font-stretch: 68%; }
+  .lf .lf-foot button { font-size: 17px; }
+  .lf-seat em { min-width: 16px; font-size: 13px; line-height: 16px; }
+  .lf-water-in > span { font-size: 14px; font-stretch: 85%; }
+}
+
+/* A phone on its side: the boat on the left, and what to do on the right. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .lf:not([data-stage="over"], [data-stage="welcome"]) { --lf-seat: clamp(44px, (100dvh - var(--safe-top) - var(--safe-bottom) - 208px) / 3, 60px); grid-template-columns: minmax(0, 420px) minmax(0, 420px); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .lf:not([data-stage="over"], [data-stage="welcome"]) .lf-top { grid-column: 1 / -1; }
+  .lf:not([data-stage="over"], [data-stage="welcome"]) .lf-boat { grid-area: 2 / 1 / -1; }
+  .lf:not([data-stage="over"], [data-stage="welcome"]) .lf-quay { height: 28px; }
+  .lf:not([data-stage="over"], [data-stage="welcome"]) .lf-panel { grid-area: 2 / 2; margin-top: 0; }
+  .lf:not([data-stage="over"], [data-stage="welcome"]) .lf-foot { grid-area: 3 / 2; }
+  .lf-panel .lf-scene { display: none; }
+}
+
+/* ---------- The rules ---------- */
+.lf-book { width: min(100%, 520px); max-width: none; max-height: 90dvh; margin: auto auto 0; padding: 0; overflow: hidden auto; overscroll-behavior: contain; border: 0; border-radius: 20px 20px 0 0; background: var(--lf-paper); color: var(--lf-ink); }
+.lf-book::backdrop { background: rgb(4 18 21 / 60%); }
+.lf-book__top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--lf-paper); }
+.lf-book__top h2 { font-size: 24px; font-weight: 850; font-stretch: 112%; }
+.lf-book__in { display: grid; gap: 12px; padding: 4px 16px calc(20px + var(--safe-bottom)); }
+.lf-everybody li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 8px 0; border-top: 2px solid var(--lf-line); }
+.lf-everybody .lf-who { width: 44px; height: 44px; padding: 3px; border-radius: 10px; background: var(--lf-plank); color: var(--lf-grain); }
+.lf-everybody p > span:last-child { display: block; }
+.lf-everybody .is-gone { color: var(--lf-soft); }
+.lf-everybody .is-gone .lf-who { opacity: 0.5; }
+
+/* ---------- Its page in the app ---------- */
+.lf-mine { overflow: hidden; }
+[data-view="ferry"] a.button { text-decoration: none; }
+.lf-ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lf-ask .card__text { flex-basis: 100%; margin: 0; }
+.lf-ask .button--danger { width: auto; margin-top: 0; }
+.lf-earned { margin: 0 0 6px; font-weight: 600; }
+.lf-earned b { font-family: "Archivo", system-ui, sans-serif; font-size: 40px; font-weight: 850; line-height: 1; }
+.lf-preview { margin: 0 4px 20px; }
+.lf-nights { display: grid; margin: 0; padding: 0; list-style: none; }
+.lf-nights li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; }
+.lf-nights li + li { border-top: 1px solid var(--border); }
+.lf-nights p { flex: 1 1 150px; margin: 0; }
+.lf-nights p span { display: block; color: var(--muted); font-size: 15px; }
+.lf-nights .lf-nights__code { letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; }
+.lf-nights .lf-ask { margin-top: 0; }
+.lf-nights .lf-ask:has(p) { flex-basis: 100%; }
+.lf-field { display: grid; gap: 6px; font-weight: 650; }
+.lf-typed { margin-bottom: 12px; text-transform: uppercase; }
