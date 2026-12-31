@@ -95,7 +95,7 @@ folder is the whole site. The games are listed in the Play tab:
   one for everybody each day, harder flocks for those who ask, and four looks to choose from. See [docs/stopover/](docs/stopover/README.md).
 - **Last Ferry**: the last boat of the night, and a quay full of people.
   Seat them so that they pay and the boat stays level, and cast off before one too many. The fares light eight
-  lamps along a dark estuary, and each opens a landing with its own boat, water and passengers. There's a code for
+  lamps along a dark estuary, and each opens a landing with its own boat, water and passengers. They also fit out the boat, one thing at a time, for passengers who board for nothing else. There's a code for
   any night, one for everybody each evening, three looks and three kinds of sound. See [docs/ferry/](docs/ferry/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
@@ -164,7 +164,8 @@ sheet of pictures of a room in `test-results/rooms/` and lists what's wrong with
 it; leave out the plate for every room (about a minute and a half).
 
 Last Ferry: `npm run check:ferry` plays 2,000 nights with both pretend skippers and says
-what they earn and lose, in a few seconds. Run it after changing `app/ferry/rules.js`.
+what they earn and lose, in a few seconds. Run it after changing `app/ferry/rules.js`
+or `fittings.js`.
 
 Quiet Hours: `npm run check:quiet` proves that every puzzle has one answer and
 no bell to spare, and rates how hard each is, in a few seconds. It prints no

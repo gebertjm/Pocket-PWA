@@ -102,6 +102,10 @@
 /* Where a boat has no seat. */
 .lf-gap { display: grid; place-items: center; min-width: 0; }
 .lf-gap .lf-who { width: 100%; height: 100%; overflow: visible; }
+.lf-gap--fit .lf-who { width: min(100%, var(--lf-seat)); }
+/* The seats in the cabin have a curtain rail, and curtains, whoever sits there. */
+.lf-seat--cabin { border-top: 5px solid var(--lf-cabin) !important; border-radius: 4px 4px 9px 9px !important; }
+.lf-seat--cabin::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(100% 100% at 0 0, var(--lf-cabin) 0 11px, transparent 11.500px), radial-gradient(100% 100% at 100% 0, var(--lf-cabin) 0 11px, transparent 11.500px); }
 .lf-mast { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .lf-mast-foot { fill: currentColor; }
 .lf-tale { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 11px; align-items: start; }
@@ -128,6 +132,7 @@
 .lf-water-in > .is-in { border: 0; background: var(--lf-wet); color: var(--lf-wet-ink); font-weight: 750; }
 .lf-water-in .is-in .lf-drop { color: #0f6d96; }
 .lf-water-in > :is(.is-coming, .is-end) { border: 2px solid var(--lf-warn); color: var(--lf-warn); font-weight: 750; }
+.lf-water-in > .is-going { border: 2px dashed currentColor; color: var(--lf-ink); font-weight: 750; }
 .lf-water-in :is(.is-coming, .is-end) .lf-drop { color: var(--lf-warn); }
 
 .lf-panel { display: grid; align-content: start; gap: 9px; min-height: 0; margin: 0 14px; padding: 11px var(--pad); overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lf-paper); }
@@ -222,7 +227,7 @@
   .lf-foot { padding-block: 7px calc(8px + var(--safe-bottom)); }
 }
 @media (max-height: 610px) {
-  .lf { --lf-seat: clamp(46px, (100dvh - var(--safe-top) - var(--safe-bottom) - 430px) / 3, 60px); font-size: 15px; }
+  .lf { --lf-seat: clamp(44px, (100dvh - var(--safe-top) - var(--safe-bottom) - 436px) / 3, 60px); font-size: 15px; }
   .lf-top { padding-block: 0; }
   .lf-quay { height: 32px; margin-bottom: 4px; }
   .lf-quay > i { height: 26px; }
@@ -327,3 +332,15 @@ span.lf-spot { pointer-events: none; } /* a dark one, with nothing to tap */
 .lf-nights .lf-ask:has(p) { flex-basis: 100%; }
 .lf-field { display: grid; gap: 6px; font-weight: 650; }
 .lf-typed { margin-bottom: 12px; text-transform: uppercase; }
+
+/* Your boat, and what can be fitted to it. */
+.lf-outfit__row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 12px; }
+.lf-outfit__row > span { display: grid; place-items: center; padding: 9px 0; border-radius: 12px; background: var(--lf-plank); }
+.lf-outfit__row > .is-dark { opacity: 0.45; }
+.lf-outfit__row > .is-on { box-shadow: 0 0 0 3px var(--accent); }
+.lf-outfit__row .lf-who { width: 46px; height: 46px; }
+.lf-outfit__have { margin: 0 4px 16px; }
+.lf-fit.is-on { box-shadow: 0 0 0 3px var(--accent); }
+.lf-fit > .button { margin-top: 2px; }
+.lf-fit > .button ~ .card__text { margin: 10px 0 0; }
+.lf-fit .lf-who--wide { width: 46px; }

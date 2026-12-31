@@ -3,30 +3,31 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.65.0";
+const VERSION = "1.66.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
   "./": "bac65c4f885abd27",
-  "app.js": "8a9adccbee17dca5",
-  "ferry/art.js": "1cea3c87d97c07bb",
-  "ferry/code.js": "ffacf796b6d37083",
-  "ferry/ferry.css": "01a86fb70cbddaf1",
+  "app.js": "81569f841daec9ee",
+  "ferry/art.js": "97b66298a0dedd6c",
+  "ferry/code.js": "ed3fd87bbc90099b",
+  "ferry/ferry.css": "dd616f83176ca1eb",
+  "ferry/fittings.js": "c709a3e805abcdcc",
   "ferry/landings.js": "3da691e975dbac7c",
-  "ferry/looks.css": "f7fff135c8dc8174",
+  "ferry/looks.css": "87b5a7a87c67fcf0",
   "ferry/looks.js": "a28a274ea4b080e5",
-  "ferry/main.js": "01e56ca770cb9339",
+  "ferry/main.js": "46fc8781dc6090e4",
   "ferry/map.js": "e1ea985b406c110f",
-  "ferry/play.js": "e5d84c02b35b8393",
-  "ferry/rules.js": "80534ad1ef48f95f",
-  "ferry/save.js": "dbfde4d87b843b77",
-  "ferry/skippers.js": "0aa9fc90ac221ed8",
+  "ferry/play.js": "33a1082879ae7182",
+  "ferry/rules.js": "f61857cd31ce5768",
+  "ferry/save.js": "c6458187f7ead5cb",
+  "ferry/skippers.js": "ac6bf7465b36a0f6",
   "ferry/sound.js": "bc81364e0f8e4efd",
   "ferry/stories.js": "f0d0b21dd2ebbd7f",
-  "ferry/tune.js": "32b61fab1029024a",
-  "ferry/words.js": "39c24340097b78d7",
+  "ferry/tune.js": "6e17a4eddf1ea2d5",
+  "ferry/words.js": "d6b96a12f2ec8dab",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",

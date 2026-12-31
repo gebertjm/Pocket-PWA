@@ -1,34 +1,35 @@
 // The boat: one screen for the whole of a night. Everything on it comes from the night and
 // the seat being tried, so it's the same after a reload, and motion only gets it there.
 import { el, icon } from "../quiet/dom.js";
-import { CAST, COLS, CROSSINGS, DROPS, KINDS, ON, SEATS, WAIT, ashore, extra, gone, isLost, limit, move, moveTo, pays, places, pot, replay, seat, seatsOf, waveBrings } from "./rules.js";
+import { CAST, COLS, CROSSINGS, DROPS, KINDS, ON, SEATS, WAIT, ashore, extra, cabin, gone, isLost, letIn, limit, move, moveTo, pays, places, pot, pumped, replay, seat, seatsOf, waveBrings } from "./rules.js";
 import { couldBe, instead, lastChoice, odds, sail } from "./skippers.js";
-import { drop, mast, outline, person, scene } from "./art.js";
+import { drop, fitting, mast, outline, person, scene } from "./art.js";
 import { toCode } from "./code.js";
 import { regularAboard } from "./stories.js";
-import { HOW, LOST_TO, PLACES, SEAT_NAMES, SIZES, WHO, a, atStake, bears, cameIn, cap, coins, count, crossingOf, everybody, guestOf, leaning, manyOf, rulesAt, waterOf, waveSays } from "./words.js";
+import { FITTED, HOW, LOST_TO, PLACES, PUMPED, SEAT_NAMES, SIZES, WHO, a, atStake, bears, broughtBy, cameIn, cap, coins, count, crossingOf, everybody, guestOf, leaning, manyOf, rulesAt, waterOf, waveSays } from "./words.js";
 
 const BACK = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
 // Milliseconds before the buttons at the bottom work again. They change under the player's
 // thumb, so a double tap would otherwise cast off or wait without being meant to.
 const SETTLE = 300;
 
-// `from`, `seed` and `moves` are the night so far. `keep(moves, boat)` saves it and says whether
+// `from`, `fit`, `seed` and `moves` are the night so far. `keep(moves, boat)` saves it and says whether
 // that worked; `boat` is there when one has just landed, { crossing, pay, regular }. `first` is
-// for somebody who hasn't finished a night yet, `fresh` for the first from this landing, and
-// `again` for a night whose fares have been counted before. `lit` is the lamps, `purse()` what
-// the fares come to, in words, with `{ text, offer }`, and `story()` the part of a regular's
+// for somebody who hasn't finished a night yet, `fresh` for the first from this landing, `fitted`
+// for the first with this fitting, and `again` for a night whose fares have been counted before. `lit` is the lamps, `purse()` what
+// the fares come to, in words, with `{ text, offer, to }`, and `story()` the part of a regular's
 // that was heard, { kind, name, text }, if any. `next()` is what the last button does, `after`
 // its name.
 // `hear(what, g, more)` is told of everything there is a sound for (tune.js).
-export function sailing(root, { from, seed, moves, keep, first, fresh, again, lit, title: called, purse: fares, story, after, next, hear }) {
-  let g = replay(seed, moves, from);
-  const none = gone(from);
+export function sailing(root, { from, fit, seed, moves, keep, first, fresh, fitted, again, lit, title: called, purse: fares, story, after, next, hear }) {
+  let g = replay(seed, moves, from, fit);
+  const none = gone(from, fit);
+  const inside = cabin(fit);
   const guest = guestOf(from);
   let kept = true;
   let trying = null; // the seat or seats being tried
   let about = ""; // whoever was tapped to see what they pay
-  let welcome = (first || fresh) && !g.moves;
+  let welcome = g.moves ? [] : first ? ["how"] : [...(fresh ? ["place"] : []), ...(fitted ? ["fit"] : [])]; // what to say before anybody boards
   let place = "";
   let timer = 0;
   let settling = false;
@@ -66,10 +67,12 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
   const go = (words, act, { note = "", ...props } = {}) => el("button", { type: "button", class: "lf-go", "data-key": "go", onclick: () => { settle(); act(); }, ...props }, [el("span", { text: words }), note ? el("small", { text: note }) : null]);
 
   // The night before the last move, and what that move let in.
-  const before = () => replay(seed, g.moves.slice(0, -1), from);
-  const came = () => (!g.moves || g.moves.endsWith(ON) ? [] : g.boat.drops.slice(before().boat.drops.length));
+  const before = () => replay(seed, g.moves.slice(0, -1), from, fit);
+  const came = () => (!g.moves || g.moves.endsWith(ON) ? [] : letIn(before().boat, g.boat));
+  const bailed = () => Boolean(g.moves) && g.boat.drops.length < before().boat.drops.length && !g.moves.endsWith(ON);
   function news() {
     const drops = came();
+    if (!drops.length && bailed()) return el("p", { class: "lf-news" }, el("b", { text: PUMPED }));
     if (!drops.length || isLost(g.boat)) return null;
     const left = DROPS - g.boat.drops.length;
     return el("p", { class: `lf-news${left === 1 ? " is-last" : ""}` }, [el("b", { text: cameIn(drops) }), g.stage === "ashore" ? "" : ` ${atStake(left, pot(g.boat))}`]);
@@ -101,19 +104,20 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
     const open = g.stage === "seat" ? places(g.boat, kind).reduce((all, at) => all | at, 0) : 0;
     const row = [];
     for (let s = 0; s < SEATS; s++) {
-      if (none & (1 << s)) { row.push(el("span", { class: "lf-gap", "aria-hidden": "true" }, from === "rock" ? mast() : [])); continue; }
+      if (none & (1 << s)) { const stove = !(gone(from) & (1 << s)); row.push(el("span", { class: `lf-gap${stove ? " lf-gap--fit" : ""}`, "aria-hidden": "true" }, stove ? fitting(fit) : from === "rock" ? mast() : [])); continue; }
+      const snug = inside & (1 << s) ? " lf-seat--cabin" : "";
       const i = boat.who.findIndex((p) => p.at & (1 << s));
       if (i < 0) {
-        row.push(el("button", { type: "button", class: "lf-seat lf-seat--free", "data-key": `s-${s}`, disabled: !(open & (1 << s)), onclick: () => tryAt(s), "aria-label": `Free seat, row ${Math.floor(s / COLS) + 1}, ${SEAT_NAMES[s % COLS]}` }));
+        row.push(el("button", { type: "button", class: `lf-seat lf-seat--free${snug}`, "data-key": `s-${s}`, disabled: !(open & (1 << s)), onclick: () => tryAt(s), "aria-label": `Free seat, row ${Math.floor(s / COLS) + 1}, ${SEAT_NAMES[s % COLS]}${snug ? ", in the cabin" : ""}` }));
         continue;
       }
       const p = boat.who[i];
-      if (seatsOf(p.at)[0] !== s) continue; // the sleeper's other seat
+      if (seatsOf(p.at)[0] !== s) continue; // the other seat of somebody who takes two
       const mine = trying !== null && i === boat.who.length - 1;
       const changes = trying !== null && !mine && then[i] !== now[i];
       row.push(el("button", {
         type: "button", "data-key": `s-${s}`, "data-kind": p.kind,
-        class: `lf-seat${mine ? " is-trying" : ""}${p.at === 1 << s ? "" : " lf-seat--two"}`,
+        class: `lf-seat${mine ? " is-trying" : ""}${p.at === 1 << s ? "" : " lf-seat--two"}${snug}`,
         onclick: () => { if (mine) trying = null; else look(p.kind); draw(); },
         "aria-label": `${cap(p.kind)}, pays ${then[i]}${mine ? ", trying this seat" : ""}`,
       }, [dots(p.kind), el("em", { class: changes ? "is-new" : then[i] ? "" : "is-none", text: String(then[i]) }), person(p.kind), el("span", { text: cap(p.kind) })]));
@@ -133,12 +137,13 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
     // Four boxes for the water, each with what let its drop in, or what would.
     const drops = g.boat.drops.slice(0, DROPS);
     const fresh = struck ? drops.length - Math.min(drops.length, came().length) : DROPS;
-    const more = boat.drops.slice(drops.length);
+    const dry = drops.length - (trying === null ? 0 : pumped(g.boat, kind)); // what's left once it's been pumped
+    const more = letIn(g.boat, boat);
     const near = drops.length === DROPS - 1 && g.stage !== "ashore";
     water.replaceChildren(...Array.from({ length: DROPS }, (_, i) => {
-      const will = more[i - drops.length];
-      const cls = i < drops.length ? `is-in${i >= fresh ? ` is-new is-new--${i - fresh}` : ""}` : will ? "is-coming" : i === DROPS - 1 && near ? "is-end" : "";
-      return el("span", { class: cls }, [drop(), drops[i] ?? will ?? (i === DROPS - 1 ? "sinks" : "")]);
+      const will = more[i - dry];
+      const cls = i < dry ? `is-in${i >= fresh ? ` is-new is-new--${i - fresh}` : ""}` : will ? "is-coming" : i < drops.length ? "is-going" : i === DROPS - 1 && near ? "is-end" : "";
+      return el("span", { class: cls }, [drop(), (i < dry ? drops[i] : will ?? (i < drops.length ? "out" : null)) ?? (i === DROPS - 1 ? "sinks" : "")]);
     }));
     water.setAttribute("aria-label", `${count(drops.length, "drop")} in${drops.length ? `: ${drops.join(", ")}` : ""}. The fourth sinks the boat.`);
 
@@ -171,21 +176,22 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
   const PANELS = {
     welcome: () => ({
       said: "",
-      panel: [
+      panel: welcome[0] === "fit" ? newFitting() : [
         scene(first ? [] : [guest, "twin", guest, "goose", "smith", guest], lit),
         ...(first ? [el("h3", { text: "The last boat of the night" }), el("ul", { class: "lf-how" }, HOW.map((words) => el("li", { text: words })))]
           : [el("h3", { text: PLACES[from].name }), text(PLACES[from].about), el("div", { class: "lf-next" }, [person(guest), el("div", {}, [el("h3", {}, [cap(guest), dots(guest)]), text(WHO[guest])])]), text("You’ll find all this under Rules, any time.", "lf-soft")]),
       ],
-      foot: [go("Let them aboard", () => { welcome = false; draw(); })],
+      foot: [go(welcome.length > 1 ? "Next" : "Let them aboard", () => { welcome.shift(); draw(); })],
     }),
 
     seat(boat) {
       const kind = g.queue[g.at];
       const [now, then] = [pot(g.boat), pot(boat)];
-      const more = boat.drops.slice(g.boat.drops.length);
+      const more = letIn(g.boat, boat);
+      const out = pumped(g.boat, kind) > 0;
       const lost = isLost(boat);
       const fights = more.includes("goats");
-      const wet = !more.length ? "No water in." : lost ? `${fights ? "The goats would fight and fill the boat." : "That would fill the boat."} This crossing would pay nothing.` : `${fights ? "The goats would fight: " : ""}${count(more.length, "drop")} would come in.${boat.drops.length === DROPS - 1 ? " The next would sink you." : ""}`;
+      const wet = !more.length ? (out ? PUMPED : "No water in.") : lost ? `${fights ? "The goats would fight and fill the boat." : "That would fill the boat."} This crossing would pay nothing.` : `${fights ? "The goats would fight: " : out ? "One drop goes out, and " : ""}${count(more.length, "drop")} would come in.${boat.drops.length === DROPS - 1 ? " The next would sink you." : ""}`;
       const fares = lost ? "" : `Fares go from ${now} to ${then}. `;
       return {
         said: trying === null ? `Next aboard: ${kind}. ${WHO[kind]}` : fares + wet,
@@ -240,9 +246,9 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
 
     over() {
       const all = ashore(g);
-      const rivals = [["You", all, " is-you"], ["An old hand", ashore(sail(seed, "odds", from)), ""], ["Force of habit", ashore(sail(seed, "habit", from)), ""]];
+      const rivals = [["You", all, " is-you"], ["An old hand", ashore(sail(seed, "odds", from, fit)), ""], ["Force of habit", ashore(sail(seed, "habit", from, fit)), ""]];
       const top = Math.max(1, ...rivals.map(([, n]) => n));
-      const code = toCode(seed, from);
+      const code = toCode(seed, from, fit);
       const heard = story();
       const put = fares();
       const copy = el("button", { type: "button", class: "lf-small", "data-key": "copy", text: "Copy", "aria-label": "Copy the code", onclick: async () => {
@@ -259,7 +265,7 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
           el("p", { class: "lf-total" }, [el("b", { text: String(all) }), ` ${all === 1 ? "coin" : "coins"} tonight`]),
           el("ol", { class: "lf-boats" }, g.landed.map(({ how, pay, aboard }, i) => el("li", {}, [el("span", { text: crossingOf(from, i) }), el("span", { text: pay === null ? `Lost to ${LOST_TO[how]}, ${aboard} aboard` : `${aboard} aboard` }), el("b", { class: pay === null ? "is-lost" : "", text: pay === null ? "0" : String(pay) })]))),
           text(again ? "You’ve sailed this night before, so its fares were counted then." : put.text),
-          put.offer ? el("a", { class: "lf-small", href: "#/ferry", "data-key": "lamps", text: put.offer }) : null,
+          put.offer ? el("a", { class: "lf-small", href: put.to, "data-key": "lamps", text: put.offer }) : null,
           heard ? el("div", { class: "lf-tale" }, [person(heard.kind), el("p", {}, [el("b", { text: `${heard.name}. ` }), heard.text])]) : null,
           el("div", { class: "lf-bars" }, rivals.map(([name, n, cls]) => { const bar = el("i"); bar.style.setProperty("--long", `${(n / top) * 100}%`); return el("p", { class: `lf-bar${cls}` }, [el("span", { text: name }), bar, el("b", { text: String(n) })]); })),
           text("Two pretend skippers had this same night. The old hand weighs up every wait. Habit leaves with ten aboard, or sooner in trouble.", "lf-soft"),
@@ -270,6 +276,11 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
     },
   };
 
+  const newcomer = (kind) => el("div", { class: "lf-next" }, [person(kind), el("div", {}, [el("h3", {}, [cap(kind), dots(kind)]), text(WHO[kind])])]);
+  function newFitting() {
+    const [one, two] = broughtBy(fit);
+    return [scene([one, "twin", two, "goose", one, two], lit), el("h3", { text: FITTED[fit].name }), text(FITTED[fit].about), newcomer(one), newcomer(two)];
+  }
   const tell = () => el("p", {}, [el("b", { text: `${cap(about)}. ` }), WHO[about]]);
 
   // What waiting would really have brought, wave and all.
@@ -287,10 +298,10 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
     book.replaceChildren(
       el("div", { class: "lf-book__top" }, [el("h2", { text: "Rules" }), el("button", { type: "button", class: "lf-small", text: "Done", onclick: () => book.close() })]),
       el("div", { class: "lf-book__in" }, [
-        el("ul", { class: "lf-how" }, rulesAt(from).map(([lead, rest]) => el("li", {}, [el("b", { text: `${lead} ` }), rest]))),
+        el("ul", { class: "lf-how" }, rulesAt(from, fit).map(([lead, rest]) => el("li", {}, [el("b", { text: `${lead} ` }), rest]))),
         el("h3", { text: "Who’s on the quay" }),
         text(`Dots show weight${from === "fair" ? ", and rings show lift" : ""}. The number is how many are still waiting tonight.`, "lf-soft"),
-        el("ul", { class: "lf-everybody" }, everybody(from).map((kind) => el("li", { class: left[kind] ? "" : "is-gone" }, [person(kind), el("p", {}, [el("b", { text: cap(kind) }), dots(kind), `, ${SIZES[KINDS[kind].size]}`, el("span", { text: WHO[kind] })]), el("b", { text: `${left[kind] ?? 0} left` })]))),
+        el("ul", { class: "lf-everybody" }, everybody(from, fit).map((kind) => el("li", { class: left[kind] ? "" : "is-gone" }, [person(kind), el("p", {}, [el("b", { text: cap(kind) }), dots(kind), `, ${SIZES[KINDS[kind].size]}`, el("span", { text: WHO[kind] })]), el("b", { text: `${left[kind] ?? 0} left` })]))),
       ]),
     );
   }
@@ -307,12 +318,12 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
 
   function draw(struck = false) {
     const key = root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    const stage = welcome ? "welcome" : g.stage;
-    const here = `${stage}-${g.moves.length}`;
+    const stage = welcome.length ? "welcome" : g.stage;
+    const here = `${stage}-${welcome.length}-${g.moves.length}`;
     const boat = trying === null ? g.boat : seat(g.boat, g.queue[g.at], trying);
     const drawn = PANELS[stage](boat);
     root.dataset.stage = stage;
-    title.textContent = stage === "over" ? "How the night went" : stage === "welcome" && !first ? "A new landing" : `Crossing ${g.crossing + 1} of ${CROSSINGS}`;
+    title.textContent = stage === "over" ? "How the night went" : welcome[0] === "place" ? "A new landing" : welcome[0] === "fit" ? "On the boat" : `Crossing ${g.crossing + 1} of ${CROSSINGS}`;
     sub.textContent = !kept ? "Can’t save: storage is full or blocked" : stage === "over" ? called : from === "home" ? `${cap(waterOf(from, g.crossing))} water` : PLACES[from].name;
     purse.replaceChildren(el("b", { text: String(ashore(g)) }), el("span", { text: "ashore" }));
 
@@ -340,6 +351,7 @@ export function sailing(root, { from, seed, moves, keep, first, fresh, again, li
   }
   function cameSaid() {
     const drops = came();
+    if (!drops.length && bailed()) return PUMPED;
     return !drops.length || isLost(g.boat) ? "" : `${cameIn(drops)} ${g.stage === "ashore" ? "" : atStake(DROPS - g.boat.drops.length, pot(g.boat))}`.trim();
   }
 

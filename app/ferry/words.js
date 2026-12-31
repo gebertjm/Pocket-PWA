@@ -1,4 +1,5 @@
 // What Last Ferry says. Who's who is by the names in rules.js.
+import { FITTINGS } from "./fittings.js";
 import { KINDS, crowd, oneIn, waveBrings } from "./rules.js";
 
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -25,6 +26,14 @@ export const WHO = {
   fisher: "Pays 2, and 2 more for each drop of water in the boat.",
   balloonist: "Pays 2. Balloons lift their side by 2 instead of weighing it down.",
   cat: "Pays 4. Picks its own seat, beside as many passengers as it can.",
+  swimmer: "Pays 8 beside the stove, and 1 anywhere else.",
+  snowman: "Pays 9, less 2 for each neighbour. Nothing beside the stove.",
+  duchess: "Pays 10 in the cabin, and 1 anywhere else.",
+  poodle: "Pays 2, or 6 beside a duchess.",
+  elephant: "Pays 18, or nothing beside a mouse. Takes two seats.",
+  mouse: "Pays 3, and weighs nothing at all.",
+  plumber: "Pays 3, and pumps out a drop of water before they sit down.",
+  bride: "Pays 14 if the boat is dry, and nothing with any water in it.",
 };
 
 // Each landing, by the names in landings.js. `about` is what's different there, for its own
@@ -40,11 +49,21 @@ export const PLACES = {
   fair: { name: "Fairground Pier", at: "Fairground Pier", about: "A current runs under the pier. It leans the boat 3 to the right before anybody has sat down.", rule: ["The current", "leans the boat 3 to the right before anybody has sat down."] },
   isle: { name: "Cat Island", at: "Cat Island", about: "The boat has two hulls and nothing between them, so there are no middle seats. It can lean 2 more than yours.", rule: ["Two hulls,", "with nothing between them, so there are no middle seats. The boat can lean 2 more than your own."] },
 };
+// Each fitting, by the names in fittings.js, in the same way.
+export const FITTED = {
+  stove: { name: "The stove", at: "the stove", about: "A small iron stove, in place of the seat left of the middle. It’s the warmest spot on the estuary, which suits some more than others.", rule: ["The stove", "stands in place of a seat. The seats beside it are the warm ones."] },
+  cabin: { name: "The cabin", at: "the cabin", about: "Curtains and cushions around the two seats at the front on the right. Anybody can sit there. Not everybody will sit anywhere else.", rule: ["The cabin", "is the two seats at the front on the right. Anybody can sit in it."] },
+  keel: { name: "The deep keel", at: "the deep keel", about: "A great weight of lead under the boat, which can lean 2 further with it. Word gets round among the larger passengers, and the smallest.", rule: ["The deep keel", "lets the boat lean 2 further."] },
+  pump: { name: "The pump", at: "the pump", about: "A brass pump that can take water out again, in the right hands. A dry boat is worth a lot to somebody in white.", rule: ["The pump", "takes a drop of water out whenever a plumber boards, if there is one."] },
+};
+export const broughtBy = (fit) => Object.keys(FITTINGS[fit].brings);
+export const withFit = (fit) => (fit ? ` with ${FITTED[fit].at}` : "");
+
 // Who boards only there, and which of the usual crowd doesn't.
 export const guestOf = (from) => Object.keys(crowd(from)).find((kind) => !KINDS[kind].many);
 export const missing = (from) => Object.keys(KINDS).filter((kind) => KINDS[kind].many && !crowd(from)[kind]);
 
-export const manyOf = (n, kind) => count(n, kind, { goose: "geese", child: "children" }[kind]);
+export const manyOf = (n, kind) => count(n, kind, { goose: "geese", child: "children", snowman: "snowmen", duchess: "duchesses", mouse: "mice" }[kind]);
 export const SIZES = ["small", "middling", "big"];
 const WATERS = ["calm", "choppy", "rough"];
 export const waterOf = (from, crossing) => (from === "yard" ? "sheltered" : WATERS[crossing]);
@@ -66,9 +85,9 @@ const RULES = [
   ["A fuller boat pays more.", "From the eighth passenger on, each adds 3 coins on top of their fare."],
   ["“Beside” means", "left, right, in front or behind. Nobody is turned away, and nobody changes seat."],
 ];
-// The rules at a landing, with its own first. Some of them stand in for the one about waves.
+// The rules at a landing, with the fitting's and its own first. Some of them stand in for the one about waves.
 const OWN_WAVES = ["mill", "yard", "light", "sands", "eel"];
-export const rulesAt = (from) => [...(PLACES[from].rule ? [PLACES[from].rule] : []), ...RULES.filter((r) => r !== RULES[3] || !OWN_WAVES.includes(from))];
+export const rulesAt = (from, fit = "") => [...(fit ? [FITTED[fit].rule] : []), ...(PLACES[from].rule ? [PLACES[from].rule] : []), ...RULES.filter((r) => r !== RULES[3] || !OWN_WAVES.includes(from))];
 
 // What waiting now could bring: `text`, and what a wave `brings` if one could come.
 export function waveSays(g) {
@@ -86,7 +105,8 @@ export const bears = (most) => (most > 0 ? `safe up to ${most}` : most ? "too he
 
 const CAUSE = { wave: "A wave", goats: "The goats fought", lean: "The boat dipped" };
 export const cameIn = (drops) => `${CAUSE[drops.includes("goats") ? "goats" : drops[0]]}: ${count(drops.length, "drop")} in.`;
+export const PUMPED = "The plumber pumps a drop out.";
 export const atStake = (left, pot) => `${left === 1 ? "One more loses" : `${left} more lose`} all ${coins(pot)}.`;
 
 // Who's on the quay at a landing by size, smallest first, for the list of everybody.
-export const everybody = (from) => Object.keys(WHO).filter((kind) => crowd(from)[kind]).sort((x, y) => KINDS[x].size - KINDS[y].size);
+export const everybody = (from, fit) => Object.keys(WHO).filter((kind) => crowd(from, fit)[kind]).sort((x, y) => KINDS[x].size - KINDS[y].size);

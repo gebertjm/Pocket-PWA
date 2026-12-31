@@ -1925,9 +1925,9 @@ landings are in [ferry/README.md](ferry/README.md).
 - **Released in 1.65.0**, and loaded when opened, through `FETCHED` in `app.js`. Only
   `ferry/save.js` comes with the app. In 1.63.0 and 1.64.0 it was behind Settings →
   Preview. A reset still clears that switch (`pocket-ferry-preview-v1`).
-- **A night is a landing, a number and a string of moves**, one character each: a seat,
+- **A night is a landing, what the boat is fitted with, a number and a string of moves**, one character each: a seat,
   wait, cast off, or on to the next crossing. `rules.js` is pure, and `replay()` makes everything on
-  screen from those three, so a save can't contradict itself and a reload shows the same
+  screen from those four, so a save can't contradict itself and a reload shows the same
   moment. Moves that can't have happened are left out, with everything after them.
 - **So the crowd and the rolls can't change under a night.** Codes, nights begun and
   nightly dates would all mean something else. A unit test pins four nights from home, one
@@ -1937,6 +1937,16 @@ landings are in [ferry/README.md](ferry/README.md).
   its boat hasn't got, and how that starts and leans. `rules.js` knows the few keys it can
   use. Home is the empty one, so nothing there can change a night from home. A new
   passenger goes at the end of `KINDS` with none in the usual crowd, for the same reason.
+- **So is what's fitted to the boat** (`fittings.js`, since 1.66.0): who it brings, whose
+  places they take, and the seats, the cabin or the lean it gives. A fitting's people have
+  none in any other crowd, so nights without one are as they were, and the fitting is part
+  of the night, not of the boat it's sailed in later. At most five kinds of any one size can
+  be on the quay, because that's what fits under an outline. A test holds every landing with
+  every fitting to that, and to 34. One fitting at a time keeps it at 45 crowds to check
+  and not 144, and makes it a choice.
+- **A drop can go as well as come** since the pump. `letIn()` says what came in between two
+  boats, and everything that shows, says or sounds a drop asks it. Don't compare how many
+  there are.
 - **Two lists come from the number**: the queue, and one roll for each wait. How anybody
   is seated doesn't change either, which is what makes the same night a fair comparison.
 - **The skippers only know what the player does.** `odds()` counts who it could be from
@@ -1947,16 +1957,19 @@ landings are in [ferry/README.md](ferry/README.md).
 - **Codes** (`code.js`) are the number times 251 plus 97 in 32 letters, so any one wrong
   letter, or two next to each other the wrong way round, is always caught. A landing puts
   its place in `LAMPS` in front, which makes a seventh letter, so older codes are the same
-  and that order can't change.
+  and that order can't change. A fitting goes in front in the same way, with an eighth
+  letter, so the order of `FITS` can't change either.
 - **The nightly crossing** comes from the date (`nightOf`), with nothing fetched, and has a
   slot of its own in the save. There's no streak.
-- **Save** `pocket-ferry-v1`, `{ night, daily, done, earned, lit, told }`, always passed
+- **Save** `pocket-ferry-v1`, `{ night, daily, done, earned, lit, told, fits, fit }`, always passed
   through `sanitizeFerry`, and in backups since version 45. Version 46 (1.65.0) added `lit`,
   the lamps in the order they were lit, `told`, how much of each regular's story has been
-  heard, and `from` on a night that isn't from home. A save without them has no lamps lit. `done` has what each crossing of a
+  heard, and `from` on a night that isn't from home. A save without them has no lamps lit.
+  Version 47 (1.66.0) added `fits`, what has been bought for the boat, `fit`, the one that's
+  on it, and `fit` on a night that sailed with one. `done` has what each crossing of a
   night paid, and `withBoat` lets each pay once, so a night can be sailed again for fun but
   not for fares. `earned` only grows, and is never less than `done` adds up to or the
-  lit lamps cost. The purse is worked out from it and never saved, so the two can't differ.
+  lit lamps and the fittings cost. The purse is worked out from it and never saved, so the two can't differ.
 - **The map is drawn once, in full, and shown through a mask** with a hole for each lit lamp
   (`map.js`). A landing's page shows the same drawing close up. The names on it are links
   laid over the picture, so they can be tapped, read out and tabbed to.
@@ -1971,7 +1984,7 @@ landings are in [ferry/README.md](ferry/README.md).
   A test holds every rule in `looks.css` to this game's own `lf-` classes, because the
   styles of every game that has been opened stay on the page.
 - **Every look has to pass the same tests**: everything in sight at four sizes of screen,
-  at home and at the fullest moments of a night from each landing,
+  at home and at the fullest moments of a night from each landing and with each fitting,
   and contrast by evening and after dark. A new look only needs its id in the lists.
 - **The look and the sound are kept on the device** (`pocket-ferry-look-v1`,
   `pocket-ferry-sound-v1`), not in the save or a backup.

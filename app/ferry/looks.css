@@ -19,7 +19,7 @@
 :is(.lf, .lf-art)[data-look="lamp"] {
   --lf-bg: #3b6379; --lf-ink: #fdf3e0; --lf-soft: #d9e2e2; --lf-line: #7ea2ae; --lf-paper: #28495d;
   --lf-press: #fdf3e0; --lf-press-text: #1d3444; --lf-warn: #ffd6bb; --lf-shape: #1a2f3f;
-  --lf-plank: #6d4630; --lf-grain: #fff4dd; --lf-coral: #ffb84d; --lf-coral-ink: #2c1700;
+  --lf-plank: #6d4630; --lf-grain: #fff4dd; --lf-cabin: #a8323c; --lf-coral: #ffb84d; --lf-coral-ink: #2c1700;
   --lf-wet: #a7e0ea; --lf-wet-ink: #0a2f3c; --lf-water: #2b728c; --lf-foam: #d8f1ee; --lf-foam-ink: #123848;
   --lf-dark-wood: #3e2417; --lf-wood: #90593a;
   --line: #2a1712; --sk: #f0bd8d; --hr: #3a2620; --me: #e9c46a; --wh: #fbeccd; --sh: #4a3a3a;
@@ -71,7 +71,7 @@
 :is(.lf, .lf-art)[data-look="paper"] {
   --lf-bg: #f3c9a5; --lf-ink: #33213f; --lf-soft: #64486b; --lf-line: #c98f7c; --lf-paper: #fff6e6;
   --lf-press: #33213f; --lf-press-text: #fff6e6; --lf-warn: #a62238; --lf-shape: #4b3157;
-  --lf-plank: #fff6e6; --lf-grain: #33213f; --lf-coral: #f0503f; --lf-coral-ink: #240407;
+  --lf-plank: #fff6e6; --lf-grain: #33213f; --lf-cabin: #7a2f36; --lf-coral: #f0503f; --lf-coral-ink: #240407;
   --lf-wet: #83cfd0; --lf-wet-ink: #0b333a; --lf-water: #2f8f9d; --lf-foam: #eafaf4; --lf-foam-ink: #143d47;
   --lf-dark-wood: #7a2f36; --lf-wood: #d9694c;
   --line: #33213f; --sk: #f7c8a4; --hr: #4b3157; --me: #f2b23c; --wh: #fffdf4; --sh: #7b5c86;
@@ -142,7 +142,7 @@
 :is(.lf, .lf-art)[data-look="tile"] {
   --lf-bg: #e9f0f4; --lf-ink: #112a63; --lf-soft: #46598a; --lf-line: #9fb3d4; --lf-paper: #ffffff;
   --lf-press: #112a63; --lf-press-text: #ffffff; --lf-warn: #a83a12; --lf-shape: #1d3f8f;
-  --lf-plank: #fbfcfa; --lf-grain: #112a63; --lf-coral: #f39a2d; --lf-coral-ink: #2a1300;
+  --lf-plank: #fbfcfa; --lf-grain: #112a63; --lf-cabin: #1d3f8f; --lf-coral: #f39a2d; --lf-coral-ink: #2a1300;
   --lf-wet: #a9c8f0; --lf-wet-ink: #0d2558; --lf-water: #2b57b5; --lf-foam: #ffffff; --lf-foam-ink: #112a63;
   --lf-dark-wood: #1d3f8f; --lf-wood: #c8d8ee;
   --glaze: #fbfcfa; --ink: #1d3f8f; --wash: #7f9fd6; --pale: #c9d9f1; --grout: #c4cfdd; --gold: #f39a2d;
@@ -172,6 +172,18 @@
 [data-look="tile"] .lf-fig[data-who="fisher"] { --co: var(--pale); --hr: var(--wash); --c2: var(--wash); }
 [data-look="tile"] .lf-fig[data-who="balloonist"] { --c2: var(--gold); --hr: var(--wash); --sh: var(--wash); }
 [data-look="tile"] .lf-fig[data-who="cat"] { --co: var(--pale); --sh: var(--wash); --sk: #ffffff; }
+[data-look="tile"] .lf-fig[data-who="swimmer"] { --co: var(--ink); --c2: var(--wash); --me: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="snowman"] { --co: var(--wash); --c2: var(--gold); --me: var(--ink); }
+[data-look="tile"] .lf-fig[data-who="duchess"] { --co: var(--wash); --c2: var(--pale); --hr: var(--pale); --me: var(--gold); }
+[data-look="tile"] .lf-fig[data-who="poodle"] { --co: #ffffff; --sh: var(--pale); --me: var(--gold); }
+[data-look="tile"] .lf-fig[data-who="elephant"] { --co: var(--pale); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="mouse"] { --co: var(--pale); --sk: #ffffff; --c2: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="plumber"] { --co: var(--pale); --c2: var(--wash); --sh: var(--wash); --me: #ffffff; }
+[data-look="tile"] .lf-fig[data-who="bride"] { --co: var(--wash); --c2: var(--wash); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="stove"] { --co: #ffffff; --c2: var(--gold); --me: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="cabin"] { --co: var(--pale); --c2: var(--ink); --sh: #ffffff; --me: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="keel"] { --co: #ffffff; --c2: var(--ink); --me: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="pump"] { --co: var(--pale); --c2: var(--ink); --me: var(--pale); --sh: var(--wash); }
 [data-look="tile"] .lf-sea { background: linear-gradient(var(--grout) 0 2px, transparent 2px) 0 48px / 48px 48px, linear-gradient(90deg, var(--grout) 0 2px, transparent 2px) 0 0 / 48px 48px, radial-gradient(circle at 12px 34px, transparent 0 7px, var(--tw) 7.5px 9px, transparent 9.5px) 0 48px / 24px 48px, var(--tb); --tw: #7f9fd6; --tb: #fbfcfa; }
 [data-theme="dark"] [data-look="tile"] .lf-sea { --tw: #4468b8; --tb: #1b3576; }
 [data-look="tile"] .lf-sea i { display: none; }
@@ -310,6 +322,18 @@
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="fisher"] { --co: #a9a184; --c2: #4f7a5c; --hr: #5d6a48; --me: #9db7c4; --wh: #e6e2d6; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="balloonist"] { --co: #5b4a86; --c2: #d8483f; --hr: #3a2a2e; --sh: #4f9a8c; --me: #efb53f; }
 :is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="cat"] { --co: #d98a3d; --c2: #a8324a; --sh: #a75f22; --sk: #f2b9a0; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="swimmer"] { --co: #2f6f8f; --c2: #e0683f; --me: #9fd0d6; --wh: #fbf1da; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="snowman"] { --co: #c0392f; --c2: #f08c2e; --hr: #2a2c38; --wh: #f6f8f5; --me: #2a2c38; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="duchess"] { --co: #6a3a7c; --c2: #e0b03a; --hr: #d8d3c6; --me: #f2c14a; --wh: #fbf1da; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="poodle"] { --co: #f0c9bd; --sh: #fdeee6; --c2: #3f7f8c; --hr: #33262c; --me: #f2c14a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="elephant"] { --co: #93a2ad; --sh: #7b8a97; --c2: #d2543c; --wh: #fbf1da; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="mouse"] { --co: #a58f7c; --sk: #eebfae; --c2: #8c5a34; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="plumber"] { --co: #d9a53c; --c2: #35617f; --hr: #4a2f22; --sh: #35617f; --me: #b9c2c6; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="bride"] { --co: #5a8a5c; --c2: #e07a86; --hr: #6b3a24; --me: #f6c9bf; --wh: #fbf6ec; --sh: #5a8a5c; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="stove"] { --co: #ffd76a; --c2: #e8672c; --hr: #3a3c44; --me: #c99a4a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="cabin"] { --co: #a8623a; --c2: #7a2f36; --sh: #ffe29a; --me: #c0453c; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="keel"] { --co: #b3633a; --c2: #c9482f; --me: #7d8a92; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="pump"] { --c2: #c9482f; --me: #c99a4a; --sh: #6fb7c4; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-look="lamp"] .lf-sea i { animation: lf-sea 9s ease-in-out infinite alternate; }
