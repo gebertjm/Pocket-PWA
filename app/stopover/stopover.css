@@ -108,6 +108,9 @@
 [data-pose="size"] .so-head { transform: rotate(14deg); }
 [data-pose="thing"] .so-head { transform: rotate(-30deg); }
 [data-pose="back"] .so-bird__turn { transform: scaleX(-1); }
+[data-pose~="whose"] .so-head { transform: rotate(-18deg); }
+[data-pose~="grand"] .so-head { transform: rotate(22deg); }
+[data-pose~="curt"] .so-bird__turn { transform: scale(1.08); }
 
 @media (prefers-reduced-motion: no-preference) {
   .so-head, .so-foot, .so-bird__body, .so-bird__turn, .so-item { transition: transform 260ms cubic-bezier(0.3, 1.5, 0.6, 1); }
@@ -193,7 +196,7 @@
 .so-label__blank { padding: 14px 18px 18px; }
 
 .so-phrase { display: flex; justify-content: center; }
-.so-sym { position: relative; display: grid; flex: 0 1 84px; justify-items: center; align-content: start; min-width: min-content; min-height: 44px; padding: 5px 3px; border: 0; border-radius: 10px; background: none; font-size: 15px; line-height: 1.15; }
+.so-sym { position: relative; display: grid; flex: 0 1 84px; grid-template-columns: minmax(min-content, auto); justify-items: center; align-content: start; min-width: min-content; min-height: 44px; padding: 5px 3px; border: 0; border-radius: 10px; background: none; font-size: 15px; line-height: 1.15; }
 .so-sym b { min-width: 38px; font-weight: 700; white-space: nowrap; }
 .so-sym__guess { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--so-soft); font-size: 13px; overflow-wrap: anywhere; }
 .so-glyph { display: block; width: 100%; max-width: 50px; height: auto; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
@@ -204,6 +207,11 @@
 .so-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .so-good { display: block; width: 36px; height: 36px; flex: none; }
 
+/* Six in a row, which is as many as anybody says. */
+.so-label:has(.so-phrase--long) { max-width: calc(100% - 8px); padding-inline: 4px; }
+.so-phrase--long .so-sym { flex: 0 1 60px; grid-template-columns: minmax(min-content, 1fr); padding-inline: 2px; font-size: 14px; }
+.so-phrase--long .so-sym b { min-width: 40px; }
+.so-phrase--long .so-glyph { max-width: 38px; }
 .so-phrase--mini { flex-wrap: wrap; justify-content: flex-start; }
 .so-phrase--mini .so-sym { flex: 0 0 auto; width: 58px; font-size: 14px; }
 .so-phrase--mini .so-glyph { max-width: 32px; }
@@ -220,7 +228,9 @@
 .so-sizes { flex: 2.6; }
 .so-amounts--any { display: grid; gap: 6px; }
 .so-numbers .so-choice, .so-sizes .so-choice { padding-inline: 2px; }
+.so-manner { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .so-news { font-size: 17px; }
+.so-news + .so-news { padding-top: 2px; }
 .so-how { display: grid; gap: 8px; }
 .so-how li { padding-left: 16px; position: relative; }
 .so-how li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--so-soft); }
@@ -261,6 +271,9 @@
 .so-words__sym { display: flex; align-items: center; gap: 8px; }
 .so-words .so-glyph { width: 32px; }
 
+@media (max-width: 440px) {
+  .so-manner { grid-auto-flow: row; gap: 6px; }
+}
 @media (max-width: 355px) {
   .so-amounts { display: grid; gap: 6px; }
 }
@@ -273,7 +286,17 @@
   .so-week[data-phase="evening"] .so-label { margin-bottom: 10px; }
 }
 
-/* Small phones. */
+/* Short screens. An advanced flock says more, and its bird still has to be seen. A letter
+   can leave its picture no room at all, and the numbers over the goods show what's packed. */
+@media (max-height: 720px) and (max-width: 559px) {
+  .so-week[data-advanced]:not([data-phase="over"], [data-phase="evening"], [data-phase="letter"]) { grid-template-rows: auto minmax(244px, 1fr) auto auto auto; }
+  .so-week[data-phase="letter"] { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .so-week[data-phase="letter"] .so-scene { display: none; }
+}
+@media (max-height: 640px) and (max-width: 559px) {
+  .so-week[data-advanced]:not([data-phase="over"], [data-phase="evening"], [data-phase="letter"]) { grid-template-rows: auto minmax(212px, 1fr) auto auto auto; }
+  .so-phrase--long .so-sym { font-size: 13px; }
+}
 @media (max-height: 640px) {
   .so-top { padding-block: 2px; }
   .so-top__title { font-size: 16px; font-stretch: 100%; }
@@ -340,6 +363,10 @@
 .so-roof--met > .button, .so-roof--met .so-ask { display: flex; width: 100%; justify-content: center; }
 .so-code__text { margin: 0 0 12px; font-size: 26px; font-weight: 800; letter-spacing: 0.04em; user-select: all; }
 .card.so .so-line > p { margin: 0; }
+
+.so-advanced .switch-row { align-items: center; }
+.so-about { display: block; color: var(--muted); font-size: 15px; }
+.so-advanced .so-ask, .so-advanced > .button { margin-top: 12px; }
 
 /* Choosing a look. */
 .so-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-bottom: 10px; }

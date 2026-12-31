@@ -3,9 +3,11 @@ import { test, expect } from "@playwright/test";
 import { BIG, NOT, ONE, OTHER_TWO, SMALL, WANT } from "../../app/stopover/tongue.js";
 import { toCode } from "../../app/stopover/code.js";
 import { dailyFlock, isFair, isUnlike, waysOf } from "../../app/stopover/fair.js";
-import { LATE, kindOf, makeFlock } from "../../app/stopover/flock.js";
+import { LATE, SEEDS, kindOf, makeFlock } from "../../app/stopover/flock.js";
+import { MINE, SHORE, TRAITS, YOURS, mixFor, traitsOf } from "../../app/stopover/deep.js";
+import { isDeepFair } from "../../app/stopover/proof.js";
 import { freshWeek } from "../../app/stopover/save.js";
-import { cap, thing } from "../../app/stopover/words.js";
+import { cap, meaningOf, speaker, thing } from "../../app/stopover/words.js";
 
 const problems = new WeakMap();
 const fetched = new WeakMap();
@@ -34,13 +36,16 @@ const first = (test) => { for (let s = LATE; ; s++) if (test(kindOf(s).habits) &
 const JOINED = first((h) => h.join === "size" && h.count === "words");
 const JOINED_NOT = first((h) => h.join === "not");
 const KINDS = first((h) => h.count === "kind" && !h.join);
+// An advanced flock with some of the six things, or all of them.
+const deep = (on, test = () => true) => { for (let s = mixFor(on) * SEEDS; ; s++) if (test(kindOf(s).habits) && isDeepFair(makeFlock(s))) return s; };
+const ALL = deep(TRAITS, (h) => h.count === "adding");
 const DONE = { seed: 7, letter: 5, sold: 31, first: 20, words: 12, heard: 15 };
 // A save, once: a reload keeps what the page wrote.
-const seed = (page, week, done = [DONE], daily = null) => page.addInitScript(([key, text]) => {
+const seed = (page, week, done = [DONE], daily = null, more = {}) => page.addInitScript(([key, text]) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
   localStorage.setItem(key, text);
-}, [KEY, JSON.stringify({ week, done, daily })]);
+}, [KEY, JSON.stringify({ week, done, daily, ...more })]);
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
 
 const game = (page) => page.locator("#stopover");
@@ -498,14 +503,14 @@ test("another flock instead is asked about first, and isn't counted", async ({ p
 });
 
 test("a backup carries it, an older one leaves it alone, and a reset clears it and its look", async ({ page }) => {
-  const kept = { week: weekAt(11, { notes: "hm" }), done: [DONE, { ...DONE, seed: SEED, day: "2026-12-30" }], daily: { day: "2026-12-31", week: weekAt(3, { id: JOINED }) } };
-  await seed(page, kept.week, kept.done, kept.daily);
+  const kept = { week: weekAt(11, { notes: "hm" }), done: [DONE, { ...DONE, seed: SEED, day: "2026-12-30" }], daily: { day: "2026-12-31", week: weekAt(3, { id: JOINED }) }, on: ["liar", "match"] };
+  await seed(page, kept.week, kept.done, kept.daily, { on: kept.on });
   await page.addInitScript((key) => { if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); localStorage.setItem(key, "print"); localStorage.setItem("pocket-stopover-preview-v1", "on"); } }, LOOK);
   await page.addInitScript(() => { delete Navigator.prototype.canShare; });
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 43, data: { stopover: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 44, data: { stopover: kept } });
   expect(text).not.toMatch(/preview|print/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 40, data: { preferences: {} } }));
@@ -519,9 +524,9 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await restore(text);
   await expect(page.locator("#toast")).toHaveText("Backup imported.");
   expect(await saved(page)).toEqual(kept);
-  // One from 1.58.0 has no flock of the day, and still opens.
+  // One from 1.58.0 has no flock of the day and asks for nothing more, and still opens.
   await restore(JSON.stringify({ format: "pocket-backup", version: 41, data: { preferences: {}, stopover: { week: kept.week, done: [DONE] } } }));
-  await expect.poll(async () => await saved(page)).toEqual({ week: kept.week, done: [DONE], daily: null });
+  await expect.poll(async () => await saved(page)).toEqual({ week: kept.week, done: [DONE], daily: null, on: [] });
 });
 
 test("a mark on a symbol is heard, written down and ordered as a part of it", async ({ page }) => {
@@ -693,15 +698,169 @@ test("today's flock is the same for everybody, has its own stall, and waits if i
   await expect(card.getByRole("link")).toHaveText("See them in your atlas");
 });
 
+test("the stall's picture is painted with its own paints, not the first page's", async ({ page }) => {
+  // The first page is still there, hidden. By the same names its day was the evening's sky.
+  await seed(page, weekAt(16, { orders: [[]], open: false }));
+  for (const look of ["light", "print", "wash"]) {
+    await page.goto("./#/stopover");
+    await page.evaluate((l) => localStorage.setItem("pocket-stopover-look-v1", l), look);
+    await page.reload();
+    await expect(page.locator(".so-roof .so-scene defs").first()).toBeAttached();
+    await page.goto("./#/stopover/week");
+    await expect(page.locator(".so-stage.is-night .so-scene defs").first()).toBeAttached();
+    const [mine, shared, lost] = await page.evaluate(() => {
+      const names = (all) => all.map((e) => e.id);
+      const scene = document.querySelector(".so-stage .so-scene");
+      const ours = names([...scene.querySelectorAll("[id]")]);
+      const others = names([...document.querySelectorAll("svg [id]")].filter((e) => !scene.contains(e)));
+      const used = [...scene.innerHTML.matchAll(/url\(#([^)]+)\)/g)].map(([, n]) => n);
+      return [ours.length, ours.filter((n) => others.includes(n)), used.filter((n) => !document.getElementById(n))];
+    });
+    expect(mine).toBeGreaterThan(0);
+    expect([shared, lost], look).toEqual([[], []]);
+  }
+});
+
+// ---------- Advanced flocks ----------
+const how = (m) => [...(m.not || m.lies ? [(m.g + 1) % 8, 1, BIG] : [m.g, m.n || 1, m.z || BIG]), m.polite ? 1 : 0, m.own || YOURS];
+// One that's got to bird `n`, with everything sold.
+function deepAt(n, more = {}) {
+  const all = makeFlock(ALL).days.flat().map((m, i) => { const o = how(m); return [[(m.lies || m.not) && i < 16 ? (m.g + 1) % 4 : o[0], ...o.slice(1, 3), i < 16 ? 0 : o[3], i < 16 ? 0 : o[4]]]; });
+  return { ...freshWeek(ALL), birds: all.slice(0, n), orders: Array(Math.min(4, Math.floor(n / 8))).fill([]), open: true, ...more };
+}
+
+test("advanced flocks are asked for, one by one or mixed, and land only then", async ({ page }) => {
+  await seed(page, null);
+  await page.goto("./#/stopover");
+  const card = page.locator(".so-advanced");
+  const box = (name) => card.getByRole("checkbox", { name: new RegExp(`^${name}`) });
+  await expect(card.getByRole("checkbox")).toHaveCount(6);
+  await expect(card.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(card.getByRole("link")).toHaveCount(0);
+  await box("Manners").check();
+  await expect(box("Manners")).toBeFocused();
+  await box("A liar").check();
+  await expect(page.locator(".so-roof")).toContainText("The next flock will be an advanced one, with manners and a liar.");
+  await page.reload();
+  await expect(card.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  await card.getByRole("link", { name: "Meet one now" }).click();
+  await expect(go(page)).toHaveText("Open the stall");
+  const first_ = (await saved(page)).week.seed;
+  expect(traitsOf(first_)).toEqual(["manners", "liar"]);
+  expect(isDeepFair(makeFlock(first_))).toBe(true);
+  // With one on the roof it asks first, and with none chosen the next is as they always were.
+  await page.goto("./#/stopover");
+  await card.getByRole("button", { name: "Meet one now" }).click();
+  await card.getByRole("button", { name: "Keep them" }).click();
+  expect((await saved(page)).week.seed).toBe(first_);
+  await box("Manners").uncheck();
+  await box("A liar").uncheck();
+  await page.locator(".so-roof").getByRole("button", { name: "Another flock instead" }).click();
+  await page.locator(".so-roof").getByRole("button", { name: "Send them on" }).click();
+  const { week, on } = await saved(page);
+  expect([on, week.seed < SEEDS]).toEqual([[], true]);
+});
+
+test("a whole stay with all six things going on, by tapping", async ({ page }) => {
+  test.setTimeout(120_000);
+  const flock = makeFlock(ALL);
+  await start(page, freshWeek(ALL));
+  const tap = async ([g, n, z, polite, own], day) => {
+    await choice(page, "What", GOOD[g]).click();
+    if (day > 0) await choice(page, "How many", NUMBER[n]).click();
+    if (day > 2) await choice(page, "Which size", z === SMALL ? "Small" : "Big").click();
+    if (day > 1) {
+      await choice(page, "How to offer it", polite ? "Politely" : "Plainly").click();
+      await choice(page, "Where from", own === MINE ? "Their box" : "Your shelf").click();
+    } else await expect(game(page).getByRole("group", { name: "How to offer it" })).toHaveCount(0);
+    await go(page).click();
+  };
+  for (const [day, birds] of flock.days.entries()) {
+    if (day === 1) await expect(game(page)).toContainText(`${flock.regulars[0].name}, ${flock.regulars[1].name} and ${flock.regulars[2].name}. One of them never wants what it asks for`);
+    await go(page).click();
+    for (const m of birds) {
+      const who = speaker(flock, m);
+      if (who) await expect(game(page).locator(".so-label .so-label__small")).toHaveText(who);
+      const o = how(m);
+      if (m.lies || m.not) o[0] = (m.g + 1) % (day < 2 ? 4 : 8);
+      await tap(o, day);
+      await expect(says(page)).toHaveText("It bobs twice and pays.");
+      await go(page).click();
+    }
+    if (day < 4) { await game(page).locator('[data-key="echo-0"]').click(); await go(page).click(); }
+  }
+  for (const m of flock.letter) await tap(how(m), 4);
+  await go(page).click();
+  await expect(game(page).locator(".so-verdict")).toContainText("6 of 6");
+  await expect(game(page).locator(".so-verdict")).toContainText("40 of 40 birds went away pleased, 40 of them");
+  await expect(game(page)).toContainText(`${flock.regulars[flock.habits.liar].name} never wanted what it asked for.`);
+  await expect(game(page)).toContainText("“Handschuh”");
+  await expect(game(page).locator(".so-words")).toContainText(meaningOf(SHORE, flock.habits));
+  await page.goto("./#/stopover/atlas");
+  await expect(page.locator(".so-seen li").first()).toContainText("Advanced: manners, two dialects");
+  // Its code brings it back.
+  await page.locator(".so-code").fill(toCode(ALL));
+  await page.getByRole("button", { name: "Meet them" }).click();
+  await expect(go(page)).toHaveText("Open the stall");
+  expect((await saved(page)).week).toEqual(freshWeek(ALL));
+});
+
+test("a bird minds how it's spoken to and where a thing is from, and says so with its body", async ({ page }) => {
+  const flock = makeFlock(ALL);
+  const n = flock.days.flat().findIndex((m) => m.polite && m.own === MINE);
+  const m = flock.days.flat()[n];
+  await start(page, deepAt(n));
+  await put(page, m);
+  await go(page).click();
+  await expect(says(page)).toHaveText("It ruffles its feathers. Too plain, from the wrong place. One more try.");
+  await expect(pose(page)).toHaveAttribute("data-pose", "curt whose");
+  await choice(page, "How to offer it", "Politely").click();
+  await choice(page, "Where from", "Their box").click();
+  await go(page).click();
+  await expect(pose(page)).toHaveAttribute("data-pose", "ok");
+  await expect(game(page).locator(".so-tries li").last()).toContainText("from their box, politely: pleased.");
+  // The one that lies turns its back on just what it asked for.
+  const liar = flock.days.flat().findIndex((x) => x.lies);
+  await page.goto("./#/stopover");
+  await page.evaluate(([k, w]) => localStorage.setItem(k, JSON.stringify({ week: w, done: [] })), [KEY, deepAt(liar)]);
+  await page.goto("./#/stopover/week");
+  await put(page, flock.days.flat()[liar]);
+  await go(page).click();
+  await expect(pose(page)).toHaveAttribute("data-pose", "back");
+});
+
+test("the notebook has a place for what only advanced flocks do", async ({ page }) => {
+  const flock = makeFlock(ALL);
+  await start(page, deepAt(17));
+  await game(page).getByRole("button", { name: "Notebook" }).click();
+  await expect(book(page).locator(".so-log > li").filter({ hasText: flock.regulars[1].name }).first()).toContainText(`${flock.regulars[1].name}, from the shore`);
+  await book(page).locator(".so-keys .so-sym").first().click();
+  for (const name of ["Polite", "My", "Your", "Goes with it"]) await expect(book(page).locator(".so-means").getByRole("button", { name, exact: true })).toBeVisible();
+  await book(page).locator(".so-means").getByRole("button", { name: "Goes with it" }).click();
+  await book(page).getByRole("button", { name: "The whole notebook" }).click();
+  await book(page).getByRole("button", { name: "How they put words together" }).click();
+  await book(page).getByRole("group", { name: "Who never means it" }).getByRole("button", { name: flock.regulars[2].name }).click();
+  await book(page).getByRole("group", { name: "What shore birds turn round" }).getByRole("button", { name: "Where numbers go" }).click();
+  const { rules, guess } = (await saved(page)).week;
+  expect(rules).toEqual({ liar: 2, shore: "num" });
+  expect(Object.values(guess)).toEqual([{ words: [21], own: "" }]);
+});
+
 // Every part of a stay, with the longest phrases and guesses there are.
 const LONG_JOINED = first((h) => h.join === "size" && h.count === "adding");
 const LONG = Object.fromEntries(Array.from({ length: 16 }, (_, s) => [s, { words: [3, 4], own: "perhapsitmeanssomething" }]));
+const DEEP_LONG = Object.fromEntries(Array.from({ length: makeFlock(ALL).wordOf.length }, (_, s) => [s, { words: [3, 21], own: "perhapsitmeanssomething" }]));
 const longest = (flock, from, to) => { const at = flock.days.flat().map((m, i) => [flock.phrase(m).length, i]).filter(([, i]) => i >= from && i < to); return at.reduce((a, b) => (b[0] > a[0] ? b : a))[1]; };
 const MOMENTS = {
   landing: () => ({ ...freshWeek(SEED) }),
   "first bird": () => weekAt(0),
   "longest joined phrase": () => weekAt(longest(makeFlock(LONG_JOINED), 24, 40), { id: LONG_JOINED, guess: LONG }),
   "joined evening": () => evening(32, { id: LONG_JOINED, guess: LONG, order: makeFlock(LONG_JOINED).phrase({ g: 1, n: 4, z: SMALL }) }),
+  "advanced bird": () => deepAt(longest(makeFlock(ALL), 24, 40), { guess: DEEP_LONG }),
+  "advanced evening": () => ({ ...deepAt(32, { guess: DEEP_LONG, order: makeFlock(ALL).phrase(makeFlock(ALL).days.flat()[longest(makeFlock(ALL), 24, 40)]) }), orders: [[], [], []], open: false }),
+  "advanced morning": () => deepAt(16, { open: false, orders: [[], makeFlock(ALL).phrase({ g: 1, n: 4, z: 0 })] }),
+  "advanced letter": () => deepAt(40, { guess: DEEP_LONG }),
+  "advanced over": () => deepAt(40, { guess: DEEP_LONG, pack: makeFlock(ALL).letter.map(how), sealed: true }),
   pointing: () => evening(32, { id: LONG_JOINED, guess: LONG }),
   "longest phrase": () => weekAt(longest(makeFlock(SEED), 24, 40), { guess: LONG }),
   evening: () => evening(32, { guess: LONG, order: [0, 1, 2, 3, 4, 5] }),
@@ -730,10 +889,17 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
         const box = (el) => el.getBoundingClientRect();
         const small = [...root.querySelectorAll("button, a, input, textarea")].filter((el) => el.checkVisibility()).filter((el) => box(el).height < 43.5 || box(el).width < 43.5).map((el) => `${el.className} ${el.textContent}`);
         const spilt = [...root.querySelectorAll(".so-choice")].filter((el) => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
+        const words = [...root.querySelectorAll(".so-label .so-sym b")].filter((el) => el.checkVisibility()).map((el) => { const r = document.createRange(); r.selectNodeContents(el); return { text: el.textContent, at: r.getBoundingClientRect() }; });
+        const touching = words.slice(1).filter(({ at }, i) => Math.abs(at.top - words[i].at.top) < 10 && at.left - words[i].at.right < 3).map(({ text }) => text);
         const label = root.querySelector(".so-label");
         const bird = root.querySelector(".so-bird .so-head");
+        const stage = root.querySelector(".so-stage");
+        const scene = root.querySelector(".so-stage .so-scene");
+        const shown = (el) => el.checkVisibility();
         return {
-          small, spilt,
+          over: shown(stage) && shown(label) ? box(label).bottom - box(stage).bottom : 0,
+          picture: shown(scene) && innerHeight > innerWidth ? box(scene).height : 99,
+          small, spilt, touching,
           wide: Math.max(document.documentElement.scrollWidth - innerWidth, root.scrollWidth - root.clientWidth, root.querySelector(".so-panel").scrollWidth - root.querySelector(".so-panel").clientWidth),
           tall: root.scrollHeight - root.clientHeight,
           covered: label.checkVisibility() && bird?.checkVisibility() ? box(label).bottom - box(bird).top : 0,
@@ -742,15 +908,18 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
       });
       expect(look.small, moment).toEqual([]);
       expect(look.spilt, `${moment}: wider than its button`).toEqual([]);
+      expect(look.touching, `${moment}: one word runs into the next`).toEqual([]);
       expect(look.wide, `${moment}: wider than the screen`).toBeLessThanOrEqual(0);
       expect(look.tall, `${moment}: taller than the screen`).toBeLessThanOrEqual(0);
       expect(look.covered, `${moment}: the label is over the bird`).toBeLessThanOrEqual(0);
       expect(look.cut, `${moment}: the label is cut off`).toBeLessThanOrEqual(0);
+      expect(look.over, `${moment}: the label is cut off below`).toBeLessThanOrEqual(0);
+      expect(look.picture, `${moment}: the picture is too small to tell anything from`).toBeGreaterThan(48);
     }
     // Its pages in the app, with every kind of thing on them.
     const code = toCode(KINDS);
-    await page.evaluate(([k, w, seeds]) => localStorage.setItem(k, JSON.stringify({ week: w, done: seeds.map((s) => ({ seed: s, letter: 5, sold: 31, first: 20, words: 12, heard: 15, day: "2026-12-30" })), daily: { day: "2026-12-30", week: w } })), [KEY, weekAt(9), [KINDS, JOINED]]);
-    for (const [at, name] of [["", "Stopover"], ["/atlas", "Atlas"], [`/${code}`, `The ${kindOf(KINDS).name}`]]) {
+    await page.evaluate(([k, w, seeds]) => localStorage.setItem(k, JSON.stringify({ week: w, done: seeds.map((s) => ({ seed: s, letter: 5, sold: 31, first: 20, words: 12, heard: 15, day: "2026-12-30" })), daily: { day: "2026-12-30", week: w } })), [KEY, weekAt(9), [KINDS, JOINED, ALL]]);
+    for (const [at, name] of [["", "Stopover"], ["/atlas", "Atlas"], [`/${code}`, `The ${kindOf(KINDS).name}`], [`/${toCode(ALL)}`, `The ${kindOf(ALL).name}`]]) {
       await page.goto(`./#/stopover${at}`);
       await expect(page.locator('[data-view="stopover"] .view__title')).toHaveText(name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);

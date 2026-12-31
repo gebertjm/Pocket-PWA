@@ -1876,6 +1876,9 @@ are, are in [stopover/README.md](stopover/README.md).
   week or atlas: a unit test pins eight flocks. When the generator has to change, new
   flocks need a new kind of number. 1.59.0 did that for its new habits: numbers from
   2^30 (`LATE`) are made the new way, and those below it exactly as 1.58.0 made them.
+  1.62.0 did it again: from 2^31 (`SEEDS`) a number is an advanced flock's, 2^31 times
+  its mix of six traits plus an ordinary number, up to 2^37. `makeFlock` sends those to
+  `deep.js`, and another test pins seven. `habits.on` is there only on an advanced flock.
 - **Proved on the phone, before it lands.** `fair.js` plays each flock's week with two
   pretend players and turns away any that can't be worked out. About a fifth of
   a second with a desktop slowed six times, so it happens as the button is tapped.
@@ -1885,7 +1888,11 @@ are, are in [stopover/README.md](stopover/README.md).
   counting.
 - **Save** `pocket-stopover-v1`, `{ week, done, daily }`, always passed through
   `sanitizeStopover`. In backups since version 41, `daily` since 42, and
-  a week's `rules` and `asked` since 43.
+  a week's `rules` and `asked` since 43. Since 44 there's also `on`, the traits the next
+  flock is to have, and an advanced flock's offers have five parts instead of three: how it
+  was offered and where from. A week with the wrong kind for its number is dropped.
+- **Advanced flocks have their own proof**, `proof.js`. There are too many languages to
+  list, so it holds partial ones and decides only what a phrase makes it decide.
 - **A mark is a symbol like any other**, one of the flock's sixteen, that `flock.joins`
   says goes on the one before it. Only the screens put the two together (`written` in
   `pieces.js`), so phrases, orders and guesses are still lists of symbols.
@@ -1899,7 +1906,8 @@ are, are in [stopover/README.md](stopover/README.md).
 - **Pointing is an order the flock writes.** It's kept in `orders` like any other, with the
   evening in `asked`, so the morning, the notebook and the save treat it the same.
 - **The atlas keeps only a number and a score** for each flock, and makes the rest
-  again. A code (`code.js`) is that number with nine bits that check it.
+  again. A code (`code.js`) is that number with bits that check it, and longer for an
+  advanced flock.
 - **The picture is redrawn only when it would be another one.** Everything else is
   rebuilt after each tap. A bird's answer is an attribute on the picture
   (`data-pose`) that the CSS turns into where its parts end up; motion only gets it
@@ -1926,7 +1934,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 43, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 44, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet, stopover } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

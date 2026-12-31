@@ -8,17 +8,19 @@
 import { el, icon } from "../quiet/dom.js";
 import { setSound, soundOn, wake } from "../quiet/ring.js";
 import { LOOKS, look, wear } from "./looks.js";
-import { SCENE, plumage } from "./shapes.js";
+import { SCENE, dressed, plumage } from "./shapes.js";
 import { hush, sing, song } from "./song.js";
 import { fromCode, toCode } from "./code.js";
 import { WAYS, dailyFlock, nextFlock, waysOf } from "./fair.js";
 import { BIRDS, DAYS, LINES, kindOf, makeFlock } from "./flock.js";
-import { kinOf } from "./kin.js";
+import { deepKin, kinOf } from "./kin.js";
+import { TRAITS, isDeep, traitsOf } from "./deep.js";
+import { nextDeep } from "./proof.js";
 import { dictionary, roomIn, symbolParts, written } from "./pieces.js";
 import { stall } from "./play.js";
 import { freshWeek, loadStopover, saveStopover } from "./save.js";
 import { whereIs } from "./week.js";
-import { HOW, WAY_NAMES, cap, habitsOf, thing } from "./words.js";
+import { EXTRAS, HOW, WAY_NAMES, cap, deepHabits, extrasText, habitsOf, speaker, wholeThing } from "./words.js";
 
 const view = document.querySelector('[data-view="stopover"]');
 const root = document.querySelector("#stopover");
@@ -39,8 +41,9 @@ const under = (week) => Boolean(week) && !isOver(week);
 const known = ({ done }, seed) => done.some((d) => d.seed === seed);
 const put = (seed) => saveStopover({ ...loadStopover(), week: freshWeek(seed) });
 function land() {
-  const { week, done } = loadStopover();
-  put(nextFlock([...done.map((d) => d.seed), ...(week ? [week.seed] : [])]));
+  const { week, done, on } = loadStopover();
+  const met = [...done.map((d) => d.seed), ...(week ? [week.seed] : [])];
+  put(on.length ? nextDeep(met, on) : nextFlock(met));
 }
 const landToday = () => { const day = today(); saveStopover({ ...loadStopover(), daily: { day, week: freshWeek(dailyFlock(daysIn(day))) } }); };
 
@@ -56,7 +59,7 @@ function whereText(week) {
 // ---------- Pieces ----------
 function scene(seed, { backdrop, birdMark, counter, standing } = look.art) {
   const { shape } = seed === null ? {} : kindOf(seed);
-  const birds = seed === null ? "" : [0, 1, 2].map((n) => standing(birdMark(shape, plumage(seed, n)), 62 + n * 112)).join("");
+  const birds = seed === null ? "" : [0, 1, 2].map((n) => standing(birdMark(shape, isDeep(seed) ? dressed(makeFlock(seed), n) : plumage(seed, n)), 62 + n * 112)).join("");
   return icon(SCENE, backdrop() + birds + counter, "so-scene");
 }
 const dress = (seed) => ({ "data-look": look.id, "data-paint": String(seed === undefined ? 0 : kindOf(seed).paint) });
@@ -85,15 +88,35 @@ function askFirst(id, label, question, yes, redraw, act) {
 }
 
 // ---------- The front page ----------
-function roof({ week }) {
+function roof({ week, on }) {
   const over = week && isOver(week);
   return card("so so-roof", [
     scene(week?.seed ?? null),
     heading(week ? `The ${kindOf(week.seed).name}` : "An empty roof"),
     para(week ? whereText(week) : "Flocks stop here for five days on their way somewhere else. Open a stall and one will land."),
+    week && isDeep(week.seed) ? para(`An advanced flock, with ${extrasText(traitsOf(week.seed))}.`, "card__text--small") : null,
+    on.length && !under(week) ? para(`The next flock will be an advanced one, with ${extrasText(on)}.`, "card__text--small") : null,
     el("a", { class: "button", href: "#/stopover/week", onclick: () => { if (!week || over) land(); }, text: !week ? "Open a stall" : over ? "Meet the next flock" : "Go to the stall" }),
     under(week) ? askFirst("roof", "Another flock instead", "Send them on, and lose what you’ve worked out? They won’t be in your atlas.", "Send them on", () => { front(); view.querySelector(".so-roof .button").focus(); }, land) : null,
   ], dress(week?.seed));
+}
+
+// What the next flock may have besides. It asks before sending anybody on.
+function advanced({ week, on }) {
+  const again = () => { const at = document.activeElement?.id; front(); if (at) view.querySelector(`#${at}`)?.focus({ preventScroll: true }); };
+  const turn = (t, yes) => { const s = loadStopover(); saveStopover({ ...s, on: TRAITS.filter((x) => (x === t ? yes : s.on.includes(x))) }); again(); };
+  return card("so-advanced", [
+    heading("Advanced flocks"),
+    para("If you’d like it harder, choose what else the next flock’s language can do. Mix as many as you like. Every one can still be worked out, but you’ll need more of what you hear."),
+    ...TRAITS.map((t) => {
+      const box = el("input", { type: "checkbox", class: "switch", id: `so-on-${t}`, "aria-describedby": `so-about-${t}`, onchange: () => turn(t, box.checked) });
+      box.checked = on.includes(t);
+      return el("label", { class: "switch-row" }, [el("span", {}, [el("strong", { text: EXTRAS[t][0] }), el("span", { class: "so-about", id: `so-about-${t}`, text: EXTRAS[t][1] })]), box]);
+    }),
+    !on.length ? para("With none chosen, flocks are as they’ve always been.", "card__text--small")
+      : under(week) ? askFirst("deep", "Meet one now", `Send the ${kindOf(week.seed).name} on, and lose what you’ve worked out? They won’t be in your atlas.`, "Send them on", () => { location.hash = "#/stopover/week"; }, land)
+        : el("a", { class: "button", href: "#/stopover/week", onclick: land, text: "Meet one now" }),
+  ]);
 }
 
 // Each look as a small picture of whoever is on the roof.
@@ -147,6 +170,7 @@ function front() {
       para(done.length ? `${done.length === 1 ? "One flock" : `${done.length} flocks`}, and ${waysMet(done).size} of ${WAYS.length} ways of speaking.` : "Every flock you see through goes in here, with its dictionary, its letter and a code to meet it again."),
       el("a", { class: "button button--ghost", href: "#/stopover/atlas", text: "Open the atlas" }),
     ]),
+    advanced(save),
     card("", [heading("How to play"), bullets([...HOW, "Every flock speaks a language of its own, and each one can be worked out from what the birds do."])]),
     lookAndSound(save),
   );
@@ -179,7 +203,7 @@ function atlas() {
     ...(done.length ? [card("so-flocks", [
       el("ul", { class: "so-seen" }, list.slice(0, all ? list.length : SHOWN).map((d) => el("li", {}, el("a", { href: `#/stopover/${toCode(d.seed)}` }, [
         el("strong", { text: `The ${kindOf(d.seed).name}` }),
-        el("span", { text: `${heard(d)}${d.day ? `. Flock of the day, ${dayText(d.day)}` : ""}` }),
+        el("span", { text: `${heard(d)}${isDeep(d.seed) ? `. Advanced: ${extrasText(traitsOf(d.seed))}` : ""}${d.day ? `. Flock of the day, ${dayText(d.day)}` : ""}` }),
       ])))),
       !all && list.length > SHOWN ? button(`Show all ${list.length}`, () => { all = true; atlas(); view.querySelectorAll(".so-seen a")[SHOWN].focus(); }, "button--ghost") : null,
     ])] : []),
@@ -221,6 +245,7 @@ function flockPage(seed) {
     el("h2", { class: "view__title", text: `The ${flock.name}` }),
     card("so so-roof so-roof--met", [
       scene(seed),
+      isDeep(seed) ? para(`An advanced flock, with ${extrasText(traitsOf(seed))}.`) : null,
       para(`The first time, you got ${heard(d)}.${d.day ? ` They were the flock of ${dayText(d.day)}.` : ""}`),
       para("Their code"),
       el("p", { class: "so-code__text", text: code }),
@@ -230,8 +255,8 @@ function flockPage(seed) {
           : button("Meet them again", again),
     ], dress(seed)),
     card("so", [heading("Their dictionary"), dictionary(flock, symbols)], dress(seed)),
-    card("so", [heading("Their habits"), bullets(habitsOf(flock.habits)), heading("People who speak that way"), bullets(kinOf(flock.habits))], dress(seed)),
-    card("so", [heading("Their letter"), el("ol", { class: "so-heard" }, flock.letter.map((m) => el("li", { class: "so-line" }, [said(flock.phrase(m)), el("p", { text: `${cap(thing(m))}.` })])))], dress(seed)),
+    card("so", [heading("Their habits"), bullets([...habitsOf(flock.habits), ...deepHabits(flock).map((x) => x.text)]), heading("People who speak that way"), bullets([...kinOf(flock.habits), ...deepHabits(flock).map((x) => deepKin(x.trait, flock.habits))])], dress(seed)),
+    card("so", [heading("Their letter"), el("ol", { class: "so-heard" }, flock.letter.map((m) => el("li", { class: "so-line" }, [speaker(flock, m) ? el("p", { class: "so-hint", text: speaker(flock, m) }) : null, said(flock.phrase(m)), el("p", { text: `${cap(wholeThing(m))}${m.lies ? ", and never means it" : ""}.` })])))], dress(seed)),
   );
 }
 

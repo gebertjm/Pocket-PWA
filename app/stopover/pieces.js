@@ -2,12 +2,19 @@
 import { el, icon } from "../quiet/dom.js";
 import { look } from "./looks.js";
 import { GOOD_BOX } from "./shapes.js";
-import { WORDS, plain } from "./tongue.js";
 import { meaningOf } from "./words.js";
+import { meant, nameOf } from "./week.js";
 
 export const good = (g) => icon(GOOD_BOX, look.art.goodMark(g), "so-good");
 // What the goods are painted with, once on each page that has any.
 export const goodDefs = () => icon("0 0 1 1", look.art.goodDefs, "so-defs");
+
+// A picture with names of its own for the paints it brings along. The first page stays in the
+// document while the stall is open, and by the same name its day would be the stall's night.
+export function ownNames(inside) {
+  const names = new Set([...inside.matchAll(/ id="([^"]+)"/g)].map(([, name]) => name));
+  return inside.replace(/( id="|#)([\w-]+)(?="|\))/g, (all, before, name) => (names.has(name) ? `${before}stall-${name}` : all));
+}
 
 // A symbol. `mark` is one that goes on it, and `room` a mark to leave space for, so that
 // everything in a phrase lines up. A mark by itself goes on an empty ring.
@@ -36,7 +43,7 @@ export const roomIn = (flock, phrase) => { const s = phrase.find((x) => flock.jo
 // "seed or crust", or "" for no guess.
 export function guessText(week, s) {
   const { words = [], own = "" } = week.guess[s] ?? {};
-  return [...words.map((w) => WORDS[w]), ...(own.trim() ? [own.trim()] : [])].join(" or ");
+  return [...words.map(nameOf), ...(own.trim() ? [own.trim()] : [])].join(" or ");
 }
 // The same for a symbol with a mark on it: "seed + ?"
 export function guessOf(week, { s, mark = null }) {
@@ -53,7 +60,7 @@ export const symbolParts = (flock, unit, room, guess) => [
 
 // A flock's own dictionary. `row(s)` adds what the player thought, where that's known.
 export function dictionary(flock, symbols, thought = null) {
-  const order = [...symbols].sort((a, b) => plain(flock.wordOf[a]) - plain(flock.wordOf[b]) || flock.wordOf[a] - flock.wordOf[b]);
+  const order = [...symbols].sort((a, b) => meant(flock, a) - meant(flock, b) || flock.wordOf[a] - flock.wordOf[b]);
   return el("table", { class: "so-words" }, [
     el("thead", {}, el("tr", {}, ["Symbol", "It means", ...(thought ? ["You thought"] : [])].map((text) => el("th", { scope: "col", text })))),
     el("tbody", {}, order.map((s) => el("tr", {}, [

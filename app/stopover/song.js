@@ -5,8 +5,9 @@
 import { audioContext } from "../game/audio.js";
 import { soundOn } from "../quiet/ring.js";
 import { rng } from "./flock.js";
+import { isDeep } from "./deep.js";
 
-// One for each of a flock's sixteen symbols: notes that go from one pitch to another, as
+// One for each of a flock's sixteen symbols, and eight more for the advanced ones: notes that go from one pitch to another, as
 // shares of the bird's own.
 const CALLS = [
   [[1, 1.5]], [[1.5, 1]], [[1, 2]], [[2, 1]],
@@ -14,13 +15,16 @@ const CALLS = [
   [[1.5, 1], [1.5, 1]], [[1, 1.5], [1.5, 1]], [[1.5, 1], [1, 1.5]], [[1, 1], [1, 1], [1, 1]],
   [[1, 1], [1.25, 1.25], [1.5, 1.5]], [[1.5, 1.5], [1.25, 1.25], [1, 1]], [[1, 1], [1.5, 1.5], [1, 1]], [[1.5, 1.5], [1, 1], [1.5, 1.5]],
 ];
+const MORE = [
+  [[1, 1.25]], [[1.25, 1]], [[1, 1.5], [1, 1]], [[1.5, 1.5], [1, 1.5]], [[1, 2], [2, 1]], [[2, 1], [1, 2]], [[1, 1], [1.5, 1.5], [2, 2]], [[2, 2], [1.5, 1.5], [1, 1]],
+];
 const VOICES = [1750, 1020, 1950, 1320]; // for each kind of bird, in hertz
 const LONG = 0.24; // seconds to a call
 const NEXT = 0.34; // and to the start of the next one
 
 export function calls(seed) {
   const r = rng(seed ^ 0x51a9);
-  const out = [...CALLS];
+  const out = [...CALLS, ...(isDeep(seed) ? MORE : [])];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
@@ -38,6 +42,9 @@ const REPLIES = {
   few: [[1.2, 1.3], [1.2, 1.3], [1.2, 1.3]],
   many: [[1.2, 0.8], [1.05, 0.7]],
   size: [[1, 1.4], [1.4, 1]],
+  curt: [[0.8, 0.8], [0.8, 0.6]],
+  grand: [[1.6, 1.8], [1.8, 1.6], [1.6, 1.8]],
+  whose: [[1.1, 1.1], [1.1, 1.6]],
 };
 const COIN = [2093, 3136].map((f, i) => ({ at: 0.56 + i * 0.07, from: f, to: f, secs: 0.3, coin: true }));
 export function reply(flock, pose) {

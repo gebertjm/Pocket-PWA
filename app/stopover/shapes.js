@@ -80,6 +80,15 @@ export function plumage(seed, n) {
   const coat = Math.floor(r() * 3);
   return { coat, extra: Math.floor(r() * 4) };
 }
+// The same in a flock, where advanced ones may have more to tell by looking: birds from
+// the shore are the only ones in scarves, and each regular always looks the same.
+export function dressed(flock, n, m = flock.days.flat()[n]) {
+  const usual = plumage(flock.seed, n);
+  const { on = [] } = flock.habits;
+  if (m.who !== undefined) return { coat: flock.regulars[m.who].coat, extra: m.shore ? WEARS_SCARF : WEARS_HAT };
+  if (on.includes("shore")) return { ...usual, extra: m.shore ? WEARS_SCARF : usual.extra === WEARS_SCARF || on.includes("liar") ? 0 : usual.extra };
+  return on.includes("liar") && usual.extra === WEARS_HAT ? { ...usual, extra: 0 } : usual;
+}
 // A bird, from the parts a look draws for it. Those that move are in groups that the
 // CSS turns: the body, one foot and the head.
 export const bird = (b, cls, { tail, leg, body, head, neck = "" }) => `<g class="so-bird__turn ${cls}"><g class="so-bird__body">${tail}</g>${at(b.hip[0] - 9, b.hip[1], leg)}${at(b.hip[0] + 9, b.hip[1], `<g class="so-foot">${leg}</g>`)}<g class="so-bird__body">${body}${at(...b.neck, `<g class="so-head">${head}</g>${neck}`)}</g></g>`;

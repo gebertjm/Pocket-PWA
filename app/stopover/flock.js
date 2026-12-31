@@ -4,8 +4,10 @@
 // or have in their atlas: a unit test holds a few of them to what they are.
 //
 // There are two kinds of number. The flocks of 1.58.0 are below LATE, and never join
-// words or change their numbers with the thing. Later ones are from LATE up.
-import { BIG, COUNTS, NOT, ONE, OTHER_THREE, OTHER_TWO, SMALL, SPLITS, WORDS, isJoined, read, say } from "./tongue.js";
+// words or change their numbers with the thing. Later ones are from LATE up. From SEEDS
+// up are the advanced ones, which are made in deep.js.
+import { deepKind, makeDeep } from "./deep.js"; // which uses what's here, but only once it's called
+import { BIG, COUNTS, NOT, ONE, OTHER_THREE, OTHER_TWO, SEEDS, SMALL, SPLITS, WORDS, isJoined, read, say } from "./tongue.js";
 
 export const DAYS = 5;
 export const BIRDS = 8; // a day
@@ -13,7 +15,7 @@ export const LINES = 6; // in the letter
 export const PAINTS = 6; // colour schemes, in stopover.css
 export const SHAPES = 4; // kinds of bird, in shapes.js
 export const LATE = 2 ** 30;
-export const SEEDS = 2 ** 31;
+export { SEEDS };
 
 export const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -21,7 +23,7 @@ export const rng = (seed) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-const shuffle = (list, r) => {
+export const shuffle = (list, r) => {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
@@ -61,12 +63,12 @@ const linesOf = (symbol) => symbol.filter((x) => x < DOT);
 const apart = (a, b) => a.filter((x) => !b.includes(x)).length + b.filter((x) => !a.includes(x)).length - (linesOf(a).join() === linesOf(b).join() ? 1.5 : 0);
 
 // Sixteen symbols, as far apart as they can be had.
-function writing(style, r) {
+export function writing(style, r, many = WORDS.length) {
   const { lines, dots } = MARKS[style];
   const pool = shuffle(POOLS[style], r);
   const out = [];
-  for (let need = 4; out.length < WORDS.length; need -= 0.5) {
-    for (const c of pool) if (out.length < WORDS.length && out.every((o) => apart(o, c) >= need)) out.push(c);
+  for (let need = 4; out.length < many; need -= 0.5) {
+    for (const c of pool) if (out.length < many && out.every((o) => apart(o, c) >= need)) out.push(c);
   }
   return out.map((c) => ({ d: linesOf(c).map((x) => lines[x]).join(""), dots: c.filter((x) => x >= DOT).map((x) => dots[x - DOT]) }));
 }
@@ -74,12 +76,12 @@ function writing(style, r) {
 // Marks that go on another symbol, in the space over it (from -9 to -2) or, moved down,
 // under it: a ring, two rings, a zigzag, a cross and a lid. No way of writing has a
 // stroke like them, and the two a flock has are never alike.
-const JOINED = ["M9.2 -5.5a2.8 2.8 0 1 1 5.6 0a2.8 2.8 0 1 1 -5.6 0", "M5.2 -5.5a2.6 2.6 0 1 1 5.2 0a2.6 2.6 0 1 1 -5.2 0M13.6 -5.5a2.6 2.6 0 1 1 5.2 0a2.6 2.6 0 1 1 -5.2 0", "M4 -3L8 -8L12 -3L16 -8L20 -3", "M9 -8.5L15 -2.5M15 -8.5L9 -2.5", "M5 -2.5V-7.5H19V-2.5"];
-const ENDINGS = ["ka", "ti", "no", "mu", "esh", "ek", "un", "ri"];
-const DOWN = 35;
+export const JOINED = ["M9.2 -5.5a2.8 2.8 0 1 1 5.6 0a2.8 2.8 0 1 1 -5.6 0", "M5.2 -5.5a2.6 2.6 0 1 1 5.2 0a2.6 2.6 0 1 1 -5.2 0M13.6 -5.5a2.6 2.6 0 1 1 5.2 0a2.6 2.6 0 1 1 -5.2 0", "M4 -3L8 -8L12 -3L16 -8L20 -3", "M9 -8.5L15 -2.5M15 -8.5L9 -2.5", "M5 -2.5V-7.5H19V-2.5"];
+export const ENDINGS = ["ka", "ti", "no", "mu", "esh", "ek", "un", "ri"];
+export const DOWN = 35;
 
 // What each symbol sounds like. A flock keeps to one row.
-const SOUNDS = [
+export const SOUNDS = [
   "mir kel olo ime bas tovi ren sul dak piro nem yala fen garu het wiso lorn abi tek sima ulo ruv dela nok",
   "chak twee prit koo zip whit krr tsee pok jeer wick skree tuk peep chur hoo tirra pli kwek siu yip trr wheo dit",
   "zum ondo ilka vosh tamp erul gwin sef urra lomi dresh ayo kipp quen bexa oom thane iru morv ellu zeb hask onni jarl",
@@ -88,10 +90,11 @@ const SOUNDS = [
 
 const FIRST = ["Ash", "Reed", "Salt", "Frost", "Copper", "Marsh", "Thistle", "Slate", "Amber", "Fen", "Harbour", "Willow", "Cinder", "Bramble", "Loam", "Tide"];
 const LAST = ["wings", "tails", "backs", "throats"];
-const one = (list, r) => list[Math.floor(r() * list.length)];
+export const one = (list, r) => list[Math.floor(r() * list.length)];
 
 // What can be told of a flock without making it, to choose one unlike the last.
 export function kindOf(seed) {
+  if (seed >= SEEDS) return deepKind(seed);
   const r = rng(seed);
   if (seed >= LATE) return lateKind(r);
   const habits = { want: r() < 0.5, num: r() < 0.5, size: r() < 0.5, not: r() < 0.5, count: one(COUNTS.slice(0, 3), r) };
@@ -101,7 +104,7 @@ function look(habits, r) {
   return { habits, script: Math.floor(r() * SCRIPTS), paint: Math.floor(r() * PAINTS), shape: Math.floor(r() * SHAPES), name: `${one(FIRST, r)}${one(LAST, r)}` };
 }
 
-function lateKind(r) {
+export function lateKind(r) {
   const join = one(["", "", "size", "size", "not"], r);
   const [want, num, size, not] = [0, 0, 0, 0].map(() => r() < 0.5);
   const count = one(COUNTS, r);
@@ -111,7 +114,7 @@ function lateKind(r) {
 
 // ---------- The week ----------
 // A day's eight birds: a thing each, with the numbers, sizes and refusals dealt out.
-function deal(r, goods, numbers, sizes, refusals) {
+export function deal(r, goods, numbers, sizes, refusals) {
   const things = shuffle(goods, r);
   const n = shuffle(numbers, r);
   const z = shuffle(sizes, r);
@@ -121,7 +124,7 @@ function deal(r, goods, numbers, sizes, refusals) {
 // The same where numbers change with the thing: each kind of thing is given twos and
 // threes in turn, so that all four words come up. `blanks` of the commoner kind go
 // without a number.
-function dealKinds(r, goods, split, blanks, sizes = [], refusals = 0) {
+export function dealKinds(r, goods, split, blanks, sizes = [], refusals = 0) {
   const things = shuffle(goods, r);
   const said = things.slice(refusals);
   const z = shuffle([...sizes, ...Array(said.length - sizes.length).fill(0)], r);
@@ -135,6 +138,7 @@ function dealKinds(r, goods, split, blanks, sizes = [], refusals = 0) {
 }
 
 export function makeFlock(seed) {
+  if (seed >= SEEDS) return makeDeep(seed);
   const kind = kindOf(seed);
   const r = rng(seed ^ 0x5bd1e995);
   const old = [0, 1, 2, 3];

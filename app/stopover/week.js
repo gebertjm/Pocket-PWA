@@ -3,14 +3,17 @@
 // changes one, it gives back the next. An offer is [thing, how many, size].
 import { BIRDS, DAYS, LINES } from "./flock.js";
 import { WORDS, plain, react, say } from "./tongue.js";
-import { ORDER_MAX } from "./save.js";
+import { DEEP_ORDER_MAX, ORDER_MAX } from "./save.js";
+import { plainDeep, reactDeep } from "./deep.js";
 
 export const TRIES = 2;
 export const POINTS = 2; // evenings they can be asked to name something
 const ALL = DAYS * BIRDS;
-export const asOffer = ([g, n, z]) => ({ g, n, z });
+export const asOffer = ([g, n, z, polite = 0, own = 0]) => ({ g, n, z, polite, own });
 export const meantBy = (flock, i) => flock.days[Math.floor(i / BIRDS)][i % BIRDS];
-export const answerTo = (m, offer) => react(m, asOffer(offer));
+export const answerTo = (m, offer) => (offer.length > 3 ? reactDeep : react)(m, asOffer(offer));
+// The word a symbol is for, as anybody would guess it.
+export const meant = (flock, s) => (flock.habits.on ? plainDeep(flock.wordOf[s], flock.habits) : plain(flock.wordOf[s]));
 
 // Where it has got to: { phase, day, bird }. Days and birds count from 0.
 //   morning, bird, evening (four of them), letter, over
@@ -46,7 +49,7 @@ export function nextBird(flock, week) {
 // A mark needs a symbol before it that hasn't got one.
 export function canAdd(flock, week, s) {
   const last = week.order.at(-1);
-  return week.order.length < ORDER_MAX && (!flock.joins(s) || (last !== undefined && !flock.joins(last)));
+  return week.order.length < (flock.habits.on ? DEEP_ORDER_MAX : ORDER_MAX) && (!flock.joins(s) || (last !== undefined && !flock.joins(last)));
 }
 export const addWord = (flock, week, s) => (canAdd(flock, week, s) ? { ...week, order: [...week.order, s] } : week);
 // Taking out a symbol takes the mark on it too.
@@ -57,7 +60,10 @@ export function dropWord(flock, week, i) {
 export const sendOrder = (week, order = week.order) => ({ ...week, orders: [...week.orders, order], order: [] });
 // How the flock would say something that's pointed at: a list of symbols, or null if it
 // has no way to. A number or a size of 0 is one that doesn't matter.
-export const saidFor = (flock, [g, n, z]) => say({ g, n, z, not: false }, flock.habits)?.map((w) => flock.symbolOf[w]) ?? null;
+export function saidFor(flock, [g, n, z, , own = 0]) {
+  const m = { g, n, z, not: false, own };
+  return flock.habits.on ? flock.phrase(m) : say(m, flock.habits)?.map((w) => flock.symbolOf[w]) ?? null;
+}
 // Pointing at it, in place of writing an order. It comes as if it had been ordered.
 export function point(flock, week, what) {
   const said = week.asked.length < POINTS ? saidFor(flock, what) : null;
@@ -75,6 +81,7 @@ export const seal = (week) => (week.pack.every(Boolean) ? { ...week, sealed: tru
 
 // ---------- What has been heard ----------
 // Every phrase so far, oldest first: { day, phrase } with the `tries` it met, or
+// `from` the one that said it, where its line has no answer yet, or
 // `order: true` for the player's own (and `asked` if they pointed), or `line` for one from the letter.
 export function heardSoFar(flock, week) {
   const { phase, day } = whereIs(week);
@@ -86,7 +93,7 @@ export function heardSoFar(flock, week) {
     if (Number.isInteger(night) && week.orders[night]?.length) out.push({ day: night, phrase: week.orders[night], order: true, asked: week.asked.includes(night) });
   });
   if (phase === "bird") out.push({ day, phrase: birdNow(flock, week).phrase, m: birdNow(flock, week).m, tries: week.tries, here: true });
-  if (phase === "letter" || phase === "over") flock.letter.forEach((m, line) => out.push({ day, phrase: flock.phrase(m), line }));
+  if (phase === "letter" || phase === "over") flock.letter.forEach((m, line) => out.push({ day, phrase: flock.phrase(m), line, from: m }));
   return out;
 }
 // The symbols in them, in the order they were first heard.
@@ -110,11 +117,14 @@ export function nearly(entries, s, most = 4) {
 }
 
 // ---------- How it went ----------
+// What the words only advanced flocks have are called.
+export const NAMED = { 18: "polite", 19: "my", 20: "your", 21: "goes with it" };
+export const nameOf = (w) => NAMED[w] ?? WORDS[w];
 export function isRight(flock, week, s) {
   const { words = [], own = "" } = week.guess[s] ?? {};
-  const word = plain(flock.wordOf[s]); // either word for two is "two"
+  const word = meant(flock, s); // either word for two is "two"
   const typed = own.trim().toLowerCase();
-  return words.length ? words.length === 1 && words[0] === word && !typed : typed === WORDS[word];
+  return words.length ? words.length === 1 && words[0] === word && !typed : typed === nameOf(word);
 }
 export function scoreOf(flock, week) {
   const pleased = (tries, i) => tries.findIndex((o) => answerTo(meantBy(flock, i), o).ok);
