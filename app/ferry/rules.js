@@ -42,6 +42,14 @@ export const KINDS = {
   mouse: { size: 0, weight: 0, fare: 3, many: 0 },
   plumber: { size: 1, weight: 2, fare: 3, many: 0 },
   bride: { size: 2, weight: 2, fare: 14, many: 0 },
+  judge: { size: 2, weight: 3, fare: 12, many: 0 },
+  reveller: { size: 1, weight: 2, fare: 0, many: 0 },
+  pirate: { size: 2, weight: 3, fare: 0, many: 0 },
+  acrobat: { size: 0, weight: 1, fare: 8, many: 0 },
+  granny: { size: 0, weight: 1, fare: 2, many: 0 },
+  cook: { size: 2, weight: 3, fare: 0, many: 0 },
+  farmer: { size: 2, weight: 3, fare: 0, many: 0 },
+  fox: { size: 0, weight: 1, fare: 8, many: 0 },
 };
 export const STEADY = 2; // how much further a boat can lean with a pilot aboard
 
@@ -79,6 +87,11 @@ export const EMPTY = Object.freeze({ taken: 0, who: Object.freeze([]), load: 0, 
 const setOf = (seats = []) => seats.reduce((set, s) => set | (1 << s), 0);
 export const gone = (from, fit = "") => setOf(LANDINGS[from].gone) | setOf(FITTINGS[fit]?.gone);
 export const cabin = (fit) => setOf(FITTINGS[fit]?.cabin);
+export const table = (fit) => setOf(FITTINGS[fit]?.table);
+export const pen = (fit) => setOf(FITTINGS[fit]?.pen);
+// Everything beside a set of seats on this boat. At a long table everybody is beside everybody.
+export const near = (boat, set) => (beside(set) | (set & table(boat.fit) ? table(boat.fit) & ~gone(boat.from, boat.fit) : 0)) & ~set;
+export const EARLY = 8; // as many as a judge will share a boat with
 export function emptyBoat(from, fit = "") {
   const { pull = 0, leak = 0 } = LANDINGS[from];
   return { ...EMPTY, taken: gone(from, fit), lean: pull, drops: Array(leak).fill("leak"), from, fit };
@@ -87,7 +100,7 @@ export const aboard = (boat, kind) => boat.who.reduce((set, p) => (p.kind === ki
 // How far it can lean and stay dry.
 export const limit = (boat) => 6 + (LANDINGS[boat.from].bears ?? 0) + (FITTINGS[boat.fit]?.bears ?? 0) - Math.floor(Math.max(0, boat.load) / 4) + STEADY * boat.who.filter((p) => p.kind === "pilot").length;
 export const isLost = (boat) => boat.drops.length >= DROPS;
-export const waveBrings = (boat) => (LANDINGS[boat.from].flat ? 1 : 1 + Math.floor(Math.abs(boat.lean) / 3));
+export const waveBrings = (boat) => (LANDINGS[boat.from].flat || FITTINGS[boat.fit]?.flat ? 1 : 1 + Math.floor(Math.abs(boat.lean) / 3));
 // A wave is 1 in this many, if you wait now: 1 when it's sure to come, and Infinity when it can't.
 export function oneIn({ crossing, boat }) {
   const { every, still, wind, often } = LANDINGS[boat.from];
@@ -103,13 +116,15 @@ export const withWave = (boat) => ({ ...boat, drops: [...boat.drops, ...Array(wa
 export function pays(boat) {
   const twins = aboard(boat, "twin");
   const inspectors = aboard(boat, "inspector");
-  const calm = beside(inspectors);
+  const beside = (at) => near(boat, at);
+  const calm = beside(inspectors) | pen(boat.fit);
   const gamblers = boat.who.filter((p) => p.kind === "gambler").length;
   const loud = beside(boat.who.reduce((set, p) => (p.kind === "goose" && !(p.at & calm) ? set | p.at : set), 0));
   const warm = beside(setOf(FITTINGS[boat.fit]?.gone));
+  const animals = aboard(boat, "goat") | aboard(boat, "goose");
   const kinds = new Set(boat.who.map((p) => p.kind)).size;
-  return boat.who.map(({ kind, at }, i) => {
-    if (at & loud) return 0;
+  return boat.who.map(({ kind, at, tilt }, i) => {
+    if (at & loud || (at & animals && at & pen(boat.fit))) return 0; // the pen is free
     if (kind === "twin") return beside(at) & twins ? 4 : KINDS.twin.fare;
     if (kind === "fiddler") { const near = beside(at); return boat.who.filter((p) => p.at & near).length; }
     if (kind === "smuggler") return inspectors ? 0 : KINDS.smuggler.fare;
@@ -125,6 +140,14 @@ export function pays(boat) {
     if (kind === "poodle") return beside(at) & aboard(boat, "duchess") ? 6 : KINDS.poodle.fare;
     if (kind === "elephant") return beside(at) & aboard(boat, "mouse") ? 0 : KINDS.elephant.fare;
     if (kind === "bride") return boat.drops.length ? 0 : KINDS.bride.fare;
+    if (kind === "judge") return boat.who.length > EARLY ? 0 : KINDS.judge.fare;
+    if (kind === "reveller") return i;
+    if (kind === "pirate") return 2 * tilt;
+    if (kind === "acrobat") return tilt ? 2 : KINDS.acrobat.fare;
+    if (kind === "granny") return at & table(boat.fit) && !(table(boat.fit) & ~boat.taken) ? 12 : KINDS.granny.fare;
+    if (kind === "cook") { const by = beside(at); return 2 * new Set(boat.who.filter((p) => p.at & by).map((p) => p.kind)).size; }
+    if (kind === "farmer") return 2 * seatsOf(animals).length;
+    if (kind === "fox") return animals & ~pen(boat.fit) ? 0 : KINDS.fox.fare;
     return KINDS[kind].fare;
   });
 }
@@ -136,9 +159,9 @@ export const pot = (boat) => pays(boat).reduce((sum, x) => sum + x, 0) + extra(b
 export function places(boat, kind) {
   if (kind === "cat") {
     const people = boat.taken & ~gone(boat.from, boat.fit);
-    const near = (at) => seatsOf(beside(at) & people).length;
+    const company = (at) => seatsOf(near(boat, at) & people).length;
     const free = places(boat, "clerk");
-    return free.length ? [free.reduce((a, b) => (near(b) > near(a) ? b : a))] : [];
+    return free.length ? [free.reduce((a, b) => (company(b) > company(a) ? b : a))] : [];
   }
   const out = [];
   for (let s = 0; s < SEATS; s++) {
@@ -150,16 +173,18 @@ export function places(boat, kind) {
 }
 
 // Somebody sits down. Each step the boat leans past what it can bear lets in a drop. A second
-// goat fights the first, unless it's put beside an inspector. A plumber pumps a drop out first.
+// goat fights the first, unless it's put beside an inspector, or either is in the pen. A plumber pumps a drop out first.
 export const pumped = (boat, kind) => (kind === "plumber" && boat.drops.length ? 1 : 0);
+// These two pay by how the boat leans once they have sat down, and not by what it does later.
+const HEELED = ["pirate", "acrobat"];
 export function seat(boat, kind, at) {
   const { weight } = KINDS[kind];
   const seats = seatsOf(at);
   const load = boat.load + weight;
   const lean = boat.lean + (weight * seats.reduce((sum, s) => sum + off(s), 0)) / seats.length;
-  const next = { ...boat, taken: boat.taken | at, who: [...boat.who, { kind, at }], load, lean, drops: pumped(boat, kind) ? boat.drops.slice(0, -1) : boat.drops };
+  const next = { ...boat, taken: boat.taken | at, who: [...boat.who, HEELED.includes(kind) ? { kind, at, tilt: Math.abs(lean) } : { kind, at }], load, lean, drops: pumped(boat, kind) ? boat.drops.slice(0, -1) : boat.drops };
   const dips = Math.max(0, Math.abs(lean) - limit(next));
-  const fights = kind === "goat" && aboard(boat, "goat") && !(at & beside(aboard(boat, "inspector"))) ? 3 : 0;
+  const fights = kind === "goat" && aboard(boat, "goat") & ~pen(boat.fit) && !(at & (near(boat, aboard(boat, "inspector")) | pen(boat.fit))) ? 3 : 0;
   if (dips || fights) next.drops = [...next.drops, ...Array(dips).fill("lean"), ...Array(fights).fill("goats")];
   return next;
 }

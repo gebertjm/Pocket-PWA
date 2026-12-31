@@ -510,7 +510,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 47, data: { stopover: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 48, data: { stopover: kept } });
   expect(text).not.toMatch(/preview|print/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 40, data: { preferences: {} } }));

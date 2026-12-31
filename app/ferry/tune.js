@@ -68,6 +68,14 @@ const PARTS = {
   mouse: (many, bar, b) => (bar % 2 === 0 && b === 2 ? some(Math.min(4, many + 1), (i) => n((i * BEAT) / 4, "tick", { loud: 0.035, hz: 6400 })) : []),
   plumber: (many, bar, b) => (bar % 4 === 3 && b < 2 ? [n(0, "bell", { note: b ? 91 : 86, loud: 0.03 + many * 0.004, secs: 0.4 })] : []),
   bride: (many, bar, b, c) => (bar % 8 < 2 && !b ? [n(0, "bell", { note: c[0] + 24, loud: 0.05, secs: 2.4 }), n(BEAT * 1.5, "bell", { note: c[1] + 24, loud: 0.04, secs: 2.4 })] : []),
+  judge: (many, bar, b) => (bar % 4 === 0 && !b ? [0, 0.5].map((x) => n(x * BEAT, "knock", { loud: 0.14 + many * 0.02, hz: 210 })) : []),
+  reveller: (many, bar, b, c) => (bar % 4 === 3 && b === 2 ? some(Math.min(3, many), (i) => n((i * BEAT) / 3, "whistle", { note: c[2] + 12 + i * 4, secs: 0.12, loud: 0.03 })) : []),
+  pirate: (many, bar, b, c) => (b === 1 ? [n(0, "pluck", { note: c[0] - 12, loud: 0.09 + many * 0.012 })] : []),
+  acrobat: (many, bar, b, c) => (bar % 4 === 1 && !b ? some(4, (i) => n((i * BEAT) / 2, "pluck", { note: c[i % 3] + 24 + (i === 3 ? 12 : 0), loud: 0.03 + many * 0.006 })) : []),
+  granny: (many, bar, b, c) => (bar % 8 === 5 && b < 2 ? [n(0, "bell", { note: c[b + 1] + 24, loud: 0.035 + many * 0.006, secs: 1 })] : []),
+  cook: (many, bar, b) => (bar % 2 === 0 && b ? [n(b === 1 ? 0 : BEAT / 2, "bell", { note: b === 1 ? 95 : 98, loud: 0.018 + many * 0.004, secs: 0.25 })] : []),
+  farmer: (many, bar, b) => (b === 0 ? [n(BEAT / 2, "knock", { loud: 0.06 + many * 0.012, hz: 180 })] : []),
+  fox: (many, bar, b, c) => (bar % 4 === 2 && b === 2 ? [n(0, "pluck", { note: c[2], loud: 0.06 + many * 0.008 }), n(BEAT / 3, "pluck", { note: c[2] - 1, loud: 0.05 })] : []),
 };
 
 // One beat of whatever is playing, counted from when it began. `aboard` is how many there are
@@ -128,6 +136,14 @@ const VOICES = {
   mouse: some(4, (i) => n(i * 0.05, "tick", { loud: 0.08, hz: 6400 })),
   plumber: [n(0, "creak", { loud: 0.1, hz: 260 }), n(0.22, "creak", { loud: 0.1, hz: 220 }), n(0.42, "splash", { loud: 0.1, secs: 0.4 })],
   bride: [n(0, "bell", { note: 74, loud: 0.1, secs: 1.6 }), n(0.16, "bell", { note: 78, loud: 0.09, secs: 1.6 }), n(0.32, "bell", { note: 81, loud: 0.08, secs: 1.6 })],
+  judge: some(3, (i) => n(i * 0.15, "knock", { loud: 0.28, hz: 210 })),
+  reveller: [n(0, "whistle", { note: 76, secs: 0.14, loud: 0.06 }), n(0.15, "whistle", { note: 81, secs: 0.34, loud: 0.06 }), ...some(3, (i) => n(0.5 + i * 0.05, "tick", { loud: 0.07, hz: 5000 }))],
+  pirate: [n(0, "knock", { loud: 0.3, hz: 120 }), n(0.24, "knock", { loud: 0.2, hz: 330 }), n(0.44, "creak", { loud: 0.1, hz: 170 })],
+  acrobat: some(5, (i) => n(i * 0.06, "pluck", { note: 70 + [0, 5, 9, 12, 17][i], loud: 0.08 })),
+  granny: [n(0, "bell", { note: 86, loud: 0.07, secs: 0.9 }), n(0.2, "bell", { note: 81, loud: 0.07, secs: 1.2 })],
+  cook: [n(0, "bell", { note: 96, loud: 0.08, secs: 0.3 }), n(0.12, "bell", { note: 91, loud: 0.08, secs: 0.4 }), n(0.24, "knock", { loud: 0.14, hz: 260 })],
+  farmer: [n(0, "knock", { loud: 0.3, hz: 100 }), n(0.2, "whistle", { note: 74, secs: 0.16, loud: 0.05 }), n(0.36, "whistle", { note: 79, secs: 0.24, loud: 0.05 })],
+  fox: [n(0, "pluck", { note: 64, loud: 0.1 }), n(0.1, "pluck", { note: 63, loud: 0.1 }), n(0.2, "pluck", { note: 62, loud: 0.12 })],
 };
 const later = (secs, notes) => notes.map((note) => ({ ...note, at: note.at + secs }));
 const knock = (at, loud = 0.3, hz = 150) => n(at, "knock", { loud, hz });

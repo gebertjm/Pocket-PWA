@@ -1942,8 +1942,16 @@ landings are in [ferry/README.md](ferry/README.md).
   none in any other crowd, so nights without one are as they were, and the fitting is part
   of the night, not of the boat it's sailed in later. At most five kinds of any one size can
   be on the quay, because that's what fits under an outline. A test holds every landing with
-  every fitting to that, and to 34. One fitting at a time keeps it at 45 crowds to check
-  and not 144, and makes it a choice.
+  every fitting to that, and to 34. One fitting at a time keeps it at 81 crowds to check
+  and not 2,304, and makes it a choice.
+- **Ask `near()` who is beside whom on a boat**, and not `beside()`, which only knows the seats.
+  At the long table (1.67.0) everybody is beside everybody. The geese are taken all together
+  there, because geese don't mind each other. Taken one by one they would.
+- **A pirate and an acrobat are paid by the lean as they sit**, kept as `tilt` on the boat and
+  made again by every replay. Paying by the lean of the moment was tried, and careful play
+  earned less than careless: it's everybody after them who moves the boat.
+- **The pen is one seat, and free.** With two seats, or with fares from it, it paid far more
+  than any other fitting and there was nothing to weigh up.
 - **A drop can go as well as come** since the pump. `letIn()` says what came in between two
   boats, and everything that shows, says or sounds a drop asks it. Don't compare how many
   there are.
@@ -1958,7 +1966,7 @@ landings are in [ferry/README.md](ferry/README.md).
   letter, or two next to each other the wrong way round, is always caught. A landing puts
   its place in `LAMPS` in front, which makes a seventh letter, so older codes are the same
   and that order can't change. A fitting goes in front in the same way, with an eighth
-  letter, so the order of `FITS` can't change either.
+  letter, so the order of `FITS` can't change either, and new ones go at its end.
 - **The nightly crossing** comes from the date (`nightOf`), with nothing fetched, and has a
   slot of its own in the save. There's no streak.
 - **Save** `pocket-ferry-v1`, `{ night, daily, done, earned, lit, told, fits, fit }`, always passed
@@ -1966,7 +1974,8 @@ landings are in [ferry/README.md](ferry/README.md).
   the lamps in the order they were lit, `told`, how much of each regular's story has been
   heard, and `from` on a night that isn't from home. A save without them has no lamps lit.
   Version 47 (1.66.0) added `fits`, what has been bought for the boat, `fit`, the one that's
-  on it, and `fit` on a night that sailed with one. `done` has what each crossing of a
+  on it, and `fit` on a night that sailed with one. Version 48 (1.67.0) added four more
+  names those can hold, which an older version would leave out. `done` has what each crossing of a
   night paid, and `withBoat` lets each pay once, so a night can be sailed again for fun but
   not for fares. `earned` only grows, and is never less than `done` adds up to or the
   lit lamps and the fittings cost. The purse is worked out from it and never saved, so the two can't differ.

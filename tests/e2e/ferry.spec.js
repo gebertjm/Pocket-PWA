@@ -362,7 +362,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 47, data: { ferry: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 48, data: { ferry: kept } });
   expect(text).not.toMatch(/preview/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 44, data: { preferences: {} } }));
@@ -534,13 +534,13 @@ for (const [name, size] of Object.entries(SIZES)) {
   });
 }
 
-for (const [name, size] of Object.entries(SIZES)) {
-  test(`the boat with each thing fitted, and the page to fit it out, fit ${name}`, async ({ page }) => {
+for (const [name, size] of Object.entries(SIZES)) for (const [part, fits] of [["the first four", FITS.slice(0, 4)], ["the rest", FITS.slice(4)]]) {
+  test(`the boat with each thing fitted, and the page to fit it out, fit ${name}: ${part}`, async ({ page }) => {
     test.slow();
     await open(page, size);
     const all = [...DONE, ...FITS.map((fit) => ({ fit, seed: 5, pays: [1, 2, 3] })), ...LAMPS.map((from) => ({ from, seed: 5, pays: [1, 2, 3] }))];
-    const save = { done: all, earned: 3100, lit: LAMPS, fits: FITS };
-    for (const fit of FITS) {
+    const save = { done: all, earned: 4900, lit: LAMPS, fits: FITS };
+    for (const fit of fits) {
       await boatFits(page, `${fit}, new`, { ...save, done: DONE, night: { fit, seed: 5, moves: "" } });
       for (const from of ["home", "sands"]) {
         const [a, b] = broughtBy(fit).map((kind) => busiest(from, fit, kind));
@@ -571,7 +571,7 @@ test("the boat is fitted out with the fares, one thing on it at a time", async (
   await page.getByRole("link", { name: "Fit out the boat" }).click();
   await expect(page.getByRole("heading", { name: "Your boat" })).toBeVisible();
   const cards = page.locator(".lf-fit");
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(8);
   const card = (name) => cards.filter({ has: page.getByRole("heading", { name }) });
   // It says who comes before it's paid for, and can't be had for less.
   for (const kind of broughtBy("stove")) await expect(card("The stove")).toContainText(`${cap(kind)}. ${WHO[kind]}`);
@@ -683,6 +683,24 @@ test("the cabin's seats look and read as the cabin's", async ({ page }) => {
   await expect(seats).toHaveCount(2);
   for (const n of [0, 1]) await expect(seats.nth(n)).toHaveAccessibleName(/, in the cabin/);
 });
+
+for (const [fit, where, seats] of [["table", "at the table", [5, 6, 7, 8, 9]], ["pen", "in the pen", [10]]]) {
+  test(`the seats ${where} are marked and named, taken or free`, async ({ page }) => {
+    await seed(page, { done: DONE, earned: 4900, fits: FITS, fit, night: { fit, seed: 5, moves: "" } });
+    await page.goto("./#/ferry/night");
+    await go(page).click();
+    const marked = game(page).locator(`.lf-seat--${fit}`);
+    await expect(marked).toHaveCount(seats.length);
+    expect(await marked.evaluateAll((all) => all.map((el) => Number(el.dataset.key.slice(2))))).toEqual(seats);
+    for (const s of seats) await expect(game(page).locator(`[data-key="s-${s}"]`)).toHaveAccessibleName(new RegExp(`, ${where}$`));
+    // Somebody sits there, and it's still what it was.
+    await marked.first().click();
+    await expect(marked.first()).toHaveClass(/is-trying/);
+    await expect(marked).toHaveCount(seats.length);
+    await page.getByRole("button", { name: "Rules" }).click();
+    await expect(game(page)).toContainText(FITTED[fit].rule[1]);
+  });
+}
 
 test("a lamp is lit with the fares, stays lit, and opens its landing", async ({ page }) => {
   await seed(page, { done: DONE, earned: 71 });
@@ -870,7 +888,7 @@ test("the names on the map can be read in every look", async ({ page }) => {
 // A shape no rule colours is filled black by the browser. Until 1.65.0 the lines along the
 // boat in the pictures were, in every look.
 test("nothing in the pictures is left black for want of a colour", async ({ page }) => {
-  await seed(page, { done: DONE, lit: LAMPS, earned: 3100, fits: FITS, fit: "stove" });
+  await seed(page, { done: DONE, lit: LAMPS, earned: 4900, fits: FITS, fit: "stove" });
   const bare = async () => page.evaluate((looks) => {
     const all = [...document.querySelectorAll(".lf-art")].map((art) => [art, art.dataset.look]);
     const found = looks.flatMap((look) => {

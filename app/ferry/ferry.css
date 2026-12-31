@@ -106,6 +106,9 @@
 /* The seats in the cabin have a curtain rail, and curtains, whoever sits there. */
 .lf-seat--cabin { border-top: 5px solid var(--lf-cabin) !important; border-radius: 4px 4px 9px 9px !important; }
 .lf-seat--cabin::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(100% 100% at 0 0, var(--lf-cabin) 0 11px, transparent 11.500px), radial-gradient(100% 100% at 100% 0, var(--lf-cabin) 0 11px, transparent 11.500px); }
+/* A checked cloth runs along the table, from seat to seat, and a fence along the pen. */
+.lf-seat--table { border-top: 6px solid transparent !important; border-radius: 0 0 9px 9px !important; border-image: repeating-linear-gradient(90deg, var(--lf-cabin) 0 6px, var(--lf-cloth) 6px 12px) 6 0 0 0 / 6px 0 0 0 / 0 3px !important; }
+.lf-seat--pen { outline: 4px dashed var(--lf-fence); }
 .lf-mast { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .lf-mast-foot { fill: currentColor; }
 .lf-tale { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 11px; align-items: start; }

@@ -337,11 +337,11 @@ test("what's said matches the rules", () => {
   for (const text of Object.values(words).flatMap((v) => JSON.stringify(v) ?? "")) assert.doesNotMatch(text, /[a-z]'[a-z]|undefined|NaN/, "its own quotes");
 });
 
-test("the game loads only when it's opened, stays within 220 KB, and shares only what builds a page", () => {
+test("the game loads only when it's opened, stays within 240 KB, and shares only what builds a page", () => {
   assert.doesNotMatch(source("ferry/save.js"), /^import/m);
   const shell = source("app.js").match(/^import .*$/gm).filter((line) => line.includes("/ferry/"));
   assert.deepEqual(shell.map((line) => line.match(/"(.+)"/)[1]), ["./ferry/save.js"]);
-  assert.ok(files.reduce((sum, f) => sum + statSync(`${app}ferry/${f}`).size, 0) < 220_000 /* three looks, three sounds, nine landings and four fittings with their people */);
+  assert.ok(files.reduce((sum, f) => sum + statSync(`${app}ferry/${f}`).size, 0) < 240_000 /* three looks, three sounds, nine landings and eight fittings with their people */);
   for (const f of files.filter((name) => name.endsWith(".js"))) {
     const text = source(`ferry/${f}`);
     for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.match(from, f === "main.js" || f === "sound.js" ? /^\.\/[a-z]+\.js$|^\.\.\/quiet\/(dom|ring)\.js$|^\.\.\/game\/audio\.js$/ : /^\.\/[a-z]+\.js$|^\.\.\/quiet\/dom\.js$/, f);
@@ -546,7 +546,7 @@ test("a save from 1.64.0 is read with no lamps lit and every coin still there", 
 test("a fitting brings two kinds of its own, and the crowd is still 34 with the landing's own passenger in it", () => {
   assert.deepEqual(Object.keys(FITTINGS), FITS);
   const brought = FITS.flatMap((fit) => Object.keys(FITTINGS[fit].brings));
-  assert.deepEqual([brought.length, new Set(brought).size], [8, 8]);
+  assert.deepEqual([brought.length, new Set(brought).size], [16, 16]);
   for (const from of ["home", ...LAMPS]) {
     for (const kind of brought) assert.equal(crowd(from)[kind], undefined, `${kind}: only for its fitting`);
     for (const fit of FITS) {
@@ -571,6 +571,12 @@ test("a night with a fitting is always the same too, from one version to the nex
     ["pump", "home", 77, "h.c.m.n.l.b.g.d.k.i.f!|h.c.m.l.i.g.d.k.b.e.f.|M.g.c.h.l!|", [44, null, 29]],
     ["keel", "isle", 9, "f.a.I.k.g.l.b.n!|f.a.o.d.k!|d.a.I.K!|", [39, 20, 29]],
     ["pump", "mill", 12, "m.c.o.a.j.b.g.d.h.l.n!|h.c.m.g.n.a.d.b.i.l!|h.c.m.g.i!|", [46, 33, 16]],
+    ["clock", "home", 5000, "c.h.m.l.e.b.g!|h.i.l.m.e.A.n.g.d.j.c!|h.m.c.i.g.D!|", [33, 51, 31]],
+    ["sail", "home", 5777, "j.f.g.m.n.k.d.a.e.B.l.h.i!|o.k.f!|c.m.h.g.n.k!|", [57, 19, 31]],
+    ["table", "home", 6064, "m.c.h.i.g.d.f!|h.i.f.e.M.g.b.c!|h.l.d.g.i.f.j.M.b!|", [25, 37, 40]],
+    ["pen", "home", 77, "h.n.m.l.d.c.i.b.o.g!|h.c.m.l.k.j.n.f.d.o.g.i!|G.d.n.l.c.k!|", [39, 41, 15]],
+    ["table", "isle", 9, "i.d.n.f.g.j.K.e.b.a|i.K.o.b.e!|i.d.f.g.o!|", [null, 20, 18]],
+    ["sail", "rock", 12, "g.i.c.m.o.l.e.k.a.n!|g.d.M.b.j.c.a.e.K.o.i.f!|c.o.a.k!|", [39, 47, 24]],
   ]) {
     const g = replay(seed, moves, from, fit);
     assert.deepEqual([g.stage, g.fit, g.moves, g.landed.map((l) => l.pay)], ["over", fit, moves, paid], fit);
@@ -595,6 +601,66 @@ test("everybody who comes for a fitting pays as they say they do", () => {
   assert.equal(pays({ ...with_("pump", [["bride", 1, 2]]), drops: ["wave"] })[0], 0);
 });
 
+test("a judge wants the boat to themselves and a reveller wants it full", () => {
+  const boat = (people) => sit(people, emptyBoat("home", "clock"));
+  const crew = [0, 1, 2, 3, 4].flatMap((col) => [["clerk", 1, col], ["clerk", 2, col]]);
+  assert.equal(pays(boat([["judge", 0, 2], ...crew.slice(0, 7)]))[0], 12); // eight aboard
+  assert.equal(pays(boat([["judge", 0, 2], ...crew.slice(0, 8)]))[0], 0);
+  // A reveller pays for those there before them, whoever comes after.
+  assert.deepEqual(pays(boat([["reveller", 0, 0], ["clerk", 0, 4], ["clerk", 2, 2], ["reveller", 1, 2], ["clerk", 1, 3]])), [0, 2, 2, 3, 2]);
+});
+
+test("a pirate and an acrobat pay by the lean as they sit, whatever it does later, and a sail keeps a wave to one drop", () => {
+  const boat = (people) => sit(people, emptyBoat("home", "sail"));
+  assert.deepEqual(pays(boat([["pirate", 1, 4]])), [12]); // 6 to the right
+  assert.deepEqual(pays(boat([["smith", 1, 0], ["pirate", 1, 4]])), [5, 4]); // 8 to the left, and back to 2
+  assert.deepEqual(pays(boat([["pirate", 1, 4], ["pirate", 1, 0]])), [12, 0]); // the first keeps what it had
+  assert.deepEqual(pays(boat([["acrobat", 1, 2], ["smith", 1, 1]])), [8, 5]);
+  assert.deepEqual(pays(boat([["acrobat", 1, 1], ["clerk", 1, 3]])), [2, 2]);
+  const leaning = boat([["pirate", 1, 0]]);
+  assert.deepEqual([leaning.lean, waveBrings(leaning), waveBrings({ ...leaning, fit: "" })], [-6, 1, 3]);
+  // Every landing's waves are one drop with it, at every step of a night.
+  for (const states of FITTED) for (const g of states) if (g.fit === "sail" && g.wave) assert.equal(g.wave, 1);
+});
+
+test("everybody at the long table is beside everybody else at it, for better or worse", () => {
+  const [plain, boat] = ["", "table"].map((fit) => (people) => sit(people, emptyBoat("home", fit)));
+  const ends = [["twin", 1, 0], ["twin", 1, 4]];
+  assert.deepEqual([pays(plain(ends)), pays(boat(ends))], [[1, 1], [4, 4]]);
+  assert.deepEqual(pays(boat([["goose", 1, 0], ["clerk", 1, 4], ["clerk", 0, 4], ["goose", 1, 2]])), [3, 0, 2, 3]);
+  assert.deepEqual(pays(boat([["goose", 1, 0], ["clerk", 1, 4], ["inspector", 1, 2]])), [3, 2, 2]);
+  assert.equal(boat([["goat", 0, 0], ["inspector", 1, 0], ["goat", 1, 4]]).drops.length, 0);
+  // A cook counts the kinds, not the people, and a neighbour in front of the table is one too.
+  assert.equal(pays(boat([["cook", 1, 2], ["clerk", 1, 0], ["clerk", 1, 4], ["twin", 1, 1], ["fiddler", 0, 2], ["baker", 0, 0]]))[0], 6);
+  // A granny waits for the last seat at it.
+  const four = [["granny", 1, 0], ["clerk", 1, 1], ["clerk", 1, 2], ["clerk", 1, 3]];
+  assert.deepEqual([pays(boat(four))[0], pays(boat([...four, ["clerk", 1, 4]]))[0]], [2, 12]);
+  assert.deepEqual([pays(boat([["granny", 0, 0], ...four.slice(1), ["clerk", 1, 0], ["clerk", 1, 4]]))[0], pays(plain([...four, ["clerk", 1, 4]]))[0]], [2, 2]);
+});
+
+test("a goat in the pen doesn't fight and a goose in it bothers nobody, but the pen is free", () => {
+  const [plain, boat] = ["", "pen"].map((fit) => (people) => sit(people, emptyBoat("home", fit)));
+  const goats = [["goat", 2, 0], ["goat", 2, 4]];
+  assert.deepEqual([plain(goats).drops.length, boat(goats).drops.length, boat([...goats].reverse()).drops.length], [3, 0, 0]);
+  assert.equal(boat([...goats, ["goat", 0, 2]]).drops.length, 3); // two outside it
+  assert.deepEqual(pays(boat(goats)), [0, 4]);
+  assert.deepEqual(pays(boat([["goose", 2, 0], ["clerk", 1, 0]])), [0, 2]);
+  assert.deepEqual(pays(boat([["clerk", 2, 0]])), [2]); // anybody else may sit there and pay
+  // A farmer counts them all, and a fox only those outside it.
+  assert.deepEqual(pays(boat([["farmer", 1, 2], ["goat", 2, 0], ["goose", 0, 4], ["fox", 2, 2]])), [4, 0, 3, 0]);
+  assert.deepEqual(pays(boat([["farmer", 1, 2], ["goat", 2, 0], ["fox", 2, 2]])), [2, 0, 8]);
+});
+
+test("the rules on the boat say what the fitting changes, and never the wrong thing about a wave", () => {
+  for (const from of ["home", ...LAMPS]) {
+    for (const fit of FITS) {
+      const said = words.rulesAt(from, fit);
+      assert.deepEqual(said[0], words.FITTED[fit].rule);
+      assert.equal(JSON.stringify(said).includes("one more for every 3 of lean"), fit !== "sail" && JSON.stringify(words.rulesAt(from)).includes("one more for every 3 of lean"), `${from}, ${fit}`);
+    }
+  }
+});
+
 test("a plumber pumps one drop out before they sit, and what comes in then still counts", () => {
   const wet = { ...emptyBoat("home", "pump"), drops: ["wave", "lean", "lean"] };
   const dry = seat(wet, "plumber", 1 << 7);
@@ -616,7 +682,7 @@ test("a plumber pumps one drop out before they sit, and what comes in then still
 });
 
 test("a fitting costs 150, and each after it 50 more, from the same purse as the lamps", () => {
-  assert.deepEqual([0, 1, 2, 3].map(fitPrice), [150, 200, 250, 300]);
+  assert.deepEqual(FITS.map((_, had) => fitPrice(had)), [150, 200, 250, 300, 350, 400, 450, 500]);
   let save = { ...sanitizeFerry(null), earned: 149 };
   assert.equal(canFit(save, "stove"), false);
   assert.equal(fitOut(save, "stove"), save);
