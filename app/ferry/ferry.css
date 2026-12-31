@@ -226,6 +226,7 @@
   .lf-panel { margin-inline: 10px; }
   .lf .lf-seat, .lf .lf-could button { font-size: 13px; font-stretch: 68%; }
   .lf .lf-foot button { font-size: 17px; }
+  .lf-top__title { font-stretch: 92%; }
   .lf .lf-coming { font-size: 17px; font-stretch: 88%; }
   .lf-coming small { font-size: 14px; }
   .lf-seat em { min-width: 16px; font-size: 13px; line-height: 16px; }

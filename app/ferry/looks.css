@@ -111,6 +111,7 @@
 [data-look="paper"] .lf-could button { background: #d9694c; }
 [data-look="paper"] .lf-could button > span { padding: 0 2px; border-radius: 3px; background: #fff6e6; font-weight: 650; }
 @media (max-width: 380px), (max-height: 480px) { [data-look="paper"] :is(.lf-seat > span:last-child, .lf-could button > span) { padding-inline: 1px; font-stretch: 68%; } }
+@media (max-width: 350px) { [data-look="paper"] :is(.lf-seat > span:last-child, .lf-could button > span) { padding-inline: 0; font-weight: 550; } }
 [data-look="paper"] .lf-could b { left: 2px; padding: 0 3px; border-radius: 3px; background: #ffd25e; }
 [data-look="paper"] .lf-panel { border-radius: 5px; box-shadow: 2px 4px 0 var(--drop); }
 [data-look="paper"] .lf-foot button { border-radius: 6px; box-shadow: 2px 4px 0 var(--drop); }

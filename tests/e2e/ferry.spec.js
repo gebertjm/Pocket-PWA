@@ -412,7 +412,13 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
     await page.goto("./#/ferry");
     await expect(page.locator('[data-view="ferry"] .view__title')).toBeVisible();
     // Letters are drawn a hair wider on some machines, so nothing may fit by only a pixel or two.
-    await page.evaluate(() => { document.querySelector("#ferry").style.letterSpacing = "0.012em"; return document.fonts.load("16px Archivo"); });
+    // (A button doesn't take its letter spacing from what it's in, unless told to.)
+    await page.evaluate(() => {
+      const wider = new CSSStyleSheet();
+      wider.replaceSync("#ferry, #ferry button { letter-spacing: 0.012em; }");
+      document.adoptedStyleSheets = [wider];
+      return document.fonts.load("16px Archivo");
+    });
     for (const [moment, save] of Object.entries(MOMENTS)) {
       await page.goto("./#/ferry");
       await write(page, { done: DONE, ...save });
@@ -434,6 +440,7 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
             id,
             small: shown.filter((el) => level(el) < 44 || el.offsetWidth < 44).map((el) => `${el.className} ${el.textContent}`),
             spilt: [...root.querySelectorAll(".lf-seat, .lf-could button, .lf-water-in > span, .lf-foot button")].filter((el) => el.checkVisibility() && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).map((el) => el.textContent),
+            cut: [...root.querySelectorAll(".lf-top__title, .lf-top__sub")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
             wide: Math.max(document.documentElement.scrollWidth - innerWidth, root.scrollWidth - root.clientWidth, panel.scrollWidth - panel.clientWidth),
             tall: root.scrollHeight - root.clientHeight,
             hidden: panel.scrollHeight - panel.clientHeight,
@@ -444,6 +451,7 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
         const where = `${moment}${trying ? ", trying a seat" : ""}, in ${look.id}`;
         expect(look.small, where).toEqual([]);
         expect(look.spilt, `${where}: more than its button holds`).toEqual([]);
+        expect(look.cut, `${where}: cut short`).toEqual([]);
         expect(look.wide, `${where}: wider than the screen`).toBeLessThanOrEqual(0);
         expect(look.tall, `${where}: taller than the screen`).toBeLessThanOrEqual(0);
         expect(look.gap.every((n) => n === 0), `${where}: a band above the picture, ${look.gap}`).toBe(true);
