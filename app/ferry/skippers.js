@@ -1,7 +1,7 @@
 // What the odds are, and two pretend skippers to compare a night with. They know what the
 // player knows: how big the next passenger is, who is still on the quay and how often the
 // waves come. Never who is next.
-import { CHANCE, DROPS, KINDS, SEATS, WAIT, CAST, ON, beside, isLost, move, moveTo, night, places, pot, random, replay, seat, withWave } from "./rules.js";
+import { DROPS, KINDS, SEATS, WAIT, CAST, ON, beside, isLost, move, moveTo, night, oneIn, places, pot, random, replay, seat, withWave } from "./rules.js";
 
 const FULL = (1 << SEATS) - 1;
 const count = (set) => { let n = 0; for (let s = set; s; s &= s - 1) n++; return n; };
@@ -14,6 +14,7 @@ function worth(boat) {
   let v = pot(boat) - 0.2 * Math.abs(boat.lean) - 1.5 * boat.drops.length;
   for (const { kind, at } of boat.who) {
     if (kind === "twin" || kind === "fiddler") v += 0.3 * count(beside(at) & open);
+    else if (kind === "hermit") v -= 0.8 * count(beside(at) & open);
     else if (kind === "goose") v -= 0.6 * count(beside(at) & open);
   }
   return v;
@@ -43,7 +44,7 @@ export function couldBe(g) {
 // One more and then cast off: what it comes to on average, and how often it loses the boat.
 export function odds(g, r) {
   const now = pot(g.boat);
-  const wave = 1 / CHANCE[g.crossing];
+  const wave = 1 / oneIn(g);
   const wet = withWave(g.boat);
   const after = (boat, kind) => {
     if (isLost(boat)) return [0, 1];
@@ -62,9 +63,9 @@ export function odds(g, r) {
 }
 
 // ---------- After a boat has landed ----------
-// The night as it was at the last choice of this crossing. There's always been one: nobody
-// can sink an empty boat by sitting down in it.
-export const lastChoice = (g) => replay(g.seed, g.moves.slice(0, Math.max(g.moves.lastIndexOf(WAIT), g.moves.lastIndexOf(CAST))));
+// The night as it was at the last choice of this crossing, or null if the first to sit down
+// sank the boat, as somebody heavy can at a landing or two.
+export const lastChoice = (g) => (g.boat.who.length === 1 && g.landed.at(-1).how !== "cast" && g.landed.at(-1).how !== "wave" ? null : replay(g.seed, g.moves.slice(0, Math.max(g.moves.lastIndexOf(WAIT), g.moves.lastIndexOf(CAST))), g.from));
 // What waiting would have brought instead of casting off, with the best seat for them.
 export function instead(g) {
   const waited = move(lastChoice(g), WAIT);
@@ -80,9 +81,9 @@ export const SKIPPERS = {
   // Weighs up every wait.
   odds: (g, r) => { const o = odds(g, r); return o.wait > o.now; },
 };
-export function sail(seed, who) {
+export function sail(seed, who, from) {
   const r = random(seed ^ 0x5555);
-  let g = night(seed);
+  let g = night(seed, from);
   while (g.stage !== "over") g = move(g, g.stage === "seat" ? moveTo(best(g.boat, g.queue[g.at], r).who.at(-1).at) : g.stage === "choose" ? (SKIPPERS[who](g, r) ? WAIT : CAST) : ON);
   return g;
 }

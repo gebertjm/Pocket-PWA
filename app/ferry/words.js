@@ -1,5 +1,5 @@
 // What Last Ferry says. Who's who is by the names in rules.js.
-import { KINDS } from "./rules.js";
+import { KINDS, crowd, oneIn, waveBrings } from "./rules.js";
 
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -17,10 +17,38 @@ export const WHO = {
   gambler: "Pays 1 for every gambler aboard, themselves too.",
   sleeper: "Pays 5, and takes two seats side by side.",
   smith: "Pays 5, and is very heavy.",
+  baker: "Pays 7, less 1 for each passenger who boards after them.",
+  pilot: "Pays 2. The boat can lean 2 further with them aboard.",
+  hermit: "Pays 2 for each free seat beside them.",
+  reporter: "Pays 1 for each different kind of passenger aboard.",
+  child: "Pays 5 in an outside seat, and nothing anywhere else.",
+  fisher: "Pays 2, and 2 more for each drop of water in the boat.",
+  balloonist: "Pays 2. Balloons lift their side by 2 instead of weighing it down.",
+  cat: "Pays 4. Picks its own seat, beside as many passengers as it can.",
 };
-export const manyOf = (n, kind) => count(n, kind, kind === "goose" ? "geese" : undefined);
+
+// Each landing, by the names in landings.js. `about` is what's different there, for its own
+// page and before the first night from it, and `rule` is the same for the rules on the boat.
+export const PLACES = {
+  home: { name: "The home quay", at: "the home quay", about: "Your own quay, where every passenger you know turns up sooner or later. The nightly crossing always sails from here." },
+  mill: { name: "Mill Stairs", at: "Mill Stairs", about: "The night steamer passes here, on time. Its wave comes on every 6th wait on the first crossing, every 4th on the second and every 3rd on the third, and there are no others.", rule: ["The steamer’s wave", "comes on every 6th wait on the first crossing, every 4th on the second and every 3rd on the third. There are no others. A wave brings a drop, and one more for every 3 of lean."] },
+  yard: { name: "The Boatyard", at: "the Boatyard", about: "The water is sheltered, so there are no waves at all. The boat is a narrow one built for racing, and can lean 3 less than yours.", rule: ["A narrow boat", "on sheltered water. There are no waves, but it can lean 3 less than your own boat."] },
+  rock: { name: "Hermit Rock", at: "Hermit Rock", about: "You sail from here, with a mast where the middle seat would be. The boat can lean 1 more than yours.", rule: ["The mast", "stands where the middle seat would be, and nobody can sit there. The boat can lean 1 more than your own."] },
+  light: { name: "The Lighthouse", at: "the Lighthouse", about: "The wind gets up while you wait. A wave is 1 in 15, then 1 in 11, then 1 in 8, and each passenger aboard takes 1 off that.", rule: ["The wind gets up", "while you wait. A wave is 1 in 15 on the first crossing, 1 in 11 on the second and 1 in 8 on the third, less 1 for each passenger aboard. It brings a drop, and one more for every 3 of lean."] },
+  sands: { name: "The Sands", at: "the Sands", about: "Small waves, and plenty of them: 1 in 6, then 1 in 4, then 1 in 3. Each brings only one drop, however far the boat leans.", rule: ["Small waves, and plenty:", "1 in 6 on the first crossing, 1 in 4 on the second, 1 in 3 on the third. Each brings only one drop, however far the boat leans."] },
+  eel: { name: "Eel Bank", at: "Eel Bank", about: "The only boat here leaks, so every crossing starts with a drop in it. It can lean 2 more than yours, and waves are rarer: 1 in 20, then 1 in 14, then 1 in 9.", rule: ["The boat leaks,", "so every crossing starts with a drop in it. It can lean 2 more than your own. A wave is 1 in 20 on the first crossing, 1 in 14 on the second and 1 in 9 on the third, and brings a drop, and one more for every 3 of lean."] },
+  fair: { name: "Fairground Pier", at: "Fairground Pier", about: "A current runs under the pier. It leans the boat 3 to the right before anybody has sat down.", rule: ["The current", "leans the boat 3 to the right before anybody has sat down."] },
+  isle: { name: "Cat Island", at: "Cat Island", about: "The boat has two hulls and nothing between them, so there are no middle seats. It can lean 2 more than yours.", rule: ["Two hulls,", "with nothing between them, so there are no middle seats. The boat can lean 2 more than your own."] },
+};
+// Who boards only there, and which of the usual crowd doesn't.
+export const guestOf = (from) => Object.keys(crowd(from)).find((kind) => !KINDS[kind].many);
+export const missing = (from) => Object.keys(KINDS).filter((kind) => KINDS[kind].many && !crowd(from)[kind]);
+
+export const manyOf = (n, kind) => count(n, kind, { goose: "geese", child: "children" }[kind]);
 export const SIZES = ["small", "middling", "big"];
-export const WATERS = ["calm", "choppy", "rough"];
+const WATERS = ["calm", "choppy", "rough"];
+export const waterOf = (from, crossing) => (from === "yard" ? "sheltered" : WATERS[crossing]);
+export const crossingOf = (from, crossing) => (from === "yard" ? ["First", "Second", "Third"][crossing] : cap(WATERS[crossing]));
 export const LOST_TO = { wave: "a wave", goats: "a goat fight", lean: "the lean" };
 export const SEAT_NAMES = ["far left", "left", "middle", "right", "far right"];
 
@@ -30,7 +58,7 @@ export const HOW = [
   "The boat leans towards the heavier side. Lean too far and water comes in. So does a wave, now and then, while you wait.",
   "Four drops of water lose the crossing, and every fare on it.",
 ];
-export const RULES = [
+const RULES = [
   ["One seat, then one choice.", "After each passenger, cast off and keep the fares, or wait for one more. Three crossings make a night."],
   ["Leaning lets water in.", "Weight counts double in an outside seat and not at all in the middle. A light boat can lean 6. Every 4 of weight aboard takes 1 off that."],
   ["Four drops lose the crossing,", "and every fare on it. Each step past the safe lean is a drop whenever somebody sits. The four boxes under the boat show what let each drop in."],
@@ -38,6 +66,19 @@ export const RULES = [
   ["A fuller boat pays more.", "From the eighth passenger on, each adds 3 coins on top of their fare."],
   ["“Beside” means", "left, right, in front or behind. Nobody is turned away, and nobody changes seat."],
 ];
+// The rules at a landing, with its own first. Some of them stand in for the one about waves.
+const OWN_WAVES = ["mill", "yard", "light", "sands", "eel"];
+export const rulesAt = (from) => [...(PLACES[from].rule ? [PLACES[from].rule] : []), ...RULES.filter((r) => r !== RULES[3] || !OWN_WAVES.includes(from))];
+
+// What waiting now could bring: `text`, and what a wave `brings` if one could come.
+export function waveSays(g) {
+  const n = oneIn(g);
+  const brings = `brings ${count(waveBrings(g.boat), "drop")}.`;
+  if (n === 1) return { text: "The steamer is due, and ", brings };
+  if (g.from === "yard") return { text: "There are no waves here." };
+  if (n === Infinity) { let more = 1; while (oneIn({ ...g, boat: { ...g.boat, who: Array(g.boat.who.length + more) } }) !== 1) more++; return { text: `${count(more, "quiet wait")} before the steamer.` }; }
+  return { text: `A wave is 1 in ${n}, and `, brings };
+}
 
 // How the boat sits, and how much more it can take.
 export const leaning = (lean) => (lean ? `leans ${Math.abs(lean)} ${lean < 0 ? "left" : "right"}` : "level");
@@ -47,5 +88,5 @@ const CAUSE = { wave: "A wave", goats: "The goats fought", lean: "The boat dippe
 export const cameIn = (drops) => `${CAUSE[drops.includes("goats") ? "goats" : drops[0]]}: ${count(drops.length, "drop")} in.`;
 export const atStake = (left, pot) => `${left === 1 ? "One more loses" : `${left} more lose`} all ${coins(pot)}.`;
 
-// Who's on the quay by size, smallest first, for the list of everybody.
-export const EVERYBODY = Object.keys(WHO).sort((x, y) => KINDS[x].size - KINDS[y].size);
+// Who's on the quay at a landing by size, smallest first, for the list of everybody.
+export const everybody = (from) => Object.keys(WHO).filter((kind) => crowd(from)[kind]).sort((x, y) => KINDS[x].size - KINDS[y].size);

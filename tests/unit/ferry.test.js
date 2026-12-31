@@ -3,10 +3,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CAST, CHANCE, COLS, CROSSINGS, DROPS, EMPTY, KINDS, ON, SEATS, WAIT, ashore, extra, isLost, limit, move, moveTo, night, pays, places, pot, random, replay, seat, seatIn, seatsOf, waveBrings, withWave } from "../../app/ferry/rules.js";
+import { CAST, CHANCE, COLS, CROSSINGS, DROPS, EMPTY, KINDS, ON, SEATS, STEADY, WAIT, ashore, crowd, emptyBoat, extra, gone, isLost, limit, move, moveTo, night, oneIn, pays, places, pot, random, replay, seat, seatIn, seatsOf, waveBrings, withWave } from "../../app/ferry/rules.js";
 import { best, couldBe, instead, lastChoice, odds, sail } from "../../app/ferry/skippers.js";
 import { fromCode, nightOf, toCode } from "../../app/ferry/code.js";
-import { NIGHTS, sanitizeFerry, withBoat } from "../../app/ferry/save.js";
+import { LAMPS, NIGHTS, PARTS, SHORES, canLight, inReach, light, price, purse, sanitizeFerry, withBoat } from "../../app/ferry/save.js";
+import { LANDINGS } from "../../app/ferry/landings.js";
+import { ENDING, REGULARS, regularAboard } from "../../app/ferry/stories.js";
+import { SPOTS } from "../../app/ferry/map.js";
 import * as words from "../../app/ferry/words.js";
 import { BEAT, CHORDS, LINE, ROUND, SOUNDS, beat, heard, soundOf } from "../../app/ferry/tune.js";
 import { LOOKS, lookNow, soundNow } from "../../app/ferry/looks.js";
@@ -18,9 +21,9 @@ const files = readdirSync(`${app}ferry`);
 // People put in seats by row and column (from 0), in order: [["goat", 0, 1], …].
 const sit = (people, boat = EMPTY) => people.reduce((b, [kind, row, col]) => seat(b, kind, (KINDS[kind].wide ? 3 : 1) << (row * COLS + col)), boat);
 // A night with everybody somewhere at random, waiting whenever there's a choice.
-function wander(seed) {
+function wander(seed, from = "home") {
   const r = random(seed ^ 0xabcdef);
-  const states = [night(seed)];
+  const states = [night(seed, from)];
   while (states.at(-1).stage !== "over") {
     const g = states.at(-1);
     const open = g.stage === "seat" ? places(g.boat, g.queue[g.at]) : [];
@@ -29,6 +32,8 @@ function wander(seed) {
   return states;
 }
 const WANDERS = Array.from({ length: 400 }, (_, i) => wander(i * 9973));
+const AFAR = Object.fromEntries(LAMPS.map((from) => [from, Array.from({ length: 60 }, (_, i) => wander(i * 9973, from))]));
+const EVERYWHERE = [...WANDERS, ...Object.values(AFAR).flat()];
 
 test("a crowd of 34, always the same people in an order of their own", () => {
   const sorted = (seed) => [...night(seed).queue].sort().join();
@@ -56,7 +61,7 @@ test("leaning is weight by distance from the middle, and a heavier boat bears le
   assert.equal(sit([["clerk", 1, 3], ["goat", 2, 4]]).lean, 4);
   assert.equal(sit([["smith", 1, 2]]).lean, 0);
   assert.equal(sit([["sleeper", 0, 1]]).lean, -1); // one in each of two seats
-  assert.deepEqual([0, 3, 4, 11, 24, 28].map((load) => limit({ load })), [6, 6, 5, 4, 0, -1]);
+  assert.deepEqual([0, 3, 4, 11, 24, 28].map((load) => limit({ ...EMPTY, load })), [6, 6, 5, 4, 0, -1]);
 });
 
 test("each step past the safe lean is a drop, whenever somebody sits", () => {
@@ -100,7 +105,7 @@ test("from the eighth passenger on, each adds three", () => {
 });
 
 test("a wave brings a drop, and one more for every 3 of lean", () => {
-  assert.deepEqual([0, -2, 3, -5, 6].map((lean) => waveBrings({ lean })), [1, 1, 2, 2, 3]);
+  assert.deepEqual([0, -2, 3, -5, 6].map((lean) => waveBrings({ ...EMPTY, lean })), [1, 1, 2, 2, 3]);
   assert.deepEqual(withWave({ ...EMPTY, lean: -4, drops: ["lean"] }).drops, ["lean", "wave", "wave"]);
 });
 
@@ -116,20 +121,20 @@ test("waves come as often as they're said to, and only when you wait", () => {
 
 test("however it's played, water comes in whole drops and nobody is lost or seated twice", () => {
   const ends = new Set();
-  for (const states of WANDERS) {
+  for (const states of EVERYWHERE) {
     for (const g of states) {
       assert.ok(Number.isInteger(g.boat.lean), "leans by whole steps");
-      assert.equal(g.boat.taken, g.boat.who.reduce((all, p) => all + p.at, 0));
+      assert.equal(g.boat.taken, g.boat.who.reduce((all, p) => all + p.at, gone(g.from)));
       assert.equal(g.boat.load, g.boat.who.reduce((all, p) => all + KINDS[p.kind].weight, 0));
       if (g.stage === "choose" || g.stage === "seat") assert.ok(!isLost(g.boat) && g.at < g.queue.length);
       if (g.stage === "seat") assert.ok(places(g.boat, g.queue[g.at]).length);
     }
     const over = states.at(-1);
     assert.equal(over.at, over.landed.reduce((all, b) => all + b.aboard, 0));
-    assert.deepEqual(replay(over.seed, over.moves), over);
+    assert.deepEqual(replay(over.seed, over.moves, over.from), over);
     for (const { how, pay } of over.landed) { ends.add(how); assert.equal(pay === null, ["wave", "goats", "lean"].includes(how)); }
   }
-  assert.deepEqual([...ends].sort(), ["cast", "goats", "lean", "wave"]);
+  assert.deepEqual([...ends].sort(), ["cast", "goats", "lean", "no room", "wave"]);
 });
 
 test("when nobody else fits the boat leaves with its fares, and they're first in line for the next", () => {
@@ -193,10 +198,15 @@ test("the best seat never sinks a boat that another would keep afloat", () => {
 });
 
 test("what's said after a boat lands is what waiting would have done", () => {
-  let casts = 0;
-  for (const states of WANDERS) for (const g of states) {
+  let [casts, first] = [0, 0];
+  for (const states of EVERYWHERE) for (const g of states) {
     if (g.stage !== "ashore") continue;
     const was = lastChoice(g);
+    if (!was) { // somebody heavy, on a boat that couldn't bear them
+      first++;
+      assert.ok(isLost(g.boat) && g.boat.who.length === 1 && g.from !== "home");
+      continue;
+    }
     assert.equal(was.stage, "choose");
     assert.equal(was.crossing, g.crossing);
     if (g.landed.at(-1).how !== "cast") continue;
@@ -210,7 +220,7 @@ test("what's said after a boat lands is what waiting would have done", () => {
     else assert.notEqual(waited.stage, "seat");
     assert.equal(sunk, isLost(boat ?? waited.boat));
   }
-  assert.ok(casts > 300);
+  assert.ok(casts > 300 && first > 0);
 });
 
 test("thinking pays: the old hand beats force of habit, and loses fewer boats", () => {
@@ -225,19 +235,25 @@ test("a night's code comes back as its number, and any one slip is noticed", () 
   for (const seed of [0, 1, 6064, 2345678, NIGHTS - 1]) {
     const code = toCode(seed);
     assert.match(code, /^[0-9A-Z]{3}-[0-9A-Z]{3}$/);
-    assert.equal(fromCode(code), seed);
-    assert.equal(fromCode(` ${code.toLowerCase().replace("-", " ")} `), seed);
+    assert.deepEqual(fromCode(code), { from: "home", seed });
+    assert.deepEqual(fromCode(` ${code.toLowerCase().replace("-", " ")} `), { from: "home", seed });
   }
-  assert.equal(fromCode(toCode(6064).replace(/0/g, "o").replace(/1/g, "l")), 6064);
+  assert.deepEqual(fromCode(toCode(6064).replace(/0/g, "o").replace(/1/g, "l")), { from: "home", seed: 6064 });
   const LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  for (const seed of [77, 6064, 4000000]) {
-    const code = toCode(seed).replace("-", "");
-    for (let i = 0; i < 6; i++) {
+  for (const [seed, from] of [[77], [6064], [4000000], [6064, "mill"], [77, "isle"]]) {
+    const code = toCode(seed, from).replace("-", "");
+    for (let i = 0; i < code.length; i++) {
       for (const c of LETTERS) if (c !== code[i]) assert.equal(fromCode(code.slice(0, i) + c + code.slice(i + 1)), null);
       if (i && code[i] !== code[i - 1]) assert.equal(fromCode(code.slice(0, i - 1) + code[i] + code[i - 1] + code.slice(i + 1)), null);
     }
   }
   for (const odd of ["", "ABC", "ABC-DEFG", "ABC-DE!", null, undefined, 12]) assert.equal(fromCode(odd), null);
+  // From a landing it has one more, and says which.
+  for (const from of LAMPS) for (const seed of [0, 6064, NIGHTS - 1]) {
+    assert.match(toCode(seed, from), /^[0-9A-Z]{3}-[0-9A-Z]{4}$/);
+    assert.deepEqual(fromCode(toCode(seed, from)), { from, seed });
+  }
+  assert.deepEqual([toCode(6064), toCode(6064, "mill"), toCode(6064, "isle")], ["01E-EFH", "101-EEGH", "801-EEQH"]); // the same from one version to the next
   // The next number would need a seventh character.
   assert.ok(NIGHTS * 251 + 97 >= 32 ** 6 && (NIGHTS - 1) * 251 + 97 < 32 ** 6);
 });
@@ -269,17 +285,20 @@ test("each crossing of a night pays once, however often it's played", () => {
 
 test("a save is read back as it was, at every point of a night", () => {
   for (const { moves } of WANDERS[3]) {
-    const save = { night: { seed: 3 * 9973, moves, again: false }, daily: { day: "2026-12-31", seed: 4, moves, again: true }, done: [{ seed: 3, pays: [4, null, 0] }, { seed: 4, pays: [9], day: "2026-12-30" }], earned: 500 };
+    const save = { night: { seed: 3 * 9973, moves, again: false }, daily: { day: "2026-12-31", seed: 4, moves, again: true }, done: [{ seed: 3, pays: [4, null, 0] }, { from: "eel", seed: 3, pays: [2, 2, 2], told: 1 }, { seed: 4, pays: [9], day: "2026-12-30" }], earned: 500, lit: ["sands", "eel"], told: { home: 5, eel: 1 } };
     assert.deepEqual(sanitizeFerry(JSON.parse(JSON.stringify(save))), save);
   }
 });
 
 test("a broken save loses only what's broken, and never a coin", () => {
-  const empty = { night: null, daily: null, done: [], earned: 0 };
-  for (const odd of [null, undefined, 5, "x", [], { night: 1, daily: [], done: {}, earned: "9" }, { night: { seed: -1, moves: "" } }, { night: { seed: NIGHTS, moves: "" } }, { night: { seed: 1, moves: "a?" } }, { night: { seed: 1, moves: "a".repeat(121) } }, { daily: { day: "2026-13-99", seed: 1, moves: "" } }, { earned: -4 }, { earned: 1.5 }]) assert.deepEqual(sanitizeFerry(odd), empty);
+  const empty = { night: null, daily: null, done: [], earned: 0, lit: [], told: {} };
+  for (const odd of [null, undefined, 5, "x", [], { night: 1, daily: [], done: {}, earned: "9" }, { night: { seed: -1, moves: "" } }, { night: { seed: NIGHTS, moves: "" } }, { night: { seed: 1, moves: "a?" } }, { night: { seed: 1, moves: "a".repeat(121) } }, { daily: { day: "2026-13-99", seed: 1, moves: "" } }, { earned: -4 }, { earned: 1.5 }, { lit: "mill", told: 3 }, { lit: ["moon", null, "home"], told: { moon: 2, home: 0, mill: 6, eel: "1" } }]) assert.deepEqual(sanitizeFerry(odd), empty);
   const good = { seed: 2, pays: [10, 11, 12] };
   const kept = sanitizeFerry({ night: { seed: 1, moves: "a.", more: 1 }, done: [good, { ...good, pays: [99] }, { seed: 3, pays: [] }, { seed: 4, pays: [1, 2, 3, 4] }, { seed: 5, pays: ["1"] }, { seed: 6, pays: [5], day: "soon", more: 1 }, null], earned: 3 });
-  assert.deepEqual(kept, { night: { seed: 1, moves: "a.", again: false }, daily: null, done: [good, { seed: 6, pays: [5] }], earned: 38 });
+  assert.deepEqual(kept, { night: { seed: 1, moves: "a.", again: false }, daily: null, done: [good, { seed: 6, pays: [5] }], earned: 38, lit: [], told: {} });
+  // A lamp stays lit, whatever has become of the coins it cost, and a night keeps to its landing.
+  const lamps = sanitizeFerry({ night: { from: "moon", seed: 1, moves: "" }, done: [good, { ...good, from: "mill" }, { ...good, from: "mill" }], lit: ["mill", "sands", "mill"], earned: 9 });
+  assert.deepEqual(lamps, { night: { seed: 1, moves: "", again: false }, daily: null, done: [good, { from: "mill", ...good }], earned: 250, lit: ["mill", "sands"], told: {} });
   const many = sanitizeFerry({ done: Array.from({ length: 2500 }, (_, i) => ({ seed: i, pays: [1] })), earned: 9000 });
   assert.deepEqual([many.done.length, many.done.at(-1).seed, many.earned], [2000, 2499, 9000]);
 });
@@ -287,15 +306,15 @@ test("a broken save loses only what's broken, and never a coin", () => {
 test("everybody aboard has a drawing and is said what they pay", () => {
   const art = source("ferry/art.js");
   assert.deepEqual(Object.keys(words.WHO).sort(), Object.keys(KINDS).sort());
-  assert.deepEqual([...words.EVERYBODY].sort(), Object.keys(KINDS).sort());
   for (const kind of Object.keys(KINDS)) assert.match(art, new RegExp(`^  ${kind}: `, "m"));
   assert.equal(DROPS, 4);
   assert.equal(SEATS, 15);
   assert.doesNotMatch(files.map((f) => source(`ferry/${f}`)).join(""), /style="|<script|innerHTML/);
+  for (const from of ["home", ...LAMPS]) assert.deepEqual(words.everybody(from).sort(), Object.keys(crowd(from)).sort());
 });
 
 test("what's said matches the rules", () => {
-  const said = JSON.stringify(words.RULES);
+  const said = JSON.stringify(words.rulesAt("home"));
   assert.match(said, new RegExp(CHANCE.map((n) => `1 in ${n}`).join(".*")));
   assert.match(words.WHO.gambler, /every gambler/);
   assert.equal(words.cameIn(["wave", "wave"]), "A wave: 2 drops in.");
@@ -305,11 +324,11 @@ test("what's said matches the rules", () => {
   for (const text of Object.values(words).flatMap((v) => JSON.stringify(v) ?? "")) assert.doesNotMatch(text, /[a-z]'[a-z]|undefined|NaN/, "its own quotes");
 });
 
-test("the game loads only when it's opened, stays within 140 KB, and shares only what builds a page", () => {
+test("the game loads only when it's opened, stays within 200 KB, and shares only what builds a page", () => {
   assert.doesNotMatch(source("ferry/save.js"), /^import/m);
   const shell = source("app.js").match(/^import .*$/gm).filter((line) => line.includes("/ferry/"));
   assert.deepEqual(shell.map((line) => line.match(/"(.+)"/)[1]), ["./ferry/save.js"]);
-  assert.ok(files.reduce((sum, f) => sum + statSync(`${app}ferry/${f}`).size, 0) < 140_000 /* three looks and three sounds */);
+  assert.ok(files.reduce((sum, f) => sum + statSync(`${app}ferry/${f}`).size, 0) < 200_000 /* three looks, three sounds, and nine landings with their people */);
   for (const f of files.filter((name) => name.endsWith(".js"))) {
     const text = source(`ferry/${f}`);
     for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.match(from, f === "main.js" || f === "sound.js" ? /^\.\/[a-z]+\.js$|^\.\.\/quiet\/(dom|ring)\.js$|^\.\.\/game\/audio\.js$/ : /^\.\/[a-z]+\.js$|^\.\.\/quiet\/dom\.js$/, f);
@@ -317,11 +336,207 @@ test("the game loads only when it's opened, stays within 140 KB, and shares only
   }
 });
 
+// ---------- The landings ----------
+const at = (from, people) => sit(people, emptyBoat(from));
+
+test("a night from a landing is always the same too, from one version to the next", () => {
+  const PINNED = [
+    ["mill", 5000, "c.m!|h.c.m.d.f!|a.i.m.c.h.g.o.l.n!|", [8, 16, 31]],
+    ["yard", 5777, "c.G.m.o.k.d.b.i!|h.m.c.n.A.e.l.o!|h.m.c.g.i.a.n!|", [32, 32, 18]],
+    ["rock", 6554, "c.m.d.b.n.i.l.e.g.j.f.o!|n.b.d.c.l.j.F.e.i.a!|M.l.g.d.b!|", [46, 43, 22]],
+    ["light", 7331, "a.i.c.m.n.l.h!|m.h.c!|h.n.c.g!|", [26, 10, 15]],
+    ["sands", 8108, "c.h.m.e.g.i.f.n.b.o.l.d!|m.G.c.i.f.o.l.e.b.k.d!|h.m.c!|", [53, 55, 11]],
+    ["eel", 8885, "k.i.l.n.h.c.g.d.b.a.o.m!|h.b.n.c!|h.C.l.n.m.b!|", [49, 16, 25]],
+    ["fair", 9662, "f.i.L.c.h.j.g.n.a.d!|g.i.a.c.l.n.h.e.m.k.d!|k.m.l.h.c.n.g!|", [49, 40, 19]],
+    ["isle", 10439, "g.j.i.b.n.o.k.f.a.d.l.e!|n.A.d.k.f!|b.d.l.i!|", [52, 21, 10]],
+  ];
+  assert.deepEqual(PINNED.map(([from]) => from), LAMPS);
+  for (const [from, seed, moves, paid] of PINNED) {
+    const g = replay(seed, moves, from);
+    assert.deepEqual([g.stage, g.from, g.moves, g.landed.map((l) => l.pay)], ["over", from, moves, paid], from);
+    assert.equal(sail(seed, "odds", from).moves, moves);
+  }
+});
+
+test("every landing has a crowd of 34, with somebody who boards nowhere else", () => {
+  assert.deepEqual(Object.keys(LANDINGS), ["home", ...LAMPS]);
+  const guests = LAMPS.map((from) => {
+    const here = crowd(from);
+    assert.equal(night(5, from).queue.length, 34, from);
+    const [guest, ...more] = Object.keys(here).filter((kind) => !KINDS[kind].many);
+    assert.deepEqual([more, words.guestOf(from), REGULARS[from].kind], [[], guest, guest]);
+    // What an outline could be fits one row of five.
+    for (const size of [0, 1, 2]) assert.ok(Object.keys(here).filter((kind) => KINDS[kind].size === size).length <= 5, from);
+    return guest;
+  });
+  assert.equal(new Set(guests).size, 8);
+  assert.deepEqual(Object.keys(crowd("home")).filter((kind) => !KINDS[kind].many), []);
+});
+
+test("everybody new pays as they say they do", () => {
+  const pay = (people, boat) => pays(sit(people, boat));
+  assert.deepEqual(pay([["baker", 0, 0], ["clerk", 1, 2], ["baker", 2, 4]]), [5, 2, 7]);
+  assert.equal(pay([["baker", 1, 2], ...[0, 1, 3, 4].flatMap((col) => [["clerk", 0, col], ["clerk", 2, col]])])[0], 0); // and never less
+  assert.deepEqual([pay([["hermit", 1, 2]]), pay([["hermit", 0, 0]]), pay([["hermit", 1, 2], ["clerk", 1, 1]])[0]], [[8], [4], 6]);
+  assert.equal(pays(at("rock", [["hermit", 1, 1]]))[0], 6); // a mast isn't a free seat
+  assert.deepEqual(pay([["reporter", 0, 0], ["clerk", 1, 1], ["reporter", 2, 2], ["goat", 2, 4]]), [3, 2, 3, 4]);
+  assert.deepEqual(pay([["child", 0, 0], ["child", 1, 1], ["child", 1, 2], ["child", 2, 4]]), [5, 0, 0, 5]);
+  assert.deepEqual([pays(at("home", [["fisher", 1, 2]]))[0], pays(at("eel", [["fisher", 1, 2]]))[0]], [2, 4]);
+  assert.equal(pay([["goose", 1, 2], ["baker", 1, 1]])[1], 0); // a goose is a goose
+});
+
+test("balloons lift their side, and a pilot lets the boat lean further", () => {
+  const up = sit([["balloonist", 1, 4]]);
+  assert.deepEqual([up.lean, up.load], [-4, -2]);
+  assert.equal(limit(up), 6); // no more than an empty boat
+  assert.equal(limit(sit([["pilot", 1, 2]])), 6 + STEADY);
+  assert.deepEqual(sit([["pilot", 1, 2], ["smith", 0, 0]]).drops.length, 1); // 8 of 7
+});
+
+test("a cat has one seat in mind: the one beside the most people", () => {
+  const seatOf = (boat) => places(boat, "cat").map((one) => seatsOf(one)[0]);
+  assert.deepEqual(seatOf(EMPTY), [0]);
+  assert.deepEqual(seatOf(sit([["clerk", 1, 1], ["clerk", 0, 2]])), [1]);
+  assert.deepEqual(seatOf(at("isle", [["clerk", 2, 4]])), [9]); // where there's no seat there's nobody to sit beside
+  for (const states of AFAR.isle) for (const g of states) if (g.stage === "seat" && g.queue[g.at] === "cat") assert.equal(places(g.boat, "cat").length, 1);
+});
+
+test("each landing's boat is as it's said to be", () => {
+  const boats = Object.fromEntries(["home", ...LAMPS].map((from) => [from, emptyBoat(from)]));
+  const bears = Object.fromEntries(Object.entries(boats).map(([from, boat]) => [from, limit(boat) - 6]).filter(([, more]) => more));
+  assert.deepEqual(bears, { yard: -3, rock: 1, eel: 2, isle: 2 });
+  for (const [from, more] of Object.entries(bears)) assert.match(words.PLACES[from].about, new RegExp(`lean ${Math.abs(more)} ${more < 0 ? "less" : "more"} than yours`));
+  assert.deepEqual([boats.eel.drops, boats.fair.lean, seatsOf(boats.rock.taken), seatsOf(boats.isle.taken)], [["leak"], 3, [7], [2, 7, 12]]);
+  // Every crossing begins with it so, not only the first.
+  for (const from of LAMPS) for (const states of AFAR[from]) for (const g of states) if (g.stage === "seat" && !g.boat.who.length) assert.deepEqual(g.boat, boats[from]);
+});
+
+test("the waves at each landing are as they're said to be", () => {
+  const now = (from, crossing, aboard, lean = 0) => oneIn({ crossing, boat: { ...emptyBoat(from), lean, who: Array(aboard) } });
+  assert.deepEqual([5, 6, 7, 12].map((n) => now("mill", 0, n)), [Infinity, 1, Infinity, 1]);
+  assert.deepEqual([[1, 4], [1, 5], [2, 3], [2, 4]].map(([c, n]) => now("mill", c, n)), [1, Infinity, 1, Infinity]);
+  assert.equal(now("yard", 2, 9), Infinity);
+  assert.deepEqual([now("light", 0, 1), now("light", 1, 8), now("light", 2, 12)], [14, 3, 2]);
+  assert.deepEqual([0, 1, 2].map((c) => [now("home", c, 3), now("sands", c, 3), now("eel", c, 3)]), [[12, 6, 20], [8, 4, 14], [5, 3, 9]]);
+  assert.deepEqual([waveBrings({ ...emptyBoat("sands"), lean: 6 }), waveBrings({ ...emptyBoat("eel"), lean: 6 })], [1, 3]);
+  for (const [from, nights] of Object.entries(AFAR)) for (const states of nights) states.slice(1).forEach((g, i) => {
+    if (!g.moves.endsWith(WAIT)) return;
+    const n = oneIn(states[i]);
+    if (n === 1) assert.ok(g.wave, from);
+    if (n === Infinity) assert.equal(g.wave, 0, from);
+  });
+  for (const [from, { often, every, wind }] of Object.entries(LANDINGS)) for (const n of often ?? every ?? wind ?? []) assert.ok(words.PLACES[from].about.includes(String(n)) && words.PLACES[from].rule[1].includes(String(n)), `${from}, ${n}`);
+});
+
+test("what's said about the next wave is what the next wave does", () => {
+  for (const nights of [WANDERS.slice(0, 60), ...Object.values(AFAR)]) for (const states of nights) for (const g of states) {
+    if (g.stage !== "choose") continue;
+    const { text, brings } = words.waveSays(g);
+    const n = oneIn(g);
+    if (n === Infinity) {
+      assert.equal(brings, undefined);
+      const waits = Number(text.match(/^(\d+) quiet/)?.[1]);
+      if (g.from === "mill") for (let i = 0; i <= waits; i++) assert.equal(oneIn({ ...g, boat: { ...g.boat, who: Array(g.boat.who.length + i) } }), i === waits ? 1 : Infinity, text);
+      else assert.equal(g.from, "yard");
+    } else {
+      assert.equal(brings, `brings ${words.count(waveBrings(g.boat), "drop")}.`);
+      assert.match(text, n === 1 ? /steamer/ : new RegExp(`1 in ${n},`));
+    }
+  }
+});
+
+test("no landing pays better than another: they're different, never better", () => {
+  for (const from of LAMPS) {
+    const run = (who) => Array.from({ length: 200 }, (_, i) => ashore(sail(i * 7919, who, from))).reduce((a, b) => a + b) / 200;
+    const [odds_, habit] = [run("odds"), run("habit")];
+    assert.ok(odds_ > 79 && odds_ < 96, `${from}: ${odds_}`);
+    assert.ok(habit > 57 && habit < 86 && odds_ > habit + 5, `${from}: ${habit}`);
+  }
+});
+
+test("there are always two lamps in reach, until the last, and all eight can be lit in any such order", () => {
+  assert.deepEqual([SHORES.length, LAMPS.length, new Set(LAMPS).size], [2, 8, 8]);
+  const seen = new Set();
+  const go = (lit) => {
+    const key = [...lit].sort().join();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const near = inReach({ lit });
+    assert.equal(near.length, Math.min(2, LAMPS.length - lit.length), key);
+    for (const id of near) { assert.ok(!lit.includes(id)); go([...lit, id]); }
+  };
+  go([]);
+  assert.ok(seen.has([...LAMPS].sort().join()));
+  assert.deepEqual(inReach({ lit: SHORES[0] }), SHORES[1].slice(0, 2));
+});
+
+test("a lamp costs 100, and each after it 50 more, and takes no more than that from the purse", () => {
+  assert.deepEqual(LAMPS.map((_, i) => price(i)), [100, 150, 200, 250, 300, 350, 400, 450]);
+  let save = sanitizeFerry({ earned: 99 });
+  assert.equal(light(save, "mill"), save); // too dear
+  save = sanitizeFerry({ earned: 2200 });
+  assert.ok(!canLight(save, "yard")); // out of reach
+  for (const id of ["mill", "yard", "sands", "rock", "light", "eel", "fair", "isle"]) {
+    const [had, cost] = [purse(save), price(save.lit.length)];
+    save = light(save, id);
+    assert.deepEqual([save.lit.at(-1), purse(save)], [id, had - cost]);
+    assert.deepEqual(sanitizeFerry(JSON.parse(JSON.stringify(save))), save);
+  }
+  assert.deepEqual([purse(save), inReach(save)], [0, []]);
+});
+
+test("a regular's story goes on by a part each new night they're brought ashore", () => {
+  let save = sanitizeFerry(null);
+  const land = (seed, more = {}) => { save = withBoat(save, { from: "mill", seed, crossing: 0, pay: 10, regular: true, ...more }); return save.told.mill; };
+  assert.equal(land(1), 1);
+  assert.equal(land(1), 1); // sailed again
+  assert.equal(land(1, { crossing: 1 }), 1); // or later the same night
+  assert.equal(land(2, { regular: false }), 1);
+  assert.equal(land(3, { pay: null }), 1); // lost
+  assert.deepEqual([4, 5, 6, 7, 8].map((seed) => land(seed)), [2, 3, 4, 5, 5]);
+  assert.deepEqual(save.done.map((d) => d.told), [1, undefined, undefined, 2, 3, 4, 5, undefined]);
+  // The same number from another landing is another night.
+  assert.deepEqual([withBoat(save, { seed: 1, crossing: 0, pay: 3, regular: true }).told, save.done.length], [{ mill: 5, home: 1 }, 8]);
+});
+
+test("the regular is the first of their kind to board in a night, and no other", () => {
+  let [aboard, not] = [0, 0];
+  for (const states of EVERYWHERE) {
+    const over = states.at(-1);
+    const landed = states.filter((g) => g.stage === "ashore");
+    const with_ = landed.filter(regularAboard);
+    const first = over.queue.indexOf(REGULARS[over.from].kind);
+    assert.equal(with_.length, first >= 0 && first < over.at ? 1 : 0);
+    if (with_.length) { aboard++; assert.ok(with_[0].at > first && with_[0].at - with_[0].boat.who.length <= first); } else not++;
+  }
+  assert.ok(aboard > 500 && not > 5);
+});
+
+test("nine regulars, each with a story in five short parts, and everywhere has a name and a spot", () => {
+  assert.deepEqual(Object.keys(REGULARS).sort(), ["home", ...LAMPS].sort());
+  assert.deepEqual(Object.keys(SPOTS).sort(), ["home", ...LAMPS].sort());
+  assert.deepEqual(Object.keys(words.PLACES).sort(), ["home", ...LAMPS].sort());
+  for (const { parts, name } of Object.values(REGULARS)) {
+    assert.equal(parts.length, PARTS);
+    assert.ok(parts[0].toLowerCase().includes(name.toLowerCase()), name);
+    for (const part of [...parts, ...ENDING]) { assert.ok(part.split(" ").length <= 45, part); assert.doesNotMatch(part, /[a-z]'[a-z]|"|--/, "its own quotes"); }
+  }
+});
+
+test("a save from 1.64.0 is read with no lamps lit and every coin still there", () => {
+  const old = { night: { seed: 9, moves: "h.", again: false }, daily: null, done: [{ seed: 3, pays: [40, null, 30] }, { seed: 4, pays: [50, 40, 20], day: "2026-12-30" }], earned: 180 };
+  assert.deepEqual(sanitizeFerry(old), { ...old, lit: [], told: {} });
+  assert.equal(purse(sanitizeFerry(old)), 180);
+});
+
 // ---------- Looks ----------
 test("three looks, each by evening and after dark, with every colour the screen asks for", () => {
   const css = source("ferry/looks.css");
   const asked = new Set([...source("ferry/ferry.css").matchAll(/var\((--lf-[a-z-]+)/g)].map(([, name]) => name));
   for (const own of ["--lf-seat"]) asked.delete(own); // a size
+  // The map is as dark by day.
+  for (const { id } of LOOKS) for (const name of [...asked].filter((n) => n.startsWith("--lf-map-"))) assert.match(css.slice(css.indexOf(`\n.lf-art[data-look="${id}"] {`)).split("\n}")[0], new RegExp(`${name}:`), `${id} has no ${name}`);
+  for (const name of [...asked]) if (name.startsWith("--lf-map-")) asked.delete(name);
   const block = (start) => { const at = css.indexOf(start); assert.ok(at >= 0, start); return css.slice(at, css.indexOf("\n}", at)); };
   assert.equal(LOOKS.length, 3);
   for (const { id } of LOOKS) {
@@ -386,7 +601,7 @@ test("sound.js can play everything the tune asks for, and it's all in earshot", 
   const notes = [
     ...SOUNDS.flatMap(({ id }) => crews.flatMap((aboard) => [0, 1, 2].flatMap((crossing) => round(id, { aboard, crossing, lean: 4 }).flat()))),
     ...Object.keys(KINDS).flatMap((kind) => heard("sit", { kind }).notes),
-    ...["try", "next", "on", "cast"].flatMap((what) => heard(what).notes), ...["wave", "lean", "goats"].flatMap((what) => heard(what, { drops: 4, lost: true }).notes),
+    ...["try", "next", "on", "cast", "lamp"].flatMap((what) => heard(what).notes), ...["wave", "lean", "goats"].flatMap((what) => heard(what, { drops: 4, lost: true }).notes),
   ];
   for (const note of notes) {
     assert.ok(known.has(note.play), note.play);

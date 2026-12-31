@@ -3,27 +3,30 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.64.0";
+const VERSION = "1.65.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "e493fc6d935bd7fa",
-  "app.js": "1d0c9fc82f013268",
-  "ferry/art.js": "9f15fb7404ff2350",
-  "ferry/code.js": "46b56bb18af8f35d",
-  "ferry/ferry.css": "4914352f8798c35d",
-  "ferry/looks.css": "8750236550fdfa98",
+  "./": "bac65c4f885abd27",
+  "app.js": "8a9adccbee17dca5",
+  "ferry/art.js": "1cea3c87d97c07bb",
+  "ferry/code.js": "ffacf796b6d37083",
+  "ferry/ferry.css": "01a86fb70cbddaf1",
+  "ferry/landings.js": "3da691e975dbac7c",
+  "ferry/looks.css": "f7fff135c8dc8174",
   "ferry/looks.js": "a28a274ea4b080e5",
-  "ferry/main.js": "cbe816c4ff676080",
-  "ferry/play.js": "24fff3f3d8adc8c5",
-  "ferry/rules.js": "705f4930673a9bc8",
-  "ferry/save.js": "9526e18c365acb02",
-  "ferry/skippers.js": "ccd2451aed962b42",
-  "ferry/sound.js": "a22d40cf1867845c",
-  "ferry/tune.js": "b2756019be62ccb2",
-  "ferry/words.js": "f0f7bd84e760955f",
+  "ferry/main.js": "01e56ca770cb9339",
+  "ferry/map.js": "e1ea985b406c110f",
+  "ferry/play.js": "e5d84c02b35b8393",
+  "ferry/rules.js": "80534ad1ef48f95f",
+  "ferry/save.js": "dbfde4d87b843b77",
+  "ferry/skippers.js": "0aa9fc90ac221ed8",
+  "ferry/sound.js": "bc81364e0f8e4efd",
+  "ferry/stories.js": "f0d0b21dd2ebbd7f",
+  "ferry/tune.js": "32b61fab1029024a",
+  "ferry/words.js": "39c24340097b78d7",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -246,7 +249,7 @@ const PRECACHE = {
   "stopover/wash.js": "4db49de74feb127e",
   "stopover/week.js": "c3e4dafdb857ae25",
   "stopover/words.js": "324c12590430628f",
-  "styles.css": "80d299a34745e8db",
+  "styles.css": "3def8cda324e3ed3",
   "themes.js": "43f8a2845ce91a95",
 };
 

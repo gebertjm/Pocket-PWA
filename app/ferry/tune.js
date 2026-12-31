@@ -52,11 +52,20 @@ const PARTS = {
   gambler: (many) => [0, 0.5].map((x) => n(x * BEAT, "tick", { loud: (x ? 0.045 : 0.025) + many * 0.006, hz: 5200 })),
   smith: (many, bar, b) => (b ? [] : [n(0, "knock", { loud: 0.24 + many * 0.03, hz: 78 })]),
   goat: (many, bar, b) => (bar === 7 && b === 1 ? [n(0, "bleat", { hz: 440, loud: 0.07, secs: 0.6 })] : []),
+  baker: (many, bar, b) => (b === 1 ? [0, 0.5].map((x) => n(x * BEAT, "knock", { loud: 0.05 + many * 0.008, hz: 300 })) : []),
+  pilot: (many, bar, b, c) => (bar % 4 === 2 && !b ? [n(0, "bell", { note: c[0] + 12, loud: 0.07, secs: 2.2 }), n(BEAT / 2, "bell", { note: c[0] + 12, loud: 0.05, secs: 2.2 })] : []),
+  hermit: (many, bar, b, c) => (bar % 8 === 3 && !b ? [n(0, "whistle", { note: c[0] + 12, secs: BEAT * 2.8, loud: 0.04 })] : []),
+  reporter: (many, bar, b) => (bar % 2 && b < 2 ? some(b ? 2 : 4, (i) => n((i * BEAT) / 4, "tick", { loud: 0.05, hz: 3000 + (i % 3) * 250 })) : []),
+  child: (many, bar, b, c) => (bar % 2 === 0 && b ? [n(b === 1 ? 0 : BEAT / 2, "whistle", { note: c[b] + 24, secs: 0.2, loud: 0.02 + many * 0.004 })] : []),
+  fisher: (many, bar, b, c) => (bar % 4 === 1 && b === 2 ? [n(0, "plink", { note: c[1] + 12, loud: 0.06 + many * 0.008 })] : []),
+  balloonist: (many, bar, b, c) => (bar % 4 === 0 ? [n(0, "pluck", { note: c[b] + 24, loud: 0.035 + many * 0.006 })] : []),
+  cat: (many, bar, b) => (bar % 4 === 3 && !b ? [n(0, "meow", { hz: 520, loud: 0.05, secs: 0.5 })] : []),
 };
 
 // One beat of whatever is playing, counted from when it began. `aboard` is how many there are
 // of each kind, `crossing` 0 to 2 and `lean` as in rules.js.
 export function beat(kind, count, { aboard = {}, crossing = 0, lean = 0 } = {}) {
+  if (kind === "still") return []; // only the sea
   const at = count % ROUND;
   const [bar, b] = [Math.floor(at / 3), at % 3];
   const buoy = [n(0, "bell", { note: 62, loud: 0.07, secs: 2.6 }), n(0.85, "bell", { note: 60, loud: 0.045, secs: 2.6 })];
@@ -95,6 +104,14 @@ const VOICES = {
   gambler: some(6, (i) => n(i * 0.035, "tick", { loud: 0.1, hz: 2600 + i * 180 })),
   smith: [n(0, "knock", { loud: 0.4, hz: 88 }), n(0.16, "bell", { note: 79, loud: 0.05, secs: 0.9 })],
   goat: [n(0, "bleat", { hz: 430, loud: 0.13, secs: 0.62 })],
+  baker: [n(0, "knock", { loud: 0.14, hz: 300 }), n(0.13, "knock", { loud: 0.14, hz: 300 }), n(0.26, "bell", { note: 88, loud: 0.06, secs: 0.8 })],
+  pilot: [n(0, "bell", { note: 74, loud: 0.11, secs: 1.4 }), n(0.2, "bell", { note: 74, loud: 0.09, secs: 1.4 })],
+  hermit: [n(0, "whistle", { note: 62, secs: 0.7, loud: 0.06 })],
+  reporter: [...some(5, (i) => n(i * 0.06, "tick", { loud: 0.11, hz: 3000 + (i % 3) * 250 })), n(0.36, "bell", { note: 93, loud: 0.07, secs: 0.8 })],
+  child: [n(0, "whistle", { note: 84, secs: 0.12, loud: 0.05 }), n(0.13, "whistle", { note: 88, secs: 0.2, loud: 0.05 })],
+  fisher: [...some(5, (i) => n(i * 0.045, "tick", { loud: 0.06, hz: 1900 })), n(0.28, "plink", { note: 70, loud: 0.16 })],
+  balloonist: some(4, (i) => n(i * 0.07, "pluck", { note: 74 + [0, 4, 7, 12][i], loud: 0.08 })),
+  cat: [n(0, "meow", { hz: 500, loud: 0.12, secs: 0.55 })],
 };
 const later = (secs, notes) => notes.map((note) => ({ ...note, at: note.at + secs }));
 const knock = (at, loud = 0.3, hz = 150) => n(at, "knock", { loud, hz });
@@ -109,6 +126,8 @@ const EVENTS = {
   sit: ({ kind }) => [knock(0), ...later(0.1, VOICES[kind]), n(0.42, "coin", { step: 0 })],
   next: () => some(3, (i) => knock(i * 0.17, 0.06, 240 - i * 20)),
   on: () => [bell(0, 74, 0.12)],
+  // A lamp is lit: a match, a breath, and a light coming up.
+  lamp: () => [n(0, "tick", { loud: 0.14, hz: 4200 }), n(0.08, "shush", { loud: 0.16 }), n(0.5, "swell"), ...[62, 69, 74, 78, 81, 86].map((note, i) => n(0.75 + i * 0.16, "bell", { note, loud: 0.1 - i * 0.008, secs: 2.4 }))],
   cast: () => [bell(0, 74, 0.14), bell(0.24, 81, 0.12), splash(0.5, 0.07, 0.8), splash(1.4, 0.055, 0.8), ...[0, 3, 5, 7, 10, 12, 15].map((step, i) => n(0.75 + i * 0.09, "coin", { step }))],
   wave: ({ drops }) => [n(0, "swell"), splash(0.35, 0.34, 1.3), creak(0.5, 0.1, 170), ...water(1.1, drops)],
   lean: ({ drops }) => [knock(0), creak(0.05, 0.12, 160), splash(0.2, 0.17, 0.7), ...water(0.55, drops)],
