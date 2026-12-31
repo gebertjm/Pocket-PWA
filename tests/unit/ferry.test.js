@@ -8,6 +8,8 @@ import { best, couldBe, instead, lastChoice, odds, sail } from "../../app/ferry/
 import { fromCode, nightOf, toCode } from "../../app/ferry/code.js";
 import { NIGHTS, sanitizeFerry, withBoat } from "../../app/ferry/save.js";
 import * as words from "../../app/ferry/words.js";
+import { BEAT, CHORDS, LINE, ROUND, SOUNDS, beat, heard, soundOf } from "../../app/ferry/tune.js";
+import { LOOKS, lookNow, soundNow } from "../../app/ferry/looks.js";
 
 const app = fileURLToPath(new URL("../../app/", import.meta.url));
 const source = (path) => readFileSync(app + path, "utf8");
@@ -303,14 +305,93 @@ test("what's said matches the rules", () => {
   for (const text of Object.values(words).flatMap((v) => JSON.stringify(v) ?? "")) assert.doesNotMatch(text, /[a-z]'[a-z]|undefined|NaN/, "its own quotes");
 });
 
-test("the game loads only when it's opened, stays within 90 KB, and shares only what builds a page", () => {
+test("the game loads only when it's opened, stays within 140 KB, and shares only what builds a page", () => {
   assert.doesNotMatch(source("ferry/save.js"), /^import/m);
   const shell = source("app.js").match(/^import .*$/gm).filter((line) => line.includes("/ferry/"));
   assert.deepEqual(shell.map((line) => line.match(/"(.+)"/)[1]), ["./ferry/save.js"]);
-  assert.ok(files.reduce((sum, f) => sum + statSync(`${app}ferry/${f}`).size, 0) < 90_000);
+  assert.ok(files.reduce((sum, f) => sum + statSync(`${app}ferry/${f}`).size, 0) < 140_000 /* three looks and three sounds */);
   for (const f of files.filter((name) => name.endsWith(".js"))) {
     const text = source(`ferry/${f}`);
-    for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.match(from, /^\.\/[a-z]+\.js$|^\.\.\/quiet\/dom\.js$/, f);
-    if (!["main.js", "play.js", "save.js"].includes(f)) assert.doesNotMatch(text, /Math\.random|Date\b|localStorage|setTimeout/, `${f} is pure`);
+    for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.match(from, f === "main.js" || f === "sound.js" ? /^\.\/[a-z]+\.js$|^\.\.\/quiet\/(dom|ring)\.js$|^\.\.\/game\/audio\.js$/ : /^\.\/[a-z]+\.js$|^\.\.\/quiet\/dom\.js$/, f);
+    if (!["main.js", "play.js", "save.js", "sound.js"].includes(f)) assert.doesNotMatch(text, /Math\.random|Date\b|localStorage|setTimeout/, `${f} is pure`);
+  }
+});
+
+// ---------- Looks ----------
+test("three looks, each by evening and after dark, with every colour the screen asks for", () => {
+  const css = source("ferry/looks.css");
+  const asked = new Set([...source("ferry/ferry.css").matchAll(/var\((--lf-[a-z-]+)/g)].map(([, name]) => name));
+  for (const own of ["--lf-seat"]) asked.delete(own); // a size
+  const block = (start) => { const at = css.indexOf(start); assert.ok(at >= 0, start); return css.slice(at, css.indexOf("\n}", at)); };
+  assert.equal(LOOKS.length, 3);
+  for (const { id } of LOOKS) {
+    const evening = block(`\n:is(.lf, .lf-art)[data-look="${id}"] {`);
+    const dark = block(`\n[data-theme="dark"] :is(.lf, .lf-art)[data-look="${id}"] {`);
+    for (const name of asked) assert.ok(evening.includes(`${name}:`), `${id} has no ${name}`);
+    for (const name of ["--lf-bg", "--lf-ink", "--lf-soft", "--lf-paper"]) assert.ok(dark.includes(`${name}:`), `${id} after dark has no ${name}`);
+  }
+  // Nothing here can reach another game: every rule is about one of this game's own parts.
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").match(/^[^\s@}][^{]*(?= \{)/gm);
+  assert.ok(rules.length > 100);
+  for (const rule of rules) assert.match(rule, /\.lf\b/, rule);
+});
+
+test("without a choice, or with one that no longer exists, it's Lamplight with everybody playing", () => {
+  assert.deepEqual([lookNow(), soundNow()], ["lamp", "band"]);
+  assert.equal(soundOf("gone").id, "band");
+});
+
+// ---------- Sound ----------
+const round = (kind, boat) => Array.from({ length: ROUND }, (_, i) => beat(kind, i, boat));
+const voices = (notes) => notes.flat().map((n) => n.play);
+const many = (list, one) => list.filter((x) => x === one).length;
+
+test("the tune fills its sixteen bars, and its second line keeps to the chord", () => {
+  assert.equal(CHORDS.length, 16);
+  assert.equal(LINE.reduce((sum, { beats }) => sum + beats, 0), ROUND);
+  for (const { on, note, under } of LINE) {
+    assert.ok(note - under >= 3 && note - under <= 14, `${note} over ${under}`);
+    assert.ok(CHORDS[Math.floor(on / 3)].some((c) => (under - c) % 12 === 0));
+  }
+});
+
+test("each fiddler aboard adds a line, and nobody else is heard unless everybody plays", () => {
+  const bows = [0, 1, 2, 3].map((fiddler) => many(voices(round("fiddles", { aboard: { fiddler } })), "fiddle"));
+  assert.deepEqual(bows, [0, LINE.length, LINE.length * 2, LINE.length * 2 + 16]);
+  const all = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, 1]));
+  assert.deepEqual(round("fiddles", { aboard: all }), round("fiddles", { aboard: { fiddler: 1 } }));
+  const alone = voices(round("band", {})).length;
+  for (const kind of Object.keys(KINDS)) assert.ok(voices(round("band", { aboard: { [kind]: 1 } })).length > alone, `${kind} has a part`);
+});
+
+test("just water has no tune, creaks more the further it leans, and has a buoy when it's rough", () => {
+  const calm = round("water", { aboard: { fiddler: 3, goose: 2 } });
+  assert.deepEqual([...new Set(voices(calm))].sort(), ["creak", "horn", "plink"]);
+  assert.ok(voices(round("water", { crossing: 2 })).includes("bell"));
+  const loudest = (lean) => Math.max(...round("water", { lean }).flat().filter((n) => n.play === "creak").map((n) => n.loud));
+  assert.ok(loudest(-5) > loudest(1));
+});
+
+test("every passenger says something as they sit, and every drop is heard", () => {
+  for (const kind of Object.keys(KINDS)) assert.ok(heard("sit", { kind }).notes.length >= 3, kind);
+  for (const cause of ["wave", "lean", "goats"]) for (const drops of [1, 2, 3, 4]) assert.equal(many(voices(heard(cause, { drops }).notes), "drop"), drops, `${cause}, ${drops}`);
+  const lost = heard("wave", { drops: 2, lost: true });
+  assert.ok(lost.lost && lost.room > heard("wave", { drops: 2 }).room);
+  assert.ok(voices(lost.notes).includes("sorry"));
+});
+
+test("sound.js can play everything the tune asks for, and it's all in earshot", () => {
+  const known = new Set([...source("ferry/sound.js").matchAll(/^ {2}([a-z]+)(?:\(t, to|: \(t, to)/gm)].map(([, name]) => name));
+  const crews = [{}, Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, 3]))];
+  const notes = [
+    ...SOUNDS.flatMap(({ id }) => crews.flatMap((aboard) => [0, 1, 2].flatMap((crossing) => round(id, { aboard, crossing, lean: 4 }).flat()))),
+    ...Object.keys(KINDS).flatMap((kind) => heard("sit", { kind }).notes),
+    ...["try", "next", "on", "cast"].flatMap((what) => heard(what).notes), ...["wave", "lean", "goats"].flatMap((what) => heard(what, { drops: 4, lost: true }).notes),
+  ];
+  for (const note of notes) {
+    assert.ok(known.has(note.play), note.play);
+    assert.ok(note.at >= 0 && Number.isFinite(note.at));
+    if ("loud" in note) assert.ok(note.loud > 0 && note.loud <= 0.45, JSON.stringify(note));
+    if ("secs" in note) assert.ok(note.secs > 0 && note.secs < 4 * BEAT * 3);
   }
 });

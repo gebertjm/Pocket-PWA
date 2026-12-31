@@ -5,10 +5,14 @@
 //   #/ferry/today  the boat, on the night everybody has today
 //   #/ferry/log    every night so far, and a night by its code
 import { el } from "../quiet/dom.js";
+import { setSound, soundOn, wake } from "../quiet/ring.js";
 import { CROSSINGS, ashore, replay } from "./rules.js";
 import { fromCode, nightOf, toCode } from "./code.js";
 import { sailing } from "./play.js";
 import { scene } from "./art.js";
+import { LOOKS, lookNow, soundNow, tuneTo, wear } from "./looks.js";
+import { SOUNDS } from "./tune.js";
+import * as sound from "./sound.js";
 import { NIGHTS, loadFerry, saveFerry, withBoat } from "./save.js";
 import { HOW, WATERS, coins, count } from "./words.js";
 
@@ -71,11 +75,14 @@ function askFirst(id, label, act) {
 }
 const toBoat = () => { location.hash = "#/ferry/night"; };
 
+// The estuary and the last boat, in any look.
+const picture = (look, kinds) => el("div", { class: "lf-art", "data-look": look, "aria-hidden": "true" }, scene(kinds));
+
 // ---------- The front page ----------
 function mine({ night }) {
   const g = at(night);
   return card("lf-mine", [
-    scene(under(g) ? g.boat.who.map((p) => p.kind) : []),
+    picture(lookNow(), under(g) ? g.boat.who.map((p) => p.kind) : []),
     heading("A night of your own"),
     para(under(g) ? whereText(g) : g ? `Last time you brought ${coins(ashore(g))} ashore. Every night has a crowd of its own.` : "Three crossings, and a crowd of its own every time. It takes a few minutes, and waits if you leave it."),
     under(g) ? link("Back to the boat", "#/ferry/night") : link(g ? "Start another night" : "Start a night", "#/ferry/night", anyNight),
@@ -93,6 +100,31 @@ function nightly({ daily }) {
   }
   if (g && !late) return card("lf-nightly", [title, para(`You brought ${coins(ashore(g))} ashore. There’ll be another tomorrow night.`), link("See how it went", "#/ferry/today", null, "button--ghost")]);
   return card("lf-nightly", [title, para("Tonight everybody has the same passengers and the same waves. Missing a night costs nothing."), link("Sail tonight’s crossing", "#/ferry/today", meetToday)]);
+}
+
+// Choosing a sound plays a little of it.
+function lookAndSound() {
+  const on = el("input", { type: "checkbox", class: "switch", id: "ferry-sound", onchange: () => {
+    setSound(on.checked);
+    window.dispatchEvent(new Event("pocket:progress")); // so the switch in Settings follows
+    if (on.checked) listen(); else sound.stop();
+  } });
+  on.checked = soundOn();
+  const listen = () => { wake(); sound.sample(soundNow()); };
+  return card("lf-choose", [
+    el("h3", { class: "card__title", id: "lf-looks", text: "Look and sound" }),
+    el("div", { class: "lf-looks", role: "radiogroup", "aria-labelledby": "lf-looks" }, LOOKS.map(({ id, name }) => el("label", { class: "lf-look" }, [
+      el("input", { type: "radio", name: "ferry-look", value: id, checked: id === lookNow(), onchange: () => { wear(id); view.querySelector(".lf-mine .lf-art").dataset.look = id; } }),
+      picture(id, ["smuggler", "goose", "goat"]),
+      el("span", { class: "lf-look__name", text: name }),
+    ]))),
+    el("div", { class: "lf-sounds", role: "radiogroup", "aria-label": "Sound on the boat" }, SOUNDS.map(({ id, name, about }) => el("label", { class: "lf-sound" }, [
+      el("input", { type: "radio", name: "ferry-sound", value: id, checked: id === soundNow(), onclick: () => { tuneTo(id); listen(); } }),
+      el("span", {}, [el("strong", { text: name }), el("span", { text: about })]),
+    ]))),
+    el("label", { class: "switch-row" }, [el("span", { text: "Sound, in every game" }), on]),
+    para("With sound on, tap one to hear a little of it.", "card__text--small"),
+  ]);
 }
 
 function front() {
@@ -115,7 +147,8 @@ function front() {
       link("Open the log", "#/ferry/log", null, "button--ghost"),
     ]),
     card("", [heading("How to play"), bullets([...HOW, "Who sits beside whom changes what they pay. Tap anybody to see how."])]),
-    para("This is a preview. A proper look and sound come next, and then the estuary.", "card__text--small lf-preview"),
+    lookAndSound(),
+    para("This is a preview. The estuary comes next.", "card__text--small lf-preview"),
   );
 }
 
@@ -165,8 +198,12 @@ function play(id) {
   const key = id === "today" ? "daily" : "night";
   const save = loadFerry();
   const { seed, moves, day, again } = save[key];
+  root.dataset.look = lookNow();
+  sound.start(soundNow());
+  sound.follow(replay(seed, moves));
   screen = sailing(root, {
     seed, moves, again,
+    hear: (what, g, more) => { sound.follow(g); sound.hear(what, more); },
     title: day ? "Tonight’s crossing" : "A night of your own",
     first: !nights(save).length,
     earned: () => loadFerry().earned,
@@ -184,9 +221,13 @@ function play(id) {
 const cover = (on) => { root.hidden = !on; document.documentElement.classList.toggle("lf-open", on); };
 function stop() {
   screen?.stop();
+  sound.stop();
   screen = null;
   root.replaceChildren();
 }
+
+// A phone plays nothing until it has been tapped.
+for (const place of [view, root]) place.addEventListener("click", wake);
 
 export function enter(id) {
   stop();

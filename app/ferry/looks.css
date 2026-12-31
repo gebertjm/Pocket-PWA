@@ -1,0 +1,245 @@
+/* The three looks of Last Ferry (looks.js), each by evening and after dark, with the app's
+   mode. They dress the same drawings and the same screen, whose layout is in ferry.css. */
+.lf-fig .lf-co { fill: var(--co); }
+.lf-fig .lf-c2 { fill: var(--c2); }
+.lf-fig .lf-sk { fill: var(--sk); }
+.lf-fig .lf-hr { fill: var(--hr); }
+.lf-fig .lf-me { fill: var(--me); }
+.lf-fig .lf-wh { fill: var(--wh); }
+.lf-fig .lf-sh { fill: var(--sh); }
+.lf-fig .lf-ln { fill: none; stroke: var(--line); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.lf-fig .lf-lc { fill: none; stroke: var(--c2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lf-fig .lf-ey { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; }
+.lf-fig .lf-me[d*="h.01"] { fill: none; stroke: var(--me); stroke-width: 2.6; stroke-linecap: round; }
+.lf-f-under, .lf-f-cut { display: none; }
+/* ---------- Lamplight: one lantern, warm on dark water ---------- */
+:is(.lf, .lf-art)[data-look="lamp"] {
+  --lf-bg: #3b6379; --lf-ink: #fdf3e0; --lf-soft: #d9e2e2; --lf-line: #7ea2ae; --lf-paper: #28495d;
+  --lf-press: #fdf3e0; --lf-press-text: #1d3444; --lf-warn: #ffd6bb; --lf-shape: #1a2f3f;
+  --lf-plank: #6d4630; --lf-grain: #fff4dd; --lf-coral: #ffb84d; --lf-coral-ink: #2c1700;
+  --lf-wet: #a7e0ea; --lf-wet-ink: #0a2f3c; --lf-water: #2b728c; --lf-foam: #d8f1ee; --lf-foam-ink: #123848;
+  --lf-dark-wood: #3e2417; --lf-wood: #90593a;
+  --line: #2a1712; --sk: #f0bd8d; --hr: #3a2620; --me: #e9c46a; --wh: #fbeccd; --sh: #4a3a3a;
+  --g1: #f2a679; --g2: #6f8ea0; --far: #45677a; --far2: #6b8798; --sea1: #3f6c82; --sea2: #2b5469; --rip: #ffd9a0;
+}
+[data-theme="dark"] :is(.lf, .lf-art)[data-look="lamp"] {
+  --lf-bg: #0c1c26; --lf-ink: #ffeccb; --lf-soft: #b5c3c4; --lf-line: #345364; --lf-paper: #142b38;
+  --lf-press: #ffeccb; --lf-press-text: #15252f; --lf-shape: #03090d; --lf-water: #15536a;
+  --g1: #081019; --g2: #1c3a4b; --far: #0b1c26; --far2: #132a37; --sea1: #10303f; --sea2: #0a202c;
+}
+[data-look="lamp"] .lf-f-under { display: inline; transform: translate(-1px, -1.1px); }
+[data-look="lamp"] .lf-f-under * { fill: #ffe3a3 !important; stroke: #ffe3a3 !important; }
+[data-look="lamp"] .lf-f-under :is(.lf-ln, .lf-ey, .lf-lc) { display: none; }
+[data-look="lamp"] .lf-sea { background: radial-gradient(130% 60% at 12% 2%, rgb(255 199 110 / 55%), transparent 60%), linear-gradient(var(--sea1), var(--sea2)); }
+[data-look="lamp"] .lf-sea i { position: absolute; left: -20%; width: 140%; height: 3px; border-radius: 3px; background: repeating-linear-gradient(90deg, transparent 0 34px, var(--rip) 34px 62px, transparent 62px 118px); opacity: 0.34; }
+[data-look="lamp"] .lf-sea i:nth-child(1) { top: 17%; }
+[data-look="lamp"] .lf-sea i:nth-child(2) { top: 37%; margin-left: -46px; opacity: 0.22; }
+[data-look="lamp"] .lf-sea i:nth-child(3) { top: 57%; margin-left: 30px; opacity: 0.18; }
+[data-look="lamp"] .lf-sea i:nth-child(4) { top: 74%; opacity: 0.14; }
+[data-look="lamp"] .lf-sea i:nth-child(5) { top: 90%; margin-left: -20px; opacity: 0.12; }
+[data-look="lamp"] .lf-quay { border-color: #24140d; }
+[data-look="lamp"] .lf-quay > i { background: #24140d; }
+[data-look="lamp"] .lf-quay > i::before { box-shadow: 0 0 0 1.5px #24140d, 0 0 26px 13px rgb(255 214 130 / 65%); }
+[data-look="lamp"] .lf-outline:not(.is-next) { opacity: 0.78; }
+[data-look="lamp"] .lf-hull { border-color: #3e2417; background: linear-gradient(var(--tilt), var(--lf-water) 0 calc(var(--full) - 7px), var(--lf-foam) calc(var(--full) - 6px) calc(var(--full) - 1px), transparent var(--full)), repeating-linear-gradient(90deg, rgb(40 18 8 / 55%) 0 2px, transparent 2px 25px), radial-gradient(90% 95% at 50% 8%, #d18a4e, #8a5233 62%, #5b3524); box-shadow: 0 9px 0 -3px rgb(6 16 22 / 35%), inset 0 0 0 2px #c98a55; }
+[data-look="lamp"] .lf-hull::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(75% 85% at 50% 0%, rgb(255 224 150 / 34%), transparent 70%); }
+[data-look="lamp"] .lf-seat { background: linear-gradient(#7d5136, #5c3826); box-shadow: inset 0 1.5px 0 #b57e50, 0 2px 0 rgb(30 12 5 / 45%); }
+[data-look="lamp"] .lf-seat--free { background: rgb(33 14 6 / 34%); box-shadow: inset 0 2px 5px rgb(20 8 3 / 45%); }
+[data-look="lamp"] .lf-seat--free:not(:disabled) { box-shadow: inset 0 0 0 2px #ffdf9d; }
+[data-look="lamp"] .lf-seat.is-trying { background: linear-gradient(#a86f43, #7f4c30); box-shadow: 0 0 0 3px #ffcb66, 0 0 18px 4px rgb(255 203 102 / 60%); }
+[data-look="lamp"] .lf-seat em { background: #f1c25e; color: #2c1700; }
+[data-look="lamp"] .lf-seat em.is-none { background: #a08d7d; }
+[data-look="lamp"] :is(.lf-next .lf-who, .lf-everybody .lf-who, .lf-could button) { background: linear-gradient(#7d5136, #5c3826); color: #fff4dd; }
+[data-look="lamp"] .lf-panel { box-shadow: 0 -1px 0 rgb(255 226 170 / 25%); }
+[data-look="lamp"] .lf-track { background: #a3452c; }
+[data-look="lamp"] .lf-track b { background: #6fb29d; }
+[data-look="lamp"] .lf-splash.is-wave::before { background: linear-gradient(90deg, transparent, #f6e6bd 9%, #3f93a8 20%, #17556c 72%, #d8f1ee 90%, transparent); }
+[data-look="lamp"] .lf-bar:not(.is-you) i { background: #6f97a5; }
+[data-look="lamp"] .lf-s-hull { fill: #8a5233; }
+[data-look="lamp"] .lf-s-strake { stroke: #5b3524; stroke-width: 2.5; }
+[data-look="lamp"] .lf-s-rail { stroke: #d49355; stroke-width: 5; }
+[data-look="lamp"] .lf-s-w3 { fill: var(--sea2); opacity: 0.9; }
+[data-look="lamp"] .lf-s-w2 { fill: var(--sea1); opacity: 0.85; }
+[data-look="lamp"] .lf-s-w1 { display: none; }
+[data-look="lamp"] .lf-s-ripple { stroke: var(--rip); stroke-width: 2; opacity: 0.6; }
+[data-look="lamp"] .lf-outline path { stroke: #ffd98c; stroke-width: 1.8; }
+
+/* ---------- Paper theatre: cut-outs and cardboard waves ---------- */
+:is(.lf, .lf-art)[data-look="paper"] {
+  --lf-bg: #f3c9a5; --lf-ink: #33213f; --lf-soft: #64486b; --lf-line: #c98f7c; --lf-paper: #fff6e6;
+  --lf-press: #33213f; --lf-press-text: #fff6e6; --lf-warn: #a62238; --lf-shape: #4b3157;
+  --lf-plank: #fff6e6; --lf-grain: #33213f; --lf-coral: #f0503f; --lf-coral-ink: #240407;
+  --lf-wet: #83cfd0; --lf-wet-ink: #0b333a; --lf-water: #2f8f9d; --lf-foam: #eafaf4; --lf-foam-ink: #143d47;
+  --lf-dark-wood: #7a2f36; --lf-wood: #d9694c;
+  --line: #33213f; --sk: #f7c8a4; --hr: #4b3157; --me: #f2b23c; --wh: #fffdf4; --sh: #7b5c86;
+  --s1: #a5d8d2; --s2: #7fc5c5; --s3: #5bb0b6; --s4: #429aa6; --s5: #2f8496; --edge: #fff6e6; --drop: rgb(60 25 60 / 26%);
+  --g1: #f9b48a; --g2: #fbe0bd; --far: #b26a78; --far2: #df9b8d;
+}
+[data-theme="dark"] :is(.lf, .lf-art)[data-look="paper"] {
+  --lf-bg: #2b2148; --lf-ink: #fff0db; --lf-soft: #cdbcdc; --lf-line: #6d5b93; --lf-paper: #3b2f5d;
+  --lf-press: #fff0db; --lf-press-text: #2b2148; --lf-warn: #ffb4a6; --lf-shape: #a493cc;
+  --s1: #4c6a9c; --s2: #3f5b8e; --s3: #344d80; --s4: #2b4172; --s5: #233664; --edge: #f6e6cf; --drop: rgb(8 4 24 / 45%);
+  --g1: #1f1838; --g2: #54407a; --far: #3a2d5e; --far2: #4a3a70; --lf-water: #2c7d99;
+}
+[data-look="paper"] .lf-f-cut { display: inline; }
+[data-look="paper"] .lf-f-cut * { fill: var(--edge); stroke: var(--edge); stroke-width: 4.5; stroke-linejoin: round; }
+[data-look="paper"] .lf-f-cut :is(.lf-ln, .lf-ey) { display: none; }
+[data-look="paper"] .lf-f-under { display: inline; transform: translate(1.6px, 2.4px); }
+[data-look="paper"] .lf-f-under * { fill: var(--drop); stroke: none; }
+[data-look="paper"] .lf-f-under :is(.lf-ln, .lf-ey, .lf-lc) { display: none; }
+[data-look="paper"] .lf-f-under .lf-c2, [data-look="paper"] .lf-f-under .lf-wh { fill: none; }
+[data-look="paper"] .lf-sea i { position: absolute; left: -30px; right: -30px; bottom: -12px; --c: var(--s1); background: radial-gradient(circle at 24px 30px, var(--c) 0 25px, var(--edge) 25.5px 27.5px, transparent 28px) 0 0 / 48px 30px repeat-x, linear-gradient(var(--c), var(--c)) 0 24px / 100% 100% no-repeat; }
+[data-look="paper"] .lf-sea i:nth-child(1) { top: 40px; }
+[data-look="paper"] .lf-sea i:nth-child(2) { top: 25%; --c: var(--s2); margin-left: -20px; }
+[data-look="paper"] .lf-sea i:nth-child(3) { top: 45%; --c: var(--s3); }
+[data-look="paper"] .lf-sea i:nth-child(4) { top: 65%; --c: var(--s4); margin-left: -12px; }
+[data-look="paper"] .lf-sea i:nth-child(5) { top: 82%; --c: var(--s5); }
+[data-look="paper"] .lf-quay { border-bottom-width: 6px; border-color: #7a2f36; }
+[data-look="paper"] .lf-quay > i { background: #7a2f36; }
+[data-look="paper"] .lf-quay > i::before { border-radius: 3px; background: #ffd25e; box-shadow: 0 0 0 2px #7a2f36, 0 0 0 9px rgb(255 210 94 / 40%); }
+[data-look="paper"] .lf-hull { border: 6px solid #a93f3d; background: linear-gradient(var(--tilt), var(--lf-water) 0 calc(var(--full) - 7px), var(--lf-foam) calc(var(--full) - 7px) calc(var(--full) - 1px), transparent var(--full)), #d9694c; box-shadow: 0 0 0 3px var(--edge), 3px 10px 0 2px var(--drop); }
+[data-look="paper"] .lf-seat { background: none; }
+[data-look="paper"] .lf-seat > span:last-child { padding: 1px 3px; border-radius: 3px; background: var(--edge); color: #33213f; font-weight: 650; }
+[data-look="paper"] .lf-seat .lf-dots i { background: #fff6e6; box-shadow: 0 0 0 1.5px #33213f; }
+[data-look="paper"] .lf-seat[data-kind] { background: rgb(80 20 25 / 22%); border-radius: 6px; }
+[data-look="paper"] .lf-seat--free { background: rgb(80 20 25 / 30%); border-radius: 6px; box-shadow: inset 2px 3px 0 rgb(60 12 18 / 30%); }
+[data-look="paper"] .lf-seat--free:not(:disabled) { box-shadow: inset 0 0 0 2.5px #ffe9c9; }
+[data-look="paper"] .lf-seat.is-trying { background: #ffd25e; box-shadow: 0 0 0 3px #fff6e6; }
+[data-look="paper"] .lf-seat em { border-radius: 50%; background: #ffd25e; color: #33213f; box-shadow: 1px 2px 0 rgb(60 12 18 / 35%); }
+[data-look="paper"] .lf-seat em.is-none { background: #cdb7b0; }
+[data-look="paper"] :is(.lf-next .lf-who, .lf-everybody .lf-who) { background: #d9694c; overflow: hidden; }
+[data-look="paper"] .lf-could button { background: #d9694c; }
+[data-look="paper"] .lf-could button > span { padding: 0 2px; border-radius: 3px; background: #fff6e6; font-weight: 650; }
+@media (max-width: 380px), (max-height: 480px) { [data-look="paper"] :is(.lf-seat > span:last-child, .lf-could button > span) { padding-inline: 1px; font-stretch: 68%; } }
+@media (max-width: 350px) { [data-look="paper"] :is(.lf-seat > span:last-child, .lf-could button > span) { padding-inline: 0; font-weight: 550; } }
+[data-look="paper"] .lf-could b { left: 2px; padding: 0 3px; border-radius: 3px; background: #ffd25e; }
+[data-look="paper"] .lf-panel { border-radius: 5px; box-shadow: 2px 4px 0 var(--drop); }
+[data-look="paper"] .lf-foot button { border-radius: 6px; box-shadow: 2px 4px 0 var(--drop); }
+[data-look="paper"] .lf-foot .lf-go:disabled:not([data-resting]) { box-shadow: none; }
+[data-look="paper"] .lf-water-in > span { border-radius: 4px; }
+[data-look="paper"] .lf-track { border-radius: 3px; background: #b43d3d; }
+[data-look="paper"] .lf-track b { border-radius: 0; background: #7dc3a4; }
+[data-look="paper"] .lf-splash b { border-radius: 4px; box-shadow: 3px 5px 0 rgb(50 15 40 / 35%); }
+[data-look="paper"] .lf-splash.is-wave::before { inset: -10px 0 -40px; border-radius: 0; background: radial-gradient(circle at 34px 46px, #2f8f9d 0 38px, #eafaf4 38.5px 42px, transparent 42.5px) 0 0 / 68px 46px repeat-x, linear-gradient(#2f8f9d, #2f8f9d) 0 40px no-repeat; }
+[data-look="paper"] .lf-bar:not(.is-you) i { border-radius: 0; background: #8d79b3; }
+[data-look="paper"] .lf-s-hull { fill: #d9694c; }
+[data-look="paper"] .lf-s-strake { stroke: #a93f3d; stroke-width: 2.5; stroke-dasharray: 1 7; }
+[data-look="paper"] .lf-s-rail { stroke: #a93f3d; stroke-width: 7; }
+[data-look="paper"] .lf-s-w1 { fill: var(--s2); stroke: var(--edge); stroke-width: 2; }
+[data-look="paper"] .lf-s-w2 { fill: var(--s4); stroke: var(--edge); stroke-width: 2; }
+[data-look="paper"] .lf-s-w3 { fill: var(--s5); stroke: var(--edge); stroke-width: 2; }
+[data-look="paper"] .lf-s-ripple { display: none; }
+[data-look="paper"] :is(.lf-s-far, .lf-s-far2, .lf-s-moon) { stroke: var(--edge); stroke-width: 2; }
+/* The lean and the water boxes sit on something plain, as in the tiles. */
+[data-look="paper"] .lf-gauge { margin-inline: -14px; margin-bottom: -9px; padding: 5px 14px 2px; gap: 4px; background: var(--lf-bg); }
+[data-look="paper"] .lf-panel { margin-top: 3px; }
+
+/* ---------- Blue tiles: every seat is painted by hand ---------- */
+:is(.lf, .lf-art)[data-look="tile"] {
+  --lf-bg: #e9f0f4; --lf-ink: #112a63; --lf-soft: #46598a; --lf-line: #9fb3d4; --lf-paper: #ffffff;
+  --lf-press: #112a63; --lf-press-text: #ffffff; --lf-warn: #a83a12; --lf-shape: #1d3f8f;
+  --lf-plank: #fbfcfa; --lf-grain: #112a63; --lf-coral: #f39a2d; --lf-coral-ink: #2a1300;
+  --lf-wet: #a9c8f0; --lf-wet-ink: #0d2558; --lf-water: #2b57b5; --lf-foam: #ffffff; --lf-foam-ink: #112a63;
+  --lf-dark-wood: #1d3f8f; --lf-wood: #c8d8ee;
+  --glaze: #fbfcfa; --ink: #1d3f8f; --wash: #7f9fd6; --pale: #c9d9f1; --grout: #c4cfdd; --gold: #f39a2d;
+  --g1: #dfe9f7; --g2: #fbfcfa; --far: #7f9fd6; --far2: #c9d9f1;
+}
+[data-theme="dark"] :is(.lf, .lf-art)[data-look="tile"] {
+  --lf-bg: #0c1a40; --lf-ink: #eaf1ff; --lf-soft: #b3c4ea; --lf-line: #4260a5; --lf-paper: #15275a;
+  --lf-press: #eaf1ff; --lf-press-text: #0c1a40; --lf-warn: #ffc08a; --lf-shape: #c9d9f7;
+  --grout: #0a1535; --g1: #0f2050; --g2: #1d3a80; --far: #142a63; --far2: #28488f;
+}
+[data-look="tile"] .lf-fig { --co: var(--wash); --c2: var(--ink); --sk: #ffffff; --hr: var(--ink); --me: var(--pale); --wh: #ffffff; --sh: var(--pale); --line: var(--ink); }
+[data-look="tile"] .lf-f-self :is(.lf-co, .lf-c2, .lf-sk, .lf-hr, .lf-me, .lf-wh, .lf-sh) { stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
+[data-look="tile"] .lf-fig .lf-lc { stroke: var(--ink); stroke-width: 1.7; }
+[data-look="tile"] .lf-fig[data-who="goose"] { --co: #ffffff; --c2: var(--gold); --sh: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="goat"] { --co: #ffffff; --sh: var(--wash); --c2: var(--pale); --me: var(--ink); }
+[data-look="tile"] .lf-fig[data-who="twin"] { --co: var(--pale); }
+[data-look="tile"] .lf-fig[data-who="smith"] { --co: var(--pale); --c2: var(--wash); --me: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="sleeper"] { --co: var(--pale); --c2: var(--wash); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="smuggler"] { --co: var(--ink); --sh: var(--wash); }
+[data-look="tile"] .lf-fig[data-who="smuggler"] .lf-ey { stroke: var(--ink); }
+[data-look="tile"] .lf-fig[data-who="fiddler"] { --co: var(--pale); --hr: var(--wash); }
+[data-look="tile"] .lf-sea { background: linear-gradient(var(--grout) 0 2px, transparent 2px) 0 48px / 48px 48px, linear-gradient(90deg, var(--grout) 0 2px, transparent 2px) 0 0 / 48px 48px, radial-gradient(circle at 12px 34px, transparent 0 7px, var(--tw) 7.5px 9px, transparent 9.5px) 0 48px / 24px 48px, var(--tb); --tw: #7f9fd6; --tb: #fbfcfa; }
+[data-theme="dark"] [data-look="tile"] .lf-sea { --tw: #4468b8; --tb: #1b3576; }
+[data-look="tile"] .lf-sea i { display: none; }
+[data-look="tile"] .lf-quay { background: var(--lf-bg); margin-inline: -14px; padding-inline: 24px; border-color: #1d3f8f; }
+[data-look="tile"] .lf-quay > i { background: #1d3f8f; }
+[data-theme="dark"] [data-look="tile"] .lf-quay > i { background: #7f9fd6; }
+[data-look="tile"] .lf-quay > i::before { background: #ffc46b; box-shadow: 0 0 0 1.5px #1d3f8f, 0 0 0 7px rgb(243 154 45 / 30%); }
+[data-look="tile"] .lf-gauge { margin-inline: -14px; margin-bottom: -9px; padding: 5px 14px 3px; gap: 4px; background: var(--lf-bg); }
+[data-look="tile"] .lf-hull { border: 6px solid #1d3f8f; background: linear-gradient(var(--tilt), var(--lf-water) 0 calc(var(--full) - 7px), var(--lf-foam) calc(var(--full) - 7px) calc(var(--full) - 2px), var(--ink) calc(var(--full) - 2px) var(--full), transparent var(--full)), #8aa6d6; box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #1d3f8f; }
+[data-look="tile"] .lf-seats { gap: 3px; }
+[data-look="tile"] .lf-seat { border-radius: 2px; background: var(--glaze); box-shadow: inset 0 0 0 1px #b9c8de, inset 2px 2px 0 1px #ffffff; }
+[data-look="tile"] .lf-seat[data-kind]::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 0 100%, var(--ink) 4px, transparent 4.5px 6px, var(--wash) 6.5px 7.5px, transparent 8px) 0 100% / 14px 14px no-repeat, radial-gradient(circle at 100% 100%, var(--ink) 4px, transparent 4.5px 6px, var(--wash) 6.5px 7.5px, transparent 8px) 100% 100% / 14px 14px no-repeat; }
+[data-look="tile"] .lf-seat--free { background: linear-gradient(135deg, transparent 0 calc(50% - 0.6px), #a9bde0 calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)), linear-gradient(45deg, transparent 0 calc(50% - 0.6px), #a9bde0 calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)), rgb(222 232 246 / 90%); box-shadow: inset 0 0 0 1px #a9bde0; }
+[data-look="tile"] .lf-hull.is-wet .lf-seat--free { background: rgb(222 232 246 / 42%); }
+[data-look="tile"] .lf-seat--free:not(:disabled) { box-shadow: inset 0 0 0 2.5px #1d3f8f; }
+[data-look="tile"] .lf-seat.is-trying { background: #fff1d6; box-shadow: 0 0 0 3px var(--gold); }
+[data-look="tile"] .lf-seat em { border-radius: 50%; background: var(--gold); color: #2a1300; }
+[data-look="tile"] .lf-seat em.is-none { background: #c9d2df; }
+[data-look="tile"] :is(.lf-next .lf-who, .lf-everybody .lf-who, .lf-could button:not(.is-open)) { border-radius: 3px; background: var(--glaze); box-shadow: 0 0 0 1.5px #1d3f8f; }
+[data-look="tile"] .lf-could .is-open { border-radius: 3px; background: var(--glaze); box-shadow: 0 0 0 3.5px var(--lf-coral); }
+[data-look="tile"] :is(.lf-panel, .lf-foot button, .lf-water-in > span) { border-radius: 4px; }
+[data-look="tile"] .lf-panel { box-shadow: 0 0 0 1.5px var(--lf-line); }
+[data-look="tile"] .lf-track { border-radius: 2px; background: #c9632a; }
+[data-look="tile"] .lf-track b { border-radius: 0; background: #6d95dc; }
+[data-look="tile"] .lf-track i { border-radius: 1px; }
+[data-look="tile"] .lf-splash b { border-radius: 3px; box-shadow: 0 0 0 3px #1d3f8f; }
+[data-look="tile"] .lf-splash.is-wave::before { inset: 0; border-radius: 0; background: radial-gradient(circle at 22px 26px, transparent 0 9px, #ffffff 9.5px 13px, transparent 13.5px) 0 0 / 44px 44px, linear-gradient(90deg, transparent, #ffffff 3%, #1d3f8f 6% 94%, #ffffff 97%, transparent); }
+[data-look="tile"] .lf-bar:not(.is-you) i { border-radius: 1px; background: #7f9fd6; }
+[data-look="tile"] .lf-s-hull { fill: #ffffff; stroke: #1d3f8f; stroke-width: 3; }
+[data-look="tile"] .lf-s-strake { stroke: #7f9fd6; stroke-width: 2.5; }
+[data-look="tile"] .lf-s-rail { stroke: #1d3f8f; stroke-width: 6; }
+[data-look="tile"] :is(.lf-s-w1, .lf-s-w2, .lf-s-w3) { stroke: #1d3f8f; stroke-width: 1.8; }
+[data-look="tile"] .lf-s-w1 { fill: #c9d9f1; }
+[data-look="tile"] .lf-s-w2 { fill: #a9c2ea; }
+[data-look="tile"] .lf-s-w3 { fill: #7f9fd6; }
+[data-look="tile"] .lf-s-ripple { display: none; }
+[data-look="tile"] :is(.lf-s-far, .lf-s-far2) { stroke: #1d3f8f; stroke-width: 1.4; }
+[data-look="tile"] .lf-panel { margin-top: 3px; }
+
+/* The picture of the estuary, in any look. */
+.lf-g1 { stop-color: var(--g1); }
+.lf-g2 { stop-color: var(--g2); }
+.lf-w1 { stop-color: #ffe9ad; stop-opacity: 0.95; }
+.lf-w2 { stop-color: #ffc66b; stop-opacity: 0.42; }
+.lf-w3 { stop-color: #ffb14d; stop-opacity: 0; }
+.lf-s-far { fill: var(--far); }
+.lf-s-far2 { fill: var(--far2); }
+.lf-s-moon { fill: #fff3d2; }
+[data-theme="dark"] .lf-s-stars { stroke: #fff3d2; stroke-width: 2.4; }
+.lf-s-water { fill: var(--sea1, var(--s1, #dbe6f5)); }
+.lf-s-posts { fill: none; stroke: var(--lf-shape); stroke-width: 1.7; stroke-linejoin: round; }
+.lf-s-pole { stroke: var(--lf-dark-wood); stroke-width: 2.6; }
+.lf-s-lamp { fill: #ffe39a; stroke: var(--lf-dark-wood); stroke-width: 1.8; }
+[data-look="paper"] .lf-s-glow { opacity: 0.55; }
+[data-look="tile"] .lf-s-glow { opacity: 0.45; }
+
+/* What everybody wears, in the two looks with colours. */
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig { --co: #7a8a92; --c2: #c9482f; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="clerk"] { --co: #56708a; --c2: #c9482f; --hr: #2f3640; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="twin"] { --co: #d2543c; --c2: #fbe3b0; --hr: #7a3b22; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="goose"] { --co: #fbf1da; --c2: #f08c2e; --sh: #d8c7a2; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="fiddler"] { --co: #5a8a5c; --c2: #b7612c; --hr: #c9803a; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="sleeper"] { --co: #7a68a6; --c2: #e5b13f; --sh: #a08fcb; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="smuggler"] { --co: #41525c; --c2: #8c2f2f; --hr: #232a30; --sh: #a98455; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="inspector"] { --co: #2f5f8f; --c2: #24466b; --hr: #5a3a26; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="gambler"] { --co: #7d2f4c; --c2: #d6322f; --hr: #29222c; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="smith"] { --co: #b36a3d; --c2: #5a4538; --hr: #a3401f; --me: #a9b2b6; }
+:is([data-look="lamp"], [data-look="paper"]) .lf-fig[data-who="goat"] { --co: #e9dcc0; --c2: #dba98b; --sh: #b9a582; --me: #9a7a52; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-look="lamp"] .lf-sea i { animation: lf-sea 9s ease-in-out infinite alternate; }
+  [data-look="lamp"] .lf-sea i:nth-child(even) { animation-direction: alternate-reverse; animation-duration: 12s; }
+  [data-look="paper"] .lf-sea i { animation: lf-sea 5s ease-in-out infinite alternate; }
+  [data-look="paper"] .lf-sea i:nth-child(even) { animation-direction: alternate-reverse; animation-duration: 6.5s; }
+  @keyframes lf-sea { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+}
+
+/* Short phones, where every line is wanted for words. */
+@media (max-height: 610px) {
+  :is([data-look="paper"], [data-look="tile"]) .lf-hull { border-width: 4px; }
+  :is([data-look="paper"], [data-look="tile"]) .lf-gauge { padding-block: 3px 0; gap: 3px; }
+  :is([data-look="paper"], [data-look="tile"]) .lf-panel { margin-top: 2px; }
+}

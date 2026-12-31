@@ -1,8 +1,8 @@
 # Last Ferry
 
 **Status: a preview since 1.63.0**, behind Settings → Preview. It has the whole of a night,
-the nightly crossing, codes and saves. The finished look, sound and the estuary are still
-to come (see the end).
+the nightly crossing, codes and saves, and since 1.64.0 its three looks and its sound. The
+estuary is still to come (see the end).
 
 You run the last boat of the night. People queue on the quay, and you see only the outline
 of whoever is next. Seat them well, and cast off before one too many.
@@ -53,6 +53,27 @@ Goat | 5 | 1 | small | 4, but a second goat fights and brings 3 drops
   wait from what the player could know. Force of habit leaves with ten aboard, one sooner if
   the next is big, or with three drops in.
 
+## Look and sound
+
+The owner was shown three looks and three kinds of sound, and kept them all. Both are
+chosen on the game's front page, for that device alone, and change nothing in the game.
+
+- **Lamplight** (the first one you see): one lantern on dark water, and everybody lit from
+  its side.
+- **Paper**: cut-out figures on a cardboard boat, and paper waves that slide past each other.
+- **Blue tiles**: every seat is a tile painted in blue, with orange kept for fares and
+  warnings.
+
+Each has an evening and an after dark, following the app's mode.
+
+- **Everybody** (the first one you hear): a slow waltz in which each passenger has a part.
+  The smith keeps the beat, the twins ring, the goose honks and the sleeper snores.
+- **Fiddles**: the same tune, plucked, with a line for each fiddler aboard, up to three.
+- **Just water**: no tune, only water, creaking wood, a foghorn and a buoy when it's rough.
+
+With any of them, each passenger says something as they sit, and every drop is heard one by
+one. It all follows the Sound switch that every game shares.
+
 ## Checks
 
 `npm run check:ferry` plays 2,000 nights with both skippers. In 1.63.0:
@@ -67,6 +88,5 @@ from all three causes, waves most of all. `tests/unit/ferry.test.js` holds both 
 
 ## Still to come
 
-- **The look and the sound**, from samples to choose between.
 - **The estuary**: a dark map with eight lamps to light with the fares. Each opens a landing,
   with new passengers, other waters and boats that are different, never better.
