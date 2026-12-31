@@ -5,10 +5,10 @@ import { el, icon } from "../quiet/dom.js";
 import { BIG, GOODS, SMALL, WORDS } from "./tongue.js";
 import { BIRDS, DAYS, LINES, makeFlock } from "./flock.js";
 import { LOW_SCENE, SCENE, backdrop, birdMark, counter, crate, lantern, payment, plumage, rowOf, standing, tray } from "./art.js";
-import { glyph, good, guessText } from "./pieces.js";
-import { ORDER_MAX } from "./save.js";
+import { aloud, dictionary, good, guessOf, guessText, roomIn, symbolParts, written } from "./pieces.js";
+import { toCode } from "./code.js";
 import { HOW, NEWS, NUMBERS, VERDICTS, brought, cap, doing, habitsOf, inShort, thing } from "./words.js";
-import { addWord, answerTo, asOffer, birdNow, cameOf, dropWord, heardSoFar, isRight, meantBy, nextBird, offer, openStall, pack, sameOffer, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "./week.js";
+import { addWord, answerTo, asOffer, birdNow, cameOf, canAdd, dropWord, heardSoFar, isRight, meantBy, nextBird, offer, openStall, pack, sameOffer, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "./week.js";
 import { makeBook } from "./book.js";
 
 const BACK = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -18,8 +18,9 @@ const BOOK = '<path d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z
 const SETTLE = 300;
 
 // `week` as saved; `keep(week)` saves it and says whether that worked; `finish(score)`
-// is told once, when the crate has gone; `next()` brings another flock.
-export function stall(root, { week: start, isFirst, keep, finish, next }) {
+// is told once, when the crate has gone; `next()` is what comes after, and `after` what its
+// button says. `again` is whether this flock was in the atlas already.
+export function stall(root, { week: start, isFirst, keep, finish, next, after, again }) {
   let week = start;
   const flock = makeFlock(week.seed);
   let line = Math.max(0, week.pack.findIndex((p) => !p));
@@ -53,17 +54,16 @@ export function stall(root, { week: start, isFirst, keep, finish, next }) {
   const change = (next) => { week = next; kept = keep(week); draw(); };
 
   // ---------- Pieces ----------
-  // A symbol: what it looks like, what it sounds like, and the player's guess.
-  function symbol(s, { act = () => book.open(s), key = `sym-${s}`, hint = "" } = {}) {
-    const guess = guessText(week, s);
+  // A symbol, with the mark on it if it has one: what it looks like, what it sounds like,
+  // and the player's guess.
+  function symbol(unit, { act = () => book.open(unit.s, unit.mark), key, hint = "", room = null }) {
+    const guess = guessOf(week, unit);
     return el("button", { type: "button", class: "so-sym", "data-key": key, onclick: act }, [
-      glyph(flock.glyphs[s]),
-      el("b", { text: flock.sounds[s] }),
-      el("span", { class: guess ? "so-sym__guess" : "so-sym__guess is-blank", "aria-hidden": guess ? null : "true", text: guess || "?" }),
+      ...symbolParts(flock, unit, room, guess),
       el("span", { class: "visually-hidden", text: hint || (guess ? "is your guess" : "no guess yet") }),
     ]);
   }
-  const phrase = (symbols, cls = "so-phrase") => el("div", { class: cls, role: "group", "aria-label": symbols.map((s) => flock.sounds[s]).join(" ") }, symbols.map((s, i) => symbol(s, { key: `sym-${i}-${s}` })));
+  const phrase = (symbols, cls = "so-phrase") => el("div", { class: cls, role: "group", "aria-label": aloud(flock, symbols) }, written(flock, symbols).map((u) => symbol(u, { key: `sym-${u.i}-${u.s}`, room: roomIn(flock, symbols) })));
   const go = (text, onclick, props = {}) => el("button", { type: "button", class: "so-go", "data-key": "go", onclick: () => { settle(); onclick(); }, text, ...props });
   const choice = (key, on, onclick, children, props = {}) => el("button", { type: "button", class: "so-choice", "data-key": key, "aria-pressed": String(on), onclick, ...props }, children);
 
@@ -156,14 +156,14 @@ export function stall(root, { week: start, isFirst, keep, finish, next }) {
       }
       paint(`night-${day}`, { inside: backdrop(true) + lantern + standing(birdMark(flock.shape, plumage(week.seed, week.birds.length - 1), { asleep: true }), 236) + counter, night: true });
       label.replaceChildren(el("p", { class: "so-label__small", text: week.order.length ? "Your order. Tap a symbol to take it out" : "Your order" }),
-        week.order.length ? el("div", { class: "so-phrase", role: "group", "aria-label": "Your order" }, week.order.map((s, i) => symbol(s, { act: () => change(dropWord(week, i)), key: `out-${i}`, hint: "take it out" }))) : el("p", { class: "so-label__blank", text: "Nothing on it yet" }));
+        week.order.length ? el("div", { class: "so-phrase", role: "group", "aria-label": "Your order" }, written(flock, week.order).map((u) => symbol(u, { act: () => change(dropWord(flock, week, u.i)), key: `out-${u.i}`, hint: "take it out", room: roomIn(flock, week.order) }))) : el("p", { class: "so-label__blank", text: "Nothing on it yet" }));
       says.textContent = "Order one line of stock in their language. What comes is what you say.";
-      const full = week.order.length >= ORDER_MAX;
       panel.replaceChildren(
         el("h3", { text: "Symbols you’ve heard" }),
-        el("div", { class: "so-keys" }, heard.map((s) => { const b = symbol(s, { act: () => change(addWord(week, s)), key: `say-${s}`, hint: "add it to the order" }); b.disabled = full; return b; })),
+        el("div", { class: "so-keys" }, heard.map((s) => { const b = symbol({ s, mark: null }, { act: () => change(addWord(flock, week, s)), key: `say-${s}`, hint: "add it to the order" }); b.disabled = !canAdd(flock, week, s); return b; })),
+        ...(heard.some(flock.joins) ? [el("p", { class: "so-hint", text: "A mark goes on the symbol before it." })] : []),
         el("h3", { text: "Or say something you heard today" }),
-        el("ul", { class: "so-heard" }, today.map((p, i) => el("li", {}, [phrase(p, "so-phrase so-phrase--mini"), el("button", { type: "button", class: "so-small", "data-key": `echo-${i}`, "aria-label": `Use ${p.map((s) => flock.sounds[s]).join(" ")}`, text: "Use", onclick: () => { change({ ...week, order: p }); panel.scrollTop = 0; } })]))),
+        el("ul", { class: "so-heard" }, today.map((p, i) => el("li", {}, [phrase(p, "so-phrase so-phrase--mini"), el("button", { type: "button", class: "so-small", "data-key": `echo-${i}`, "aria-label": `Use ${aloud(flock, p)}`, text: "Use", onclick: () => { change({ ...week, order: p }); panel.scrollTop = 0; } })]))),
       );
       foot.replaceChildren(
         el("button", { type: "button", class: "so-small", "data-key": "skip", text: "Order nothing", onclick: () => { settle(); change(sendOrder(week, [])); } }),
@@ -196,7 +196,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next }) {
 
     over() {
       const score = scoreOf(flock, week);
-      const heard = symbolsHeard(flock, week).sort((a, b) => flock.wordOf[a] - flock.wordOf[b]);
+      const heard = symbolsHeard(flock, week);
       label.replaceChildren();
       says.textContent = "";
       panel.replaceChildren(
@@ -212,18 +212,12 @@ export function stall(root, { week: start, isFirst, keep, finish, next }) {
         })),
         el("h3", { text: "Their dictionary, beside yours" }),
         el("p", { text: `You had ${score.words} of ${score.heard} words right.` }),
-        el("table", { class: "so-words" }, [
-          el("thead", {}, el("tr", {}, ["Symbol", "It means", "You thought"].map((text) => el("th", { scope: "col", text })))),
-          el("tbody", {}, heard.map((s) => el("tr", {}, [
-            el("td", {}, el("span", { class: "so-words__sym" }, [glyph(flock.glyphs[s]), el("span", { text: flock.sounds[s] })])),
-            el("td", { text: WORDS[flock.wordOf[s]] }),
-            el("td", { text: isRight(flock, week, s) ? "The same" : guessText(week, s) || "Nothing" }),
-          ]))),
-        ]),
+        dictionary(flock, heard, (s) => (isRight(flock, week, s) ? "The same" : guessText(week, s) || "Nothing")),
         el("h3", { text: "Their habits" }),
         el("ul", { class: "so-how" }, habitsOf(flock.habits).map((text) => el("li", { text }))),
+        el("p", { class: "so-hint", text: again ? "You’d met them before, so your atlas keeps how it went the first time." : `They’re in your atlas now. Their code is ${toCode(week.seed)}.` }),
       );
-      foot.replaceChildren(go("Meet the next flock", next));
+      foot.replaceChildren(go(after, next));
     },
   };
 

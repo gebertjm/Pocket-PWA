@@ -1,6 +1,7 @@
 # Stopover
 
-**Status: a preview since 1.58.0 (phase 2). Turn it on in Settings → Preview.**
+**Status: a preview since 1.58.0 (phase 2); 1.59.0 (phase 3) adds more habits, the
+atlas and the flock of the day. Turn it on in Settings → Preview.**
 Nothing here is an answer: every flock is made on the phone, so there are none to
 give away. The notes on habits below do say what kinds of language there are.
 
@@ -27,6 +28,11 @@ and at the end pack a crate from a letter that nobody is there to answer.
 - **The notebook** keeps everything heard, with what came of it. Tap a symbol to
   write down what it might mean. It never says whether a guess is right.
 - Nothing is lost for good. The next flock lands when you like, for ever.
+- **The atlas** has every flock seen through: its dictionary, habits, letter, how it
+  went the first time, and a code. The code brings the same flock again, on any phone.
+- **The flock of the day** is the same for everybody. It starts once one flock has been
+  seen through, and has a stall of its own, so the one on the roof waits. If it isn't
+  finished by midnight it stays until another is met. There's no streak to lose.
 
 Each day but the last brings one idea: things, then numbers, then four more things,
 then sizes and refusals. The notebook offers only the words that could have come up
@@ -38,16 +44,25 @@ wondering whether a symbol means "want" or "one" is part of it.
 Sixteen words, and habits that decide how they go together:
 
 - Whether "want", a number, a size and "not" each come before the thing or after it.
-- How it counts: a word for each number; two said by saying the thing twice; or three
-  as "two one" and four as "two two".
+- How it counts: a word for each number; two said by saying the thing twice; three as
+  "two one" and four as "two two"; or numbers that change with the thing.
+- Whether "big" and "small", or "not", are marks on the thing instead of symbols of
+  their own.
 
-That is 48 grammars. No phrase means two things in any of them (a unit test tries
+Where numbers change with the thing, two and three each have one word for some things
+and another for the rest. The things are either food (seeds, crusts and berries) or
+round (berries, buttons and caps). Nobody says one or four there, which keeps the
+flock to sixteen words.
+
+That is 160 grammars. No phrase means two things in any of them (a unit test tries
 all of them). A flock also has one of three ways to write, one of four rows of
 sounds, one of six paints and one of four shapes. Symbols that are only uprights or
 only level lines are left out, because they look like numbers.
 
 Two flocks in a row always differ in how they count, how they write, how they look and
-in the place of at least one word. The first one ever has a word for each number.
+in the place of at least one word. The first one ever has a word for each number, and the
+second is plain too. After that each new flock brings a way of speaking that the player
+hasn't met, for as long as there are any. The atlas counts them.
 
 ## Is a flock fair?
 
@@ -60,10 +75,21 @@ players who are told nothing the player isn't:
 - **The one with a notebook** crosses off what each symbol can't be, as a person
   might. It must read five lines of six on average (6 weeks).
 
-`npm run check:stopover` tries a thousand more. When this was written, 5 in 3,000 were
-turned away. With the rest the notebook player read 6.0 lines of 6 on average, and
-sold to 31.5 birds of 40 where each number has a word, 30.7 where two is said twice
-and 29.7 where they add. **These are pretend players.** They show that a flock can be
+The notebook player takes every symbol to mean something else, until that can't be
+right. Then it sees that there may be two words for a number, and reads its notes again.
+
+`npm run check:stopover` tries a thousand more. When this was written, 43 in 2,800 were
+turned away. With the rest the notebook player did this on average:
+
+| Flocks | Lines, of 6 | Birds, of 40 |
+| --- | --- | --- |
+| A word for each number | 6.0 | 32.2 |
+| Two is the thing said twice | 6.0 | 31.4 |
+| Counting by adding | 6.0 | 29.8 |
+| Numbers that change with the thing | 5.7 | 27.5 |
+| Marks instead of words, whatever the count | 5.9 | 30.2 |
+
+**These are pretend players.** They show that a flock can be
 worked out, not that it's fun or how hard it is for a person.
 
 ## Decisions
@@ -75,6 +101,12 @@ worked out, not that it's fun or how hard it is for a person.
 - **No timer, no money and no upgrades.** The language is the game.
 - **Counting by adding came forward from phase 3**, because the text test already
   had it and it's the most interesting of the three.
+- **Numbers change with food or round things, not round and long ones.** The proposal
+  said round and long, but a coiled string is neither at a glance. Whether something
+  is food, or round, can be told by looking.
+- **The notebook gives a mark a page of its own**, so it can be guessed at by itself.
+  Tapping a symbol with a mark offers both. It doesn't say what kind of word a mark is.
+- **The atlas keeps the first time**, because the second time you know the language.
 - **One look, for now.** It was built without choosing between samples first. The
   finished look is phase 4's.
 
@@ -82,13 +114,11 @@ worked out, not that it's fun or how hard it is for a person.
 
 All in `app/stopover/`: `tongue.js` (words, grammar, answers), `flock.js` (a flock
 from a number), `fair.js`, `week.js` (what has happened and what comes next),
-`save.js`, `words.js` (everything it says), `art.js`, `pieces.js`, `book.js`,
+`code.js`, `save.js`, `words.js` (everything it says), `art.js`, `pieces.js`, `book.js`,
 `play.js` (the screens) and `main.js` (its page). How it's put together is in
 [ARCHITECTURE.md](../ARCHITECTURE.md#stopover-a-preview-since-1580).
 
 ## What's next
 
-3. **More habits**: joined words, counting by shape, an atlas of the flocks you've
-   met, and a daily flock.
 4. **Release**: the finished look, sound, and out of Preview.
 5. **Later**: politeness, two dialects, yours and mine, and perhaps a liar.

@@ -1,15 +1,19 @@
 // A flock, made from a number: its habits, its writing, what its forty birds ask for
 // and the letter at the end. The same number always gives the same flock, so only the
-// number is saved. Changing anything here changes flocks people are in the middle of:
-// a unit test holds a few of them to what they are.
-import { BIG, COUNTS, SMALL, WORDS, read, say } from "./tongue.js";
+// number is saved. Changing anything here changes flocks people are in the middle of,
+// or have in their atlas: a unit test holds a few of them to what they are.
+//
+// There are two kinds of number. The flocks of 1.58.0 are below LATE, and never join
+// words or change their numbers with the thing. Later ones are from LATE up.
+import { BIG, COUNTS, NOT, ONE, OTHER_THREE, OTHER_TWO, SMALL, SPLITS, WORDS, isJoined, read, say } from "./tongue.js";
 
 export const DAYS = 5;
 export const BIRDS = 8; // a day
 export const LINES = 6; // in the letter
 export const PAINTS = 6; // colour schemes, in stopover.css
 export const SHAPES = 4; // kinds of bird, in art.js
-export const SEEDS = 2 ** 30;
+export const LATE = 2 ** 30;
+export const SEEDS = 2 ** 31;
 
 export const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -67,6 +71,13 @@ function writing(style, r) {
   return out.map((c) => ({ d: linesOf(c).map((x) => lines[x]).join(""), dots: c.filter((x) => x >= DOT).map((x) => dots[x - DOT]) }));
 }
 
+// Marks that go on another symbol, in the space over it (from -9 to -2) or, moved down,
+// under it: a ring, two rings, a zigzag, a cross and a lid. No way of writing has a
+// stroke like them, and the two a flock has are never alike.
+const JOINED = ["M9.2 -5.5a2.8 2.8 0 1 1 5.6 0a2.8 2.8 0 1 1 -5.6 0", "M5.2 -5.5a2.6 2.6 0 1 1 5.2 0a2.6 2.6 0 1 1 -5.2 0M13.6 -5.5a2.6 2.6 0 1 1 5.2 0a2.6 2.6 0 1 1 -5.2 0", "M4 -3L8 -8L12 -3L16 -8L20 -3", "M9 -8.5L15 -2.5M15 -8.5L9 -2.5", "M5 -2.5V-7.5H19V-2.5"];
+const ENDINGS = ["ka", "ti", "no", "mu", "esh", "ek", "un", "ri"];
+const DOWN = 35;
+
 // What each symbol sounds like. A flock keeps to one row.
 const SOUNDS = [
   "mir kel olo ime bas tovi ren sul dak piro nem yala fen garu het wiso lorn abi tek sima ulo ruv dela nok",
@@ -82,8 +93,20 @@ const one = (list, r) => list[Math.floor(r() * list.length)];
 // What can be told of a flock without making it, to choose one unlike the last.
 export function kindOf(seed) {
   const r = rng(seed);
-  const habits = { want: r() < 0.5, num: r() < 0.5, size: r() < 0.5, not: r() < 0.5, count: one(COUNTS, r) };
+  if (seed >= LATE) return lateKind(r);
+  const habits = { want: r() < 0.5, num: r() < 0.5, size: r() < 0.5, not: r() < 0.5, count: one(COUNTS.slice(0, 3), r) };
+  return look(habits, r);
+}
+function look(habits, r) {
   return { habits, script: Math.floor(r() * SCRIPTS), paint: Math.floor(r() * PAINTS), shape: Math.floor(r() * SHAPES), name: `${one(FIRST, r)}${one(LAST, r)}` };
+}
+
+function lateKind(r) {
+  const join = one(["", "", "size", "size", "not"], r);
+  const [want, num, size, not] = [0, 0, 0, 0].map(() => r() < 0.5);
+  const count = one(COUNTS, r);
+  const split = one(Object.keys(SPLITS), r);
+  return look({ want, num, size: size || join === "size", not: not || join === "not", count, join, split: count === "kind" ? split : "" }, r);
 }
 
 // ---------- The week ----------
@@ -95,6 +118,22 @@ function deal(r, goods, numbers, sizes, refusals) {
   return shuffle(things.map((g, i) => (i < refusals ? { g, n: 0, z: 0, not: true } : { g, n: n[i - refusals] ?? 0, z: z[i - refusals] ?? 0, not: false })), r);
 }
 
+// The same where numbers change with the thing: each kind of thing is given twos and
+// threes in turn, so that all four words come up. `blanks` of the commoner kind go
+// without a number.
+function dealKinds(r, goods, split, blanks, sizes = [], refusals = 0) {
+  const things = shuffle(goods, r);
+  const said = things.slice(refusals);
+  const z = shuffle([...sizes, ...Array(said.length - sizes.length).fill(0)], r);
+  const kinds = [said.filter((g) => SPLITS[split].includes(g)), said.filter((g) => !SPLITS[split].includes(g))];
+  const big = kinds[0].length > kinds[1].length ? 0 : 1;
+  const birds = kinds.flatMap((kind, i) => {
+    const from = r() < 0.5 ? 2 : 3;
+    return kind.map((g, k) => ({ g, n: i === big && k < blanks ? 0 : k % 2 ? 5 - from : from, not: false }));
+  });
+  return shuffle([...things.slice(0, refusals).map((g) => ({ g, n: 0, z: 0, not: true })), ...birds.map((m, i) => ({ g: m.g, n: m.n, z: z[i], not: false }))], r);
+}
+
 export function makeFlock(seed) {
   const kind = kindOf(seed);
   const r = rng(seed ^ 0x5bd1e995);
@@ -102,10 +141,19 @@ export function makeFlock(seed) {
   const young = [4, 5, 6, 7];
   const all = [...old, ...young];
   const some = (list, k) => shuffle(list, r).slice(0, k);
+  const kinds = kind.habits.count === "kind";
   const symbolOf = shuffle(WORDS.map((_, i) => i), r); // word to symbol
+  // No words for one and four leaves two symbols for the other two and three.
+  if (kinds) [symbolOf[OTHER_TWO], symbolOf[OTHER_THREE]] = [symbolOf[ONE], symbolOf[ONE + 3]];
   const wordOf = [];
   symbolOf.forEach((s, w) => { wordOf[s] = w; });
-  const days = [
+  const days = kinds ? [
+    deal(r, [...old, ...old], [], [], 0),
+    dealKinds(r, [...old, ...old], kind.habits.split, 1),
+    dealKinds(r, [...young, ...some(young, 2), ...some(old, 2)], kind.habits.split, 2),
+    dealKinds(r, all, kind.habits.split, 1, [BIG, BIG, SMALL, SMALL], 2),
+    dealKinds(r, all, kind.habits.split, 0, [BIG, BIG, SMALL, SMALL, SMALL], 2),
+  ] : [
     deal(r, [...old, ...old], [], [], 0),
     deal(r, [...old, ...old], [0, 1, 2, 3, 4, 2, 3, 4], [], 0),
     deal(r, [...young, ...some(young, 2), ...some(old, 2)], [0, 0, 0, 1, 2, 3, 4, 2], [], 0),
@@ -114,11 +162,23 @@ export function makeFlock(seed) {
   ];
   const numbers = shuffle([1, 2, 3, 4, 2, 0], r);
   const sizes = shuffle([BIG, SMALL, BIG, SMALL, 0, 0], r);
-  const letter = some(all, LINES).map((g, i) => ({ g, n: numbers[i], z: sizes[i], not: false }));
+  const letter = kinds ? dealKinds(r, some(all, LINES), kind.habits.split, 1, [BIG, BIG, SMALL, SMALL]) : some(all, LINES).map((g, i) => ({ g, n: numbers[i], z: sizes[i], not: false }));
+  const sounds = shuffle(one(SOUNDS, r), r).slice(0, WORDS.length);
+  const glyphs = writing(kind.script, r);
+  if (kind.habits.join) {
+    const drawn = shuffle(JOINED, r);
+    const ends = shuffle(ENDINGS, r);
+    const under = r() < 0.5;
+    for (const w of [BIG, SMALL, NOT].filter((x) => isJoined(x, kind.habits))) {
+      const s = symbolOf[w];
+      glyphs[s] = { d: drawn.pop(), dots: [], joins: true, down: under ? DOWN : 0 };
+      sounds[s] = ends.pop();
+    }
+  }
   return {
-    seed, ...kind, days, letter, symbolOf, wordOf,
-    sounds: shuffle(one(SOUNDS, r), r).slice(0, WORDS.length),
-    glyphs: writing(kind.script, r),
+    seed, ...kind, days, letter, symbolOf, wordOf, sounds, glyphs,
+    // Whether a symbol is a mark that goes on the one before it.
+    joins: (s) => Boolean(glyphs[s]?.joins),
     // What is meant, as this flock says it: a list of symbols.
     phrase: (m) => say(m, kind.habits).map((w) => symbolOf[w]),
     // What a list of symbols means to this flock, or undefined.

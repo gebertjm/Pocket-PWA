@@ -9,25 +9,39 @@ export const BIG = 13;
 export const SMALL = 14;
 export const NOT = 15;
 export const MOST = 4; // nobody wants more of anything
+// Where numbers change with the thing, these are the second words for two and three.
+export const OTHER_TWO = 16;
+export const OTHER_THREE = 17;
+// A word as anybody would guess it: both words for two are "two".
+export const plain = (w) => (w > NOT ? w - 7 : w);
 
 // The first day each word can be heard. Every day but the last brings an idea.
-export const FROM = [0, 0, 0, 0, 2, 2, 2, 2, 1, 1, 1, 1, 0, 3, 3, 3];
+export const FROM = [0, 0, 0, 0, 2, 2, 2, 2, 1, 1, 1, 1, 0, 3, 3, 3, 1, 1];
 
 // A flock's habits. `want`, `num`, `size` and `not` are true when that word comes
 // after the thing. `count` is how numbers are said:
 //   "words"   each has a word of its own
 //   "twice"   two is the thing said twice
 //   "adding"  three is "two one", and four "two two"
-export const COUNTS = ["words", "twice", "adding"];
+//   "kind"    two and three each have one word for the things in `split` and another
+//             for the rest, and nobody says one or four
+// `join` is "size" or "not" where that is a mark on the thing instead of a symbol of its
+// own. It comes straight after the thing, so `size` or `not` is true too.
+export const COUNTS = ["words", "twice", "adding", "kind"];
+export const SPLITS = { food: [0, 1, 2], round: [2, 4, 6] };
+export const isJoined = (w, { join }) => (join === "size" ? w === BIG || w === SMALL : join === "not" && w === NOT);
 
 // What is meant is { g, n, z, not }: a thing, how many, and which size, with n and z
-// 0 where they aren't said. This is it as a list of words.
+// 0 where they aren't said. This is it as a list of words, or null if there are none
+// for it.
 export function say(m, habits) {
   const twice = habits.count === "twice" && m.n === 2;
+  const kind = habits.count === "kind";
+  if (kind && (m.n === 1 || m.n === MOST)) return null;
   let said = twice ? [m.g, m.g] : [m.g];
   if (m.z) said = habits.size ? [...said, m.z] : [m.z, ...said];
   if (m.n && !twice) {
-    const num = habits.count === "adding" && m.n > 2 ? [ONE + 1, ONE + m.n - 3] : [ONE + m.n - 1];
+    const num = habits.count === "adding" && m.n > 2 ? [ONE + 1, ONE + m.n - 3] : kind && !SPLITS[habits.split].includes(m.g) ? [OTHER_TWO + m.n - 2] : [ONE + m.n - 1];
     said = habits.num ? [...said, ...num] : [...num, ...said];
   }
   if (m.not) said = habits.not ? [...said, NOT] : [NOT, ...said];
@@ -41,7 +55,7 @@ for (let g = 0; g < GOODS; g++) {
 }
 
 // What a list of words means, or undefined when it doesn't mean anything.
-export const read = (words, habits) => MEANINGS.find((m) => say(m, habits).join() === words.join());
+export const read = (words, habits) => MEANINGS.find((m) => say(m, habits)?.join() === words.join());
 
 // How a bird that means m answers an offer { g, n, z }.
 export function react(m, o) {

@@ -17,8 +17,10 @@ export const PREVIEW_KEY = "pocket-stopover-preview-v1";
 //   pack    what is packed for each line of the letter, or null
 //   sealed  whether the crate has gone
 // An offer is [thing, how many, size], with size 0 before there are any.
-// `done` is how each flock that has been seen through went, oldest first.
-const empty = () => ({ week: null, done: [] });
+// `done` is how each flock that has been seen through went, oldest first, the first time
+// it was met. `day` is there for one that was the flock of a day.
+// `daily` is the flock of a day, { day, week }, or null. It stays until another is met.
+const empty = () => ({ week: null, done: [], daily: null });
 export const freshWeek = (seed) => ({ seed, birds: [], tries: [], orders: [], open: false, order: [], guess: {}, notes: "", pack: [null, null, null, null, null, null], sealed: false });
 
 export const OWN_MAX = 24;
@@ -31,7 +33,8 @@ const MOST = 2000; // flocks, so a broken file can't fill the storage
 
 const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const whole = (n, from, to) => Number.isInteger(n) && n >= from && n <= to;
-const isSeed = (n) => whole(n, 0, 2 ** 30 - 1);
+const isSeed = (n) => whole(n, 0, 2 ** 31 - 1);
+const isDay = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d));
 const isSymbol = (n) => whole(n, 0, 15);
 const isOffer = (o) => Array.isArray(o) && o.length === 3 && whole(o[0], 0, 7) && whole(o[1], 1, 4) && [0, 13, 14].includes(o[2]);
 const isTries = (t) => Array.isArray(t) && t.length <= 2 && t.every(isOffer);
@@ -69,12 +72,16 @@ function cleanWeek(raw) {
 const SCORES = { letter: LINES, sold: ALL, first: ALL, words: 16, heard: 16 };
 function cleanDone(raw) {
   if (!plain(raw) || !isSeed(raw.seed) || !Object.entries(SCORES).every(([k, most]) => whole(raw[k], 0, most))) return null;
-  return { seed: raw.seed, ...Object.fromEntries(Object.keys(SCORES).map((k) => [k, raw[k]])) };
+  return { seed: raw.seed, ...Object.fromEntries(Object.keys(SCORES).map((k) => [k, raw[k]])), ...(isDay(raw.day) ? { day: raw.day } : {}) };
+}
+function cleanDaily(raw) {
+  const week = plain(raw) && isDay(raw.day) ? cleanWeek(raw.week) : null;
+  return week && { day: raw.day, week };
 }
 
 export function sanitizeStopover(raw) {
   const input = plain(raw) ? raw : {};
-  return { week: cleanWeek(input.week), done: (Array.isArray(input.done) ? input.done : []).map(cleanDone).filter(Boolean).slice(-MOST) };
+  return { week: cleanWeek(input.week), done: (Array.isArray(input.done) ? input.done : []).map(cleanDone).filter(Boolean).slice(-MOST), daily: cleanDaily(input.daily) };
 }
 
 export function loadStopover() {

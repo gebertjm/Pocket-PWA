@@ -2,7 +2,7 @@
 // thing the player does changes. Pure. A week is what save.js keeps; nothing here
 // changes one, it gives back the next. An offer is [thing, how many, size].
 import { BIRDS, DAYS, LINES } from "./flock.js";
-import { WORDS, react } from "./tongue.js";
+import { WORDS, plain, react } from "./tongue.js";
 import { ORDER_MAX } from "./save.js";
 
 export const TRIES = 2;
@@ -42,8 +42,17 @@ export function nextBird(flock, week) {
 }
 
 // ---------- The evening ----------
-export const addWord = (week, s) => (week.order.length < ORDER_MAX ? { ...week, order: [...week.order, s] } : week);
-export const dropWord = (week, i) => ({ ...week, order: week.order.filter((_, j) => j !== i) });
+// A mark needs a symbol before it that hasn't got one.
+export function canAdd(flock, week, s) {
+  const last = week.order.at(-1);
+  return week.order.length < ORDER_MAX && (!flock.joins(s) || (last !== undefined && !flock.joins(last)));
+}
+export const addWord = (flock, week, s) => (canAdd(flock, week, s) ? { ...week, order: [...week.order, s] } : week);
+// Taking out a symbol takes the mark on it too.
+export function dropWord(flock, week, i) {
+  const n = !flock.joins(week.order[i]) && flock.joins(week.order[i + 1]) ? 2 : 1;
+  return { ...week, order: week.order.filter((_, j) => j < i || j >= i + n) };
+}
 export const sendOrder = (week, order = week.order) => ({ ...week, orders: [...week.orders, order], order: [] });
 // What came of it: nothing said, no sense in it, or what it meant.
 export function cameOf(flock, order) {
@@ -77,7 +86,7 @@ export const symbolsHeard = (flock, week) => [...new Set(heardSoFar(flock, week)
 // ---------- How it went ----------
 export function isRight(flock, week, s) {
   const { words = [], own = "" } = week.guess[s] ?? {};
-  const word = flock.wordOf[s];
+  const word = plain(flock.wordOf[s]); // either word for two is "two"
   const typed = own.trim().toLowerCase();
   return words.length ? words.length === 1 && words[0] === word && !typed : typed === WORDS[word];
 }
