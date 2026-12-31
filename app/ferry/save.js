@@ -42,7 +42,6 @@ export function sanitizeFerry(raw) {
 
 // A boat has landed, or been lost: the first, second or third (0 to 2) of a night. Each
 // crossing of a night pays once, however often that night is played.
-export const isPaid = ({ done }, seed, crossing) => (done.find((d) => d.seed === seed)?.pays.length ?? 0) > crossing;
 export function withBoat(save, { seed, crossing, pay, day }) {
   const before = save.done.find((d) => d.seed === seed) ?? { seed, pays: [], ...(day ? { day } : {}) };
   if (before.pays.length !== crossing) return save;

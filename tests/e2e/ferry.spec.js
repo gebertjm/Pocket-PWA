@@ -407,6 +407,10 @@ for (const [name, size] of Object.entries({ "as it is": null, "at 320 by 568": {
     if (size) await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await seed(page);
+    await page.goto("./#/ferry");
+    await expect(page.locator('[data-view="ferry"] .view__title')).toBeVisible();
+    // Letters are drawn a hair wider on some machines, so nothing may fit by only a pixel or two.
+    await page.evaluate(() => { document.querySelector("#ferry").style.letterSpacing = "0.012em"; return document.fonts.load("16px Archivo"); });
     for (const [moment, save] of Object.entries(MOMENTS)) {
       await page.goto("./#/ferry");
       await write(page, { done: DONE, ...save });

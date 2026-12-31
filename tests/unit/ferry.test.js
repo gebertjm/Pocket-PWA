@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { CAST, CHANCE, COLS, CROSSINGS, DROPS, EMPTY, KINDS, ON, SEATS, WAIT, ashore, extra, isLost, limit, move, moveTo, night, pays, places, pot, random, replay, seat, seatIn, seatsOf, waveBrings, withWave } from "../../app/ferry/rules.js";
 import { best, couldBe, instead, lastChoice, odds, sail } from "../../app/ferry/skippers.js";
 import { fromCode, nightOf, toCode } from "../../app/ferry/code.js";
-import { NIGHTS, isPaid, sanitizeFerry, withBoat } from "../../app/ferry/save.js";
+import { NIGHTS, sanitizeFerry, withBoat } from "../../app/ferry/save.js";
 import * as words from "../../app/ferry/words.js";
 
 const app = fileURLToPath(new URL("../../app/", import.meta.url));
@@ -256,7 +256,6 @@ test("each crossing of a night pays once, however often it's played", () => {
   land(5, 2, 20);
   assert.deepEqual(save.done, [{ seed: 8, pays: [12] }, { seed: 5, pays: [30, null, 20], day: "2026-12-31" }]);
   assert.equal(save.earned, 62);
-  assert.ok(isPaid(save, 5, 2) && isPaid(save, 8, 0) && !isPaid(save, 8, 1) && !isPaid(save, 9, 0));
   const was = save;
   for (const crossing of [0, 1, 2]) land(5, crossing, 90);
   assert.equal(save, was);
