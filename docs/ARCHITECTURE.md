@@ -1864,17 +1864,27 @@ are, are in [stopover/README.md](stopover/README.md).
 - **A flock is a number.** `makeFlock(seed)` makes the language, the writing, the
   forty birds and the letter, always the same, so the number is all that's saved and
   flocks never run out. The price is that `flock.js` can't change under somebody's
-  week: a unit test pins four flocks. When the generator has to change (phase 3 adds
-  habits), new flocks need a new kind of number, and old numbers the old generator.
+  week or atlas: a unit test pins eight flocks. When the generator has to change, new
+  flocks need a new kind of number. 1.59.0 did that for its new habits: numbers from
+  2^30 (`LATE`) are made the new way, and those below it exactly as 1.58.0 made them.
 - **Proved on the phone, before it lands.** `fair.js` plays each flock's week with two
-  pretend players and turns away any that can't be worked out. About a tenth of a
-  second with a desktop slowed six times, so it happens as the button is tapped.
+  pretend players and turns away any that can't be worked out. About a fifth of
+  a second with a desktop slowed six times, so it happens as the button is tapped.
 - **The week is derived, not stored.** The save has the offers made and the orders
   sent; `whereIs()` in `week.js` works out the day, the bird and the screen from how
   many there are. So a save can't contradict itself, and a broken one is caught by
   counting.
-- **Save** `pocket-stopover-v1`, `{ week, done }`, always passed through
-  `sanitizeStopover`. In backups since version 41.
+- **Save** `pocket-stopover-v1`, `{ week, done, daily }`, always passed through
+  `sanitizeStopover`. In backups since version 41, and `daily` since 42.
+- **A mark is a symbol like any other**, one of the flock's sixteen, that `flock.joins`
+  says goes on the one before it. Only the screens put the two together (`written` in
+  `pieces.js`), so phrases, orders and guesses are still lists of symbols.
+- **The flock of a day comes from its date** (`dailyFlock`), with nothing fetched. It
+  has a week of its own in the save, so it never pushes out the one on the roof. It's
+  the same for everybody only while `isFair` turns away the same flocks: a unit test
+  pins three days. Change that, and a day's flock must keep the old rule.
+- **The atlas keeps only a number and a score** for each flock, and makes the rest
+  again. A code (`code.js`) is that number with nine bits that check it.
 - **The picture is redrawn only when it would be another one.** Everything else is
   rebuilt after each tap. A bird's answer is an attribute on the picture
   (`data-pose`) that the CSS turns into where its parts end up; motion only gets it
@@ -1901,8 +1911,8 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 39, exportedAt, data: {
-  preferences, game, lattice, loom, fold, palimpsest, quiet } }`. Imports reject other formats and newer versions. Exports use
+- Backup file: `{ format: "pocket-backup", version: 42, exportedAt, data: {
+  preferences, game, lattice, loom, fold, palimpsest, quiet, stopover } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates

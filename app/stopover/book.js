@@ -3,13 +3,14 @@
 import { el } from "../quiet/dom.js";
 import { WORDS } from "./tongue.js";
 import { NOTES_MAX, OWN_MAX } from "./save.js";
-import { glyph, good, guessText } from "./pieces.js";
+import { aloud, glyph, good, guessOf, guessText, roomIn, soundOf, symbolParts, written } from "./pieces.js";
 import { brought, cap, inShort, wordsBy } from "./words.js";
 import { cameOf, heardSoFar, symbolsHeard, whereIs } from "./week.js";
 
 export function makeBook({ flock, get, set }) {
   const node = el("dialog", { class: "so-book", "aria-label": "Notebook" });
   let page = null; // a symbol, or null for all of them
+  let pair = []; // a symbol and the mark on it, when it was opened from the two together
 
   const guessed = (s, change) => {
     const week = get();
@@ -17,9 +18,9 @@ export function makeBook({ flock, get, set }) {
     if (!guess[s].words.length && !guess[s].own) delete guess[s];
     set({ ...week, guess });
   };
-  const phrase = (symbols) => el("div", { class: "so-phrase so-phrase--mini", role: "group", "aria-label": symbols.map((s) => flock.sounds[s]).join(" ") }, symbols.map((s) => el("button", { type: "button", class: `so-sym${s === page ? " is-page" : ""}`, onclick: () => turn(s) }, [
-    glyph(flock.glyphs[s]), el("b", { text: flock.sounds[s] }), el("span", { class: guessText(get(), s) ? "so-sym__guess" : "so-sym__guess is-blank", text: guessText(get(), s) || "?" }),
-  ])));
+  const phrase = (symbols) => el("div", { class: "so-phrase so-phrase--mini", role: "group", "aria-label": aloud(flock, symbols) }, written(flock, symbols).map((u) => el("button", {
+    type: "button", class: `so-sym${page !== null && (u.s === page || u.mark === page) ? " is-page" : ""}`, onclick: () => turn(u.s, u.mark),
+  }, symbolParts(flock, u, roomIn(flock, symbols), guessOf(get(), u)))));
   const when = (e) => (e.line !== undefined ? `The letter, line ${e.line + 1}` : `Day ${e.day + 1}${e.order ? ", your order" : e.here ? ", now" : ""}`);
   const entry = (e) => el("li", {}, [
     el("p", { class: "so-when", text: when(e) }),
@@ -40,9 +41,7 @@ export function makeBook({ flock, get, set }) {
       const heard = symbolsHeard(flock, week);
       node.replaceChildren(top([el("h2", { text: "Notebook" })]), el("div", { class: "so-book__in" }, [
         el("p", { text: heard.length ? "Tap a symbol to write down what you think it means." : "Nothing in it yet. Symbols appear here as you hear them." }),
-        heard.length ? el("div", { class: "so-keys" }, heard.map((s) => el("button", { type: "button", class: "so-sym", "data-key": `page-${s}`, onclick: () => turn(s) }, [
-          glyph(flock.glyphs[s]), el("b", { text: flock.sounds[s] }), el("span", { class: guessText(week, s) ? "so-sym__guess" : "so-sym__guess is-blank", text: guessText(week, s) || "?" }),
-        ]))) : null,
+        heard.length ? el("div", { class: "so-keys" }, heard.map((s) => el("button", { type: "button", class: "so-sym", "data-key": `page-${s}`, onclick: () => turn(s) }, symbolParts(flock, { s }, null, guessText(week, s))))) : null,
         el("label", { class: "so-field", for: "so-notes" }, [el("span", { text: "Your own notes" }), notes]),
         ...(all.length ? [el("h3", { text: "Everything so far" }), log(all)] : []),
       ]));
@@ -53,7 +52,11 @@ export function makeBook({ flock, get, set }) {
       input.value = own;
       input.addEventListener("input", () => guessed(s, { own: input.value }));
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } });
-      node.replaceChildren(top([glyph(flock.glyphs[s]), el("h2", { text: flock.sounds[s] })]), el("div", { class: "so-book__in" }, [
+      node.replaceChildren(top([glyph(flock.glyphs[s]), el("h2", { text: soundOf(flock, { s }) })]), el("div", { class: "so-book__in" }, [
+        // A symbol with a mark on it has a page for each.
+        pair.length ? el("div", { class: "so-pair", role: "group", "aria-label": "The symbol and its mark" }, pair.map((x, i) => el("button", {
+          type: "button", class: "so-choice", "data-key": `pair-${i}`, "aria-pressed": String(x === s), onclick: () => { page = x; draw(); },
+        }, [el("span", { text: `${i ? "The mark, " : "The symbol, "}${soundOf(flock, { s: x })}` })]))) : null,
         el("h3", { text: "What do you think it means?" }),
         el("div", { class: "so-means", role: "group", "aria-label": "What do you think it means?" }, wordsBy(whereIs(week).day).map((w) => el("button", {
           type: "button", class: "so-choice", "data-key": `mean-${w}`, "aria-pressed": String(words.includes(w)),
@@ -68,8 +71,9 @@ export function makeBook({ flock, get, set }) {
     }
     if (key) node.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
   }
-  function turn(s) {
+  function turn(s, mark = null) {
     page = s;
+    pair = mark === null ? [] : [s, mark];
     draw();
     node.scrollTop = 0;
     node.querySelector('[data-key="done"]').focus({ preventScroll: true });
@@ -80,7 +84,7 @@ export function makeBook({ flock, get, set }) {
   return {
     node,
     isOpen: () => node.open,
-    open(s = null) { if (!node.open) node.showModal(); turn(s); },
+    open(s = null, mark = null) { if (!node.open) node.showModal(); turn(s, mark); },
     close() { if (node.open) node.close(); },
   };
 }

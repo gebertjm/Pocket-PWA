@@ -1,5 +1,5 @@
 // What Stopover says, in plain words.
-import { BIG, GOODS, NOT, ONE, SMALL, WANT, WORDS } from "./tongue.js";
+import { BIG, GOODS, NOT, ONE, SMALL, WANT, WORDS, plain } from "./tongue.js";
 import { answerTo, asOffer } from "./week.js";
 
 const MANY = ["seeds", "crusts", "berries", "strings", "buttons", "twigs", "caps", "shells"];
@@ -61,16 +61,27 @@ export const wordsBy = (day) => [
   ...(day > 2 ? [BIG, SMALL, NOT] : []),
 ];
 
+// What a word means, as a flock's dictionary puts it.
+const KINDS = { food: "food", round: "round things" };
+const WHICH = { food: "seeds, crusts and berries", round: "berries, buttons and caps" };
+export function meaningOf(w, { count, split }) {
+  const word = WORDS[plain(w)];
+  if (w !== plain(w)) return `${word}, for anything else`;
+  return count === "kind" && w >= ONE && w < WANT ? `${word}, for ${KINDS[split]}` : word;
+}
+
 // Their habits, told at the end.
-export function habitsOf({ want, num, size, not, count }) {
+export function habitsOf({ want, num, size, not, count, join = "", split = "" }) {
   const side = (after) => (after ? "after" : "before");
   return [
     `“Want” comes ${want ? "last" : "first"}.`,
     `Numbers go ${side(num)} the thing.`,
-    `Sizes go ${side(size)} the thing.`,
-    `“Not” goes ${side(not)} the thing.`,
-    { words: "Each number has a word of its own.", twice: "Two is said by naming the thing twice.", adding: "They count by adding. Three is “two one”, and four is “two two”." }[count],
+    join === "size" ? "“Big” and “small” are marks on the thing, not symbols of their own." : `Sizes go ${side(size)} the thing.`,
+    join === "not" ? "“Not” is a mark on the thing, not a symbol of its own." : `“Not” goes ${side(not)} the thing.`,
+    { words: "Each number has a word of its own.", twice: "Two is said by naming the thing twice.", adding: "They count by adding. Three is “two one”, and four is “two two”.", kind: `Two and three change with the thing. ${KINDS[split] ? cap(KINDS[split]) : ""} (${WHICH[split]}) have their own, and everything else has others. They never say one or four.` }[count],
   ];
 }
+// The ways of speaking the atlas counts, in the order they turn up in WAYS (fair.js).
+export const WAY_NAMES = { words: "A word for each number", twice: "Two is the thing said twice", adding: "Counting by adding", kind: "Numbers that change with the thing", joined: "Marks instead of words" };
 
 export const VERDICTS = ["Not one line was right.", "One line was right.", "Two lines were right.", "Half of it was right.", "Four lines were right.", "All but one was right.", "Every line was right."];
