@@ -10,8 +10,10 @@ import { wake } from "../quiet/ring.js";
 import { THUD, chorus, hush, reply, sing, song } from "./song.js";
 import { aloud, dictionary, good, goodDefs, guessOf, guessText, roomIn, symbolParts, written } from "./pieces.js";
 import { toCode } from "./code.js";
-import { HOW, NEWS, NUMBERS, VERDICTS, brought, cap, doing, habitsOf, inShort, thing } from "./words.js";
-import { addWord, answerTo, asOffer, birdNow, cameOf, canAdd, dropWord, heardSoFar, isRight, meantBy, nextBird, offer, openStall, pack, sameOffer, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "./week.js";
+import { HOW, NEWS, NUMBERS, RULE_NAMES, VERDICTS, brought, cap, doing, habitsOf, inShort, ruleText, thing } from "./words.js";
+import { RULES, isRule } from "./rules.js";
+import { kinOf } from "./kin.js";
+import { POINTS, addWord, answerTo, asOffer, birdNow, cameOf, canAdd, dropWord, isRight, meantBy, nextBird, offer, openStall, pack, point, saidFor, sameOffer, scoreOf, seal, sendOrder, symbolsHeard, whereIs } from "./week.js";
 import { makeBook } from "./book.js";
 
 const BACK = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -24,13 +26,16 @@ const poseOf = (a) => (a.ok ? "ok" : a.back ? "back" : a.thing ? "thing" : [a.fe
 
 // `week` as saved; `keep(week)` saves it and says whether that worked; `finish(score)`
 // is told once, when the crate has gone; `next()` is what comes after, and `after` what its
-// button says. `again` is whether this flock was in the atlas already.
-export function stall(root, { week: start, isFirst, keep, finish, next, after, again }) {
+// button says. `again` is whether this flock was in the atlas already, and `ways` the ways
+// of speaking met before it.
+export function stall(root, { week: start, isFirst, keep, finish, next, after, again, ways }) {
   let week = start;
   const flock = makeFlock(week.seed);
   const { backdrop, birdMark, counter, crate, lantern, payment, rowOf, standing, tray } = look.art;
   let line = Math.max(0, week.pack.findIndex((p) => !p));
   let pick = week.pack[line] ?? [0, 1, BIG];
+  let pointing = false; // in the evening, instead of writing
+  let mute = ""; // what they had no words for
   let scene = "";
   let place = "";
   let kept = true;
@@ -48,7 +53,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
   const says = el("p", { class: "so-says", role: "status" });
   const panel = el("div", { class: "so-panel" });
   const foot = el("div", { class: "so-foot" });
-  const book = makeBook({ flock, get: () => week, set: (w) => { week = w; kept = keep(week); draw(); }, say: (symbols) => sing(song(flock, symbols)) });
+  const book = makeBook({ flock, get: () => week, set: (w) => { week = w; kept = keep(week); draw(); }, say: (symbols) => sing(song(flock, symbols)), ways });
   root.onclick = wake; // a phone only starts its sound from a tap
   root.replaceChildren(
     goodDefs(),
@@ -76,16 +81,17 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
   const go = (text, onclick, props = {}) => el("button", { type: "button", class: "so-go", "data-key": "go", onclick: () => { settle(); onclick(); }, text, ...props });
   const choice = (key, on, onclick, children, props = {}) => el("button", { type: "button", class: "so-choice", "data-key": key, "aria-pressed": String(on), onclick, ...props }, children);
 
-  // What to put on the tray. Numbers and sizes come with the days that bring them.
-  function pickers(day) {
+  // What to put on the tray. Numbers and sizes come with the days that bring them. `any`
+  // lets both be left out.
+  function pickers(day, any = false) {
     const [g, n, z] = pick;
     const set = (i, v) => () => { pick = pick.map((x, j) => (j === i ? v : x)); draw(); };
     const goods = Array.from({ length: day > 1 ? GOODS : 4 }, (_, i) => choice(`g-${i}`, i === g, set(0, i), [good(i), el("span", { text: cap(WORDS[i]) })]));
     return [
       el("div", { class: "so-goodies", role: "group", "aria-label": "What" }, goods),
-      day > 0 ? el("div", { class: "so-amounts" }, [
-        el("div", { class: "so-numbers", role: "group", "aria-label": "How many" }, [1, 2, 3, 4].map((i) => choice(`n-${i}`, i === n, set(1, i), el("span", { text: String(i) }), { "aria-label": cap(NUMBERS[i]) }))),
-        day > 2 ? el("div", { class: "so-sizes", role: "group", "aria-label": "Which size" }, [BIG, SMALL].map((i) => choice(`z-${i}`, i === z, set(2, i), el("span", { text: cap(WORDS[i]) })))) : null,
+      day > 0 ? el("div", { class: `so-amounts${any ? " so-amounts--any" : ""}` }, [
+        el("div", { class: "so-numbers", role: "group", "aria-label": "How many" }, [...(any ? [0] : []), 1, 2, 3, 4].map((i) => choice(`n-${i}`, i === n, set(1, i), el("span", { text: i ? String(i) : "Any" }), { "aria-label": i ? cap(NUMBERS[i]) : "Any number" }))),
+        day > 2 ? el("div", { class: "so-sizes", role: "group", "aria-label": "Which size" }, [...(any ? [0] : []), BIG, SMALL].map((i) => choice(`z-${i}`, i === z, set(2, i), el("span", { text: i ? cap(WORDS[i]) : "Any" }), i ? {} : { "aria-label": "Either size" }))) : null,
       ]) : null,
     ];
   }
@@ -123,7 +129,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
         const m = came?.m;
         const items = !m ? [] : m.not ? Array.from({ length: GOODS }, (_, g) => ({ g, z: 0 })).filter(({ g }) => g !== m.g) : Array.from({ length: m.n || 1 }, () => ({ g: m.g, z: m.z }));
         paint(`crate-${day}`, { inside: backdrop() + (came ? crate(items) : "") + counter, heard: came && THUD });
-        label.replaceChildren(...(order.length ? [el("p", { class: "so-label__small", text: "You ordered" }), phrase(order)] : [el("p", { class: "so-label__big", text: "Good morning" })]));
+        label.replaceChildren(...(order.length ? [el("p", { class: "so-label__small", text: week.asked.includes(day - 1) ? "You pointed, and they said" : "You ordered" }), phrase(order)] : [el("p", { class: "so-label__big", text: "Good morning" })]));
         says.textContent = brought(came);
         panel.replaceChildren(el("p", { class: "so-news", text: NEWS[day] }));
       }
@@ -158,6 +164,8 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
     },
 
     evening({ day }) {
+      const left = POINTS - week.asked.length;
+      if (pointing && left) return showing(day);
       const heard = symbolsHeard(flock, week);
       const today = [];
       for (let i = day * BIRDS; i < week.birds.length; i++) {
@@ -169,6 +177,7 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
         week.order.length ? el("div", { class: "so-phrase", role: "group", "aria-label": "Your order" }, written(flock, week.order).map((u) => symbol(u, { act: () => change(dropWord(flock, week, u.i)), key: `out-${u.i}`, hint: "take it out", room: roomIn(flock, week.order) }))) : el("p", { class: "so-label__blank", text: "Nothing on it yet" }));
       says.textContent = "Order one line of stock in their language. What comes is what you say.";
       panel.replaceChildren(
+        ...(left ? [el("button", { type: "button", class: "so-small", "data-key": "point", text: "Point at something instead", onclick: () => { pointing = true; mute = ""; pick = [pick[0], 0, 0]; panel.scrollTop = 0; draw(); } })] : []),
         el("h3", { text: "Symbols you’ve heard" }),
         el("div", { class: "so-keys" }, heard.map((s) => { const b = symbol({ s, mark: null }, { act: () => { change(addWord(flock, week, s)); sing(song(flock, [s])); }, key: `say-${s}`, hint: "add it to the order" }); b.disabled = !canAdd(flock, week, s); return b; })),
         ...(heard.some(flock.joins) ? [el("p", { class: "so-hint", text: "A mark goes on the symbol before it." })] : []),
@@ -224,12 +233,43 @@ export function stall(root, { week: start, isFirst, keep, finish, next, after, a
         el("p", { text: `You had ${score.words} of ${score.heard} words right.` }),
         dictionary(flock, heard, (s) => (isRight(flock, week, s) ? "The same" : guessText(week, s) || "Nothing")),
         el("h3", { text: "Their habits" }),
-        el("ul", { class: "so-how" }, habitsOf(flock.habits).map((text) => el("li", { text }))),
+        el("p", { text: `You had ${RULES.filter(([key]) => isRule(key, week.rules[key], flock, ways)).length} of ${RULES.length} right in your notebook.` }),
+        habits(),
         el("p", { class: "so-hint", text: again ? "You’d met them before, so your atlas keeps how it went the first time." : `They’re in your atlas now. Their code is ${toCode(week.seed)}.` }),
       );
       foot.replaceChildren(go(after, next));
     },
   };
+
+  // Pointing at something, for them to name.
+  function showing(day) {
+    const now = [day < 2 && pick[0] > 3 ? 0 : pick[0], day > 0 ? pick[1] : 0, day > 2 ? pick[2] : 0];
+    const left = POINTS - week.asked.length;
+    label.replaceChildren(el("p", { class: "so-label__small", text: "Point at something, and they’ll say it" }), el("p", { class: "so-label__big", text: cap(nameOf(now)) }));
+    says.textContent = mute === now.join() ? "They look at each other. They’ve no words for that many." : `It comes in the morning, as if you’d ordered it. You can do this ${left === 2 ? "twice" : "once more"} while they’re here.`;
+    panel.replaceChildren(...pickers(day, true).filter(Boolean), el("button", { type: "button", class: "so-small", "data-key": "write", text: "Write an order instead", onclick: () => { pointing = false; draw(); } }));
+    foot.replaceChildren(
+      el("button", { type: "button", class: "so-small", "data-key": "skip", text: "Order nothing", onclick: () => { settle(); pointing = false; change(sendOrder(week, [])); } }),
+      go("Point at it", () => {
+        const said = saidFor(flock, now);
+        if (!said) { mute = now.join(); draw(); return; }
+        pointing = false;
+        change({ ...point(flock, week, now), order: [] });
+        sing(song(flock, said), 380);
+      }),
+    );
+  }
+  const nameOf = ([g, n, z]) => (n ? thing({ g, n, z }) : `${z ? `${WORDS[z]} ` : ""}${WORDS[g]}, any number`);
+
+  // Their habits, the player's rule for each where there is one, and people who do the same.
+  function habits() {
+    const kin = kinOf(flock.habits);
+    return el("ul", { class: "so-how" }, habitsOf(flock.habits).map((text, i) => {
+      const [key] = RULES[i];
+      const mine = week.rules[key];
+      return el("li", {}, [el("p", { text }), mine === undefined ? null : el("p", { class: "so-hint", text: `You thought: ${ruleText(key, mine)}. ${isRule(key, mine, flock, ways) ? "Right." : "Not this time."}` }), el("p", { class: "so-hint", text: kin[i] })]);
+    }));
+  }
 
   function settle() {
     settling = true;

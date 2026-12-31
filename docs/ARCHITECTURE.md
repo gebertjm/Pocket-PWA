@@ -1884,7 +1884,8 @@ are, are in [stopover/README.md](stopover/README.md).
   many there are. So a save can't contradict itself, and a broken one is caught by
   counting.
 - **Save** `pocket-stopover-v1`, `{ week, done, daily }`, always passed through
-  `sanitizeStopover`. In backups since version 41, and `daily` since 42.
+  `sanitizeStopover`. In backups since version 41, `daily` since 42, and
+  a week's `rules` and `asked` since 43.
 - **A mark is a symbol like any other**, one of the flock's sixteen, that `flock.joins`
   says goes on the one before it. Only the screens put the two together (`written` in
   `pieces.js`), so phrases, orders and guesses are still lists of symbols.
@@ -1892,6 +1893,11 @@ are, are in [stopover/README.md](stopover/README.md).
   has a week of its own in the save, so it never pushes out the one on the roof. It's
   the same for everybody only while `isFair` turns away the same flocks: a unit test
   pins three days. Change that, and a day's flock must keep the old rule.
+- **The player's rules are tried with the flock's own grammar.** `rules.js` turns what
+  they've written down into habits, and `say()` makes the line. A rule or a guess that's
+  missing leaves a gap, and nothing compares it with the real one until the crate has gone.
+- **Pointing is an order the flock writes.** It's kept in `orders` like any other, with the
+  evening in `asked`, so the morning, the notebook and the save treat it the same.
 - **The atlas keeps only a number and a score** for each flock, and makes the rest
   again. A code (`code.js`) is that number with nine bits that check it.
 - **The picture is redrawn only when it would be another one.** Everything else is
@@ -1920,7 +1926,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 42, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 43, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet, stopover } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

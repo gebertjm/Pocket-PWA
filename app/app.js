@@ -13,7 +13,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 42;
+  const BACKUP_VERSION = 43;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -457,6 +457,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // answer given at its end (`quiet.choice`). 40 counts the almanac's pages
   // solved in a row (`quiet.streak`). 41 adds Stopover (`stopover`: the flock on the
   // roof, and how the others went), and 42 the flock of a day (`stopover.daily`).
+  // 43 keeps the player's rules for a flock and the evenings they pointed (`rules`, `asked`).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {

@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.60.0";
+const VERSION = "1.61.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
   "./": "15091ecda446d42e",
-  "app.js": "5178916eb4024dd7",
+  "app.js": "6297711ad34906df",
   "fold/art/balance.svg": "8199d96043cead9f",
   "fold/art/barrel.svg": "960dc62227e911b1",
   "fold/art/gear-escape.svg": "4e6ea7d2cdfec745",
@@ -208,27 +208,29 @@ const PRECACHE = {
   "quiet/towns.js": "a4d9c318fd120b98",
   "quiet/water.js": "3cafb41e72eca991",
   "quiet/words.js": "daea4820c3676830",
-  "stopover/book.js": "f432061ea558bfcc",
+  "stopover/book.js": "61707a4b0eaa195b",
   "stopover/code.js": "2d1863842ab6423f",
   "stopover/fair.js": "388266c371029998",
   "stopover/flat.js": "1f002203a64865df",
   "stopover/flock.js": "8f1c80a157e05809",
+  "stopover/kin.js": "c0d619fe06f0a865",
   "stopover/light.js": "c2a9abd04c4f0244",
   "stopover/looks.css": "4ab006783fad385c",
   "stopover/looks.js": "27c13d198e75ba87",
-  "stopover/main.js": "9c1ba340d72d10a8",
+  "stopover/main.js": "76e894c960a80c33",
   "stopover/pen.js": "00564e5d99b036f8",
   "stopover/pieces.js": "9e02d354ffcb0afe",
-  "stopover/play.js": "07c19e7e4f0914cd",
+  "stopover/play.js": "6bb96fbea4c9b1e4",
   "stopover/print.js": "46e3de6f146dd6fd",
-  "stopover/save.js": "852224e2b52e26d1",
+  "stopover/rules.js": "e3d677a11a39f421",
+  "stopover/save.js": "324f91e3edb1d88f",
   "stopover/shapes.js": "2a132eff88ed066e",
   "stopover/song.js": "8a6b7b55df1e5da7",
-  "stopover/stopover.css": "aa696f0f83e055f4",
+  "stopover/stopover.css": "48fa7831b83de6c1",
   "stopover/tongue.js": "56fd90101e202b65",
   "stopover/wash.js": "4db49de74feb127e",
-  "stopover/week.js": "ec2b19ddff1aec1d",
-  "stopover/words.js": "57ce5b7b57623a69",
+  "stopover/week.js": "773aa31118ca87dc",
+  "stopover/words.js": "b0b0de9f40002c5b",
   "styles.css": "3def8cda324e3ed3",
   "themes.js": "43f8a2845ce91a95",
 };
