@@ -6,7 +6,10 @@
 //   #/stopover/atlas  every flock seen through
 //   #/stopover/CODE   one of them (code.js)
 import { el, icon } from "../quiet/dom.js";
-import { SCENE, backdrop, birdMark, counter, plumage, standing } from "./art.js";
+import { setSound, soundOn, wake } from "../quiet/ring.js";
+import { LOOKS, look, wear } from "./looks.js";
+import { SCENE, plumage } from "./shapes.js";
+import { hush, sing, song } from "./song.js";
 import { fromCode, toCode } from "./code.js";
 import { WAYS, dailyFlock, nextFlock, waysOf } from "./fair.js";
 import { BIRDS, DAYS, LINES, kindOf, makeFlock } from "./flock.js";
@@ -18,6 +21,7 @@ import { HOW, WAY_NAMES, cap, habitsOf, thing } from "./words.js";
 
 const view = document.querySelector('[data-view="stopover"]');
 const root = document.querySelector("#stopover");
+const FIRST = 1; // whose picture shows the looks while the roof is empty
 const SHOWN = 30; // flocks in the atlas before "Show them all"
 let screen = null;
 let asking = ""; // what is being asked about before it's done
@@ -49,11 +53,12 @@ function whereText(week) {
 }
 
 // ---------- Pieces ----------
-function scene(seed) {
+function scene(seed, { backdrop, birdMark, counter, standing } = look.art) {
   const { shape } = seed === null ? {} : kindOf(seed);
   const birds = seed === null ? "" : [0, 1, 2].map((n) => standing(birdMark(shape, plumage(seed, n)), 62 + n * 112)).join("");
   return icon(SCENE, backdrop() + birds + counter, "so-scene");
 }
+const dress = (seed) => ({ "data-look": look.id, "data-paint": String(seed === undefined ? 0 : kindOf(seed).paint) });
 const card = (cls, children, props = {}) => el("div", { class: `card ${cls}`, ...props }, children);
 const heading = (text) => el("h3", { class: "card__title", text });
 const para = (text, cls = "") => el("p", { class: `card__text ${cls}`, text });
@@ -87,7 +92,29 @@ function roof({ week }) {
     para(week ? whereText(week) : "Flocks stop here for five days on their way somewhere else. Open a stall and one will land."),
     el("a", { class: "button", href: "#/stopover/week", onclick: () => { if (!week || over) land(); }, text: !week ? "Open a stall" : over ? "Meet the next flock" : "Go to the stall" }),
     under(week) ? askFirst("roof", "Another flock instead", "Send them on, and lose what you’ve worked out? They won’t be in your atlas.", "Send them on", () => { front(); view.querySelector(".so-roof .button").focus(); }, land) : null,
-  ], { "data-paint": String(week ? kindOf(week.seed).paint : 0) });
+  ], dress(week?.seed));
+}
+
+// Each look as a small picture of whoever is on the roof.
+function lookAndSound({ week }) {
+  const seed = week?.seed ?? FIRST;
+  const sound = el("input", { type: "checkbox", class: "switch", id: "stopover-sound", onchange: () => {
+    setSound(sound.checked);
+    window.dispatchEvent(new Event("pocket:progress")); // so the switch in Settings follows
+    if (sound.checked) { wake(); sing(song(makeFlock(seed), [0, 1, 2]), 120); } else hush();
+  } });
+  sound.checked = soundOn();
+  return card("", [
+    el("h3", { class: "card__title", id: "so-looks", text: "Look and sound" }),
+    el("div", { class: "so-looks", role: "radiogroup", "aria-labelledby": "so-looks" }, LOOKS.map(({ id, name, art }) => el("label", { class: "so-look" }, [
+      el("input", { type: "radio", name: "stopover-look", value: id, checked: id === look.id, onchange: () => { wear(id); view.querySelector(".so-roof").replaceWith(roof(loadStopover())); } }),
+      el("span", { class: "so so-look__roof", "data-look": id, "data-paint": String(kindOf(seed).paint), "aria-hidden": "true" }, icon(SCENE, art.backdrop() + art.standing(art.birdMark(kindOf(seed).shape, plumage(seed, 0)), 180) + art.counter, "so-scene")),
+      el("span", { class: "so-look__name", text: name }),
+    ]))),
+    para("Change the look whenever you like. The birds and their language stay the same.", "card__text--small"),
+    el("label", { class: "switch-row" }, [el("span", { text: "Sound, in every game" }), sound]),
+    para("With sound on, every symbol has a call of its own.", "card__text--small"),
+  ]);
 }
 
 function daily({ done, daily: now }) {
@@ -120,6 +147,7 @@ function front() {
       el("a", { class: "button button--ghost", href: "#/stopover/atlas", text: "Open the atlas" }),
     ]),
     card("", [heading("How to play"), bullets([...HOW, "Every flock speaks a language of its own, and each one can be worked out from what the birds do."])]),
+    lookAndSound(save),
   );
 }
 
@@ -199,10 +227,10 @@ function flockPage(seed) {
       here ? el("a", { class: "button", href: "#/stopover/week", text: "Go to the stall" })
         : under(week) ? askFirst("again", "Meet them again", `The ${kindOf(week.seed).name} are still on your roof. Send them on, and lose what you’ve worked out?`, "Send them on", () => {}, again)
           : button("Meet them again", again),
-    ], { "data-paint": String(flock.paint) }),
-    card("so", [heading("Their dictionary"), dictionary(flock, symbols)]),
-    card("so", [heading("Their habits"), bullets(habitsOf(flock.habits))]),
-    card("so", [heading("Their letter"), el("ol", { class: "so-heard" }, flock.letter.map((m) => el("li", { class: "so-line" }, [said(flock.phrase(m)), el("p", { text: `${cap(thing(m))}.` })])))]),
+    ], dress(seed)),
+    card("so", [heading("Their dictionary"), dictionary(flock, symbols)], dress(seed)),
+    card("so", [heading("Their habits"), bullets(habitsOf(flock.habits))], dress(seed)),
+    card("so", [heading("Their letter"), el("ol", { class: "so-heard" }, flock.letter.map((m) => el("li", { class: "so-line" }, [said(flock.phrase(m)), el("p", { text: `${cap(thing(m))}.` })])))], dress(seed)),
   );
 }
 
@@ -231,12 +259,14 @@ function play(id) {
 const cover = (on) => { root.hidden = !on; document.documentElement.classList.toggle("so-open", on); };
 function stop() {
   screen?.stop();
+  hush();
   screen = null;
   root.replaceChildren();
 }
 
 export function enter(id) {
   stop();
+  wear();
   asking = "";
   all = false;
   const save = loadStopover();

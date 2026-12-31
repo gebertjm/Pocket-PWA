@@ -1,5 +1,6 @@
-/* Stopover. Loaded with the game. Flat printed colours: each flock has a paint of its
-   own ([data-paint]), and everything that isn't the roof follows the app's mode. */
+/* Stopover. Loaded with the game, before looks.css, which has what each look changes.
+   Each flock has a paint of its own ([data-paint]), and everything that isn't the roof
+   follows the app's mode. */
 .so {
   --so-paper: #fffaf0;
   --so-ink: #1d1a24;
@@ -336,3 +337,14 @@
 .so-roof--met > .button, .so-roof--met .so-ask { display: flex; width: 100%; justify-content: center; }
 .so-code__text { margin: 0 0 12px; font-size: 26px; font-weight: 800; letter-spacing: 0.04em; user-select: all; }
 .card.so .so-line > p { margin: 0; }
+
+/* Choosing a look. */
+.so-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-bottom: 10px; }
+.so-look { position: relative; display: grid; gap: 4px; cursor: pointer; }
+.so-look input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.so-look__roof { overflow: hidden; border-radius: 10px; outline: 2px solid var(--border); }
+.so-look__roof .so-scene { height: auto; overflow: hidden; }
+.so-look__name { font-size: 15px; font-weight: 600; text-align: center; }
+.so-look input:checked + .so-look__roof { outline: 3px solid var(--accent); }
+.so-look input:checked ~ .so-look__name { color: var(--accent); }
+.so-look input:focus-visible + .so-look__roof { outline-offset: 3px; }

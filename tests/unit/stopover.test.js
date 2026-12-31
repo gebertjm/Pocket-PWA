@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import { BIG, COUNTS, FROM, MEANINGS, NOT, ONE, OTHER_THREE, OTHER_TWO, SMALL, SPLITS, WANT, WORDS, isJoined, offersOn, plain, react, read, say } from "../../app/stopover/tongue.js";
 import { BIRDS, DAYS, LATE, LINES, PAINTS, SCRIPTS, SEEDS, SHAPES, kindOf, makeFlock, rng } from "../../app/stopover/flock.js";
 import { Careful, HABITS, Notebook, WAYS, dailyFlock, isFair, isUnlike, nextFlock, playWeek, waysOf } from "../../app/stopover/fair.js";
-import { birdMark, crate, goodMark, plumage, rowOf } from "../../app/stopover/art.js";
+import { LOOKS } from "../../app/stopover/looks.js";
+import { shaky } from "../../app/stopover/pen.js";
+import { SHAPES as BIRD_SHAPES, plumage } from "../../app/stopover/shapes.js";
+import { calls, chorus, reply, song } from "../../app/stopover/song.js";
 import { freshWeek, sanitizeStopover } from "../../app/stopover/save.js";
 import { fromCode, toCode } from "../../app/stopover/code.js";
 import { HOW, NEWS, VERDICTS, WAY_NAMES, meaningOf, brought, doing, habitsOf, inShort, thing, wordsBy } from "../../app/stopover/words.js";
@@ -385,16 +388,62 @@ test("a broken save loses only what's broken", () => {
   assert.deepEqual(sanitizeStopover({ done: [score, { ...score, letter: 7 }, null, { ...score, seed: "3" }, { ...score, note: "<b>" }, { ...score, day: "<b>" }] }).done, [score, score, score]);
 });
 
-test("the drawings are whole, and nothing in them needs an inline style", () => {
+test("every look draws every bird, thing and place, whole, with nothing that needs an inline style", () => {
+  assert.equal(BIRD_SHAPES.length, SHAPES);
   const marks = [];
-  for (let shape = 0; shape < SHAPES; shape++) for (let n = 0; n < 12; n++) marks.push(birdMark(shape, plumage(n * 31, n)), birdMark(shape, plumage(n, n), { asleep: true }));
-  for (let g = 0; g < 8; g++) marks.push(goodMark(g), rowOf({ g, n: 4, z: BIG }), crate([{ g, z: SMALL }]));
+  const parts = Object.keys(LOOKS[0].art).sort();
+  for (const { id, art } of LOOKS) {
+    const { goodMark, birdMark, rowOf, crate, standing, backdrop, counter, tray, payment, lantern, goodDefs } = art;
+    assert.deepEqual(Object.keys(art).sort(), parts, id);
+    for (let shape = 0; shape < SHAPES; shape++) for (let n = 0; n < 12; n++) {
+      const [awake, asleep] = [birdMark(shape, plumage(n * 31, n)), birdMark(shape, plumage(n, n), { asleep: true })];
+      marks.push(awake, asleep);
+      // The parts that move when it answers.
+      for (const part of ["so-bird__turn", "so-bird__body", "so-foot", "so-head"]) assert.ok(awake.includes(part), `${id}: ${part}`);
+    }
+    for (let g = 0; g < 8; g++) {
+      const row = rowOf({ g, n: 4, z: BIG });
+      assert.equal(row.match(/so-item--last/g).length, 1, id);
+      marks.push(goodMark(g), row, crate([{ g, z: SMALL }]));
+      assert.equal(new Set(Array.from({ length: 8 }, (_, i) => goodMark(i))).size, 8, `${id}: things look different`);
+    }
+    marks.push(standing(""), backdrop(), backdrop(false, 7), counter, tray, payment, lantern, goodDefs);
+    assert.match(tray, /so-goods/);
+    assert.match(payment, /so-coin/);
+    // Every pattern and gradient that's used is there.
+    const whole = [goodDefs, backdrop(), backdrop(true), counter, tray, payment, lantern, birdMark(0, plumage(1, 1)), crate([{ g: 0, z: BIG }]), rowOf({ g: 1, n: 1, z: 0 }), ...Array.from({ length: 8 }, (_, g) => goodMark(g))].join("");
+    const made = new Set([...whole.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+    for (const [, used] of whole.matchAll(/url\(#([^)]+)\)/g)) assert.ok(made.has(used), `${id}: ${used}`);
+  }
   for (const mark of marks) {
     assert.doesNotMatch(mark, /undefined|NaN|style=|null/);
     assert.equal(mark.match(/<g[ >]/g)?.length ?? 0, mark.match(/<\/g>/g)?.length ?? 0);
   }
   const css = source("stopover/stopover.css");
   for (let p = 0; p < PAINTS; p++) assert.match(css, new RegExp(`\\.so\\[data-paint="${p}"\\]`));
+  // Each look's own colours, except the flat one's, are under its id.
+  const looks = source("stopover/looks.css");
+  for (const { id } of LOOKS.filter((l) => l.id !== "flat")) assert.ok(looks.includes(`.so[data-look="${id}"] {`), id);
+  assert.equal(shaky("M0 0L20 0L20 20z", 2, 1), shaky("M0 0L20 0L20 20z", 2, 1));
+  assert.match(shaky("M0 0C5 5 9 9 20 0Q30 4 40 0H50V9", 2), /^M[-\d. MQL]+$/);
+});
+
+test("every symbol has a call of its own that says nothing about what it means", () => {
+  for (const seed of [...LANDED, ...OLD]) {
+    const flock = makeFlock(seed);
+    const all = Array.from({ length: 16 }, (_, s) => JSON.stringify(song(flock, [s])));
+    assert.equal(new Set(all).size, 16, "all different");
+    // Without its words it sounds the same, so nothing about them can be heard.
+    assert.deepEqual(song({ seed, shape: flock.shape }, [3, 1, 3]), song(flock, [3, 1, 3]));
+    const [a, , c] = [0, 1, 2].map((i) => song(flock, [3, 1, 3]).filter((n) => Math.floor(n.at / 0.34 + 1e-9) === i));
+    assert.deepEqual(a.map((n) => [n.from, n.to]), c.map((n) => [n.from, n.to]), "the same symbol, the same call");
+  }
+  // Which call means what isn't the same from flock to flock.
+  const wants = new Set(LANDED.map((seed) => JSON.stringify(calls(seed)[makeFlock(seed).symbolOf[WANT]])));
+  assert.ok(wants.size > 8, `${wants.size}`);
+  const flock = makeFlock(LANDED[0]);
+  for (const pose of ["ok", "thing", "back", "few", "many", "size", "few size", "many size"]) assert.ok(reply(flock, pose).length, pose);
+  for (const n of [...chorus(flock), ...reply(flock, "few size"), ...reply(flock, "ok")]) assert.ok(n.from > 20 && n.to > 20 && n.from < 8000 && n.at >= 0 && n.secs > 0);
 });
 
 test("its words are plain text with its own quotes", () => {
@@ -405,15 +454,15 @@ test("its words are plain text with its own quotes", () => {
   assert.equal(VERDICTS.length, LINES + 1);
 });
 
-test("the game loads only when it's opened, stays within 130 KB, and shares only what builds a page", () => {
+test("the game loads only when it's opened, stays within 180 KB, and shares only what builds a page and the sound", () => {
   const shared = new Set();
   for (const f of files.filter((n) => n.endsWith(".js"))) for (const [, from] of source(`stopover/${f}`).matchAll(/from "([^"]+)"/g)) {
     if (from.startsWith("../")) shared.add(from);
     else assert.match(from, /^\.\/[a-z]+\.js$/, `${f} imports ${from}`);
   }
-  assert.deepEqual([...shared], ["../quiet/dom.js"]);
+  assert.deepEqual([...shared].sort(), ["../game/audio.js", "../quiet/dom.js", "../quiet/ring.js"]);
   const size = files.reduce((n, f) => n + statSync(`${app}stopover/${f}`).size, 0);
-  assert.ok(size < 130_000, `${size} bytes`);
+  assert.ok(size < 180_000 /* four looks */, `${size} bytes`);
   const main = source("app.js");
   assert.deepEqual([...main.matchAll(/^import .*stopover\/(\w+)/gm)].map((m) => m[1]), ["save"], "only the save comes with the app");
   assert.match(main, /import\("\.\/stopover\/main\.js"\)/);

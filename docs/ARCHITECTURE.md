@@ -1853,14 +1853,23 @@ it, and a puzzle for every date.
   outside the game, for the audio context and the switch every game follows. What
   is rung comes from `score()`, which is pure and tested.
 
-## Stopover (a preview since 1.58.0)
+## Stopover (since 1.58.0)
 
 The sixth game, about working out a language. The rules, and why they are as they
 are, are in [stopover/README.md](stopover/README.md).
 
-- **Behind Settings → Preview**, off by default (`pocket-stopover-preview-v1`, this
-  device's own, not in a backup). While it's off its route shows Home and nothing but
-  `stopover/save.js` is fetched. Loaded when opened, through `FETCHED` in `app.js`.
+- **Loaded when opened**, through `FETCHED` in `app.js`. Only `stopover/save.js` comes
+  with the app. It was behind Settings → Preview until 1.60.0; a reset still clears that
+  switch (`pocket-stopover-preview-v1`).
+- **Four looks, one set of shapes.** A look is an object with the same eleven parts
+  (`backdrop`, `birdMark`, `rowOf`…), as SVG text made from `shapes.js`, and a unit test
+  holds them to that. `looks.css` colours each under `[data-look]`. Answers are poses, in
+  the groups `shapes.js` makes, so a look can't change what a bird does. Which one is in
+  use is this device's own (`pocket-stopover-look-v1`), not in a backup.
+- **No SVG filters.** The notebook's samples used them, and they can be slow on phones.
+  `pen.js` moves the points of a path instead, and keeps what it made.
+- **Sound** is `song.js`: pure notes from `song()` and `reply()`, played by `sing()`. The
+  switch and the audio context are the ones every game uses.
 - **A flock is a number.** `makeFlock(seed)` makes the language, the writing, the
   forty birds and the letter, always the same, so the number is all that's saved and
   flocks never run out. The price is that `flock.js` can't change under somebody's

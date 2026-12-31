@@ -89,11 +89,10 @@ folder is the whole site. The games are listed in the Play tab:
   sleep. Hang bells that cancel it over the beds. 68 puzzles in seven parts, a
   bell that nobody hung, an ending, 22 more puzzles after it, and an almanac
   with one for every date. See [docs/quiet/](docs/quiet/README.md).
-- **Stopover** (a preview: turn it on in Settings → Preview): birds from far
-  away, and a stall on a roof. Work out a made-up language by selling them things,
+- **Stopover**: birds from far away, and a stall on a roof. Work out a made-up language by selling them things,
   order stock in it, and answer a letter. Every flock has a language of its own,
-  made and proved fair on the phone. There's an atlas of the flocks you've met, and
-  one for everybody each day. See [docs/stopover/](docs/stopover/README.md).
+  made and proved fair on the phone. There's an atlas of the flocks you've met,
+  one for everybody each day, and four looks to choose from. See [docs/stopover/](docs/stopover/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
