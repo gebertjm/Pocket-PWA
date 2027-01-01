@@ -247,10 +247,21 @@ test("the climb: a room's called to a door, comes home, and is there on the map"
   await switchOn(page, life);
   await page.goto("/#/opposite/house");
   await ready(page);
+  // Tapped the moment it's there, while the blind's still going up.
+  await page.evaluate(() => {
+    const found = new MutationObserver(() => { const b = [...document.querySelectorAll(".on-panel button")].find((el) => el.textContent === "Lodestone"); if (b) { found.disconnect(); b.click(); } });
+    found.observe(document.querySelector("#opposite"), { childList: true, subtree: true });
+  });
   await touch(page, "door-R");
-  await at(page, "door");
-  await press(page, "Lodestone");
-  await expect(page.getByText("Which room?")).toBeFocused(SLOW);
+  await expect(page.getByText("Which room?")).toBeFocused({ timeout: 20_000 });
+  // With a phone on its side there's some of the dial under the list, and it leaves that alone.
+  const upright = page.viewportSize();
+  await page.setViewportSize({ width: 852, height: 393 });
+  await expect.poll(() => page.locator(".on-view").evaluate((el) => el.width > el.height), SLOW).toBe(true);
+  for (const y of [300, 325, 345]) await page.mouse.click(426, y);
+  expect(problems.get(page)).toEqual([]);
+  await expect(page.getByText("Which room?")).toBeVisible();
+  await page.setViewportSize(upright);
   await fitsAll(page, "the rooms to call");
   await press(page, "Kitchen");
   await expect(page.locator(".on-what")).toContainText("A kitchen", SLOW);

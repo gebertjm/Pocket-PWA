@@ -231,7 +231,8 @@ export async function play(root, { leave }) {
     if (busy) return;
     const ray = rayAt(x, y);
     if (step === "door") {
-      // The dial itself can be tapped, by its numerals.
+      // The dial itself can be tapped, by its numerals, unless there's something else to choose.
+      if (!panel.querySelector(".on-turn")) return;
       const way = s.here ? s.way : "B";
       const [face2, side] = way === "B" ? [[0, 0, -1], [-1, 0, 0]] : way === "R" ? [[1, 0, 0], [0, 0, 1]] : [[-1, 0, 0], [0, 0, -1]];
       const door = real([WAYS[way].at[0], DIAL.y, WAYS[way].at[1]]);
@@ -674,14 +675,13 @@ export async function play(root, { leave }) {
     if (offer) await lookThrough(offer);
   });
   // The lodestone: a room that's asked for by name.
-  function chooseCall() {
-    if (busy) return;
+  const chooseCall = () => busily(async () => {
     const { day } = life;
     const known = callable(day, at.cell, at.way, life.clocks).sort((a, b) => nameOf(a).replace(/^An? /, "").localeCompare(nameOf(b).replace(/^An? /, "")));
     const head = el("strong", { text: "Which room?", tabindex: "-1" });
     show(el("div", { class: "on-what" }, head), el("div", { class: "on-list", role: "group", "aria-label": "Rooms whose clocks you’ve read" }, known.map((id) => plainButton(nameOf(id).replace(/^An? (.)/, (_, c) => c.toUpperCase()), () => called(id)))), el("div", { class: "on-row" }, button("Never mind", doorPanel)));
     head.focus({ preventScroll: true });
-  }
+  });
   const called = (id) => busily(async () => {
     const { day } = life;
     hidePanel();

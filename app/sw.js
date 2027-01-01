@@ -109,7 +109,7 @@ const PRECACHE = {
   "opposite/paint.js": "f505c2e68e2e9bf4",
   "opposite/pieces.js": "4b639c8a0bf7a823",
   "opposite/plan.js": "23d03db71d6c586f",
-  "opposite/play.js": "008b51dfddcc175e",
+  "opposite/play.js": "eaeb31ef7ca7360e",
   "opposite/reckon.js": "8ad43380a043f37c",
   "opposite/save.js": "dd3a5638e52e0adb",
   "opposite/sets.js": "deafdb74002e5159",
