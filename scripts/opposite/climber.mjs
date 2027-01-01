@@ -78,6 +78,86 @@ export function wholeClimb(seed, { knows = true, most = 120, clocks = [], each =
   }
   return { life, days: life.number - 8, at, done: Boolean(life.home) };
 }
+// ---------- After the top ----------
+const ALL = Array.from({ length: CELLS }, (_, i) => i).filter((cell) => cell !== DOOR);
+// The first `n` of some rooms, with the ones that aren't home before the others, or after them.
+const first = (day, cells, n, after = false) => { const home = cells.filter((cell) => day.rooms[cell].right); const not = cells.filter((cell) => !day.rooms[cell].right); return (after ? [...home, ...not] : [...not, ...home]).slice(0, n); };
+// What it wants lit tonight, out of what's standing, and what it's still to build.
+function planFor(life) {
+  const { day } = life;
+  const built = ALL.filter((cell) => day.rooms[cell]);
+  const was = (life.last?.lit ?? []).filter((cell) => cell !== DOOR);
+  const ask = story.asking(life)?.id;
+  // Everything that isn't built and isn't far off, for as long as what's wanted can't be got to.
+  const near2 = (light) => { const far = distances(day); return light.length && light.every((cell) => far.has(cell)) ? [] : ALL.filter((cell) => !day.rooms[cell] && cell < 3 * WIDE); };
+  const lever = life.things.includes("lever");
+  if (ask === "both") {
+    const light = was.length >= 3 && was.every((cell) => day.rooms[cell]) ? was : rightCells(day).filter((cell) => distances(day).has(cell)).slice(0, 3);
+    return { build: light.length < 3 ? near2([]) : near2(light), light };
+  }
+  if (ask === "between") {
+    // The rooms that aren't home won't be here tomorrow, so they're lit on the first evening,
+    // and the second one's are the rest.
+    const rest = ALL.filter((cell) => !was.includes(cell));
+    const far = distances(day);
+    // Tonight's the second of them if it can be, and if not it's the first of another two.
+    if (was.length === story.HALF) {
+      const unbuilt = rest.filter((cell) => !day.rooms[cell]);
+      // The lever sees to a room that's home and can't be got to, if what it's to leave out can.
+      const ready = !unbuilt.length && rest.every((cell) => far.has(cell) || (day.rooms[cell].right && lever)) && (rest.every((cell) => far.has(cell)) || was.every((cell) => !day.rooms[cell]?.right || far.has(cell)));
+      return { build: ready ? [] : unbuilt.length ? unbuilt : ALL.filter((cell) => !day.rooms[cell]), light: ready ? rest : first(day, built, story.HALF) };
+    }
+    return { build: ALL.filter((cell) => !day.rooms[cell]), light: first(day, built, story.HALF) };
+  }
+  if (ask === "wait") {
+    const near = first(day, built.filter((cell) => distances(day).has(cell) || (lever && day.rooms[cell].right)).reverse(), story.YEARS - 1, true);
+    return { build: near.length < story.YEARS - 1 ? ALL.filter((cell) => !day.rooms[cell]) : [], light: near };
+  }
+  return { build: [], light: [] };
+}
+// A day after the top, with the lamp seen to in every room that won't be come back to.
+export function laterDay(life) {
+  const { day } = life;
+  const arrive = () => { take(day); story.readClock(life, day.rooms[day.at].id); };
+  const tend = () => { for (const cell of rightCells(day)) if (!day.rooms[cell].took && distances(day).get(cell) === 0) { walk(day, cell); arrive(); } };
+  tend();
+  for (let turns = 0; turns < 150; turns++) {
+    const { build } = planFor(life);
+    if (!build.length) break;
+    const likes = (id, cell) => homeOf(id) === cell;
+    const move = nextMove(day, build, { likes });
+    if (!move || !walk(day, move.cell)) break;
+    if (move.wall) { if (!openWall(day, move.way)) break; continue; }
+    if (offerAt(day, move.cell, move.way).locked) unlock(day, move.cell, move.way);
+    const want = belongsIn(beyond(day, move));
+    const pick = want && callable(day, move.cell, move.way, life.clocks.includes(want) ? [want] : []).length && ROOM[want].cost <= day.fuses ? call(day, move.cell, move.way, want) : move.pick;
+    if (!goThrough(day, move.way, pick)) break;
+    arrive();
+    if (!day.rooms[day.at].right && day.rooms[day.at]) setLamp(day, true);
+    tend();
+  }
+  const { light } = planFor(life);
+  const shut = (cell) => !distances(day).has(cell);
+  if (life.things.includes("lever") && light.some((cell) => shut(cell) && !day.rooms[cell].lit)) story.pullLever(life);
+  // Out with what isn't wanted and on with what is, as far as the daylight goes.
+  const wrong = () => ALL.filter((cell) => day.rooms[cell] && day.rooms[cell].lit !== light.includes(cell) && (distances(day).get(cell) ?? 99) <= day.light);
+  for (let next = wrong(); next.length; next = wrong()) { const far = distances(day); next.sort((a, b) => far.get(a) - far.get(b)); walk(day, next[0]); setLamp(day, light.includes(next[0])); }
+}
+// From the morning after the first ending to the last one.
+export function toTheEnd(life, { most = 120, each = () => {} } = {}) {
+  const from = life.number;
+  const at = {};
+  while (life.home < story.MET && life.number - from < most) {
+    story.morning(life);
+    if (life.ring) story.answerPhone(life);
+    while (life.step.length) story.takeStep(life);
+    if (life.asked >= story.LAST) { if (story.throwSwitch(life).came === "goes") { story.turnOff(life); each(life); story.meet(life); each(life); break; } } else laterDay(life);
+    story.evening(life);
+    at[life.asked] ??= life.number - from;
+    each(life);
+  }
+  return { life, days: life.number - from, at, done: life.home === story.MET };
+}
 if (process.argv[1]?.endsWith("climber.mjs")) {
   const lives = Number(process.argv[2] ?? 200);
   for (const knows of [true, false]) {
@@ -86,5 +166,8 @@ if (process.argv[1]?.endsWith("climber.mjs")) {
     const days = all.map((r) => r.days).sort((a, b) => a - b);
     console.log(knows ? "knows " : "learns", `done ${all.filter((r) => r.done).length}/${lives}`, `days: middle ${mid((r) => r.days)}, nine in ten ${days[Math.floor(lives * 0.9)]}, worst ${days.at(-1)}`, "answered on day", JSON.stringify(Object.fromEntries([6, 7, 8, 9].map((n) => [n, mid((r) => r.at[n] ?? 999)]))), `rooms home ${mid((r) => Object.keys(r.life.right).length)}`);
   }
+  const all = Array.from({ length: lives }, (_, i) => toTheEnd(wholeClimb(i * 7919 + 3).life));
+  const days = all.map((r) => r.days).sort((a, b) => a - b);
+  console.log("beyond", `done ${all.filter((r) => r.done).length}/${lives}`, `days: middle ${days[Math.floor(lives / 2)]}, nine in ten ${days[Math.floor(lives * 0.9)]}, worst ${days.at(-1)}`, "answered on day", JSON.stringify(Object.fromEntries([10, 11, 12].map((n) => [n, all.map((r) => r.at[n] ?? 999).sort((a, b) => a - b)[Math.floor(lives / 2)]]))), `rooms home ${all.map((r) => Object.keys(r.life.right).length).sort((a, b) => a - b)[Math.floor(lives / 2)]}`);
   void floorOf;
 }

@@ -266,6 +266,14 @@ export function makeParts() {
     disc(b, 0.09, -0.03, 0.05);
   }));
   part("weight", (b) => { b.look({ ...BRASS, tint: "#b58538" }, () => b.lathe([0, 0, 0], [[0, 0], [0.07, 0.01], [0.075, 0.04], [0.075, 0.34], [0.06, 0.37], [0.015, 0.4], [0.012, 0.44]], { sides: 20 })); b.look(IRON, () => b.rod([0, 0.44, 0], [0, 0.9, 0], 0.007)); });
+  // For the cellar: a lever for the side of the board, and a switch with its handle.
+  part("lever", (b) => { b.look({ ...BRASS }, () => { b.rod([0, 0, 0], [0, 0.34, 0], 0.014); b.rod([-0.05, 0, 0], [0.05, 0, 0], 0.03); b.ball([0, 0.37, 0], 0.045, { sides: 14, squash: 1.2 }); }); });
+  part("switch", (b) => {
+    b.look({ paint: PAINT.plain, tint: "#a3281f", gloss: 0.7 }, () => { b.box([-0.15, 0, -0.06], [0.15, 0.4, 0.06]); });
+    b.look(IRON, () => { b.box([-0.17, 0.0, -0.07], [0.17, 0.03, 0.07]); b.rod([-0.075, 0.2, 0.07], [0.075, 0.2, 0.07], 0.03); for (const x of [-0.1, 0.1]) b.pipe([[x, 0, 0], [x * 1.3, -0.2, 0.05], [x * 1.7, -0.34, 0]], 0.016); });
+    b.look({ paint: PAINT.paper, tint: "#e6d3a8", size: 0.3, gloss: 0 }, () => { b.box([0.05, 0.28, 0.061], [0.13, 0.37, 0.064]); b.box([-0.13, 0.27, 0.061], [-0.05, 0.36, 0.064]); });
+  });
+  part("handle", (b) => { b.look(IRON, () => { for (const x of [-0.055, 0.055]) b.rod([x, 0, 0], [x, 0.17, 0.02], 0.012); }); b.look({ paint: PAINT.plain, tint: "#1d1a1a", gloss: 0.6 }, () => b.rod([-0.085, 0.175, 0.02], [0.085, 0.175, 0.02], 0.021)); });
   // SPOILERS. Somebody at a window, seen from outside with the light behind them, and the arm
   // they have up, which turns at the shoulder.
   const navy = { paint: PAINT.cloth, tint: "#26364c", size: 0.3, gloss: 0 };
@@ -277,6 +285,31 @@ export function makeParts() {
   part("arm", (b) => {
     b.look(navy, () => { b.ball([0, 0, 0], 0.07, { sides: 12 }); b.pipe([[-0.03, -0.02, 0], [0.06, 0.07, 0], [0.115, 0.17, 0], [0.12, 0.36, -0.02]], 0.052, { sides: 12 }); });
     b.look({ paint: PAINT.plain, tint: "#c99a78", gloss: 0.2 }, () => { b.ball([0.12, 0.4, -0.02], 0.045, { sides: 10, squash: 1.1 }); for (const a of [-0.35, -0.12, 0.12, 0.35]) b.rod([0.12 + a * 0.06, 0.42, -0.02], [0.12 + a * 0.13, 0.5, -0.02], 0.011); });
+  });
+  // And at the very end, somebody standing in the square. They face the lowest z.
+  const coat = { paint: PAINT.cloth, tint: "#74292f", size: 0.35, gloss: 0 };
+  const skin = { paint: PAINT.plain, tint: "#c99a78", gloss: 0.15 };
+  part("older", (b) => {
+    b.look(coat, () => {
+      b.lathe([0, 0.3, 0], [[0.245, 0], [0.235, 0.05], [0.185, 0.45], [0.16, 0.66], [0.175, 0.88], [0.18, 1.0], [0.14, 1.09], [0.07, 1.14]], { sides: 26 });
+      for (const x of [-0.15, 0.15]) b.ball([x, 1.3, 0], 0.078, { sides: 14 });
+      b.pipe([[0.165, 1.31, 0], [0.225, 1.06, 0.01], [0.215, 0.84, -0.06]], 0.055, { sides: 12 });
+      for (const y of [0.78, 0.96, 1.14]) b.ball([0.02, y, -0.178], 0.016, { sides: 8 });
+    });
+    b.look({ ...coat, tint: "#551c22" }, () => { b.box([-0.012, 0.32, -0.245], [0.0, 1.2, -0.16], { quiet: true }); });
+    b.look({ paint: PAINT.cloth, tint: "#d9b04a", size: 0.2, gloss: 0 }, () => { b.lathe([0, 1.37, 0], [[0.1, 0], [0.108, 0.035], [0.1, 0.075], [0.06, 0.085]], { sides: 20 }); b.box([-0.085, 1.12, -0.196], [-0.02, 1.4, -0.165]); });
+    b.look({ paint: PAINT.cloth, tint: "#2b2f3a", size: 0.3, gloss: 0 }, () => { for (const x of [-0.07, 0.07]) b.rod([x, 0.06, 0], [x, 0.34, 0], 0.045); });
+    b.look({ paint: PAINT.plain, tint: "#2a1a12", gloss: 0.6 }, () => { for (const x of [-0.07, 0.07]) { b.ball([x, 0.045, -0.05], 0.06, { sides: 12, squash: 0.7 }); b.ball([x, 0.045, 0.02], 0.055, { sides: 12, squash: 0.75 }); } });
+    b.look(skin, () => { b.rod([0, 1.4, 0], [0, 1.5, 0], 0.045); b.ball([0, 1.575, 0], 0.098, { sides: 20, squash: 1.2 }); b.ball([0, 1.565, -0.1], 0.016, { sides: 8, squash: 1.2 }); b.ball([0.212, 0.8, -0.068], 0.044, { sides: 10 }); for (const x of [-0.097, 0.097]) b.ball([x, 1.57, 0.005], 0.022, { sides: 8 }); });
+    b.look({ paint: PAINT.plain, tint: "#1d1a1a", gloss: 0.7 }, () => { for (const x of [-0.035, 0.035]) b.ball([x, 1.59, -0.089], 0.0095, { sides: 8 }); });
+    b.look({ paint: PAINT.plain, tint: "#8f4a3f", gloss: 0.1 }, () => b.pipe([[-0.03, 1.527, -0.087], [0, 1.519, -0.093], [0.03, 1.527, -0.087]], 0.0055, { sides: 6 }));
+    b.look({ paint: PAINT.cloth, tint: "#eeebe6", size: 0.1, gloss: 0.1 }, () => { b.ball([0, 1.618, 0.024], 0.114, { sides: 20, squash: 1.02 }); b.ball([0, 1.712, 0.075], 0.058, { sides: 14 }); for (const x of [-0.036, 0.036]) b.pipe([[x - 0.016, 1.614, -0.09], [x + 0.016, 1.615, -0.09]], 0.004, { sides: 6 }); });
+    // A paper bag.
+    b.look({ paint: PAINT.paper, tint: "#c8a878", size: 0.4, gloss: 0 }, () => b.at([0.215, 0.56, -0.07], 0.3, () => { b.box([-0.08, 0, -0.045], [0.08, 0.2, 0.045]); b.box([-0.075, 0.2, -0.012], [0.075, 0.235, 0.012]); }));
+  });
+  part("olderarm", (b) => {
+    b.look(coat, () => { b.ball([0, 0, 0], 0.072, { sides: 12 }); b.pipe([[-0.03, -0.02, 0], [0.06, 0.07, 0], [0.115, 0.17, 0], [0.12, 0.34, -0.02]], 0.055, { sides: 12 }); });
+    b.look(skin, () => { b.ball([0.12, 0.395, -0.02], 0.045, { sides: 10, squash: 1.1 }); for (const a of [-0.35, -0.12, 0.12, 0.35]) b.rod([0.12 + a * 0.06, 0.42, -0.02], [0.12 + a * 0.13, 0.495, -0.02], 0.011); });
   });
   part("globe", (b) => b.look({ paint: PAINT.globe, tint: "#ffffff", gloss: 0.8, size: 0.9 }, () => b.ball([0, 0, 0], 0.27, { sides: 30, quiet: true })));
   part("record", (b) => { b.look({ ...EBONY, gloss: 0.9 }, () => b.lathe([0, 0, 0], [[0.15, 0], [0.15, 0.006], [0.055, 0.006]], { sides: 30, quiet: true })); b.look({ paint: PAINT.dial, tint: "#c0563c", size: 0.12 }, () => b.sheet([-0.04, 0.007, 0.04], [0.08, 0, 0], [0, 0, -0.08], { uv: [0, 0, 1, 1], n: [0, 1, 0] })); });

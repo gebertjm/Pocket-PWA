@@ -1,7 +1,7 @@
 // Moments to take a picture of, for scripts/opposite/look.mjs. Each is a state for stage.js.
 import { still } from "../../app/opposite/stage.js";
 import { ROOMS, ROOM } from "../../app/opposite/deck.js";
-import { placeOf } from "../../app/opposite/house.js";
+import { GROUND, placeOf } from "../../app/opposite/house.js";
 
 const at = (cell, [x, y, z]) => { const p = placeOf(cell); return [p[0] + x, p[1] + y, p[2] + z]; };
 const moment = (more) => ({ ...still(), ...more });
@@ -27,6 +27,10 @@ export const MOMENTS = {
   // SPOILERS: how the climb ends.
   somebody: moment({ eye: [0, placeOf(42)[1] + 1.2, -64], yaw: Math.PI, pitch: 0.02, fov: 0.57, hour: 20.6, stars: 1, smoke: 1, posts: [1, 1, 1, 1, 1, 1], across: { cell: 42, up: 1, wave: 0.2 }, cells: front([42, 87]) }),
   ablaze: moment({ ...square, eye: [0, -9.3, -25.5], yaw: Math.PI, cells: front(Array.from({ length: 90 }, (_, i) => i)) }),
+  reunion: moment({ hour: 9.2, eye: [-4.9, -11.4 + 1.75, -30.6], yaw: Math.PI + 0.06, pitch: -0.09, fov: 0.75, figure: { at: [-5.2, GROUND + 0.02, -34.6], yaw: Math.PI, up: 1, wave: 0.1 } }),
+  doorway: moment({ hour: 9.2, eye: [0, GROUND + 1.9, -2], yaw: Math.PI, pitch: 0.05, fov: 1.1, figure: { at: [-5.2, GROUND + 0.02, -34.6], yaw: Math.PI, up: 0, wave: 0 } }),
+  switch2: inside("cellar", { here: { id: "cellar", cell: -3, doors: "", lamp: 1, lever: 0, down: 0 }, eye: at(-3, [0.45, 1.6, 3.1]), yaw: 1.05, pitch: -0.12 }),
+  board2: inside("cellar", { here: { id: "cellar", cell: -3, doors: "", lamp: 1, lever: 1, down: 1 }, eye: at(-3, [-0.9, 1.6, 2.4]), yaw: 0.25, pitch: -0.1 }),
   lens: moment({ hour: 12, eye: [0.2, 21, -1.3], yaw: Math.PI, pitch: -0.11, fov: 0.15, cells: front([45 + 25]) }),
   across: moment({ ...square, eye: [0, -9.3, -25.5], yaw: Math.PI, here: { id: "study", cell: 17, doors: "L", lamp: 2.2 }, cells: front([61, 62, 63]) }),
 };

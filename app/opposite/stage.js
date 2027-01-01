@@ -293,6 +293,13 @@ export async function open(canvas, { make, told = () => {} }) {
         all.push(["minute", mul(mul(face, move(0, 0, off + 0.004)), turn("z", -hour * Math.PI * 2)), k]);
         if (clock.tall) all.push(["pendulum", mul(mul(move(at[0] - 1.98, at[1], 3.5), turn("y", Math.PI / 2)), mul(move(0, 1.52, 0.14), turn("z", Math.sin(s.time * Math.PI) * 0.07))), k]);
       }
+      if (id === "cellar") {
+        if (r.lever !== undefined) all.push(["lever", mul(move(at[0] - 0.52, at[1] + 1.45, 4.9), turn("x", lerp(-0.25, -2.3, r.lever))), k]);
+        if (r.down !== undefined) {
+          const box = mul(move(at[0] + 1.66, at[1] + 1.3, 3.84), turn("y", -Math.PI / 2));
+          all.push(["switch", box, k], ["handle", mul(mul(box, move(0, 0.2, 0.07)), turn("x", lerp(0.35, 2.75, r.down))), k]);
+        }
+      }
       if (id === "top" && up([0.6, 4.7]) === 1) {
         // Its works, going round by how far it's been wound, and its two weights.
         for (const [x, y, z, size, by] of WHEELS) all.push(["wheel", mul(mul(move(at[0] + x, at[1] + y, z), grow(size, size, 0.7)), turn("z", by * (s.time * 0.25 + s.wound * 20))), k]);
@@ -513,6 +520,11 @@ export async function open(canvas, { make, told = () => {} }) {
         show(parts.somebody.solid, there);
         show(parts.arm.solid, mul(mul(there, move(0.15, 1.3, 0)), turn("z", Math.sin(s.across.wave * Math.PI * 2) * 0.28 - 2.3 * (1 - s.across.up))));
       }
+      if (s.figure) {
+        const there = mul(move(...s.figure.at), turn("y", s.figure.yaw));
+        show(parts.older.solid, there);
+        show(parts.olderarm.solid, mul(mul(mul(there, move(-0.15, 1.3, 0)), turn("y", Math.PI)), turn("z", Math.sin(s.figure.wave * Math.PI * 2) * 0.24 - 2.5 * (1 - s.figure.up))));
+      }
       use("window");
       common();
       if (nearby) show(windows);
@@ -602,13 +614,15 @@ export async function open(canvas, { make, told = () => {} }) {
 
 // A moment with nothing happening in it, to change from.
 //   here    { id, cell, doors, lamp, wrong, stopped }: the room you're in. `doors` is any of L,
-//           R and B, and `stopped` the time its clocks say if they aren't going.
+//           R and B, and `stopped` the time its clocks say if they aren't going. In the cellar,
+//           `lever` and `down` are how far its lever and its switch have been pulled, if they're there.
 //   there   { cell, from, rooms: [{ id, doors, wrong }], lamp }: what's through the door you're at.
 //           `from` is which of its own walls that door is in.
 //   across  { cell, up, wave }: somebody at a window of the other house, and their arm.
+//   figure  { at, yaw, up, wave }: somebody standing in the square, and their arm.
 //   way     which of `here`'s doors you're at, if any. With no `here`, you're at the top of the
 //           back stairs, outside `there`.
 export const still = () => ({
   eye: [0, 1.6, 4], yaw: 2.6, pitch: -0.05, fov: 1.3, look: null, hour: 16.7, cloud: 0, time: 0, exposure: 1, fade: 1, mist: 0.011, haze: 0.0022, stars: 0, smoke: 0, wind: 1,
-  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0, wound: 0, across: null,
+  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0, wound: 0, across: null, figure: null,
 });

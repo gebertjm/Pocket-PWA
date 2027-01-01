@@ -130,6 +130,9 @@ const VOICES = {
   wind: (t, secs) => { for (let i = 0; i < 22; i++) { hiss(t + (i / 22) * secs, 0.03, 0.17, { from: 1500 + (i % 2) * 500, q: 5 }); knock(t + (i / 22) * secs, 0.1, 330); } tone(64, t, secs, 0.05, { type: "sawtooth", slide: 96, low: 320, rise: 0.4, hold: secs * 0.6 }); bell(t + secs + 0.3, 45, 0.26, 7, { hall: 1 }); },
   // A floor lighting, from the ground up.
   floor: (t, i) => { const n = [45, 52, 57, 60, 64, 67, 69, 72, 76][i]; for (const [at, up] of [[0, 0], [0.05, 12]]) tone(hz(n + up), t + at, 3.6, 0.05, { type: "triangle", low: 1600, rise: 0.08, hold: 0.8, hall: 1 }); bell(t, n + 12, 0.07, 3, { hall: 1 }); },
+  // The switch going: its own weight, and everything that had been humming running down.
+  off: (t) => { knock(t, 1.1, 130); knock(t + 0.05, 0.7, 420); tone(100, t + 0.1, 5.5, 0.09, { type: "sawtooth", slide: 24, low: 420, rise: 0.05, hold: 0.6, hall: 1 }); tone(50, t + 0.1, 6, 0.14, { slide: 18, rise: 0.05, hold: 1, hall: 1 }); bell(t + 0.2, 33, 0.3, 9, { hall: 1 }); },
+  dark: (t, i) => { knock(t, 0.5, 300 - i * 14); tone(hz(64 - i * 3), t, 1.2, 0.03, { type: "triangle", low: 900, rise: 0.02, hold: 0.1, hall: 1 }); },
   home: (t) => { [[45, 57, 64, 69, 73], [50, 57, 62, 69, 74], [40, 56, 64, 68, 71], [45, 57, 64, 73, 81]].forEach((notes, i) => { for (const n of notes) tone(hz(n), t + i * 2.3, i === 3 ? 7 : 3.9, 0.036, { type: "triangle", low: 1700, rise: 0.9, hold: i === 3 ? 3 : 1.4, hall: 1 }); bell(t + i * 2.3 + 0.5, notes[4] + 12, 0.05, 3.4, { hall: 1 }); }); },
   chime: (t) => bell(t, 84, 0.12, 1.6),
   answer: (t, i) => { bell(t, [69, 72, 76][i], 0.16, 3.6, { hall: 1 }); tone(hz([45, 45, 48][i]), t, 3.4, 0.07, { type: "triangle", low: 500, rise: 0.05, hall: 1 }); },

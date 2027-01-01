@@ -2042,7 +2042,7 @@ and what is still to come are in [locks/README.md](locks/README.md).
 
 ## Opposite Number
 
-A game in the manner of Blue Prince, in 3D, still being built. What's in it is in
+A game in the manner of Blue Prince, in 3D. What's in it is in
 [opposite/README.md](opposite/README.md).
 
 - **Behind Settings → Preview**, for the device alone, and loaded when opened, through
@@ -2067,8 +2067,8 @@ A game in the manner of Blue Prince, in 3D, still being built. What's in it is i
 - **Everything's kept as it happens**, under `pocket-opposite-v1` and in backups from version 50.
   A save is read field by field: a day that makes no sense is dropped, and what was found stays.
   What a later version adds begins empty, so an older save carries on from where it was. The
-  save grew in 1.71.0, so backups are version 51, which an older copy of the app won't take
-  rather than lose part of.
+  save grew in 1.71.0 and 1.72.0, so backups are version 52, which an older copy of the app
+  won't take rather than lose part of.
 - **An ending's kept before it's shown.** The save has the outcome from the moment the scene
   begins, so leaving, a call or a flat battery in the middle of it loses nothing.
 - **`stage.draw(state)` is the whole interface.** A state says where you look from, how late
@@ -2122,7 +2122,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 51, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 52, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet, stopover, ferry, locks, opposite } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 

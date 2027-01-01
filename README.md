@@ -101,7 +101,7 @@ folder is the whole site. The games are listed in the Play tab:
   it refuses to open, then build one for a friend. Locks and replies travel as short codes in a message, and you
   can watch every press of a friend's go at yours. There's a lock for everybody each day. See [docs/locks/](docs/locks/README.md).
 - **Opposite Number** (a preview: turn it on in Settings → Preview): an electrician, a tall empty house and one
-  exactly like it across the square. Draft the house a door at a time, by the brass dial on each, before the daylight goes. In 3D, still being built. See [docs/opposite/](docs/opposite/README.md).
+  exactly like it across the square. Draft the house a door at a time, by the brass dial on each, before the daylight goes. In 3D, and complete. See [docs/opposite/](docs/opposite/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and

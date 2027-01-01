@@ -64,6 +64,20 @@ export const MARKS = {
   lookout: "“I can see straight in. Sorry. I only look at the clocks. V.”",
   spare: "“This one’s mine. Mind the bag. V.”",
   top: "“Counted them going up. Nine. See you here. V.”",
+  // The second one in some rooms, once you've met.
+  "kitchen-2": "“Is it still hot, where you are? It’s always hot. I’ve stopped asking who cooks. Ines.”",
+  "laundry-2": "“My sheets are on your line. I looked for them all Tuesday. I.V.”",
+  "lookout-2": "“I see you’ve found this. Wave, next time. I’ll wave first. I.V.”",
+  "study-2": "“Wrote to the firm about you. Tore it up. How would you put it? I.V.”",
+  "nursery-2": "“I don’t mind it so much now. Look in the little house’s window. Then look behind you. Only joking. I.V.”",
+  "library-2": "“Twice a day, it says. In here, and then out there. I think we’re the tide. I.V.”",
+  "school-2": "“Whoever wrote that on the board: it was me, wasn’t it. Or it will be. I.V.”",
+  "gallery-2": "“Number four’s got your jacket on. That wasn’t there yesterday. I mean mine wasn’t. I.V.”",
+  "dining-2": "“Six places, and two of us. I had the soup. Yours is probably the same soup. I.V.”",
+  "spare-2": "“I’ve packed. I’m not going till you say. I.V.”",
+  "top-2": "“If you’re reading this on your way up, I was on my way down. I.V.”",
+  "plants-2": "“I’ve left you the good chair. It’ll have kept. I.V.”",
+  "sewing-2": "“Finished that hem. It only took thirty-one years. I.V.”",
 };
 
 const V = "— V.";
@@ -84,6 +98,17 @@ export const PAPERS = {
   cagekey: { title: "Tied to a small key", lines: ["Thank you. I wanted to see whether it was you, or only the house.", "This is off the firm’s ring, and it does the cage in the cellar. I’ve looked in mine. I haven’t touched it.", V] },
   "slip-house": { title: "Under the front door", lines: ["That’s my house, as it stands. Every light’s a room that’s where it was built to be.", "Show me yours. Seven of them or more, whichever you like, and nobody who’s in the wrong place.", V] },
   roofkey: { title: "On a long key", lines: ["Look at it! It’s like a house.", "There’s one clock left. It’s at the very top, in the middle, and it won’t come on any dial without this. It takes three fuses to run, which is more than I’ve ever had spare.", "I’m going up. I’ll wait for you there.", V] },
+  "slip-both": { title: "Under the front door", lines: ["I put everything out last night and went to bed. And there you were in the morning paper, as it were: my whole front, lit up, and not by me.", "They were YOURS. They’re what you’d had on the night before. I don’t think I’ve been as clever as I thought.", "Could we both have the same thing on for once? Anything you like. Three windows or more, so I know you mean it.", "— Ines V."] },
+  lever: { title: "Tied to a brass handle", lines: ["There! Both of us. I stood in the square and turned round and round.", "This goes on the side of your fuse board. It does the lamp in every room that’s home, all at once. All on, or all off. The firm’s very proud of it.", "So that’s how it goes. What you do tonight, I do tomorrow. Mind what you do.", "— Ines V."] },
+  "slip-between": { title: "Under the front door", lines: ["Here’s something nobody’s ever seen: this house with every window lit.", "I can’t do it on my own, because I only ever get what you had. But between us? Half of them tonight, and the other half tomorrow, while I’ve got yours on. Every window there is, none of them twice, and the same for each of us.", "Never mind the halls. The halls are always on.", "— Ines V."] },
+  meter: { title: "The meter card", lines: ["It was hanging by your meter all along, she says. She’s sent you hers as well, and there’s only one line on that.", "Yours has a line for every year, each with the reading and somebody’s initials. It’s been read on the same day every time. It’s never once stopped.", "The top line’s in pencil: I.V. The bottom one’s blank, and it’s waiting for you. You count them. There are thirty-one."] },
+  "slip-wait": { title: "Under the front door", lines: ["Every window. I cried a bit. Don’t put that on the job sheet.", "I’ve been thinking about when I get out of here. I’ll go home, and I’ll have my tea, and you won’t have been born, or you’ll be at school.", "How long have I got to wait? You know how I like a number. I’ll count your windows, and this time I’ll count the hall.", "— Ines V."] },
+  envelope: { title: "With a sealed envelope", lines: ["Thirty-one. All right. That’s not so bad. I’ll be sixty. I shall have a better coat.", "I’ve written down the address and the day. Don’t open the envelope till it’s off.", "It’s the red switch. I’ve got the other end of it. I can’t do it WHEN you do, you know that, I can only do what you did yesterday. So go down and throw it, and look at the time. Then do it again tomorrow, at the same time, and I’ll be there.", "— Ines"] },
+  opened: { title: "In the envelope", lines: ["It’s the other half of your job sheet. The fold’s been flat for a very long time.", "“Premises: 11 Garnet Square. Two electricians. Send the one in the yellow jacket, on the day. They’ll need three fuses, and they won’t eat unless they’re told.”", "“Take as long as it takes.”", "It’s signed for the firm, in pencil, I. Varga. There’s a small V under it, out of habit."] },
+  "phone-out": { title: "On the telephone", lines: ["There’s a line. It rings at the other end, and somebody picks it up, and doesn’t speak.", "You can hear the hall they’re standing in. There’s a case being put down on a tiled floor.", "“Hello?” you say. “Who is this?”", "It goes dead. It takes you a minute."] },
+  "phone-both": { title: "On the telephone", lines: ["“Whatever you have on tonight, I’ll have on tomorrow,” she says. “So tomorrow, have it on again.”"] },
+  "phone-between": { title: "On the telephone", lines: ["“I’ll be wearing what you wore yesterday,” she says. “So light the ones that I HAVEN’T got. Twenty-two for me and twenty-two for you, if you leave out the halls.”"] },
+  "phone-wait": { title: "On the telephone", lines: ["“It’s on the meter card,” she says. “There’s a line a year. I’d count them myself, but mine’s only got the one.”"] },
   blackboard: { title: "On the blackboard", lines: ["HOURS go along.", "MINUTES go up, in fives.", "Where do YOU go?"] },
   bag: { title: "On the bed in the spare room", lines: ["A canvas bag, with a tin mug in it, a clean collar and half a railway ticket.", "And a letter, not finished. “Dear Mum, It’s a funny sort of job. The rooms are nicer than ours and there’s nobody in them, except that there’s somebody opposite. I don’t think they know what they’re here for either. I’ll be home by”", "That’s as far as it goes. The ink’s wet."] },
   line: { title: "In the switch room", lines: ["You put the plug in the only socket with a light over it.", "Somebody’s humming a waltz, a little flat. They stop.", "“Is somebody THERE?”", "The light goes out."] },
@@ -106,15 +131,28 @@ export const DOWN = {
   boardDone: "The board hums. There’ll be a fuse more every morning, and the second floor’s doors have stopped locking.",
   cage: "A cage, and a crate in it. There’s no keyhole on this side.",
   cageOpen: "The red switch. It’s stiff, and it wants somebody at the other end.",
+  once: (now) => `It gives a quarter of an inch, and comes back up. There’s nobody at the other end. It’s ${now}.`,
+  missed: (now, then) => `It gives a quarter of an inch, and comes back up. It’s ${now}. Yesterday it was ${then}.`,
+  again: "It gives, and it stays where you’ve put it. Somebody’s got hold of the other end.",
+  ask: "It’s all the way down but for the last click.",
+  notYet: "You let it up, slowly. Whoever’s on the other end lets it up too.",
+  done: "The switch is down, and the seal’s broken. The meter’s stopped.",
+  leverOn: (n) => (n === 1 ? "One lamp comes on, somewhere up there." : `${n} lamps come on, all the way up.`),
+  leverOff: (n) => (n === 1 ? "One lamp goes out, somewhere up there." : `${n} lamps go out, all the way up.`),
+  leverNone: "It’s for rooms that are home, and there aren’t any.",
   empty: "The shaft’s empty. It’s a good deal wider down here than any of the hatches upstairs.",
   trunk: "The green trunk, at the foot of the shaft. The fall has sprung its lock.",
   accumulator: "The accumulator, at the foot of the shaft, and not a drop spilt.",
 };
 export const FLOORS = ["the ground floor", "the first floor", "the second floor", "the third floor", "the fourth floor", "the fifth floor", "the sixth floor", "the seventh floor", "the eighth floor"];
-export const THINGS = { pencil: "A pencil stub", servicekey: "The service key", dial: "A spare dial", jemmy: "A second jemmy", photograph: "A photograph", board: "The fuse board, working", lodestone: "A lodestone", watch: "A wristwatch", cagekey: "The cage key", roofkey: "The roof key" };
-export const ABOUT = { pencil: "The map keeps what the clocks said.", servicekey: "Opens the door by the coats, in the front hall.", dial: "Once a day, another three rooms at a door.", jemmy: "Two walls a day can be opened.", photograph: "With a year on the back of it.", board: "A fuse more every morning. The second floor never locks.", lodestone: "Once a day, calls a room to a door, if you’ve read its clock.", watch: "Marks the map with where the clocks belong.", cagekey: "Opens the cage in the cellar.", roofkey: "For the middle of the top floor." };
+export const THINGS = { pencil: "A pencil stub", servicekey: "The service key", dial: "A spare dial", jemmy: "A second jemmy", photograph: "A photograph", board: "The fuse board, working", lodestone: "A lodestone", watch: "A wristwatch", cagekey: "The cage key", roofkey: "The roof key", lever: "The firm’s lever", meter: "The meter card", envelope: "A sealed envelope" };
+export const ABOUT = { pencil: "The map keeps what the clocks said.", servicekey: "Opens the door by the coats, in the front hall.", dial: "Once a day, another three rooms at a door.", jemmy: "Two walls a day can be opened.", photograph: "With a year on the back of it.", board: "A fuse more every morning. The second floor never locks.", lodestone: "Once a day, calls a room to a door, if you’ve read its clock.", watch: "Marks the map with where the clocks belong.", cagekey: "Opens the cage in the cellar.", roofkey: "For the middle of the top floor.", lever: "By the fuse board. Every lamp that’s home, at once.", meter: "A line for every year.", envelope: "Not till it’s off." };
 // What's said when a room comes home, and what the telescope shows.
 export const STRUCK = ["It strikes, and it’s right. Something settles in the walls.", "It strikes, and the walls settle round you.", "It strikes. That’s another that won’t be going anywhere."];
-export const ACROSS = { seen: (name, floor, n) => `${name} over there, on ${floor}, where your map would have window ${n}. Its clock’s right.`, none: "There’s nothing over there that you haven’t a place for." };
-export const HOME = { title: "Somebody’s home", lines: ["That’s the first of the endings. There’s another, and it’s still being built.", "The days go on. The job sheet still says what it said."] };
+export const ACROSS = { seen: (name, floor, n) => `${name} over there, on ${floor}, where your map would have window ${n}. Its clock’s right.`, none: "There’s nothing over there that you haven’t a place for.", her: "She’s at a window, in a blue jersey, with a cup of tea. She’s already waving.", after: "Somebody’s drawing their curtains. They’re nobody you know." };
+export const WHOLE = "It strikes, and the one below it strikes, and then every clock in the house does, all together and all right. That’s the last of them. It’s as it was built.";
+export const HOME = { title: "Somebody’s home", lines: ["That’s the first of the endings, and there’s one more.", "The days go on. The job sheet still says what it said."] };
+// The last morning, a line at a time, and the card after it.
+export const MORNING = ["It’s very quiet. Nothing’s humming.", "The front door’s open.", "It’s only a house. Somebody lives there. Several people do.", "There’s somebody by the lamp post, in a good coat.", "“You took your time,” she says."];
+export const END = { title: "The end", lines: ["The meter at 11 Garnet Square has stopped. Two electricians were sent, and two came out.", "She’s brought a sandwich.", "The house is still there, if you’d like to go on with it. There’s nobody left to ask you anything."] };
 export const HEAVY = { accumulator: { label: "Lift the accumulator", name: "the accumulator", down: "You put it down." }, trunk: { label: "Lift the green trunk", name: "the green trunk", down: "You put it down." } };
