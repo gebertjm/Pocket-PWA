@@ -34,6 +34,7 @@ const switchOn = (page, save = SEED) => page.addInitScript(([key, where, save]) 
   if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem(where, JSON.stringify(save)); }
   const real = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (act) => real((now) => act(now * 6));
+  addEventListener("click", ({ target }) => { const it = target.closest?.("[data-spot]"); if (it) window.turning = Boolean(it.dataset.away); }, true);
 }, [KEY, SAVE, save]);
 const root = (page) => page.locator("#opposite");
 const spot = (page, id) => page.locator(`[data-spot="${id}"]`);
@@ -53,15 +54,18 @@ async function goIn(page) {
   await press(page, "Let yourself in");
   await ready(page);
 }
-// Turns to whatever it is, if it's out of sight, and then touches it.
+// Turns to whatever it is, if it's out of sight, and then touches it. Whether a tap turned or
+// touched is noted as it lands: a picture can come between looking and tapping, and what was
+// in sight needn't be any more, just after the screen changes size.
 async function touch(page, id) {
-  await expect(spot(page, id)).toHaveCount(1, SLOW);
-  await expect(spot(page, id)).toHaveAttribute("data-side", /./, SLOW);
-  if (await spot(page, id).getAttribute("data-away")) {
-    await spot(page, id).dispatchEvent("click");
+  for (;;) {
+    await expect(spot(page, id)).toHaveCount(1, SLOW);
+    await expect(spot(page, id)).toHaveAttribute("data-side", /./, SLOW);
+    if (await spot(page, id).getAttribute("data-away")) await spot(page, id).dispatchEvent("click");
+    else await spot(page, id).click();
+    if (!await page.evaluate(() => window.turning)) return;
     await expect(page.locator(`[data-spot="${id}"]:not([data-away])`)).toBeVisible(SLOW);
   }
-  await spot(page, id).click();
 }
 // The average colour of part of the screen, as [red, green, blue], from 0 to 255.
 async function colour(page, { x, y, width, height }) {
