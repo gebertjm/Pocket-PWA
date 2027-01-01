@@ -10,6 +10,7 @@ import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet } from "./quiet/save.js
 import { loadStopover, saveStopover, sanitizeStopover, clearStopover } from "./stopover/save.js";
 import { loadFerry, saveFerry, sanitizeFerry, clearFerry } from "./ferry/save.js";
 import { loadLocks, saveLocks, sanitizeLocks, clearLocks, previewOn, setPreview } from "./locks/save.js";
+import { oppositeOn, setOpposite, clearOpposite } from "./opposite/save.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
@@ -20,9 +21,9 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
   const DEFAULTS = Object.freeze({ appName: "Pocket", theme: "system", palette: DEFAULT_PALETTE });
-  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "quiet", "stopover", "ferry", "locks", "settings"];
+  const ROUTES = ["home", "games", "play", "lattice", "loom", "fold", "palimpsest", "quiet", "stopover", "ferry", "locks", "opposite", "settings"];
   // Views that live under another tab.
-  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play", quiet: "play", stopover: "play", ferry: "play", locks: "play" };
+  const TAB_OF = { games: "play", lattice: "play", loom: "play", fold: "play", palimpsest: "play", quiet: "play", stopover: "play", ferry: "play", locks: "play", opposite: "play" };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -108,6 +109,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   function currentRoute() {
     const name = location.hash.replace(/^#\/?/, "").split("/")[0];
     if (name === "locks" && !previewOn()) return "home";
+    if (name === "opposite" && !oppositeOn()) return "home";
     return ROUTES.includes(name) ? name : "home";
   }
 
@@ -127,7 +129,8 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   }
 
   // ---------- Games fetched when they're first opened ----------
-  // The Palimpsest, Quiet Hours, Stopover, Last Ferry and Locksmiths, so they don't slow the start of the app.
+  // The Palimpsest, Quiet Hours, Stopover, Last Ferry, Locksmiths and Opposite Number,
+  // so they don't slow the start of the app.
   // `ready` is the game's main.js, once it has loaded.
 
   const FETCHED = {
@@ -136,6 +139,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     stopover: { name: "Stopover", fetch: () => Promise.all([import("./stopover/main.js"), loadStyles("stopover/stopover.css"), loadStyles("stopover/looks.css")]), ready: null, loading: null },
     ferry: { name: "Last Ferry", fetch: () => Promise.all([import("./ferry/main.js"), loadStyles("ferry/ferry.css"), loadStyles("ferry/looks.css")]), ready: null, loading: null },
     locks: { name: "Locksmiths", fetch: () => Promise.all([import("./locks/main.js"), loadStyles("locks/locks.css")]), ready: null, loading: null },
+    opposite: { name: "Opposite Number", fetch: () => Promise.all([import("./opposite/main.js"), loadStyles("opposite/opposite.css")]), ready: null, loading: null },
   };
 
   function loadStyles(href) {
@@ -426,14 +430,17 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
 
   // What isn't finished yet, for this device alone: it isn't in a backup.
   function renderPreview() {
-    const on = previewOn();
-    $("#locks-preview").checked = on;
-    $("#locks-card").hidden = !on;
+    for (const [name, on] of [["locks", previewOn()], ["opposite", oppositeOn()]]) {
+      $(`#${name}-preview`).checked = on;
+      $(`#${name}-card`).hidden = !on;
+    }
   }
-  $("#locks-preview").addEventListener("change", (event) => {
-    if (!setPreview(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
-    renderPreview();
-  });
+  for (const [name, set] of [["locks", setPreview], ["opposite", setOpposite]]) {
+    $(`#${name}-preview`).addEventListener("change", (event) => {
+      if (!set(event.target.checked)) toast("Couldn't save that. Storage may be full or blocked.");
+      renderPreview();
+    });
+  }
   renderPreview();
 
   // ---------- Backup ----------
@@ -582,6 +589,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
     clearStopover();
     clearFerry();
     clearLocks();
+    clearOpposite();
     renderPreview();
     prefs = { ...DEFAULTS };
     gameChanged();

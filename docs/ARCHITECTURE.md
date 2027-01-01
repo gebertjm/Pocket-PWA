@@ -2040,6 +2040,46 @@ and what is still to come are in [locks/README.md](locks/README.md).
   somebody tapping fast doesn't begin another try. A rod and a spring look just the same when
   a pin falls, and sound will have to as well.
 
+## Opposite Number
+
+A look test of the next Blue Prince-like game, in 3D. What it's for is in
+[opposite/README.md](opposite/README.md).
+
+- **Behind Settings → Preview**, for the device alone, and loaded when opened, through
+  `FETCHED` in `app.js`. Only `opposite/save.js` comes with the app.
+- **WebGL 2 by hand, with no library**, because the app has no runtime dependencies and one
+  house doesn't need an engine. `build.js` makes shapes, `paint.js` paints textures on a
+  canvas, `rooms.js` and `house.js` furnish, `shaders.js` lights, and `stage.js` draws.
+- **`stage.draw(state)` is the whole interface.** A state says where you look from, how late
+  it is, what the dial says and what's lit. Nothing is remembered between pictures, so any
+  moment can be drawn by itself, and `scripts/opposite/look.mjs` does.
+- **One pass, straight to the screen.** No float textures and no effects afterwards, so that
+  there's little for phones to disagree on. Shadows are depth maps: one for the sun, and a
+  cube unrolled into an atlas for each lamp, drawn again only when something has moved.
+  Corners are darkened when the shapes are made.
+- **Slats have three faces, and only the one that shows is drawn while they're still.** The
+  others meet it at its edges, and a renderer that guesses depth there shows them as thin
+  lines. The same goes for anything seen edge-on: leave out faces nobody can see.
+- **Sunbeams are worked out, not sampled.** Slid along the sunlight to the window, a line of
+  sight is a straight line there, so how much of it lies between the bars is exact. Sampling
+  the shadow map along it cost more and left a pattern of dots.
+- **The wet square is the scene drawn again upside down** under the ground, which lets it
+  through where there's water.
+- **Sharpness follows the phone** (`pace.js`): up to two dots a pixel, and fewer when pictures
+  come slower than 45 a second. If that doesn't help, as on a phone saving its battery, which
+  draws 30 whatever it's asked for, it goes back to sharp.
+- **Everything moves by time passed, in `pass()`**, never by counting pictures, so a slow
+  phone sees the same evening in fewer steps. Nothing moves while the app is out of sight.
+- **What's tapped is real buttons** laid over the picture where things are, so they can be
+  reached by a screen reader or a keyboard, and the arrow keys look around.
+- **Indoors, the street is drawn only when a window could be on the screen**, and the sun's
+  shadows every fourth picture while nothing but the curtains is moving.
+- **A unit test looks every way from six places in the rooms**, for each position of the dial,
+  and fails if a look gets out except by a window. A gap of 2 cm by the door's frame let the
+  sky in, and only showed from one corner.
+- **Tests run it without a graphics chip**, at the roughest sharpness. They check the walk,
+  the layout and that what's behind the glass changes. How it looks is for a person.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

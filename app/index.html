@@ -125,6 +125,11 @@
           <span><strong class="game-card__name">Locksmiths <span class="game-card__preview">Preview</span></strong>
           <span class="card__text">Crack a lock by the way it refuses to open. Then build one for a friend.</span></span>
         </a></li>
+        <li id="opposite-card" hidden><a class="card game-card" href="#/opposite">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V6l3.5-3L10 6v15M14 21V6l3.5-3L21 6v15M1.5 21h21M6.5 9v2M6.5 14.5v2M17.5 9v2M17.5 14.5v2"/></svg>
+          <span><strong class="game-card__name">Opposite Number <span class="game-card__preview">Preview</span></strong>
+          <span class="card__text">A tall, narrow house, and one exactly like it across the square. A first look.</span></span>
+        </a></li>
       </ul>
     </section>
 
@@ -237,6 +242,9 @@
     <!-- And Locksmiths. -->
     <section class="view" data-view="locks" aria-label="Locksmiths" hidden></section>
 
+    <!-- And Opposite Number. -->
+    <section class="view" data-view="opposite" aria-label="Opposite Number" hidden></section>
+
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
       <h2 class="view__title" id="settings-title">Settings</h2>
 
@@ -281,6 +289,11 @@
           <input type="checkbox" class="switch" id="locks-preview" aria-describedby="locks-preview-note">
         </label>
         <p class="card__text card__text--small" id="locks-preview-note">A game about cracking locks and building them, still being made. Turn it on to find it under Play. What you do in it is kept as it grows.</p>
+        <label class="switch-row">
+          <span>Opposite Number</span>
+          <input type="checkbox" class="switch" id="opposite-preview" aria-describedby="opposite-preview-note">
+        </label>
+        <p class="card__text card__text--small" id="opposite-preview-note">A first look at a game in a house that changes: about three minutes, in 3D, with nothing to solve yet. Turn it on to find it under Play. It follows the Sound switch above.</p>
       </div>
 
       <div class="card">
@@ -332,6 +345,8 @@
   <div class="lf" id="ferry" role="region" aria-label="Last Ferry, the boat" hidden></div>
 
   <div class="lk" id="locks" role="region" aria-label="Locksmiths, the lock" hidden></div>
+
+  <div class="on" id="opposite" role="region" aria-label="Opposite Number, the house" hidden></div>
 
   <div class="game" id="game" hidden>
     <canvas class="game__canvas" id="game-canvas" aria-label="Game"></canvas>

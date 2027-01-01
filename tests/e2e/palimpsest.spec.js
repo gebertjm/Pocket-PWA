@@ -71,9 +71,9 @@ test("the Play tab lists every game, and this one's files load only when it's op
 for (const size of [{ width: 320, height: 568 }, { width: 393, height: 659 }]) {
   test(`the list of games fits at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.addInitScript(() => localStorage.setItem("pocket-locks-preview-v1", "on")); // with the preview's card as well
+    await page.addInitScript(() => { for (const game of ["locks", "opposite"]) localStorage.setItem(`pocket-${game}-preview-v1`, "on"); }); // with the previews' cards as well
     await page.goto("./#/games");
-    await expect(page.locator("[data-view=games] a").filter({ visible: true })).toHaveCount(8);
+    await expect(page.locator("[data-view=games] a").filter({ visible: true })).toHaveCount(9);
     await page.evaluate((wide) => { document.body.style.fontFamily = wide; }, WIDE);
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll("[data-view=games] a")].filter((n) => n.getBoundingClientRect().height < 44).length])).toEqual([0, 0]);
   });
