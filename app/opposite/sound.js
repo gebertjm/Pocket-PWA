@@ -134,6 +134,11 @@ const VOICES = {
   off: (t) => { knock(t, 1.1, 130); knock(t + 0.05, 0.7, 420); tone(100, t + 0.1, 5.5, 0.09, { type: "sawtooth", slide: 24, low: 420, rise: 0.05, hold: 0.6, hall: 1 }); tone(50, t + 0.1, 6, 0.14, { slide: 18, rise: 0.05, hold: 1, hall: 1 }); bell(t + 0.2, 33, 0.3, 9, { hall: 1 }); },
   dark: (t, i) => { knock(t, 0.5, 300 - i * 14); tone(hz(64 - i * 3), t, 1.2, 0.03, { type: "triangle", low: 900, rise: 0.02, hold: 0.1, hall: 1 }); },
   home: (t) => { [[45, 57, 64, 69, 73], [50, 57, 62, 69, 74], [40, 56, 64, 68, 71], [45, 57, 64, 73, 81]].forEach((notes, i) => { for (const n of notes) tone(hz(n), t + i * 2.3, i === 3 ? 7 : 3.9, 0.036, { type: "triangle", low: 1700, rise: 0.9, hold: i === 3 ? 3 : 1.4, hall: 1 }); bell(t + i * 2.3 + 0.5, notes[4] + 12, 0.05, 3.4, { hall: 1 }); }); },
+  // A servant's bell, a long way off, rung so many times; a wire with nothing on it; and all
+  // of them together.
+  servant: (t, n) => { for (let i = 0; i < n; i++) { bell(t + 0.35 + i * 0.52, 79, 0.06, 1.3, { hall: 1 }); bell(t + 0.42 + i * 0.52, 79, 0.035, 1, { hall: 1 }); } },
+  slack: (t) => { knock(t + 0.05, 0.12, 640); hiss(t + 0.1, 0.16, 0.05, { from: 2200, q: 4 }); knock(t + 0.4, 0.07, 520); },
+  every: (t) => { for (let i = 0; i < 44; i++) bell(t + (i / 44) * 2.6 + Math.random() * 0.1, 72 + [0, 2, 4, 7, 9, 12, 14][i % 7], 0.05, 1.4, { hall: 1 }); knock(t + 3.1, 0.5, 150); knock(t + 3.18, 0.3, 90); },
   chime: (t) => bell(t, 84, 0.12, 1.6),
   answer: (t, i) => { bell(t, [69, 72, 76][i], 0.16, 3.6, { hall: 1 }); tone(hz([45, 45, 48][i]), t, 3.4, 0.07, { type: "triangle", low: 500, rise: 0.05, hall: 1 }); },
 };

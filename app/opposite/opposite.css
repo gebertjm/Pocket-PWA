@@ -41,7 +41,7 @@
   pointer-events: none;
 }
 .on-now { display: grid; justify-items: center; line-height: 1.15; text-align: center; }
-.on-purse { max-width: 56vw; color: #eadcc2; font-size: 13px; font-weight: 550; text-wrap: balance; text-shadow: 0 1px 2px #000; }
+.on-purse { max-width: min(56vw, 100vw - 200px); color: #eadcc2; font-size: 13px; font-weight: 550; text-wrap: balance; text-shadow: 0 1px 2px #000; }
 .on-purse:empty { display: none; }
 .on-time { font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .on-plain { justify-self: start; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; pointer-events: auto; }
@@ -143,6 +143,11 @@
 .on-front.is-mine { background: #2a2a31; }
 .on-front i { height: 9px; border-radius: 1px; background: #17110d; }
 .on-front .is-lit { background: #ffd98a; box-shadow: 0 0 6px rgb(255 206 120 / 70%); }
+/* The board of bells, and a piece of needlework. */
+.on-bells { display: grid; grid-template-columns: repeat(5, minmax(0, 54px)); gap: 3px; max-width: 100%; box-sizing: border-box; padding: 6px; border: 3px solid #6a482c; border-radius: 3px; background: #3a281b; justify-self: center; }
+.on-bells > * { width: 100%; aspect-ratio: 54 / 46; }
+.on-sampler { width: min(100%, 300px); aspect-ratio: 3 / 4; border: 8px solid #5b3a22; border-radius: 2px; box-sizing: border-box; justify-self: center; }
+.on-fold .on-sampler { display: block; margin: 0 auto 14px; }
 
 /* ---------- The notebook ---------- */
 .on-sheet { position: absolute; inset: 0; display: grid; grid-template-rows: auto auto 1fr; padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) 0 calc(var(--safe-left) + 14px); background: #16110d; }

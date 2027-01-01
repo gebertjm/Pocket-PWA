@@ -3,9 +3,11 @@
 import { el } from "../quiet/dom.js";
 import { ROOM } from "./deck.js";
 import { TALL, WIDE, cellAt, distances, stepsTo } from "./plan.js";
+import { BOARD, PLATE, ROUND, bigness } from "./bells.js";
+import { emblem, sampler } from "./emblems.js";
 import { aheadText } from "./reckon.js";
 import { comeHome, counted, knownHomes } from "./story.js";
-import { ABOUT, DRAWING, HEAVY, MARKS, PAPERS, THINGS } from "./words.js";
+import { ABOUT, BELOW, DRAWING, HEAVY, MARKS, PAPERS, PLATES, THINGS } from "./words.js";
 
 // A front as a small grid, with the top floor first. `lit` is the windows with a light in them.
 export function picture(lit, { label, mine = false } = {}) {
@@ -14,6 +16,52 @@ export function picture(lit, { label, mine = false } = {}) {
   const words = lit.length ? `${label}: ${lit.map((cell) => `floor ${Math.floor(cell / WIDE)}, window ${(cell % WIDE) + 1}`).join("; ")}` : `${label}: none`;
   return el("div", { class: `on-front${mine ? " is-mine" : ""}`, role: "img", "aria-label": words }, cells);
 }
+
+// A drawing that's `wide` by `high`, sharp on a phone.
+function drawn(wide, high, draw, more) {
+  const canvas = el("canvas", { width: wide * 3, height: high * 3, ...more });
+  const c = canvas.getContext("2d");
+  c.scale(3, 3);
+  draw(c);
+  return canvas;
+}
+const SIZES = ["biggest", "second biggest", "third biggest", "fourth biggest", "middle one", "fourth smallest", "third smallest", "second smallest", "smallest"];
+// SPOILERS. The board of bells, laid out as it is on the wall.
+export function bellsPicture(swung) {
+  const list = el("div", { class: "on-bells", role: "group", "aria-label": "The board, from the top row down" });
+  for (let floor = TALL - 1; floor >= 0; floor--) for (let col = 0; col < WIDE; col++) {
+    const one = BOARD.find((v) => v.cell === cellAt(col, floor));
+    if (!one) { list.append(el("span")); continue; }
+    const { id, plate, polished } = one;
+    const swings = swung.includes(id);
+    const label = `Row ${TALL - floor}, ${col + 1} along: ${PLATES[plate]}, ${polished ? `polished, the ${SIZES[ROUND.indexOf(id)]}` : "green"}${swings ? ", swinging" : ""}`;
+    // The bell over its plate, on a piece of board of their own.
+    list.append(drawn(54, 46, (c) => {
+      const brass = polished ? "#e3b65a" : "#8b9d8c";
+      c.fillStyle = polished ? "#5a3d27" : "#45311f";
+      c.beginPath(); c.roundRect(0, 0, 54, 46, 4); c.fill();
+      c.fillStyle = brass;
+      c.fillRect(18, 26, 18, 18);
+      emblem(c, plate, 19.5, 27.5, 15, { ink: "#1f1408", cut: brass, thick: 8 });
+      const k = bigness(id);
+      c.save();
+      c.translate(27, 3);
+      if (swings) c.rotate(0.5);
+      c.scale(k, k);
+      c.fillStyle = polished ? "#f4c252" : "#6f8f78";
+      c.beginPath(); c.arc(0, 1, 1.6, 0, 7); c.fill();
+      c.beginPath(); c.moveTo(-8.5, 13.5); c.quadraticCurveTo(-5.5, 11.5, -5.5, 6.5); c.quadraticCurveTo(-5, 1.5, 0, 1.5); c.quadraticCurveTo(5, 1.5, 5.5, 6.5); c.quadraticCurveTo(5.5, 11.5, 8.5, 13.5); c.closePath(); c.fill();
+      c.beginPath(); c.arc(0, 14.3, 2, 0, 7); c.fill();
+      if (polished) { c.strokeStyle = "#fff6da"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-2.6, 4.5); c.quadraticCurveTo(-3.2, 9, -4.6, 11.6); c.stroke(); }
+      c.restore();
+      if (swings) { c.strokeStyle = "#f5e7c8"; c.lineWidth = 1.3; for (const [x, a] of [[41, -0.9], [13, 2.3]]) { c.beginPath(); c.arc(x, 12, 6, a, a + 1.7); c.stroke(); } }
+    }, { role: "img", "aria-label": label }));
+  }
+  return list;
+}
+// SPOILERS. One of the samplers.
+export const samplerPicture = (key) => { const i = Number(key.at(-1)) - 1; const verse = PAPERS[key].lines.slice(0, 2).map((text) => { const at = text.indexOf(" ", text.length / 2 - 3); return [text.slice(0, at), text.slice(at + 1)]; }); return drawn(300, 400, (c) => sampler(c, i, 0, 0, 300, verse), { class: "on-sampler", role: "img", "aria-label": SAMPLED[i] }); };
+const SAMPLED = ["the sun, a cat and a mouse", "a boot, a crown and a ship", "a fish, a star and the moon"].map((things, i) => `Needlework: ${things}. Over them, three rows of five squares, some filled in: ${[["the middle three", "the first and last", "all five"], ["the first and last", "the first, middle and last", "the first, middle and last"], ["the first and last", "all five", "the middle three"]][i].join("; ")}.`);
 
 // `ask` answers questions and does things: life, here, walk(cell), evening, close, paper(key),
 // sound and soundOn.
@@ -59,7 +107,7 @@ export function notebook(sheet, ask) {
     // After the top of the house, how many there are starts to matter.
     if (life.home) { const lit = counted(day).length; about.append(el("p", { class: "on-note", text: `${lit ? `${lit} ${lit === 1 ? "window" : "windows"} lit` : "Nothing lit"}, besides the front hall.` })); }
     const carry = day.carry ? el("p", { class: "on-note", text: `You’re carrying ${HEAVY[day.carry].name}.` }) : null;
-    return [grid, about, carry, here >= 0 ? el("div", { class: "on-row" }, button("Let evening come", ask.evening, "on-button--plain")) : null];
+    return [grid, about, carry, here >= 0 ? el("div", { class: "on-row" }, button("Let evening come", ask.evening, "on-button--plain")) : el("p", { class: "on-note", text: BELOW })];
   }
   function evenings() {
     const { last, nights } = ask.life();
@@ -76,8 +124,9 @@ export function notebook(sheet, ask) {
     for (const thing of life.things) if (THINGS[thing]) list.push(el("p", { class: "on-thing" }, [el("strong", { text: THINGS[thing] }), ` ${ABOUT[thing]}`]));
     for (const key of [...life.papers].reverse()) if (PAPERS[key]) list.push(el("details", { class: "on-fold" }, [el("summary", { text: PAPERS[key].title }), ...[...ask.paper(key).children].slice(1)]));
     const marks = life.marks.filter((id) => MARKS[id] || id === "drawing");
-    if (marks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Pencil, by the doors" }), ...marks.map((id) => el("p", {}, [el("strong", { text: ROOM[id.replace("-2", "")]?.name ?? "In the nursery" }), ` ${id === "drawing" ? DRAWING : MARKS[id]}`]))]));
+    if (marks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Pencil, by the doors" }), ...marks.map((id) => el("p", {}, [el("strong", { text: ROOM[id.replace(/-(2|pull)$/, "")]?.name ?? "In the nursery" }), ` ${id === "drawing" ? DRAWING : MARKS[id]}`]))]));
     if (life.clocks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Clocks" }), ...life.clocks.map((id) => el("p", {}, [el("strong", { text: ROOM[id].name }), ` ${aheadText(ROOM[id].clock)}`]))]));
+    if (life.plates.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Bell-pulls" }), ...life.plates.map((id) => el("p", {}, [el("strong", { text: ROOM[id].name }), ` ${PLATES[PLATE[id]]}`]))]));
     return list;
   }
 

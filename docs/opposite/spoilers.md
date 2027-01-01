@@ -300,3 +300,123 @@ consecutive days. The lever does for rooms that are home but can't be got to.
 - A second pencil mark in some rooms, after the first ending.
 - All thirty rooms at home: every clock in the house strikes at once.
 - `HOUSE` in question nine is mirrored, so that it agrees with the telescope.
+
+# Stage 5: under the surface
+
+## The idea
+
+**The servants' bells.** In every room there's a **bell-pull**: a brass crank on a round plate, by the
+window. Each plate has a different small thing engraved on it (a boot, a hare, a moon), which has
+nothing to do with what the room is. In the cellar there's a **board of 31 bells**, five across and
+nine up with gaps, and that's the house again: each bell is where its room was built to be, with the
+same thing engraved under it. It all goes in on the first day and nobody mentions it.
+
+**A pull only works in a room that's home.** Anywhere else the wire's slack: "It turns, and there's
+nothing on the end of it." The front hall's always home, so its bell always rings. So for the first
+week they're broken fittings, and somebody who tries one again in a room that's struck hears a bell.
+
+**Nine of them, in the right order, in one day, open the door with no handle** in the cellar.
+It's possible from when enough rooms are home, before or after either ending. Nothing asks for it.
+
+## The nine, in order
+
+One on each floor. The rhyme goes through a day, from the sun to the moon.
+
+| | Engraved | Room | Window, floor |
+|---|---|---|---|
+| 1 | The sun | The front hall | 3, G |
+| 2 | The cat | A bedroom | 2, 5 |
+| 3 | The mouse | A storeroom | 2, 1 |
+| 4 | The boot | A gallery | 3, 7 |
+| 5 | The crown | A landing | 4, 3 |
+| 6 | The ship | A ladder room | 5, 8 |
+| 7 | The fish | A laundry | 5, 2 |
+| 8 | The star | A study | 4, 6 |
+| 9 | The moon | A music room | 2, 4 |
+
+## What has to be worked out, and the ways to it
+
+- **That a pull works once its room's home.** The hall's rings and the others don't. One that was
+  slack rings on the day its room strikes, and every day after. Her pencil in the laundry says so. And the
+  board's laid out as the house was built.
+- **Which nine.** Nine bells on the board are polished and the rest are green. The rhyme names
+  them. And a right one answers (below).
+- **The order.** The rhyme: three samplers, in the nursery, the sewing room and the schoolroom,
+  with three things on each and one, two or three crosses at the foot. The polished bells are
+  nine different sizes, biggest first. (The board's words don't mention it. It's to be seen, and
+  said to a screen reader.) Her pencil in the storeroom gives the first three, and says what a
+  mistake does. And a right one answers.
+- **Which room each is.** The plate says, in any room, home or not. The board says *where*, and
+  the map says what's there. A bell that's been rung is still swinging when you get down.
+- **That it opens something.** The door with no handle in the cellar has a polished bell over it, and
+  its plate's blank.
+
+**Answering.** A pull that's next in the order rings as many times as you've got right: the second
+twice, the third three times. A wrong one rings once, "and the others go quiet", and begins it
+again. It's said as well as heard, and on the board what's swinging is what's been got right so
+far. Slack ones don't count either way, nor does the same one twice. It all goes back overnight.
+
+**Whether it can be done.** The nine are all over the house, and a room that's home costs nothing to
+go through, so it's a matter of having ways between them. `toTheBells` in `climber.mjs` does it by
+the rules: most houses can do it the day after the first ending, and none of those tried took
+more than ten days. It wants a few thin walls opened, which stay open, and a few rooms built
+for the day to join things up.
+
+Once you've the pencil, the notebook keeps what's engraved in each room you've looked at, as it
+does the clocks.
+
+## The housekeeper's room
+
+Not one of the 31. It has no window, so it can't touch any evening. Once it's open it stays open.
+
+**Mrs Orme** keeps the house. It's her dinner that's always hot, her sheets that are ironed and her hem
+that's half done: whoever's been doing for the two of them all along. She isn't a ghost. **There's a
+third house.** She's as far behind Ines as Ines is behind you, and she's in no hurry. She's noticed both of
+them, and thinks of them as lodgers.
+
+All that Stage 5 says is in her **household book**: somebody who eats the dinners, that she goes
+round after they've gone up, and that the rooms stay put at night. From the day after you've been, there's a line
+more in it, about the bells. In the room: three cups, and three hooks
+by the door with **two hand lamps gone and one still there**. It can't be taken yet: "You leave it.
+It's somebody's."
+
+What it's worth: **breakfast**. From the next morning there's a covered plate on the floor of the hall and four
+more rooms of daylight in every day.
+
+## Put in now, for later
+
+- **The record.** `log` in the save: for each day, what was lit, and which rooms were gone into,
+  in order. It's never shown or mentioned. Stage 7 needs it.
+- **The samplers' borders.** Each has 15 squares worked along the top, in threes of five, some dark. Put over one
+  another by their crosses, they're a front: five by nine. It's Stage 7's, and until then it's a border.
+- **The other 22 bells.** At night they ring by themselves (Stage 6).
+- **The third lamp.**
+
+## The blind test
+
+A separate Claude played it from the screen alone, from a house with everything wanted at home,
+and told only that there was something hidden. It had it all at about its 280th move, with no
+guess. It saw what the board was at once, took the size for the order, waited for the samplers
+to say which end to begin at, and learnt that a room has to be home from a slack pull. What it couldn't
+tell was what a mistake did, so a wrong one says so now. It thought it a little too easy, so the board's words
+no longer mention the sizes. It wasn't played again after those two changes.
+
+What it noticed that isn't used yet, and could be: **the painting of a tower with four windows lit**,
+which hangs in six rooms and looks like a code, the **big bell with a rope in the clock room**, which can't
+be touched, and the hatch over the ladder room. It put the samplers' squares together unasked,
+and took them for an evening's lights, so that clue for Stage 7 is fair already.
+
+# Stages 6 to 8, in outline
+
+**6, Nights.** The third lamp can be taken once her book's been read. With it you can stay up after
+evening. In the dark, rooms aren't where they were by day: the house is *hers*, and she's had
+it arranged to suit herself. You follow the bells. What's behind a door by night is what was behind it
+the day before by day, so the day is a way of laying out the night.
+
+**7, The long threads.** The front on the samplers is an evening she wants: not tonight's, but one of
+your own. It's found in the record: the evening most like it is the one it's about, and what's wanted is
+the way you went that day, walked again at night. It comes out different for everybody.
+
+**8, The bottom of it.** Three houses, three lamps, three people at three windows on one
+evening. The third ending is the one where all three see each other. And then a fourth house, with one
+window lit, and nothing else said.

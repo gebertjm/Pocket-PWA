@@ -5,10 +5,11 @@
 // Any of three walls may have a door: L at x = -2, R at x = 2 and B, the back, at z = 5. So
 // each wall is made both ways, and whichever is wanted is drawn (`parts` in makeRoom).
 import { Builder, PRISM, TRAP } from "./build.js";
-import { PAINT } from "./paint.js";
+import { PAINT, plateUv } from "./paint.js";
 import { BRASS, EBONY, COPPER, IRON, MAHOGANY, OAK, WHITE, bands, disc, wallClock } from "./pieces.js";
 import { FURNISH } from "./furniture.js";
 import { SETS } from "./sets.js";
+import { PLATE } from "./bells.js";
 
 export const WIDE = 4;
 export const HIGH = 3.1;
@@ -25,6 +26,7 @@ const LAP = 0.0006; // so that no light gets between two of them
 const INSET = (SLAT + 2 * LAP) / (2 * Math.sqrt(3)); // from a slat's face to what it turns on
 const FINE = 0.34;
 const OVER = DOOR.high + 0.12;
+export const PULL = [-1.625, 1.33, 0]; // the middle of a bell-pull, by the window
 
 // How late a place in a room is to turn, from 0 at the door you're looking through to 1.
 export const lateAt = ([x, z], [dx, dz] = [-2, 2.4]) => Math.min(1, Math.hypot(x - dx, z - dz) / 6.3);
@@ -91,6 +93,13 @@ export function makeRoom(id) {
     strip(near(x, WAYS.B.at[0]) ? "B" : "", [x + SLAT / 2, 1.5, DEEP + INSET], (y0, y1) => b.sheet([x + SLAT + LAP, y0, DEEP], [-SLAT - 2 * LAP, 0, 0], [0, y1 - y0, 0], { n: [0, 0, -1], fine: FINE }));
     if (x < -0.99 || x >= 0.99) strip("", [x + SLAT / 2, 1.5, -INSET], (y0, y1) => b.sheet([x - LAP, y0, 0], [SLAT + 2 * LAP, 0, 0], [0, y1 - y0, 0], { n: [0, 0, 1], fine: FINE }));
   }
+  // The plate of its bell-pull is on one of the slats, and turns with it.
+  if (!set.dark) into("base", () => slat([PULL[0], 1.5, -INSET], 1, () => b.at(PULL, 0, () => {
+    b.look({ ...BRASS, gloss: 0.6 }, () => b.box([-0.072, -0.15, 0], [0.072, 0.15, 0.007], { quiet: true }));
+    b.look({ paint: PAINT.plates, tint: "#ffffff", gloss: 0.7, metal: 1 }, () => b.sheet([-0.066, 0.008, 0.0085], [0.132, 0, 0], [0, 0.132, 0], { uv: plateUv(PLATE[id]), n: [0, 0, 1] }));
+    b.look(EBONY, () => b.at([0, -0.07, 0.007], 0, () => disc(b, 0.03, 0, 0.012)));
+    b.look(BRASS, () => { for (const y of [-0.135, 0.145]) for (const x of [-0.055, 0.055]) b.ball([x, y - 0.005, 0.008], 0.005, { sides: 6, quiet: true }); });
+  })));
   for (let i = 0; i < DEEP / SLAT; i++) {
     const z = i * SLAT;
     const door = near(z, WAYS.R.at[1]);
@@ -274,6 +283,45 @@ export function makeParts() {
     b.look({ paint: PAINT.paper, tint: "#e6d3a8", size: 0.3, gloss: 0 }, () => { b.box([0.05, 0.28, 0.061], [0.13, 0.37, 0.064]); b.box([-0.13, 0.27, 0.061], [-0.05, 0.36, 0.064]); });
   });
   part("handle", (b) => { b.look(IRON, () => { for (const x of [-0.055, 0.055]) b.rod([x, 0, 0], [x, 0.17, 0.02], 0.012); }); b.look({ paint: PAINT.plain, tint: "#1d1a1a", gloss: 0.6 }, () => b.rod([-0.085, 0.175, 0.02], [0.085, 0.175, 0.02], 0.021)); });
+  // The handle of a bell-pull, which turns about its own end.
+  part("crank", (b) => { b.look(BRASS, () => { b.at([0, 0, 0], 0, () => disc(b, 0.019, 0, 0.02)); b.pipe([[0, 0, 0.012], [0.05, 0.004, 0.02], [0.088, 0, 0.022]], 0.0075, { to: 0.006 }); }); b.look({ paint: PAINT.plain, tint: "#f2ead8", gloss: 0.9 }, () => b.ball([0.1, 0, 0.023], 0.0165, { sides: 12 })); });
+  // A bell on its spring, and one that's gone green. They hang from y = 0 and face +z.
+  for (const [name, style] of [["bell", { ...BRASS, tint: "#e6b04a", gloss: 1 }], ["oldbell", { paint: PAINT.stone, size: 0.3, tint: "#6d8a74", gloss: 0.15 }]]) {
+    part(name, (b) => {
+      b.look(IRON, () => b.pipe([[0, 0.0, 0.005], [0, 0.03, 0.02], [0, 0.036, 0.04], [0, 0.022, 0.055], [0, 0.0, 0.056]], 0.0045, { sides: 6 }));
+      b.look(style, () => b.lathe([0, -0.07, 0.056], [[0.04, 0], [0.036, 0.012], [0.026, 0.03], [0.022, 0.05], [0.014, 0.064], [0, 0.07]], { sides: 18 }));
+      b.look(IRON, () => b.ball([0, -0.072, 0.056], 0.01, { sides: 8 }));
+    });
+  }
+  // A plank door, hinged at x = 0 and as wide as its doorway, toward +x. It faces +z.
+  part("plank", (b) => {
+    b.look({ ...OAK, tint: "#5b4029", gloss: 0.25 }, () => { for (let i = 0; i < 5; i++) b.box([i * 0.168 + 0.003, 0.01, -0.02], [(i + 1) * 0.168 - 0.003, 1.93, 0.02]); });
+    b.look({ ...OAK, tint: "#4a3321", gloss: 0.2 }, () => { for (const y of [0.25, 1.5]) b.box([0.02, y, 0.02], [0.82, y + 0.13, 0.04]); });
+    b.look(IRON, () => { for (const y of [0.29, 1.54]) { b.box([0, y, 0.04], [0.5, y + 0.045, 0.047], { quiet: true }); b.ball([0.5, y + 0.022, 0.044], 0.028, { sides: 8, quiet: true }); } });
+  });
+  // A covered plate, for the floor.
+  part("covered", (b) => {
+    b.look({ paint: PAINT.plain, tint: "#f4efe2", gloss: 0.9 }, () => b.lathe([0, 0, 0], [[0.09, 0], [0.15, 0.015], [0.155, 0.02], [0.1, 0.012]], { sides: 26 }));
+    b.look({ paint: PAINT.plain, tint: "#cfd3d4", gloss: 0.95, metal: 1 }, () => { b.lathe([0, 0.015, 0], [[0.12, 0], [0.118, 0.03], [0.09, 0.075], [0.045, 0.1], [0, 0.106]], { sides: 26 }); b.ball([0, 0.128, 0], 0.014, { sides: 10 }); });
+    b.look({ paint: PAINT.cloth, tint: "#f0ece0", size: 0.3, gloss: 0 }, () => b.at([0.2, 0.004, 0.02], 0.2, () => b.box([-0.03, 0, -0.1], [0.03, 0.006, 0.1])));
+  });
+  // And one that's been eaten off, with its cover beside it.
+  part("eaten", (b) => {
+    b.look({ paint: PAINT.plain, tint: "#f4efe2", gloss: 0.9 }, () => b.lathe([0, 0, 0], [[0.09, 0], [0.15, 0.015], [0.155, 0.02], [0.1, 0.012], [0, 0.012]], { sides: 26 }));
+    b.look({ paint: PAINT.plain, tint: "#c98a3c", gloss: 0.2 }, () => { for (let i = 0; i < 7; i++) b.ball([0.07 * Math.sin(i * 2.4) * (0.4 + i / 10), 0.014, 0.07 * Math.cos(i * 2.4) * (0.4 + i / 10)], 0.005, { sides: 6 }); });
+    b.look({ paint: PAINT.plain, tint: "#cfd3d4", gloss: 0.95, metal: 1 }, () => { b.at([-0.3, 0, 0.04], 0, () => { b.lathe([0, 0, 0], [[0.12, 0], [0.118, 0.03], [0.09, 0.075], [0.045, 0.1], [0, 0.106]], { sides: 26 }); b.ball([0, 0.113, 0], 0.014, { sides: 10 }); }); b.box([0.03, 0.02, -0.11], [0.042, 0.024, 0.07]); });
+    b.look({ paint: PAINT.cloth, tint: "#f0ece0", size: 0.3, gloss: 0 }, () => b.at([0.2, 0.004, 0.02], 0.5, () => b.box([-0.05, 0, -0.06], [0.04, 0.02, 0.07])));
+  });
+  // Pencil, four short lines of it, too small to read from across the room.
+  part("scrawl", (b) => {
+    b.look({ paint: PAINT.plain, tint: "#24211f", gloss: 0 }, () => {
+      for (let row = 0; row < 4; row++) for (let i = 0, x = -0.045; i < [9, 10, 8, 5][row]; i++) {
+        const tall = [0.007, 0.011, 0.006, 0.013][(i * 7 + row * 5) % 4];
+        if ((i * 5 + row) % 4) b.at([x, 0.03 - row * 0.02, 0], 0, () => { b.box([0, 0, 0], [0.0022, tall, 0.0012], { quiet: true }); b.box([0, 0, 0], [0.0085, 0.0022, 0.0012], { quiet: true }); });
+        x += 0.0095;
+      }
+    });
+  });
   // SPOILERS. Somebody at a window, seen from outside with the light behind them, and the arm
   // they have up, which turns at the shoulder.
   const navy = { paint: PAINT.cloth, tint: "#26364c", size: 0.3, gloss: 0 };

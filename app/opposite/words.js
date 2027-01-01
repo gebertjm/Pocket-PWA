@@ -64,6 +64,9 @@ export const MARKS = {
   lookout: "“I can see straight in. Sorry. I only look at the clocks. V.”",
   spare: "“This one’s mine. Mind the bag. V.”",
   top: "“Counted them going up. Nine. See you here. V.”",
+  // By the bell-pulls.
+  "laundry-pull": "“Nothing, all day Monday. Then the clock struck, and I tried it again, and it RANG. V.”",
+  "store-pull": "“Sun, cat, mouse. Then I lost my place, and it only rang the once. V.”",
   // The second one in some rooms, once you've met.
   "kitchen-2": "“Is it still hot, where you are? It’s always hot. I’ve stopped asking who cooks. Ines.”",
   "laundry-2": "“My sheets are on your line. I looked for them all Tuesday. I.V.”",
@@ -109,6 +112,10 @@ export const PAPERS = {
   "phone-both": { title: "On the telephone", lines: ["“Whatever you have on tonight, I’ll have on tomorrow,” she says. “So tomorrow, have it on again.”"] },
   "phone-between": { title: "On the telephone", lines: ["“I’ll be wearing what you wore yesterday,” she says. “So light the ones that I HAVEN’T got. Twenty-two for me and twenty-two for you, if you leave out the halls.”"] },
   "phone-wait": { title: "On the telephone", lines: ["“It’s on the meter card,” she says. “There’s a line a year. I’d count them myself, but mine’s only got the one.”"] },
+  "sampler-1": { title: "A sampler, with one cross", lines: ["Up gets the Sun, and up gets the Cat,", "And up gets the Mouse, to be out of the way.", "It’s in red wool and blue, and there’s one cross at the foot of it. “A. Orme, aged 9.”"] },
+  "sampler-2": { title: "A sampler, with two crosses", lines: ["The Boot’s at the door and the Crown’s on the hat,", "The Ship’s on the water the rest of the day.", "It’s in red wool and blue, and there are two crosses at the foot of it. “A. Orme, aged 9.”"] },
+  "sampler-3": { title: "A sampler, with three crosses", lines: ["The Fish is for supper, the Star’s on the sill,", "The Moon’s at the window, and everything’s still.", "It’s in red wool and blue, and there are three crosses at the foot of it. “A. Orme, aged 9.”"] },
+  orme: { title: "The household book", lines: ["It’s ruled in columns, in a round hand, and it’s up to date.", "“Hot dinner in the kitchen, daily. Somebody eats it, and it isn’t my place to ask who.”", "“There are two of them now. Each of them’s seen that there’s somebody opposite. It hasn’t crossed either of their minds to look for me.”", "“I go round when they’ve gone up. The rooms are no trouble at night. They stay where I put them.”", "“Bells: nobody’s rung them in their right order since I was nine. If anybody does, they’re to have breakfast.”", "A. Orme, housekeeper."] },
   blackboard: { title: "On the blackboard", lines: ["HOURS go along.", "MINUTES go up, in fives.", "Where do YOU go?"] },
   bag: { title: "On the bed in the spare room", lines: ["A canvas bag, with a tin mug in it, a clean collar and half a railway ticket.", "And a letter, not finished. “Dear Mum, It’s a funny sort of job. The rooms are nicer than ours and there’s nobody in them, except that there’s somebody opposite. I don’t think they know what they’re here for either. I’ll be home by”", "That’s as far as it goes. The ink’s wet."] },
   line: { title: "In the switch room", lines: ["You put the plug in the only socket with a light over it.", "Somebody’s humming a waltz, a little flat. They stop.", "“Is somebody THERE?”", "The light goes out."] },
@@ -156,3 +163,19 @@ export const HOME = { title: "Somebody’s home", lines: ["That’s the first of
 export const MORNING = ["It’s very quiet. Nothing’s humming.", "The front door’s open.", "It’s only a house. Somebody lives there. Several people do.", "There’s somebody by the lamp post, in a good coat.", "“You took your time,” she says."];
 export const END = { title: "The end", lines: ["The meter at 11 Garnet Square has stopped. Two electricians were sent, and two came out.", "She’s brought a sandwich.", "The house is still there, if you’d like to go on with it. There’s nobody left to ask you anything."] };
 export const HEAVY = { accumulator: { label: "Lift the accumulator", name: "the accumulator", down: "You put it down." }, trunk: { label: "Lift the green trunk", name: "the green trunk", down: "You put it down." } };
+// The bell-pulls, and what they bring.
+export const PLATES = { sun: "the sun", cat: "a cat", mouse: "a mouse", boot: "a boot", crown: "a crown", ship: "a ship", fish: "a fish", star: "a star", moon: "the moon", hare: "a hare", pear: "a pear", feather: "a feather", anchor: "an anchor", kite: "a kite", candle: "a candle", snail: "a snail", drum: "a drum", leaf: "a leaf", spoon: "a spoon", bee: "a bee", heart: "a heart", egg: "an egg", umbrella: "an umbrella", horseshoe: "a horseshoe", cloud: "a cloud", acorn: "an acorn", tree: "a tree", wheel: "a wheel", cup: "a cup", comb: "a comb", scissors: "a pair of scissors" };
+const TIMES = ["", "once", "twice", "three times", "four times", "five times", "six times", "seven times", "eight times", "nine times"];
+export const PULLED = ({ plate, rang, opened, hushed }, floor) => `There’s ${PLATES[plate]} on the plate. You turn the handle, and ${rang ? `${floor ? "a long way down" : "under your feet"} a bell rings${rang === 1 ? "," : ""} ${TIMES[rang]}${opened ? ". Then all of them ring at once, and something down there lets go of a latch." : hushed ? ", and the others go quiet." : "."}` : "there’s nothing on the end of the wire."}`;
+export const BELOW = "There’s no seeing the evening from down here. It’ll keep until you’re back in the house."; // in the notebook
+export const PEAL = { title: "The bells", lines: ["Thirty-one of them, on a board on the cellar wall, each on a spring with a small brass plate under it. The board’s nine rows high and five across, with gaps.", "Nine of them are polished. The rest have gone green."], swinging: (plates) => `${plates.length === 1 ? "One’s" : "Some are"} still swinging: ${plates.map((v) => PLATES[v]).join(", ")}.` };
+export const KEEPER = {
+  since: "“Bells: rung, all nine, in their order. I’d forgotten how it goes on, after. Breakfast for one, daily.”", // in her book, from the next day
+  shut: "There’s no handle on it, and no keyhole. There’s a bell over it, and it’s polished, but there’s nothing on its plate.",
+  inside: "It’s warm in here.",
+  cups: "Three cups. Two of them have never been used. The other one’s warm.",
+  hooks: "Three hooks. Two of the lamps have gone, and the paper’s darker where they hung. The third one’s lit. You leave it. It’s somebody’s.",
+  calendar: (photo) => `It’s today’s day, and today’s month. ${photo ? "The year’s a long way before the one on the photograph." : "The year isn’t right. It isn’t even close."}`,
+  fire: "Somebody’s put more coal on, not ten minutes ago.",
+};
+export const BREAKFAST = ["Two eggs and a slice of toast, and it’s all still hot.", "Kippers. You eat them on the bottom stair.", "Porridge, with a spoon stood up in it.", "Toast and marmalade, cut into triangles."];

@@ -2,8 +2,9 @@
 // done and how long it takes. docs/opposite/spoilers.md says what it's about.
 //   node scripts/opposite/climber.mjs [lives]
 import { ROOM } from "../../app/opposite/deck.js";
-import { CELLS, DOOR, WIDE, belongsIn, callable, call, distances, floorOf, goThrough, goTo, homeOf, offerAt, openWall, pathTo, setLamp, take, unlock, wayOut } from "../../app/opposite/plan.js";
+import { CELLS, DOOR, WIDE, belongsIn, beside, callable, call, distances, floorOf, goThrough, goTo, homeOf, offerAt, openWall, pathTo, setLamp, take, unlock, wallsHere, wayOut } from "../../app/opposite/plan.js";
 import * as story from "../../app/opposite/story.js";
+import { ROUND, goUnder, pull } from "../../app/opposite/bells.js";
 import { nextMove } from "./bots.mjs";
 
 export const TOP = homeOf("top");
@@ -157,6 +158,91 @@ export function toTheEnd(life, { most = 120, each = () => {} } = {}) {
     each(life);
   }
   return { life, days: life.number - from, at, done: life.home === story.MET };
+}
+// ---------- The bells ----------
+const STOPS = ROUND.map(homeOf);
+// What the house still wants before somebody can go round all nine in order: doors a room
+// hasn't got, as [cell, way], and rooms that aren't there, as { cell: the doors it needs }. It
+// goes by the cheapest way between each and the next, counting what it'd take to make one.
+function roundNeeds(day) {
+  const doors = new Map();
+  const build = new Map();
+  const ask = (cell, way) => { const r = day.rooms[cell]; if (!r) build.set(cell, (build.get(cell) ?? "") + way); else if (!r.doors.includes(way)) doors.set(`${cell}${way}`, [cell, way]); };
+  const hop = (a, b, way) => { if (way === "U") ask(a, "U"); else if (way === "D") ask(b, "U"); else { ask(a, way); ask(b, way === "L" ? "R" : "L"); } };
+  const price = (a, b, way) => {
+    const lacks = (cell, w) => { const r = day.rooms[cell]; return r ? (r.doors.includes(w) ? 0 : 5) : w === "U" ? 1 : 0.2; };
+    const r = day.rooms[b];
+    return (r ? (r.right ? 0.01 : 1) : 2.5) + (way === "U" ? lacks(a, "U") : way === "D" ? lacks(b, "U") : lacks(a, way) + lacks(b, way === "L" ? "R" : "L"));
+  };
+  for (const [i, from] of STOPS.entries()) {
+    const to = STOPS[i + 1] ?? DOOR;
+    const far = new Map([[from, [0, -1, ""]]]);
+    const open = new Set([from]);
+    while (open.size) {
+      const cell = [...open].reduce((a, b) => (far.get(b)[0] < far.get(a)[0] ? b : a));
+      open.delete(cell);
+      if (cell === to) break;
+      for (const way of ["L", "R", "U", "D"]) { const next = beside(cell, way); if (next < 0) continue; const sum = far.get(cell)[0] + price(cell, next, way); if (sum < (far.get(next)?.[0] ?? 1e9)) { far.set(next, [sum, cell, way]); open.add(next); } }
+    }
+    for (let cell = to; cell !== from;) { const [, was, way] = far.get(cell); hop(was, cell, way); cell = was; }
+  }
+  return { doors: [...doors.values()], build };
+}
+const tripOf = (day) => STOPS.reduce((sum, from, i) => sum + (distances(day, from).get(STOPS[i + 1] ?? DOOR) ?? Infinity), distances(day).get(DOOR) ?? Infinity);
+// Rings them all if it can today, and otherwise leaves the house readier for it. Says whether
+// the door's open. With `rings` it stops after so many.
+export function roundDay(life, { rings = STOPS.length } = {}) {
+  const { day } = life;
+  story.eat(life);
+  const arrive = () => { take(day); story.readClock(life, day.rooms[day.at].id); };
+  const tend = () => { for (const cell of rightCells(day)) if (!day.rooms[cell].took && distances(day).get(cell) === 0) { walk(day, cell); arrive(); } };
+  tend();
+  const tried = new Set();
+  for (let turns = 0; turns < 80; turns++) {
+    if (tripOf(day) <= day.light && STOPS.every((cell) => day.rooms[cell]?.right)) break;
+    const far = distances(day);
+    const near = (cell) => (far.get(cell) ?? 99) < day.light;
+    const { doors, build } = roundNeeds(day);
+    for (const cell of STOPS) if (!day.rooms[cell]) build.set(cell, build.get(cell) ?? "");
+    const wall = day.walls > 0 && doors.find(([cell, way]) => near(cell) && day.rooms[cell].right && wallsHere(day, cell).includes(way));
+    if (wall) { walk(day, wall[0]); openWall(day, wall[1]); continue; }
+    const ways = [...far.keys()].filter(near).flatMap((cell) => ["L", "R", "U"].map((way) => [cell, way, wayOut(day, cell, way)])).filter(([cell, way, out]) => out && !out.built && !tried.has(`${cell}${way}`) && (!offerAt(day, cell, way).locked || day.keys > 0));
+    const wanted = ways.filter(([, , out]) => build.has(out.to)).sort((a, b) => far.get(a[0]) - far.get(b[0]))[0];
+    // With no way to any of it, whatever's nearest to what's wanted.
+    const gap = (cell) => Math.min(...[...build.keys()].map((to) => Math.abs((to % WIDE) - (cell % WIDE)) + Math.abs(floorOf(to) - floorOf(cell))));
+    const next = wanted ?? (build.size ? ways.sort((a, b) => gap(a[2].to) - gap(b[2].to))[0] : null);
+    if (!next) break;
+    const [cell, way, out] = next;
+    walk(day, cell);
+    if (offerAt(day, cell, way).locked) unlock(day, cell, way);
+    const home = belongsIn(out.to);
+    const called = home && ROOM[home].cost <= day.fuses && callable(day, cell, way, life.clocks.includes(home) ? [home] : []).length ? call(day, cell, way, home) : null;
+    const { rooms } = offerAt(day, cell, way);
+    const needs = build.get(out.to) ?? "";
+    const worth = ({ id, doors: has }) => (id === home ? 50 : 0) + [...needs].filter((w) => has.includes(w) || beside(out.to, w) === cell).length * 5 + has.length - ROOM[id].cost;
+    const can = [0, 1, 2].filter((i) => ROOM[rooms[i].id].cost <= day.fuses);
+    const pick = called ?? can.reduce((a, b) => (worth(rooms[b]) > worth(rooms[a]) ? b : a));
+    if (!goThrough(day, way, pick)) { tried.add(`${cell}${way}`); continue; }
+    arrive();
+    tend();
+  }
+  if (tripOf(day) > day.light) return false;
+  walk(day, DOOR);
+  for (const cell of STOPS.slice(0, rings)) { if (!walk(day, cell)) return false; if (pull(life).opened) { walk(day, DOOR); return goUnder(life); } }
+  return false;
+}
+// However many days that takes, from any morning on.
+export function toTheBells(life, { most = 120, each = () => {} } = {}) {
+  const from = life.number;
+  while (life.under < 2 && life.number - from < most) {
+    story.morning(life);
+    if (life.ring) story.answerPhone(life);
+    while (life.step.length) story.takeStep(life);
+    roundDay(life);
+    each(life);
+    story.evening(life);
+  }
+  return { life, days: life.number - from, done: life.under === 2 };
 }
 if (process.argv[1]?.endsWith("climber.mjs")) {
   const lives = Number(process.argv[2] ?? 200);

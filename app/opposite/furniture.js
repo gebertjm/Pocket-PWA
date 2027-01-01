@@ -4,6 +4,7 @@
 // does the way between them: along the window, and down the left side.
 import { PAINT } from "./paint.js";
 import { BRASS, COPPER, EBONY, HIGH, IRON, MAHOGANY, OAK, WALNUT, WHITE, WOOD, armchair, basket, cello, chair, crate, disc, drapes, drawers, fan, few, folded, frame, hatch, horn, jars, key, legs, palm, pendant, pot, rack, rug, sheetOver, sideTable, tableLamp, telephone, trunk } from "./pieces.js";
+import { UNDER, bellBoard, sampler } from "./under.js";
 import { UPSTAIRS } from "./upstairs.js";
 
 // ---------- The three rooms' furniture ----------
@@ -470,6 +471,7 @@ function keyroom(b) {
 }
 
 function nursery(b) {
+  sampler(b, 0);
   drapes(b, "#e3b36a", WHITE);
   rug(b, 0.15, 2.7, 2.0, 2.0, "#e2e6cf");
   // A house just like this one, on a low table.
@@ -546,6 +548,7 @@ function library(b) {
 
 // Under the front hall. Its window was bricked up, and the boards are still there.
 function cellar(b) {
+  bellBoard(b);
   b.look({ paint: PAINT.brick, tint: "#8f7f72", size: 1, gloss: 0 }, () => b.box([-0.95, 0.2, 0.002], [0.95, 2.85, 0.02]));
   b.look({ ...WOOD, tint: "#7a5f43", gloss: 0.1 }, () => { for (const y of [0.5, 1.05, 1.6, 2.15]) b.at([0, y, 0.02], 0, () => b.box([-1.0, 0, 0], [1.0, 0.2, 0.03])); });
   // The fuse board, on the back wall.
@@ -578,4 +581,4 @@ function cellar(b) {
 }
 
 // Each room's furniture, by its name in deck.js, and the cellar's.
-export const FURNISH = { hall, corridor, stairs, backstairs, landing, ladder, linen, bedroom, kitchen, store, bathroom, laundry, music, study, dining, gallery, plants, keys: keyroom, nursery, workshop, boxroom, library, cellar, ...UPSTAIRS };
+export const FURNISH = { hall, corridor, stairs, backstairs, landing, ladder, linen, bedroom, kitchen, store, bathroom, laundry, music, study, dining, gallery, plants, keys: keyroom, nursery, workshop, boxroom, library, cellar, ...UPSTAIRS, ...UNDER };

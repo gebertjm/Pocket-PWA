@@ -322,12 +322,14 @@ test("the climb's end, and the morning after it", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Evening 20" })).toBeFocused();
   await press(page, "Sleep");
   await ready(page);
+  await expect(says(page)).toHaveText("The telephone’s ringing.");
   await touch(page, "thing");
   await press(page, "Hang up");
   await expect(page.locator(".on-paper h2")).toBeFocused(SLOW);
   await fitsAll(page, "the card");
   await press(page, "Go on");
   await ready(page);
+  await expect(says(page)).not.toContainText("ringing");
   expect(await saved(page)).toMatchObject({ home: 2, number: 21, time: "day" });
 });
 
@@ -372,7 +374,110 @@ test("the last of it: the lever, the switch, and the morning after", async ({ pa
   await ready(page);
   expect(await saved(page)).toMatchObject({ home: 4, number: 21, time: "day" });
 });
+
+test("what's under it: the pulls, the board, the door and the morning after", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const life = climbing({ asked: 12, at: 0, home: 1, rooms: [[0, "nursery", "R", true], [1, "study", "LR", true], [3, "music", "LR", true]], marks: [] });
+  const before = ["hall", "bedroom", "store", "gallery", "landing", "ladder", "laundry"];
+  Object.assign(life.day, { rung: 7, swung: before });
+  await switchOn(page, life);
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  const goTo = async (name) => { await press(page, "Notebook"); await page.getByRole("button", { name }).click(); await press(page, "Walk there"); await ready(page); };
+  const cellar = async () => { await touch(page, "service"); await expect(says(page)).toHaveText("The cellar.", SLOW); await ready(page); };
+  await touch(page, "sampler");
+  await expect(page.getByRole("img", { name: /the sun, a cat and a mouse/ })).toBeVisible(SLOW);
+  await fitsAll(page, "the needlework");
+  await press(page, "Put it away");
+  await ready(page);
+  // The door's shut, and the board says what's been rung so far.
+  await goTo(/^The front hall/);
+  await cellar();
+  await touch(page, "plank");
+  await expect(says(page)).toContainText("no handle", SLOW);
+  await ready(page);
+  await touch(page, "bells");
+  await expect(page.locator(".on-paper")).toContainText("Some are still swinging: the sun, a cat,", SLOW);
+  await expect(page.locator(".on-bells canvas")).toHaveCount(31);
+  await fitsAll(page, "the board");
+  await press(page, "Step back");
+  await ready(page);
+  await touch(page, "up");
+  await expect(says(page)).toHaveText("The front hall.", SLOW);
+  await ready(page);
+  // The last two, and it's kept as they're rung.
+  await goTo(/^A study/);
+  await touch(page, "pull");
+  await expect(says(page)).toContainText("a bell rings eight times", SLOW);
+  expect((await saved(page)).day.rung).toBe(8);
+  await ready(page);
+  await goTo(/^A music room/);
+  await touch(page, "pull");
+  await expect(says(page)).toContainText("a bell rings nine times", SLOW);
+  expect((await saved(page)).under).toBe(1);
+  await ready(page);
+  await goTo(/^The front hall/);
+  await cellar();
+  await touch(page, "plank");
+  await expect(says(page)).toHaveText("It’s warm in here.", SLOW);
+  await ready(page);
+  expect((await saved(page)).under).toBe(2);
+  await touch(page, "orme");
+  await expect(page.getByRole("heading", { name: "The household book" })).toBeVisible(SLOW);
+  await fitsAll(page, "the book");
+  await press(page, "Put it away");
+  await ready(page);
+  // And back up, the way down.
+  await touch(page, "out");
+  await expect(says(page)).toHaveText("The cellar.", SLOW);
+  await ready(page);
+  await touch(page, "up");
+  await expect(says(page)).toHaveText("The front hall.", SLOW);
+  await ready(page);
+  await press(page, "Notebook");
+  await page.getByRole("tab", { name: "Papers" }).click();
+  await page.getByText("Bell-pulls", { exact: true }).click();
+  await fitsAll(page, "what's been copied down");
+  await page.getByRole("tab", { name: "Today" }).click();
+  await press(page, "Let evening come");
+  await at(page, "end");
+  await press(page, "Sleep");
+  await ready(page);
+  const { day, log } = await saved(page);
+  // Every day's record begins in the hall. This one was put down in the nursery after that.
+  expect(log).toMatchObject([{ number: 20, went: [2, 1, 2, 1, 2, 3, 2] }]);
+  await touch(page, "plate");
+  await expect(says(page)).toContainText("4 more rooms of light", SLOW);
+  expect((await saved(page)).day.light).toBe(day.light + 4);
+  await expect(spot(page, "plate")).toHaveCount(0);
+});
 // No more SPOILERS.
+
+test("what's written over the picture keeps clear of the rest of it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 393, height: 852 });
+  const life = climbing({ asked: 4, at: 2, rooms: [], ring: "clocks", step: ["slip-hands"], marks: [] });
+  Object.assign(life.day, { light: 31, keys: 3, fuses: 4 });
+  await switchOn(page, life);
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  // Nothing that's written covers anything else that is, whichever way you're looking.
+  const covered = () => page.evaluate(() => {
+    const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+    const shown = [...document.querySelectorAll(".on-spot:not(.is-out) span")].map((e) => [e.textContent, e.getBoundingClientRect()]);
+    const top = [...document.querySelectorAll(".on-purse, .on-top .on-plain")].filter((e) => e.textContent).map((e) => [e.textContent, words(e)]);
+    return [shown, top].flatMap((list) => list.flatMap(([name, a], i) => list.slice(i + 1).filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0).map(([other]) => `${name} and ${other}`)));
+  });
+  await expect.poll(covered, { message: "at first", ...SLOW }).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (let i = 0; i < 6; i++) {
+    await expect.poll(covered, { message: `after ${i} turns, on a small phone`, ...SLOW }).toEqual([]);
+    await page.locator(".on-view").focus();
+    for (let n = 0; n < 4; n++) await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(400);
+  }
+});
 
 test("looking, walking and turning the dial by hand, and leaving in the middle of it", async ({ page }) => {
   test.setTimeout(200_000);
@@ -441,7 +546,7 @@ test("a backup carries the days, an older one leaves them alone, and they can be
   const restore = async (body) => { await page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) }); await expect(page.locator("#toast")).toHaveText("Backup imported."); };
   const text = await download();
   const { version, data } = JSON.parse(text);
-  expect(version).toBe(52);
+  expect(version).toBe(53);
   expect(data.opposite).toMatchObject({ number: 3, day: { light: 20 } });
   expect(text).not.toMatch(/preview/);
   const before = await saved(page);
