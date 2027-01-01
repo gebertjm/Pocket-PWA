@@ -1,4 +1,4 @@
-// The rooms, as the rules see them. How each looks is in rooms/.
+// The rooms, as the rules see them. How each looks is in furniture.js.
 //
 //   doors  the ways out besides the one you came by: L and R along the floor, U up the back
 //          stairs. A room can be had either way round, so an L is as good as an R.
@@ -7,7 +7,9 @@
 //   well   whether the dumb waiter stops there
 //   many   how many of it there are in a day
 //   clock  how far ahead the clock in it is, in hours and minutes
-const room = (id, name, doors, { cost = 0, gives = {}, well = false, many = 1, clock, found = "" }) => Object.freeze({ id, name, doors, cost, gives: Object.freeze(gives), well, many, clock: Object.freeze(clock), found });
+//   late   it isn't among the rooms until the climb begins
+//   floors the lowest and highest floors it can be had on
+const room = (id, name, doors, { cost = 0, gives = {}, well = false, many = 1, clock, found = "", late = false, floors = [0, 99] }) => Object.freeze({ id, name, doors, cost, gives: Object.freeze(gives), well, many, clock: Object.freeze(clock), found, late, floors: Object.freeze(floors) });
 
 export const ROOMS = Object.freeze([
   room("hall", "The front hall", "LRU", { many: 0, clock: [0, 0] }),
@@ -32,5 +34,14 @@ export const ROOMS = Object.freeze([
   room("workshop", "A workshop", "LU", { cost: 1, gives: { fuses: 2 }, clock: [1, 10], found: "Two fuses, in a drawer marked FUSES." }),
   room("boxroom", "A box room", "L", { well: true, clock: [5, 35] }),
   room("library", "A library", "LRU", { cost: 2, gives: { keys: 1, day: 2 }, clock: [3, 25], found: "A key, between two pages." }),
+  room("larder", "A larder", "L", { late: true, many: 2, gives: { day: 3 }, well: true, clock: [1, 5], floors: [0, 3], found: "Bread and cheese. You eat standing up." }),
+  room("sewing", "A sewing room", "LR", { late: true, gives: { keys: 1 }, clock: [2, 15], found: "A key, under the treadle." }),
+  room("billiard", "A billiard room", "LR", { late: true, cost: 1, gives: { fuses: 2 }, clock: [3, 15], found: "Two fuses, in the corner pocket." }),
+  room("switch", "A switch room", "LR", { late: true, gives: { fuses: 1 }, clock: [4, 20], found: "A fuse, still in its socket and not doing anything." }),
+  room("darkroom", "A darkroom", "L", { late: true, clock: [5, 30] }),
+  room("spare", "A spare room", "L", { late: true, gives: { day: 2 }, clock: [1, 35], found: "You put your feet up, on top of the covers." }),
+  room("school", "A schoolroom", "LR", { late: true, clock: [4, 35] }),
+  room("lookout", "An observatory", "LU", { late: true, clock: [2, 40], floors: [5, 8] }),
+  room("top", "The clock room", "LR", { many: 0, cost: 3, clock: [3, 40] }),
 ]);
 export const ROOM = Object.freeze(Object.fromEntries(ROOMS.map((r) => [r.id, r])));

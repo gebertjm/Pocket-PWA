@@ -179,6 +179,7 @@ sample of locks again to see that their fair numbers hold, in about half a minut
 Opposite Number: `node scripts/opposite/look.mjs` draws named moments of the house into
 `test-results/opposite/`, in a few seconds. Look at them after changing anything it draws.
 `node scripts/opposite/bots.mjs` plays hundreds of days, to show how often a plan works out.
+`node scripts/opposite/climber.mjs` (spoilers) plays whole games, to show how many days they take.
 
 Quiet Hours: `npm run check:quiet` proves that every puzzle has one answer and
 no bell to spare, and rates how hard each is, in a few seconds. It prints no

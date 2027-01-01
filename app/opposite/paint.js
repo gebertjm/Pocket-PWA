@@ -2,7 +2,7 @@
 // Each is a square that repeats. The fourth channel is how polished it is, so a seam between
 // two boards doesn't shine.
 export const SIDE = 512;
-export const PAINT = Object.freeze(Object.fromEntries(["plain", "boards", "parquet", "checker", "stripe", "flowers", "tiles", "brick", "stone", "rug", "books", "picture", "wood", "setts", "slate", "cloth", "dial", "leaves", "keys", "score", "clock", "damask", "street", "globe", "linen", "sprigs", "stars", "portraits", "plan", "flags"].map((name, i) => [name, i])));
+export const PAINT = Object.freeze(Object.fromEntries(["plain", "boards", "parquet", "checker", "stripe", "flowers", "tiles", "brick", "stone", "rug", "books", "picture", "wood", "setts", "slate", "cloth", "dial", "leaves", "keys", "score", "clock", "damask", "street", "globe", "linen", "sprigs", "stars", "portraits", "plan", "flags", "chalk"].map((name, i) => [name, i])));
 export const PAINTS = Object.keys(PAINT).length;
 
 function dice(seed) {
@@ -567,6 +567,21 @@ const PAINTERS = {
     c.beginPath(); c.moveTo(118, 40); c.lineTo(118, 450); c.stroke();
     c.fillStyle = "#dfe9ee"; c.font = "600 20px Georgia, serif"; c.fillText("SOUTH FRONT", 196, 484);
     for (let i = 0; i < 5; i++) c.fillRect(394, 70 + i * 26, 84 - (i % 3) * 18, 3);
+  },
+  // SPOILERS. What's been left on the schoolroom's board.
+  chalk(c, g, roll) {
+    c.fillStyle = "#2f3d36"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.2); g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 90; i++) { c.fillStyle = `rgb(226 232 222 / ${roll() * 0.035})`; c.save(); c.translate(roll() * S, roll() * S); c.rotate(roll() * 0.7 - 0.35); c.beginPath(); c.ellipse(0, 0, 30 + roll() * 90, 8 + roll() * 20, 0, 0, 7); c.fill(); c.restore(); }
+    c.fillStyle = "#eef0e4"; c.textAlign = "left";
+    const words = (text, x, y, size) => { c.save(); c.translate(x, y); c.scale(0.5, 1); c.font = `italic 700 ${size}px Georgia, 'Times New Roman', serif`; c.fillText(text, 0, 0); c.restore(); };
+    words("HOURS go along.", 30, 96, 84);
+    words("MINUTES go up, in fives.", 30, 210, 84);
+    words("Where do YOU go?", 30, 420, 64);
+    c.strokeStyle = "#eef0e4"; c.lineWidth = 3;
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) c.strokeRect(392 + i * 16, 250 + j * 26, 9, 17);
+    c.beginPath(); c.moveTo(390, 496); c.lineTo(476, 496); c.lineTo(468, 490); c.moveTo(476, 496); c.lineTo(468, 502); c.moveTo(380, 484); c.lineTo(380, 250); c.lineTo(376, 260); c.moveTo(380, 250); c.lineTo(384, 260); c.stroke();
+    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgb(47 61 54 / ${roll() * 0.6})`; c.fillRect(roll() * S, roll() * S, 1 + roll() * 3, 1 + roll()); }
   },
 };
 

@@ -3,10 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ROOM, ROOMS } from "../../app/opposite/deck.js";
-import { DOOR, beside, cellAt, dice, distances, goThrough, goTo, mirrored, newDay, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, take, unlock, wallsHere, wayOut, waysOut } from "../../app/opposite/plan.js";
+import { CELLS, DOOR, beside, belongsIn, call, callable, cellAt, dice, distances, floorOf, goThrough, goTo, homeOf, litWindows, mirrored, newDay, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, take, unlock, wallsHere, wayOut, waysOut } from "../../app/opposite/plan.js";
 import * as story from "../../app/opposite/story.js";
-import { MARKS, PAPERS, TOUCH, THINGS, ABOUT } from "../../app/opposite/words.js";
+import { ABOUT, ACROSS, HOME, MARKS, PAPERS, STRUCK, THINGS, TOUCH } from "../../app/opposite/words.js";
 import { nextMove, play } from "../../scripts/opposite/bots.mjs";
+import { spend, walk, wholeClimb } from "../../scripts/opposite/climber.mjs";
 
 // ---------- A day ----------
 test("a day goes the same way whenever it's played the same way, and differently on the next", () => {
@@ -113,11 +114,14 @@ const light = (life, cells) => { for (const cell of cells) { life.day.rooms[cell
 const evening = (life, cells) => { story.morning(life); light(life, cells); return story.evening(life); };
 
 test("each evening's answered by what it should be, and by nothing else", () => {
-  const all = story.ASKS.map(({ one }) => one);
-  for (const [n, ask] of story.ASKS.entries()) {
+  // The ones with an answer that's the same every time. The other two go by the day, below.
+  const asks = story.ASKS.filter(({ one }) => one);
+  assert.deepEqual(story.ASKS.filter(({ one }) => !one).map(({ id }) => id), ["clocks", "house"]);
+  const all = asks.map(({ one }) => one);
+  for (const [n, ask] of asks.entries()) {
     assert.ok(ask.answers(ask.one));
-    assert.ok(!ask.answers([]));
-    for (const [m, one] of all.entries()) if (m !== n && !(ask.id === "count" && one.length === 1)) assert.ok(!ask.answers(one), `${ask.id} is answered by ${story.ASKS[m].id}`);
+    assert.equal(ask.answers([]), ask.id === "dark");
+    for (const [m, one] of all.entries()) if (m !== n && !(ask.id === "count" && one.length === 1)) assert.ok(!ask.answers(one), `${ask.id} is answered by ${asks[m].id}`);
     for (const cell of [0, 24, 39]) if (!ask.one.includes(cell) && ask.id !== "count") assert.ok(!ask.answers([...ask.one, cell].sort((a, b) => a - b)), "one too many");
     // Nobody can be caught out by which way round it is, where the thing looks the same.
     if (["row", "cross", "arrow", "face"].includes(ask.id)) assert.ok(ask.answers(mirrored(ask.one)));
@@ -163,11 +167,11 @@ test("everything that can be found or said has its words", () => {
   for (const { id } of ROOMS) { const mark = story.markIn(life, id); if (mark) assert.ok(MARKS[mark], id); }
 });
 
-test("it can all be done, by drafting alone, in a reasonable number of days", () => {
+test("the way in can all be done, by drafting alone, in a reasonable number of days", () => {
   const days = [];
   for (let seed = 1; seed <= 60; seed++) {
     const life = story.fresh(seed * 7919);
-    while (life.asked < story.LAST && life.number < 60) {
+    while (life.asked < story.CLIMB && life.number < 60) {
       story.morning(life);
       while (life.step.length) assert.ok(PAPERS[story.takeStep(life)]);
       const goal = story.ASKS[life.asked].one;
@@ -175,7 +179,7 @@ test("it can all be done, by drafting alone, in a reasonable number of days", ()
       story.evening(life);
       assert.deepEqual(story.readLife(JSON.parse(JSON.stringify(life))), life, "a save is the same when it's read back");
     }
-    assert.equal(life.asked, story.LAST);
+    assert.equal(life.asked, story.CLIMB);
     days.push(life.number);
   }
   days.sort((a, b) => a - b);
@@ -209,12 +213,233 @@ test("what's too heavy to carry can be got to where it's wanted, and makes its d
   assert.equal(story.heavyIn(life), "");
 });
 
+// ---------- The climb ----------
+// Somebody who's answered everything up to question `asked`, on their next morning.
+const climbing = (seed, asked = story.CLIMB, more = {}) => {
+  const life = story.fresh(seed);
+  Object.assign(life, { asked, number: 8, nights: 8, things: ["pencil", "servicekey", "dial", "jemmy", "photograph", "lodestone", "watch", "cagekey", "roofkey"].slice(0, asked) }, more);
+  story.morning(life);
+  return life;
+};
+// A door that goes somewhere new, from the front hall.
+const door = (day) => ["L", "R", "U"].find((w) => { const out = wayOut(day, DOOR, w); return out && !out.built; });
+
+test("every room has one place it belongs, which its clock gives, and nowhere else does", () => {
+  const all = ROOMS.map(({ id }) => homeOf(id));
+  assert.equal(new Set(all).size, ROOMS.length);
+  for (const { id, clock } of ROOMS) {
+    const cell = homeOf(id);
+    assert.ok(cell >= 0 && cell < CELLS, id);
+    assert.equal(belongsIn(cell), id);
+    if (id !== "hall" && id !== "top") assert.equal(cell, cellAt(clock[0] - 1, clock[1] / 5), id);
+  }
+});
+
+test("a room comes home when it's put where it belongs, in the climb and not before it", () => {
+  const home = homeOf("kitchen");
+  const beneath = home - 5;
+  const near = home - 1;
+  for (const [asked, right] of [[4, false], [5, true]]) {
+    const life = climbing(31, asked);
+    const { day } = life;
+    day.rooms[beneath] = { id: "stairs", doors: "LRU", lit: false, took: false, right: false };
+    day.at = beneath;
+    offerAt(day, beneath, "U").locked = false;
+    day.offers[`${beneath}U`].rooms[0] = { id: "kitchen", doors: "L" };
+    const went = goThrough(day, "U", 0);
+    assert.equal(went.right, right);
+    assert.equal(day.rooms[home].doors, right ? "LR" : "L");
+    assert.equal(story.comeHome(day), right ? 1 : 0);
+    story.evening(life);
+    assert.deepEqual(life.right, right ? { kitchen: "LR" } : {});
+    story.morning(life);
+    assert.equal(life.day.rooms[home]?.id, right ? "kitchen" : undefined);
+    if (!right) continue;
+    // It's there from now on, in the dark, and it takes no daylight to go into it.
+    assert.ok(life.day.rooms[home].right && !life.day.rooms[home].lit);
+    life.day.rooms[near] = { id: "landing", doors: "LRU", lit: false, took: false, right: false };
+    assert.equal(distances(life.day).get(home), 1, "only the room on the way");
+    const { light } = life.day;
+    assert.ok(walk(life.day, home));
+    assert.equal(life.day.light, light - 1);
+    assert.ok(walk(life.day, near));
+    const { clock } = life.day;
+    life.day.light = 0; // and it can still be got into when there's no light left
+    assert.ok(walk(life.day, home));
+    assert.deepEqual([life.day.light, life.day.clock], [0, clock]);
+    assert.ok(!walk(life.day, near));
+  }
+});
+
+test("the only one of a room is never offered again once it's home, and the new rooms aren't before the climb", () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const roll = dice(seed, "late");
+    const before = play([cellAt(Math.floor(roll() * 5), 8)], { seed, skilled: false, roll }).day;
+    for (const { rooms } of Object.values(before.offers)) for (const { id } of rooms) assert.ok(!ROOM[id].late && id !== "top", id);
+    const life = climbing(seed, 5, { right: { gallery: "LRU", study: "LR" } });
+    play([cellAt(Math.floor(roll() * 5), 8)], { day: life.day, skilled: false, roll });
+    for (const { to, rooms } of Object.values(life.day.offers)) {
+      assert.ok(rooms.some(({ id }) => ROOM[id].cost === 0));
+      for (const { id } of rooms) { assert.ok(!["gallery", "study", "top"].includes(id), id); const [low, high] = ROOM[id].floors ?? [0, 8]; assert.ok(belongsIn(to) === id || (floorOf(to) >= low && floorOf(to) <= high), `${id} on floor ${floorOf(to)}`); }
+    }
+  }
+});
+
+test("a room can be called to a door once a day, if its clock's been read and it can go there", () => {
+  const life = climbing(12, 6);
+  const { day } = life;
+  const way = door(day);
+  offerAt(day, DOOR, way).locked = false;
+  assert.deepEqual(callable(day, DOOR, way, []), []);
+  const known = callable(day, DOOR, way, ROOMS.map(({ id }) => id));
+  assert.ok(known.length > 8 && !known.includes("hall") && !known.includes("top"));
+  const id = known.at(-1);
+  assert.deepEqual(callable(day, DOOR, way, [id]), [id]);
+  const where = call(day, DOOR, way, id, 2);
+  const { rooms } = offerAt(day, DOOR, way);
+  assert.equal(rooms[where].id, id);
+  assert.equal(new Set(rooms.map((r) => r.id)).size, 3);
+  assert.equal(day.calls, 0);
+  assert.deepEqual(callable(day, DOOR, way, known), []);
+  assert.equal(call(day, DOOR, way, known[0]), null);
+  const none = climbing(12, 5);
+  offerAt(none.day, DOOR, way).locked = false;
+  assert.deepEqual(callable(none.day, DOOR, way, known), [], "not without the means");
+});
+
+test("what goes by where rooms are is answered by rooms at home, and not by any others", () => {
+  const r = (id, right) => ({ id, doors: "LRU", lit: false, took: false, right });
+  const at = (life, ids, right) => { for (const id of ids) life.day.rooms[homeOf(id)] = r(id, right); light(life, ids.map(homeOf)); return story.evening(life).answered; };
+  assert.equal(at(climbing(3, 5), ["study"], true), true);
+  assert.equal(at(climbing(3, 5), ["study"], false), false);
+  assert.equal(at(climbing(3, 5), ["study", "kitchen"], true), false);
+  const many = ["study", "kitchen", "laundry", "library", "gallery", "bedroom", "stairs", "workshop"];
+  assert.equal(at(climbing(3, 8), many.slice(0, story.MANY - 1), true), false);
+  assert.equal(at(climbing(3, 8), many.slice(0, story.MANY), true), true);
+  assert.equal(at(climbing(3, 8), many, true), true);
+  const one = climbing(3, 8);
+  one.day.rooms[20] = r("corridor", false);
+  light(one, [20]);
+  assert.equal(at(one, many, true), false);
+});
+
+test("the top of the house is always behind its door once there's a key to it, and winds once", () => {
+  const life = climbing(44, 9);
+  const top = homeOf("top");
+  const { day } = life;
+  const under = top - 5;
+  day.rooms[under] = { id: "stairs", doors: "LRU", lit: false, took: false, right: false };
+  day.at = under;
+  day.fuses = 9;
+  const offer = offerAt(day, under, "U");
+  const pick = offer.rooms.findIndex(({ id }) => id === "top");
+  assert.ok(pick >= 0);
+  assert.ok(redraw(day, under, "U").rooms.some(({ id }) => id === "top"), "and however often it's asked");
+  offer.locked = false;
+  assert.equal(story.canWind(life), false);
+  const { number } = life;
+  assert.ok(goThrough(day, "U", day.offers[`${under}U`].rooms.findIndex(({ id }) => id === "top")));
+  assert.equal(story.canWind(life), true);
+  assert.ok(story.wind(life));
+  assert.deepEqual([life.time, life.home, life.number], ["night", 1, number]);
+  assert.deepEqual(litWindows(life.day), [DOOR, top].sort((a, b) => a - b));
+  assert.equal(story.wind(life), null);
+  story.morning(life);
+  assert.equal(life.ring, "home");
+  story.answerPhone(life);
+  story.evening(life);
+  story.morning(life);
+  assert.equal(life.ring, "");
+  life.day.at = top;
+  life.day.rooms[top] ??= { id: "top", doors: "LR", lit: false, took: false, right: true };
+  assert.equal(story.canWind(life), false);
+});
+
+test("the telescope finds a room a day, and the notebook marks what there's reason to know", () => {
+  const life = climbing(8, 5, { clocks: ["study"] });
+  assert.deepEqual(story.knownHomes(life), {});
+  const first = story.lookAcross(life);
+  assert.deepEqual(story.lookAcross(life), first, "the same one all day");
+  assert.equal(first.cell, homeOf(first.id));
+  assert.deepEqual(story.knownHomes(life), { [first.cell]: first.id });
+  life.things.push("watch");
+  assert.equal(story.knownHomes(life)[homeOf("study")], "study");
+  const seen = new Set([first.id]);
+  for (let i = 0; i < 40; i++) { story.evening(life); story.morning(life); const next = story.lookAcross(life); if (next) seen.add(next.id); else break; }
+  assert.equal(seen.size, ROOMS.length - 2);
+  assert.ok(ACROSS.none && ACROSS.seen("A study", "third", 2).includes("A study".slice(2)));
+});
+
+test("the cage in the cellar wants its key, and what's to be read in a room is kept", () => {
+  const life = climbing(5, 7);
+  assert.equal(story.openCage(life), false);
+  life.things.push("cagekey");
+  assert.equal(story.openCage(life), true);
+  assert.ok(life.papers.includes("crate") && PAPERS.crate);
+  for (const { id } of ROOMS) { const find = story.findIn(life, id); if (find) assert.ok(PAPERS[find] && life.papers.includes(find), id); }
+  assert.ok(STRUCK.length === 3 && HOME.lines.length && PAPERS["phone-home"]);
+});
+
+test("the climb can be done to its end, by somebody who knows it and somebody who doesn't", () => {
+  for (const knows of [true, false]) {
+    const days = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const { life, days: took, done } = wholeClimb(seed * 104729, { knows, each: (now) => { assert.deepEqual(story.readLife(JSON.parse(JSON.stringify(now))), now, "a save is the same when it's read back"); for (const item of now.step) assert.ok(PAPERS[item], item); } });
+      assert.ok(done, `life ${seed} didn't get there`);
+      assert.equal(life.asked, story.LAST);
+      days.push(took);
+    }
+    days.sort((a, b) => a - b);
+    assert.ok(days[20] <= 15 && days.at(-1) <= 40, `the middle one took ${days[20]} and the longest ${days.at(-1)}`);
+  }
+});
+
+test("a save from before the climb carries on into it, wherever it had got to", () => {
+  // As 1.70.0 kept one: none of the climb's fields, in the life or in its day.
+  const older = (life) => {
+    const old = JSON.parse(JSON.stringify(life));
+    for (const key of ["right", "spied", "looked", "home"]) delete old[key];
+    if (old.day) { for (const key of ["calls", "climb", "top"]) delete old.day[key]; for (const r of Object.values(old.day.rooms)) delete r.right; }
+    return old;
+  };
+  const life = story.fresh(77);
+  evening(life, story.ASKS[0].one);
+  evening(life, story.ASKS[0].one);
+  story.morning(life);
+  const back = story.readLife(older(life));
+  assert.deepEqual(back, life);
+  // At the end of what there was: everything answered, the photograph on the step or taken in.
+  for (const taken of [false, true]) for (const time of ["night", "day"]) {
+    const end = story.fresh(78);
+    Object.assign(end, { asked: story.CLIMB, number: 9, nights: 8, shown: ["row", "cross", "count", "arrow", "face", "after"], papers: ["pencil", "slip-count"], things: ["pencil", "servicekey", "dial", "jemmy"] });
+    end.day = newDay(78, 9, { walls: 2, redraws: 1 });
+    end.time = time;
+    if (taken) { end.things.push("photograph"); end.papers.push("photograph"); } else end.step.push("photograph");
+    const on = story.readLife(older(end));
+    assert.equal(on.asked, story.CLIMB);
+    assert.equal(on.day.climb, false);
+    if (time === "day") story.evening(on);
+    story.morning(on);
+    assert.equal(on.day.climb, true);
+    assert.equal(on.step.filter((v) => v === "slip-clocks").length, 1);
+    while (on.step.length) assert.ok(PAPERS[story.takeStep(on)]);
+    assert.ok(on.things.includes("photograph"));
+    story.evening(on);
+    story.morning(on);
+    assert.equal(on.step.length, 0, "and it's only told once");
+    let won = false;
+    for (let n = 0; n < 60 && !won; n++) { while (on.step.length) story.takeStep(on); won = spend(on); if (!won) { story.evening(on); story.morning(on); } }
+    assert.ok(won);
+  }
+});
+
 test("a save that's been spoiled is mended or refused, and never breaks anything", () => {
   const life = story.fresh(21);
   evening(life, story.ASKS[0].one);
   evening(life, story.ASKS[0].one);
   story.morning(life);
   play([12], { day: life.day });
+  Object.assign(life, { right: { kitchen: "LRU" }, spied: ["study"], looked: life.number });
   const good = JSON.parse(JSON.stringify(life));
   assert.deepEqual(story.readLife(good), life);
   for (const bad of [null, 4, "x", [], {}, { v: 9, seed: 1 }, { v: 1 }]) assert.equal(story.readLife(bad), null);

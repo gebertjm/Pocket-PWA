@@ -6,8 +6,8 @@
 // each wall is made both ways, and whichever is wanted is drawn (`parts` in makeRoom).
 import { Builder, PRISM, TRAP } from "./build.js";
 import { PAINT } from "./paint.js";
-import { BRASS, EBONY, COPPER, MAHOGANY, OAK, WHITE, bands, disc } from "./pieces.js";
-import { FURNISH, wallClock } from "./furniture.js";
+import { BRASS, EBONY, COPPER, IRON, MAHOGANY, OAK, WHITE, bands, disc, wallClock } from "./pieces.js";
+import { FURNISH } from "./furniture.js";
 import { SETS } from "./sets.js";
 
 export const WIDE = 4;
@@ -99,7 +99,7 @@ export function makeRoom(id) {
   }
 
   // The furniture comes up through the floor one thing at a time, and what's hung comes down.
-  into("base", () => b.moving({ kind: TRAP, pivot: [0, -2.9, 0] }, () => { FURNISH[id](b); const { clock } = set; if (clock && !clock.tall) wallClock(b, clock.at, clock.yaw, clock.r); }));
+  into("base", () => b.moving({ kind: TRAP, pivot: [0, -2.9, 0] }, () => { FURNISH[id](b); for (const clock of [set.clock, set.also]) if (clock && !clock.tall) wallClock(b, clock.at, clock.yaw, clock.r); }));
   const things = new Map();
   const loose = b.corners.filter((c) => c.kind === TRAP);
   for (const c of loose) { const at = things.get(c.own) ?? { lo: 9, x: 0, z: 0, n: 0 }; at.lo = Math.min(at.lo, c.p[1]); at.x += c.p[0]; at.z += c.p[2]; at.n += 1; things.set(c.own, at); }
@@ -257,6 +257,27 @@ export function makeParts() {
   part("hour", hand(0.1, 0.006));
   part("minute", hand(0.15, 0.004));
   part("pendulum", (b) => b.look(BRASS, () => { b.box([-0.004, -0.86, -0.003], [0.004, 0, 0.003]); b.at([0, -0.88, -0.01], 0, () => disc(b, 0.075, 0, 0.02)); }));
+  // For the clock room: a toothed wheel a metre across, and a weight with its piece of chain.
+  part("wheel", (b) => b.look({ ...BRASS, tint: "#c79443" }, () => {
+    const at = (r, a) => [Math.cos(a) * r, Math.sin(a) * r, 0];
+    b.pipe(Array.from({ length: 33 }, (_, i) => at(0.43, (i / 32) * Math.PI * 2)), 0.035, { sides: 6 });
+    for (let i = 0; i < 5; i++) b.rod(at(0, 0), at(0.43, (i / 5) * Math.PI * 2), 0.022);
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; b.pipe([at(0.44, a), at(0.5, a)], 0.03, { to: 0.02, sides: 5 }); }
+    disc(b, 0.09, -0.03, 0.05);
+  }));
+  part("weight", (b) => { b.look({ ...BRASS, tint: "#b58538" }, () => b.lathe([0, 0, 0], [[0, 0], [0.07, 0.01], [0.075, 0.04], [0.075, 0.34], [0.06, 0.37], [0.015, 0.4], [0.012, 0.44]], { sides: 20 })); b.look(IRON, () => b.rod([0, 0.44, 0], [0, 0.9, 0], 0.007)); });
+  // SPOILERS. Somebody at a window, seen from outside with the light behind them, and the arm
+  // they have up, which turns at the shoulder.
+  const navy = { paint: PAINT.cloth, tint: "#26364c", size: 0.3, gloss: 0 };
+  part("somebody", (b) => {
+    b.look(navy, () => { b.lathe([0, -0.2, 0], [[0.18, 0], [0.18, 0.7], [0.14, 1.02], [0.165, 1.3], [0.175, 1.46], [0.13, 1.56], [0.05, 1.62]], { sides: 20 }); for (const x of [-0.15, 0.15]) b.ball([x, 1.3, 0], 0.075, { sides: 14 }); b.pipe([[-0.16, 1.31, 0], [-0.225, 1.04, 0.02], [-0.2, 0.78, -0.04]], 0.052, { sides: 12 }); });
+    b.look({ paint: PAINT.plain, tint: "#c99a78", gloss: 0.2 }, () => { b.rod([0, 1.36, 0], [0, 1.46, 0], 0.045); b.ball([0, 1.56, 0], 0.1, { sides: 16, squash: 1.2 }); b.ball([-0.2, 0.75, -0.045], 0.042, { sides: 8 }); });
+    b.look({ paint: PAINT.cloth, tint: "#2a1a12", size: 0.1, gloss: 0.2 }, () => { b.ball([0, 1.605, 0.018], 0.113, { sides: 16, squash: 1.02 }); b.ball([0.02, 1.7, 0.07], 0.06, { sides: 12 }); });
+  });
+  part("arm", (b) => {
+    b.look(navy, () => { b.ball([0, 0, 0], 0.07, { sides: 12 }); b.pipe([[-0.03, -0.02, 0], [0.06, 0.07, 0], [0.115, 0.17, 0], [0.12, 0.36, -0.02]], 0.052, { sides: 12 }); });
+    b.look({ paint: PAINT.plain, tint: "#c99a78", gloss: 0.2 }, () => { b.ball([0.12, 0.4, -0.02], 0.045, { sides: 10, squash: 1.1 }); for (const a of [-0.35, -0.12, 0.12, 0.35]) b.rod([0.12 + a * 0.06, 0.42, -0.02], [0.12 + a * 0.13, 0.5, -0.02], 0.011); });
+  });
   part("globe", (b) => b.look({ paint: PAINT.globe, tint: "#ffffff", gloss: 0.8, size: 0.9 }, () => b.ball([0, 0, 0], 0.27, { sides: 30, quiet: true })));
   part("record", (b) => { b.look({ ...EBONY, gloss: 0.9 }, () => b.lathe([0, 0, 0], [[0.15, 0], [0.15, 0.006], [0.055, 0.006]], { sides: 30, quiet: true })); b.look({ paint: PAINT.dial, tint: "#c0563c", size: 0.12 }, () => b.sheet([-0.04, 0.007, 0.04], [0.08, 0, 0], [0, 0, -0.08], { uv: [0, 0, 1, 1], n: [0, 1, 0] })); });
   part("kettle", (b) => {

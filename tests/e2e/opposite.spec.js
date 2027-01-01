@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
+import { cellAt, homeOf, newDay } from "../../app/opposite/plan.js";
+import * as story from "../../app/opposite/story.js";
 
 const problems = new WeakMap();
 const fetched = new WeakMap();
@@ -88,10 +90,11 @@ const misfits = (page) => page.evaluate(() => {
     small: buttons.filter((el) => { const r = el.getBoundingClientRect(); return r.width < 43.9 || r.height < 43.9; }).map(name),
     off: [...buttons, ...[...home.querySelectorAll(".on-says, .on-end, .on-paper, .on-spot span, .on-now > *")].filter(shown)].filter((el) => !inPage(el)).filter((el) => { const r = el.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5; }).map(name),
     cut: [...home.querySelectorAll(".on-button, .on-turn, .on-plain, .on-cell span, .on-tabs button")].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map(name),
+    over: buttons.filter((el) => !el.matches(".on-spot")).flatMap((el, i, all) => all.slice(i + 1).filter((other) => { const [a, b] = [el, other].map((e) => e.getBoundingClientRect()); return [".on-sheet", ".on-list"].every((where) => el.closest(where) === other.closest(where)) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1; }).map((other) => `${name(el)} and ${name(other)}`)),
     wide: document.documentElement.scrollWidth - innerWidth,
   };
 });
-const FITS = { small: [], off: [], cut: [], wide: 0 };
+const FITS = { small: [], off: [], cut: [], over: [], wide: 0 };
 const SIZES = [[320, 568], [852, 393], [1280, 800]];
 
 test("it's behind a switch in Settings, and nothing of it is fetched until it's opened", async ({ page }) => {
@@ -216,6 +219,104 @@ test("a whole day, with things kept still: a door, a room, its lamp, the evening
   expect(Object.keys((await saved(page)).day.rooms)).toEqual(["2"]);
 });
 
+// SPOILERS from here to the next of these lines. A day of the climb, with somebody standing in
+// `at`, and rooms put where they're wanted.
+function climbing({ asked, at, rooms, ...more }) {
+  const life = { ...story.fresh(7), asked, number: 20, nights: 19, time: "day", things: ["pencil", "servicekey", "dial", "jemmy", "photograph", "lodestone", "watch", "cagekey", "roofkey"].slice(0, asked), clocks: ["kitchen", "study", "bedroom", "library", "plants", "stairs", "bathroom", "linen", "store"], papers: ["slip-clocks", "slip-hands", "slip-house"], shown: story.ASKS.map(({ id }) => id).concat("after"), ...more };
+  life.day = newDay(life.seed, life.number, story.extras(life));
+  for (const [cell, id, doors, right = false] of rooms) life.day.rooms[cell] = { id, doors, lit: false, took: false, right };
+  Object.assign(life.day, { at, came: [2, at] });
+  return life;
+}
+const fitsAll = async (page, where) => {
+  const size = page.viewportSize();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => misfits(page), { message: `${where} at ${width} by ${height}`, ...SLOW }).toEqual(FITS);
+  }
+  await page.setViewportSize(size);
+};
+
+test("the climb: a room's called to a door, comes home, and is there on the map", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const home = homeOf("kitchen");
+  const life = climbing({ asked: 8, at: home - 1, right: { gallery: "LRU", study: "LR" }, rooms: [[home - 1, "landing", "LR"], [homeOf("lookout"), "lookout", "LU"]] });
+  life.papers.push("print");
+  life.day.offers[`${home - 1}R`] = { to: home, locked: false, rooms: [{ id: "linen", doors: "L" }, { id: "corridor", doors: "LR" }, { id: "music", doors: "LR" }] };
+  await switchOn(page, life);
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await touch(page, "door-R");
+  await at(page, "door");
+  await press(page, "Lodestone");
+  await expect(page.getByText("Which room?")).toBeFocused(SLOW);
+  await fitsAll(page, "the rooms to call");
+  await press(page, "Kitchen");
+  await expect(page.locator(".on-what")).toContainText("A kitchen", SLOW);
+  await expect(page.getByRole("button", { name: "Lodestone" })).toHaveCount(0);
+  await page.locator(".on-go").click(SLOW);
+  await expect(says(page)).toContainText(/strikes/, SLOW);
+  await ready(page);
+  expect((await saved(page)).day.rooms[home]).toMatchObject({ id: "kitchen", right: true, doors: "LR" });
+  await touch(page, "clock");
+  await expect(says(page)).toContainText(/right/, SLOW);
+  await ready(page);
+  await touch(page, "lamp");
+  await ready(page);
+  await press(page, "Notebook");
+  await expect(page.getByRole("button", { name: /^A kitchen, .*where it belongs, where you are/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /where a bedroom belongs$/ })).toBeVisible();
+  await expect(page.getByText(/3 so far/)).toBeVisible();
+  await page.getByRole("button", { name: /^The front hall/ }).click();
+  await expect(page.getByRole("button", { name: "Walk there" })).toBeVisible();
+  await fitsAll(page, "the map");
+  // A picture of your own front is from outside, so it's the other way round from the map.
+  await page.getByRole("tab", { name: "Papers" }).click();
+  await page.locator("summary", { hasText: "In the tray" }).click();
+  await expect(page.getByRole("img", { name: `The front, as it would be this evening: floor 0, window 3; floor 1, window ${5 - (home % 5)}` })).toBeVisible();
+});
+
+test("the climb's end, and the morning after it", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const top = homeOf("top");
+  await switchOn(page, climbing({ asked: 9, at: top, rooms: [[top, "top", "LR", true], [cellAt(1, 8), "lookout", "LRU", true]], marks: ["top"] }));
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  // Through a telescope, next door.
+  await press(page, "Notebook");
+  await page.getByRole("button", { name: /^An observatory/ }).click();
+  await press(page, "Walk there");
+  await ready(page);
+  await touch(page, "thing");
+  await expect(says(page)).toContainText(/over there, on the/, SLOW);
+  await expect(page.getByRole("button", { name: "Step back" })).toBeVisible(SLOW);
+  await fitsAll(page, "the lens");
+  await press(page, "Step back");
+  await ready(page);
+  await press(page, "Notebook");
+  await page.getByRole("button", { name: /^The clock room/ }).click();
+  await press(page, "Walk there");
+  await ready(page);
+  await touch(page, "wind");
+  await at(page, "out");
+  // It's done from the moment it's begun, so leaving in the middle of it loses nothing.
+  expect(await saved(page)).toMatchObject({ home: 1, time: "night" });
+  await at(page, "end");
+  await expect(page.getByRole("heading", { name: "Evening 20" })).toBeFocused();
+  await press(page, "Sleep");
+  await ready(page);
+  await touch(page, "thing");
+  await press(page, "Hang up");
+  await expect(page.locator(".on-paper h2")).toBeFocused(SLOW);
+  await fitsAll(page, "the card");
+  await press(page, "Go on");
+  await ready(page);
+  expect(await saved(page)).toMatchObject({ home: 2, number: 21, time: "day" });
+});
+// No more SPOILERS.
+
 test("looking, walking and turning the dial by hand, and leaving in the middle of it", async ({ page }) => {
   test.setTimeout(200_000);
   await goIn(page);
@@ -283,7 +384,7 @@ test("a backup carries the days, an older one leaves them alone, and they can be
   const restore = async (body) => { await page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) }); await expect(page.locator("#toast")).toHaveText("Backup imported."); };
   const text = await download();
   const { version, data } = JSON.parse(text);
-  expect(version).toBe(50);
+  expect(version).toBe(51);
   expect(data.opposite).toMatchObject({ number: 3, day: { light: 20 } });
   expect(text).not.toMatch(/preview/);
   const before = await saved(page);

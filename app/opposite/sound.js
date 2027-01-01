@@ -124,6 +124,13 @@ const VOICES = {
   paper: (t) => { for (let i = 0; i < 5; i++) hiss(t + i * 0.05, 0.05, 0.07, { from: 3600 + Math.random() * 1600, q: 1.2, hall: 0.2 }); },
   hum: (t) => { for (const f of [50, 100, 150]) tone(f, t, 3.4, 0.07, { type: "triangle", rise: 1, hold: 1.4 }); for (let i = 0; i < 7; i++) knock(t + 0.1 + i * 0.13, 0.14, 500 + i * 40); },
   bath: (t) => hiss(t, 2.6, 0.08, { from: 1800, slide: 1300, q: 0.6, rise: 0.2, hold: 1.4 }),
+  // A room coming home: three low strokes of a clock, and the walls after it.
+  strike: (t) => { for (let i = 0; i < 3; i++) { bell(t + i * 0.95, 57, 0.2, 4.2, { hall: 1 }); bell(t + i * 0.95, 45, 0.12, 4.6, { hall: 1 }); knock(t + i * 0.95, 0.12, 700); } for (const [at, f] of [[2.3, 92], [2.55, 74], [2.72, 84]]) knock(t + at, 0.3, f); },
+  call: (t) => { for (const [i, n] of [64, 71, 76].entries()) tone(hz(n), t + i * 0.16, 2.2, 0.05, { rise: 0.3, hold: 0.4, hall: 1 }); },
+  wind: (t, secs) => { for (let i = 0; i < 22; i++) { hiss(t + (i / 22) * secs, 0.03, 0.17, { from: 1500 + (i % 2) * 500, q: 5 }); knock(t + (i / 22) * secs, 0.1, 330); } tone(64, t, secs, 0.05, { type: "sawtooth", slide: 96, low: 320, rise: 0.4, hold: secs * 0.6 }); bell(t + secs + 0.3, 45, 0.26, 7, { hall: 1 }); },
+  // A floor lighting, from the ground up.
+  floor: (t, i) => { const n = [45, 52, 57, 60, 64, 67, 69, 72, 76][i]; for (const [at, up] of [[0, 0], [0.05, 12]]) tone(hz(n + up), t + at, 3.6, 0.05, { type: "triangle", low: 1600, rise: 0.08, hold: 0.8, hall: 1 }); bell(t, n + 12, 0.07, 3, { hall: 1 }); },
+  home: (t) => { [[45, 57, 64, 69, 73], [50, 57, 62, 69, 74], [40, 56, 64, 68, 71], [45, 57, 64, 73, 81]].forEach((notes, i) => { for (const n of notes) tone(hz(n), t + i * 2.3, i === 3 ? 7 : 3.9, 0.036, { type: "triangle", low: 1700, rise: 0.9, hold: i === 3 ? 3 : 1.4, hall: 1 }); bell(t + i * 2.3 + 0.5, notes[4] + 12, 0.05, 3.4, { hall: 1 }); }); },
   chime: (t) => bell(t, 84, 0.12, 1.6),
   answer: (t, i) => { bell(t, [69, 72, 76][i], 0.16, 3.6, { hall: 1 }); tone(hz([45, 45, 48][i]), t, 3.4, 0.07, { type: "triangle", low: 500, rise: 0.05, hall: 1 }); },
 };

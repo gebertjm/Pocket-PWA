@@ -24,5 +24,9 @@ export const MOMENTS = {
   climbturn: moment({ there: { cell: 21, from: "B", rooms: [{ id: "bedroom", doors: "LB" }, { id: "store", doors: "RB" }, { id: "stairs", doors: "LRB" }], lamp: 0 }, dialed: true, blind: 1, dial: { from: 0, to: 1, go: 0.5 }, eye: at(21, [-1.375, 1.5, 6.35]), yaw: Math.PI, pitch: -0.16 }),
   high: inside("bedroom", { here: { id: "bedroom", cell: 42, doors: "L", lamp: 0 }, eye: at(42, [0.2, 1.6, 0.4]), yaw: Math.PI, pitch: -0.25 }),
   outside: moment({ ...square, here: { id: "study", cell: 17, doors: "L", lamp: 2.2 }, cells: front([2, 16, 18]), window: 1.5 }),
+  // SPOILERS: how the climb ends.
+  somebody: moment({ eye: [0, placeOf(42)[1] + 1.2, -64], yaw: Math.PI, pitch: 0.02, fov: 0.57, hour: 20.6, stars: 1, smoke: 1, posts: [1, 1, 1, 1, 1, 1], across: { cell: 42, up: 1, wave: 0.2 }, cells: front([42, 87]) }),
+  ablaze: moment({ ...square, eye: [0, -9.3, -25.5], yaw: Math.PI, cells: front(Array.from({ length: 90 }, (_, i) => i)) }),
+  lens: moment({ hour: 12, eye: [0.2, 21, -1.3], yaw: Math.PI, pitch: -0.11, fov: 0.15, cells: front([45 + 25]) }),
   across: moment({ ...square, eye: [0, -9.3, -25.5], yaw: Math.PI, here: { id: "study", cell: 17, doors: "L", lamp: 2.2 }, cells: front([61, 62, 63]) }),
 };
