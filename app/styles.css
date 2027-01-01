@@ -726,6 +726,10 @@ legend.card__title + * {
   border-top: 1px solid var(--border);
 }
 
+.card__text + .switch-row {
+  margin-top: 12px;
+}
+
 .switch-row:first-of-type {
   border-top: 0;
 }

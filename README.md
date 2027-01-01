@@ -100,6 +100,8 @@ folder is the whole site. The games are listed in the Play tab:
 - **Locksmiths** (a preview: turn it on in Settings → Preview): work out how a lock is put together from the way
   it refuses to open, then build one for a friend. Locks and replies travel as short codes in a message, and you
   can watch every press of a friend's go at yours. There's a lock for everybody each day. See [docs/locks/](docs/locks/README.md).
+- **Opposite Number** (a preview: turn it on in Settings → Preview): a first look at a game in a house whose
+  rooms change with the dials on their doors, in 3D. About three minutes, with nothing to solve yet. See [docs/opposite/](docs/opposite/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -173,6 +175,9 @@ or `fittings.js`.
 Locksmiths: `npm run check:locks` checks the rules against a second copy of them, and plays a
 sample of locks again to see that their fair numbers hold, in about half a minute. After changing
 `app/locks/rules.js`, run `node scripts/locks/fairs.mjs` first, which works out all the fair numbers.
+
+Opposite Number: `node scripts/opposite/look.mjs` draws named moments of the house into
+`test-results/opposite/`, in a few seconds. Look at them after changing anything it draws.
 
 Quiet Hours: `npm run check:quiet` proves that every puzzle has one answer and
 no bell to spare, and rates how hard each is, in a few seconds. It prints no

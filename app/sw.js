@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.68.0";
+const VERSION = "1.69.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "84109b07db9bba05",
-  "app.js": "7d894a509cfd011c",
+  "./": "860eb02573127bae",
+  "app.js": "5414cfbe2ae8e6a7",
   "ferry/art.js": "1d0aafdb1c4c4ebe",
   "ferry/code.js": "ed3fd87bbc90099b",
   "ferry/ferry.css": "249fac64630993a1",
@@ -96,6 +96,20 @@ const PRECACHE = {
   "locks/watch.js": "652ffe7b184bd09d",
   "locks/words.js": "ee08e6f1fbe7a207",
   "manifest.webmanifest": "a5f45672564f70df",
+  "opposite/build.js": "62cc3b3ec6614f0e",
+  "opposite/house.js": "14f78a3002c0bb70",
+  "opposite/main.js": "3500aba545c7a8bd",
+  "opposite/math.js": "7644abeb298536d7",
+  "opposite/opposite.css": "0ace095d245d0a92",
+  "opposite/pace.js": "181a4ad74d9bf07e",
+  "opposite/paint.js": "0084d2df3d74decb",
+  "opposite/play.js": "f79a2a594272aa70",
+  "opposite/reckon.js": "d35140c74148b5f7",
+  "opposite/rooms.js": "3d11467e2fb7bd0c",
+  "opposite/save.js": "2548cc1da589595c",
+  "opposite/shaders.js": "ada71742cb378fc2",
+  "opposite/sound.js": "6020d0272ddfa4d0",
+  "opposite/stage.js": "0ee2320ea3d66963",
   "palimpsest/content/annexe-documents.js": "e5a6a24384cf5e01",
   "palimpsest/content/annexe-puzzles.js": "86906e65f459988c",
   "palimpsest/content/annexe-scenes.js": "1b6cc0180df123eb",
@@ -264,7 +278,7 @@ const PRECACHE = {
   "stopover/wash.js": "4db49de74feb127e",
   "stopover/week.js": "c3e4dafdb857ae25",
   "stopover/words.js": "324c12590430628f",
-  "styles.css": "80d299a34745e8db",
+  "styles.css": "0edf8e5c4a78d37c",
   "themes.js": "43f8a2845ce91a95",
 };
 
