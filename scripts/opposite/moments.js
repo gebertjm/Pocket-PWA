@@ -1,25 +1,28 @@
 // Moments to take a picture of, for scripts/opposite/look.mjs. Each is a state for stage.js.
 import { still } from "../../app/opposite/stage.js";
-import { MIDS } from "../../app/opposite/rooms.js";
+import { ROOMS, ROOM } from "../../app/opposite/deck.js";
+import { placeOf } from "../../app/opposite/house.js";
 
-const L = MIDS[0];
-const at = (over) => ({ ...still(), ...over });
+const at = (cell, [x, y, z]) => { const p = placeOf(cell); return [p[0] + x, p[1] + y, p[2] + z]; };
+const moment = (more) => ({ ...still(), ...more });
+const WARM = [3, 2.1, 1.05];
+const inside = (id, more = {}) => { const cell = id === "hall" ? 2 : id === "cellar" ? -3 : 16; return moment({ here: { id, cell, doors: "LRB", lamp: 0, wrong: ROOM[id]?.clock }, eye: at(cell, [-1.35, 1.6, 0.85]), yaw: 0.42, pitch: -0.14, ...more }); };
+// At the door to the right of a landing, with three rooms behind it.
+const door = (more = {}) => moment({ here: { id: "landing", cell: 16, doors: "LR", lamp: 0 }, there: { cell: 17, from: "L", rooms: [{ id: "study", doors: "LR" }, { id: "kitchen", doors: "LRB" }, { id: "music", doors: "LR" }], lamp: 0 }, way: "R", dialed: true, blind: 1, eye: at(16, [0.95, 1.5, 2.375]), yaw: Math.PI / 2, pitch: -0.16, ...more });
+const turning = (go) => door({ dial: { from: 0, to: 1, go }, pointer: 1 });
+const front = (cells) => { const list = []; for (const id of cells) list[id] = [...WARM, 1]; return list; };
+const square = { eye: [0, -9.3, -46.5], yaw: 0, pitch: 0.17, fov: 1.05, hour: 20.6, stars: 1, smoke: 1, posts: [1, 1, 1, 1, 1, 1] };
+
 export const MOMENTS = {
-  start: at({ eye: [L - 1, 1.6, 4.1], yaw: 2.75, pitch: -0.1 }),
-  door: at({ eye: [L + 0.5, 1.45, 2.37], yaw: Math.PI / 2, pitch: -0.32 }),
-  clock: at({ eye: [L + 0.6, 1.5, 2.4], yaw: -1.3, pitch: -0.1 }),
-  study: at({ eye: [-1, 1.6, 0.9], yaw: 0.45, pitch: -0.14, day: 0.42 }),
-  kitchen: at({ eye: [-1, 1.6, 0.9], yaw: 0.45, pitch: -0.14, day: 0.42, dial: { from: 1, to: 1, go: 1 }, steam: 1 }),
-  music: at({ eye: [-1, 1.6, 0.9], yaw: 0.45, pitch: -0.14, day: 0.42, dial: { from: 2, to: 2, go: 1 } }),
-  turning: at({ eye: [-1, 1.6, 0.9], yaw: 0.45, pitch: -0.1, day: 0.3, dial: { from: 0, to: 1, go: 0.5 } }),
-  nightstudy: at({ eye: [0, 1.55, 0.9], yaw: 0, pitch: -0.08, day: 0.92, lamps: [0, 1] }),
-  nightkitchen: at({ eye: [0, 1.55, 0.9], yaw: 0, pitch: -0.08, day: 0.92, dial: { from: 1, to: 1, go: 1 }, lamps: [0, 1], steam: 1 }),
-  nightmusic: at({ eye: [0, 1.55, 0.9], yaw: 0, pitch: -0.08, day: 0.92, dial: { from: 2, to: 2, go: 1 }, lamps: [0, 1] }),
-  leaving: at({ eye: [0, 1.7, -3.2], yaw: 0, pitch: -0.02, day: 0.95, lamps: [1, 1], window: 1.5, fov: 1.2 }),
-  through: at({ eye: [-3.3, 1.6, 2.37], yaw: Math.PI / 2, pitch: -0.05, day: 0.2, door: 1.55 }),
-  window: at({ eye: [0, 1.6, 0.75], yaw: Math.PI, pitch: -0.08, day: 0.42 }),
-  sideways: at({ eye: [0, -9.3, -36], yaw: Math.PI / 2, pitch: 0.14, fov: 1.06, day: 1, lamps: [2.4, 2.4], posts: [1, 1, 1, 1, 1, 1], stars: 1, smoke: 1 }),
-  stove: at({ eye: [-1.05, 1.6, 1.05], yaw: 0.86, pitch: -0.18, day: 0.42, dial: { from: 1, to: 1, go: 1 }, steam: 1 }),
-  ours: at({ eye: [0, -9.3, -46.5], yaw: 0, pitch: 0.17, fov: 1.06, day: 1, lamps: [2.4, 2.4], posts: [1, 1, 1, 1, 1, 1], stars: 1, smoke: 1 }),
-  theirs: at({ eye: [0, -9.3, -25.5], yaw: Math.PI, pitch: 0.17, fov: 1.06, day: 1, lamps: [2.4, 2.4], posts: [1, 1, 1, 1, 1, 1], stars: 1, smoke: 1, cells: Object.assign([], { 61: [3, 2.1, 1.05, 1], 62: [3, 2.1, 1.05, 1], 63: [3, 2.1, 1.05, 1] }) }),
+  ...Object.fromEntries([...ROOMS.map(({ id }) => id), "cellar"].flatMap((id) => [[id, inside(id, id === "cellar" ? { here: { id, cell: -3, doors: "", lamp: 1 } } : {})], [`${id}-night`, inside(id, { hour: 20.4, here: { ...inside(id).here, lamp: 1 } })], [`${id}-out`, inside(id, { eye: at(id === "hall" ? 2 : id === "cellar" ? -3 : 16, [0.9, 1.6, 4.3]), yaw: Math.PI + 0.35, pitch: -0.1 })]])),
+  morning: inside("bedroom", { hour: 8.2, eye: at(16, [0.3, 1.6, 0.5]), yaw: Math.PI, pitch: -0.05 }),
+  noon: inside("library", { hour: 13.5 }),
+  grey: inside("corridor", { hour: 11, cloud: 1, eye: at(16, [0.3, 1.6, 0.6]), yaw: Math.PI, pitch: -0.05 }),
+  door: door(), turn1: turning(0.3), turn2: turning(0.55), turn3: turning(0.8),
+  leftdoor: moment({ here: { id: "landing", cell: 17, doors: "LR", lamp: 0 }, there: { cell: 16, from: "R", rooms: [{ id: "plants", doors: "LR" }, { id: "gallery", doors: "LRB" }, { id: "hall", doors: "LR" }], lamp: 0 }, way: "L", dialed: true, blind: 1, eye: at(17, [-0.95, 1.5, 2.375]), yaw: -Math.PI / 2, pitch: -0.16 }),
+  climb: moment({ there: { cell: 21, from: "B", rooms: [{ id: "bedroom", doors: "LB" }, { id: "store", doors: "RB" }, { id: "stairs", doors: "LRB" }], lamp: 0 }, dialed: true, blind: 1, eye: at(21, [-1.375, 1.5, 6.35]), yaw: Math.PI, pitch: -0.16 }),
+  climbturn: moment({ there: { cell: 21, from: "B", rooms: [{ id: "bedroom", doors: "LB" }, { id: "store", doors: "RB" }, { id: "stairs", doors: "LRB" }], lamp: 0 }, dialed: true, blind: 1, dial: { from: 0, to: 1, go: 0.5 }, eye: at(21, [-1.375, 1.5, 6.35]), yaw: Math.PI, pitch: -0.16 }),
+  high: inside("bedroom", { here: { id: "bedroom", cell: 42, doors: "L", lamp: 0 }, eye: at(42, [0.2, 1.6, 0.4]), yaw: Math.PI, pitch: -0.25 }),
+  outside: moment({ ...square, here: { id: "study", cell: 17, doors: "L", lamp: 2.2 }, cells: front([2, 16, 18]), window: 1.5 }),
+  across: moment({ ...square, eye: [0, -9.3, -25.5], yaw: Math.PI, here: { id: "study", cell: 17, doors: "L", lamp: 2.2 }, cells: front([61, 62, 63]) }),
 };

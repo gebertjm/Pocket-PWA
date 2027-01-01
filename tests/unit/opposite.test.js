@@ -2,13 +2,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { add, cross, dot, heading, lookAt, mul, near, nearTurn, perspective, point, project, sub, times, turn } from "./opposite-help.js";
-import { aside, clockText, shortWay } from "../../app/opposite/reckon.js";
+import { aheadText, aside, clearOf, clockText, clockWords, cloudOn, hourOf, shortWay, wayTo } from "../../app/opposite/reckon.js";
 import { gate, pacer } from "../../app/opposite/pace.js";
-import { lightAt, risen, standing, still, THINGS } from "../../app/opposite/stage.js";
-import { DOOR, MIDS, PANE, SETS, lateAt, makeParts, makeRooms } from "../../app/opposite/rooms.js";
-import { LIVE, makeFront, makeTown } from "../../app/opposite/house.js";
+import { lightAt, risen, runsOf, standing, still, THINGS } from "../../app/opposite/stage.js";
+import { DOOR, PANE, WAYS, lateAt } from "../../app/opposite/shell.js";
+import { MAKES } from "../../app/opposite/maker.js";
+import { SETS } from "../../app/opposite/sets.js";
+import { ROOMS } from "../../app/opposite/deck.js";
 import { PAINT, PAINTS } from "../../app/opposite/paint.js";
-import { FIXED, PRISM, STRIDE, TRAP } from "../../app/opposite/build.js";
+import { STRIDE, TRAP } from "../../app/opposite/build.js";
 
 test("a place in front of you lands where it should on the screen", () => {
   // At the back of the room is yaw 0, and there +x is on your left.
@@ -38,29 +40,46 @@ test("at the end the house only moves aside, whichever way round you came to it"
 });
 
 test("the clock and the dial", () => {
-  assert.equal(clockText(0.05), "4:42");
-  assert.equal(clockText(0.42), "6:13");
-  assert.equal(clockText(1), "8:36");
+  assert.deepEqual([8, 12.7, 15.25, 20.6].map(clockText), ["8:00", "12:42", "3:15", "8:36"]);
+  assert.deepEqual([8, 11.98, 14.5, 14.75, 24.1].map(clockWords), ["eight o’clock", "twelve o’clock", "half past two", "a quarter to three", "five past twelve"]);
+  assert.deepEqual([[0, 0], [2, 0], [0, 5], [4, 15]].map(aheadText), ["right", "2 h ahead", "5 min ahead", "4 h 15 min ahead"]);
+  assert.ok(hourOf(0) === 8 && hourOf(1) > 19);
+  for (let roll = 0; roll < 1; roll += 0.01) assert.ok(cloudOn(roll) >= 0 && cloudOn(roll) <= 1);
   for (const from of [0, 1, 2]) for (const to of [0, 1, 2]) { const way = shortWay(from, to); assert.ok(Math.abs(way) <= 1); assert.equal((from + way + 3) % 3, to); }
 });
 
-// ---------- The light ----------
-test("the day goes from sun to night without a jump, whatever it's asked for", () => {
-  let last = lightAt(0);
-  for (let day = 0; day <= 1.0001; day += 0.01) {
-    const now = lightAt(day);
-    for (const key of ["zenith", "horizon", "glow", "sun", "inside", "fill", "toSun"]) now[key].forEach((v, i) => assert.ok(Number.isFinite(v) && Math.abs(v - last[key][i]) < 0.6, `${key} at ${day}`));
-    last = now;
+test("wherever you tap, you walk to somewhere clear, by way of somewhere clear", () => {
+  for (let x = -2.5; x <= 2.5; x += 0.5) for (let z = -1; z <= 5.5; z += 0.5) {
+    const to = clearOf([x, z]);
+    near(clearOf(to), to);
+    for (const from of [[-1.2, 4], [0, 1], [1.2, 2.4]]) {
+      const way = wayTo(from, to);
+      near(way.at(-1), to);
+      // Each leg of it keeps off the furniture: the middle of the room, and the back right.
+      [from, ...way].reduce((a, b) => { for (let t = 0; t <= 1; t += 0.05) { const [u, w] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; assert.ok(w <= 1.75 || u < -0.95 || u > 0.8, `from ${from} to ${to}, through ${u.toFixed(2)},${w.toFixed(2)}`); } return b; });
+    }
   }
-  assert.ok(lightAt(0.42).sun[0] > 1);
-  assert.deepEqual(lightAt(0.7).sun, [0, 0, 0]);
-  assert.deepEqual(lightAt(-4), lightAt(0));
-  assert.deepEqual(lightAt(4), lightAt(1));
+});
+
+// ---------- The light ----------
+test("the day goes from morning to night without a jump, whatever it's asked for", () => {
+  for (const cloud of [0, 0.4, 1]) {
+    let last = lightAt(8, cloud);
+    for (let hour = 8; hour <= 20.61; hour += 0.04) {
+      const now = lightAt(hour, cloud);
+      for (const key of ["zenith", "horizon", "glow", "sun", "inside", "fill", "toSun"]) now[key].forEach((v, i) => assert.ok(Number.isFinite(v) && Math.abs(v - last[key][i]) < 0.6, `${key} at ${hour}`));
+      last = now;
+    }
+  }
+  assert.ok(lightAt(17).sun[0] > 1);
+  assert.deepEqual(lightAt(20.6).sun, [0, 0, 0]);
+  assert.deepEqual(lightAt(-4), lightAt(8));
+  assert.deepEqual(lightAt(40), lightAt(20.6));
 });
 
 // ---------- The dial ----------
 test("one room stands at a time, and the next comes up as it goes down", () => {
-  const at = Object.values(THINGS).map(([x, , z]) => [x, z]);
+  const at = Object.values(THINGS).map(([, [x, , z]]) => [x, z]);
   for (const from of [0, 1, 2]) {
     assert.equal(standing({ from, to: from, go: 1 }), from);
     assert.deepEqual([0, 1, 2].map((k) => risen({ from, to: from, go: 1 }, k, at[k])), [0, 1, 2].map((k) => (k === from ? 1 : 0)));
@@ -81,11 +100,14 @@ test("one room stands at a time, and the next comes up as it goes down", () => {
 
 test("nothing in the room is later to turn than the turn lasts", () => {
   for (let x = -2; x <= 2; x += 0.5) for (let z = 0; z <= 5; z += 0.5) assert.ok(lateAt([x, z]) >= 0 && lateAt([x, z]) <= 1);
-  assert.ok(lateAt([-2, (DOOR.near + DOOR.far) / 2]) < 0.05);
+  for (const { at: [x, z] } of Object.values(WAYS)) assert.ok(lateAt([x, z], [x, z]) < 0.05);
 });
 
 // ---------- What it's made of ----------
-const made = { ...makeRooms(), ...makeFront(), ...makeTown(), ...Object.fromEntries(Object.entries(makeParts()).flatMap(([name, { solid, glass }]) => [[name, solid], ...(glass ? [[`${name}'s glass`, glass]] : [])])) };
+const { front, glass } = MAKES.front();
+const parts = MAKES.parts();
+const rooms = Object.fromEntries(Object.keys(SETS).map((id) => [id, MAKES.room(id)]));
+const made = { ...rooms, shell: MAKES.shell(), behind: MAKES.behind(), hull: MAKES.hull(), stairhead: MAKES.stairhead(), front, glass, ...MAKES.town(), ...Object.fromEntries(Object.entries(parts).flatMap(([name, { solid, glass: pane }]) => [[name, solid], ...(pane ? [[`${name}'s glass`, pane]] : [])])) };
 test("every shape is whole: its corners are real places, and its paint exists", () => {
   for (const [name, { data, index, count }] of Object.entries(made)) {
     const corners = data.byteLength / STRIDE;
@@ -103,24 +125,28 @@ test("every shape is whole: its corners are real places, and its paint exists", 
   assert.equal(new Set(Object.values(PAINT)).size, PAINTS);
 });
 
-// The rooms as they stand with the dial at `set`, as triangles of nine numbers.
-function standingAt(set) {
-  const { data, index } = made.rooms;
-  const [f, u] = [new Float32Array(data), new Uint8Array(data)];
-  const corner = (i) => {
-    const at = i * (STRIDE / 4);
-    const [kind, whose, axis] = u.subarray(i * STRIDE + 32);
-    const p = [f[at], f[at + 1], f[at + 2]];
-    if (kind === PRISM && whose === set) { const pivot = [f[at + 9], f[at + 10], f[at + 11]]; return add(pivot, point(turn("xyz"[axis], (set * 2 * Math.PI) / 3), sub(p, pivot))); }
-    return kind === FIXED || (kind === TRAP && whose === set) ? p : null;
-  };
+// The walls of a room with these doors, as triangles of nine numbers. It's without its
+// furniture, which could only hide a gap.
+function wallsOf(id, doors) {
   const out = [];
-  for (let i = 0; i < index.length; i += 3) { const t = [corner(index[i]), corner(index[i + 1]), corner(index[i + 2])]; if (!t.includes(null)) out.push(t); }
+  const put = ({ data, index }, runs, place = (p) => p) => {
+    const [f, u] = [new Float32Array(data), new Uint8Array(data)];
+    for (const [from, n] of runs) for (let i = from; i < from + n; i += 3) if (u[index[i] * STRIDE + 32] !== TRAP) out.push([0, 1, 2].map((k) => { const at = index[i + k] * (STRIDE / 4); return place([f[at], f[at + 1], f[at + 2]]); }));
+  };
+  put(rooms[id], runsOf(rooms[id].parts, doors, { shades: false }));
+  put(made.shell, [[0, made.shell.count]]);
+  for (const way of doors) { const { at: [x, z], yaw } = WAYS[way]; put(made.doorway, [[0, made.doorway.count]], (p) => add([x, 0, z], point(turn("y", yaw), p))); }
   return out;
+}
+// Whether a way out of the room is by its window or through one of its doors.
+function meant(eye, d, doors) {
+  const hits = (axis, at, mid, half, low, high) => { const t = (at - eye[axis]) / d[axis]; if (!(t > 0)) return false; const p = add(eye, times(d, t)); return Math.abs(p[axis ? 0 : 2] - mid) < half + 0.01 && p[1] > low - 0.01 && p[1] < high + 0.01; };
+  if (hits(2, 0, 0, PANE.half, PANE.low, PANE.high)) return true;
+  return [...doors].some((way) => { const { at: [x, z] } = WAYS[way]; return way === "B" ? hits(2, 5.3, x, DOOR.half, 0, DOOR.high) : hits(0, Math.sign(x) * 2.3, z, DOOR.half, 0, DOOR.high); });
 }
 const ROUND = 720; // ways to look, going round
 // Looks every way from one place, up and down as well, and gives back the looks that got out.
-function waysOut(triangles, eye) {
+function waysOut(triangles, eye, doors) {
   // Each triangle is only tried for the ways it could be seen in.
   const seen = Array.from({ length: ROUND }, () => []);
   for (const t of triangles) {
@@ -135,8 +161,7 @@ function waysOut(triangles, eye) {
   for (let i = 0; i < ROUND; i++) for (let pitch = -1.05; pitch < 1.1; pitch += 0.13) {
     const way = ((i + 0.37) / ROUND) * 2 * Math.PI;
     const d = [Math.cos(way) * Math.cos(pitch), Math.sin(pitch), Math.sin(way) * Math.cos(pitch)];
-    const at = add(eye, times(d, -eye[2] / d[2])); // where it meets the wall with the windows
-    if (d[2] < 0 && MIDS.some((m) => Math.abs(at[0] - m) < PANE.half + 0.06) && at[1] > PANE.low - 0.06 && at[1] < PANE.high + 0.06) continue;
+    if (meant(eye, d, doors)) continue;
     const stopped = seen[i].some(([a, e, f]) => {
       const p = cross(d, f);
       const det = dot(e, p);
@@ -151,25 +176,32 @@ function waysOut(triangles, eye) {
   }
   return out;
 }
-test("there's no gap in either room: the only way out is a window", () => {
-  const places = [[-5, 3.3], [-3, 2], [-4.3, 1], [-1, 1], [1.2, 2.2], [0.3, 0.45]];
-  for (const set of [0, 1, 2]) {
-    const triangles = standingAt(set);
-    for (const [x, z] of places) { const out = waysOut(triangles, [x, 1.6, z]); assert.deepEqual(out.slice(0, 5), [], `room ${set + 1}, from ${x},${z}: ${out.length} ways out`); }
+test("there's no gap in a room: the only ways out are its window and its doors", () => {
+  const places = [[-1.15, 1.25], [0.95, 2.375], [0.33, 0.5]];
+  for (const [n, id] of Object.keys(SETS).entries()) for (const doors of id === "cellar" ? [""] : ["LRB", ["", "L", "RB", "B"][n % 4]]) {
+    const triangles = wallsOf(id, doors);
+    const [x, z] = places[n % 3];
+    const out = waysOut(triangles, [x, 1.6, z], doors);
+    assert.deepEqual(out.slice(0, 5), [], `${id} with ${doors || "no"} doors, from ${x},${z}: ${out.length} ways out`);
   }
+});
+test("and the test for gaps can tell when there is one", () => {
+  const { parts: runs } = rooms.study;
+  const open = wallsOf("study", "").filter((t) => !t.every(([x, , z]) => x > 1.99 && z > 1.9 && z < 2.3));
+  assert.ok(runs.fillR[1] > 0);
+  assert.ok(waysOut(open, [0, 1.6, 1.3], "").length > 20);
 });
 
 test("it stays light enough for a phone to draw", () => {
-  const corners = (names) => names.reduce((n, name) => n + made[name].count / 3, 0);
-  assert.ok(corners(["rooms"]) < 45000, `${corners(["rooms"])} triangles in the rooms`);
-  assert.ok(corners(["front", "glass", "spare", "town", "ground"]) < 80000, `${corners(["front", "glass", "spare", "town", "ground"])} outside`);
+  const size = (names) => names.reduce((n, name) => n + made[name].count / 3, 0);
+  for (const id of Object.keys(rooms)) assert.ok(size([id]) < 30000, `${size([id])} triangles in ${id}`);
+  assert.ok(size(["front", "glass", "town", "ground"]) < 80000, `${size(["front", "glass", "town", "ground"])} outside`);
 });
 
-test("each of the three rooms has a lamp inside its walls", () => {
-  assert.equal(SETS.length, 3);
-  for (const { lamp } of SETS) { const [x, y, z] = lamp.at; assert.ok(Math.abs(x) < 2 && y > 0 && y < 3.1 && z > 0 && z < 5); }
-  assert.equal(LIVE.length, 2);
-  assert.deepEqual(still().lamps, [0, 0]);
+test("every room can be drawn, and has a lamp and a clock inside its walls and something to touch", () => {
+  assert.deepEqual(Object.keys(SETS).sort(), [...ROOMS.map(({ id }) => id), "cellar"].sort());
+  for (const [id, { lamp, clock, touch, dark }] of Object.entries(SETS)) for (const [x, y, z] of [lamp.at, touch?.at, clock?.at].filter(Boolean)) assert.ok(Math.abs(x) <= 2.05 && y > 0 && y < 3.1 && z >= 0 && z <= 5.05 && (clock || dark), `${id}: ${[x, y, z]}`);
+  assert.equal(still().here, null);
 });
 
 // ---------- Keeping up ----------

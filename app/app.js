@@ -10,13 +10,14 @@ import { loadQuiet, saveQuiet, sanitizeQuiet, clearQuiet } from "./quiet/save.js
 import { loadStopover, saveStopover, sanitizeStopover, clearStopover } from "./stopover/save.js";
 import { loadFerry, saveFerry, sanitizeFerry, clearFerry } from "./ferry/save.js";
 import { loadLocks, saveLocks, sanitizeLocks, clearLocks, previewOn, setPreview } from "./locks/save.js";
-import { oppositeOn, setOpposite, clearOpposite } from "./opposite/save.js";
+import { loadOpposite, saveOpposite, oppositeOn, setOpposite, clearOpposite } from "./opposite/save.js";
+import { readLife } from "./opposite/story.js";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js";
 
 (() => {
   const PREFS_KEY = "pocket-preferences-v1";
   const BACKUP_FORMAT = "pocket-backup";
-  const BACKUP_VERSION = 49;
+  const BACKUP_VERSION = 50;
   const NAME_MAX = 24;
   const THEMES = ["system", "light", "dark"];
   const THEME_COLORS = { light: "#f6f1e7", dark: "#1b1a22" };
@@ -450,7 +451,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest(), quiet: loadQuiet(), stopover: loadStopover(), ferry: loadFerry(), locks: loadLocks() },
+      data: { preferences: prefs, game: loadProgress(), lattice: loadLattice(), loom: loadLoom(), fold: loadFold(), palimpsest: readPalimpsest(), quiet: loadQuiet(), stopover: loadStopover(), ferry: loadFerry(), locks: loadLocks(), opposite: loadOpposite() },
     };
   }
 
@@ -486,6 +487,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
   // Last Ferry (`ferry`: the nights under way, the log and the fares), and 46 its lamps
   // (`ferry.lit`), the regulars' stories (`told`) and nights from other landings (`from`).
   // 49 adds Locksmiths (`locks`: locks tried, the bench, the shelf and the swaps).
+  // 50 adds Opposite Number (`opposite`: the day under way and what's been found, or null).
   // An older Loom is migrated by cleanLoom, and older preferences get the
   // default palette. Whatever an older backup lacks is left as it is here.
   function parseBackup(text) {
@@ -513,6 +515,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       stopover: parsed.version >= 41 && data.stopover ? sanitizeStopover(data.stopover) : null,
       ferry: parsed.version >= 45 && data.ferry ? sanitizeFerry(data.ferry) : null,
       locks: parsed.version >= 49 && data.locks ? sanitizeLocks(data.locks) : null,
+      opposite: parsed.version >= 50 && data.opposite ? readLife(data.opposite) : null,
     };
   }
 
@@ -564,6 +567,7 @@ import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE, themeColors } from "./themes.js
       if (backup.stopover) saveStopover(backup.stopover);
       if (backup.ferry) saveFerry(backup.ferry);
       if (backup.locks) saveLocks(backup.locks);
+      if (backup.opposite) saveOpposite(backup.opposite);
       const kept = restore ? restore(backup.palimpsest) : true;
       if (restore) FETCHED.palimpsest.ready?.reload();
       gameChanged();

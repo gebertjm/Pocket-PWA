@@ -870,7 +870,7 @@ test("a backup carries it to another phone, an older one leaves it alone, and a 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
   const text = await readFile(await download.path(), "utf8");
   const kept = { ...save, last: "one-window" };
-  expect(JSON.parse(text)).toMatchObject({ version: 49, data: { quiet: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 50, data: { quiet: kept } });
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset app" }).click();

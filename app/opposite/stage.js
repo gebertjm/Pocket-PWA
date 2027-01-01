@@ -1,48 +1,70 @@
 // Draws the house. `open` gets everything ready, and then `draw` shows one moment of it:
-// where you look from, how late it is, what the dial says and what's lit. It knows nothing
-// about the game, so a picture of any moment can be made by itself (scripts/opposite/look.mjs).
+// where you look from, how late it is, which rooms are where, what the dial says and what's
+// lit. It knows nothing about the game, so a picture of any moment can be made by itself
+// (scripts/opposite/look.mjs).
+//
+// No more than two rooms are ever really there: the one you're in (`here`), and the one
+// through the door you're at (`there`), which may be any of the three on the dial. All the
+// other windows have pictures of rooms in them (WINDOW_FS).
 import { IDENTITY, add, clamp, cross, dot, ease, heading, lerp, lookAt, mix3, move, mul, ortho, perspective, times, turn, unit } from "./math.js";
 import { STRIDE } from "./build.js";
 import { PAINT, PAINTS, SIDE, painted } from "./paint.js";
-import { DIAL, DOOR, LANDING_LAMP, MIDS, PANE, SETS, lateAt, makeParts, makeRooms } from "./rooms.js";
-import { ACROSS, COLS, FLOOR, GROUND, LIGHTS, LIVE, UP, makeFront, makeTown } from "./house.js";
+import { DIAL, DOOR, PANE, PARTS, WAYS, lateAt } from "./shell.js";
+import { SETS } from "./sets.js";
+import { ACROSS, FLOOR, GROUND, LIGHTS, UP, placeOf } from "./house.js";
 import * as GL from "./shaders.js";
 
 const SUN_MAP = 2048;
 const LAMP_MAP = 512; // one side of the cube a lamp sees
 const DOTS = 260; // of dust
-// What can be touched in each room, and where its middle is.
-export const THINGS = { globe: [-1.28, 0.9, 3.62], kettle: [1.66, 0.957, 3.35], record: [1.42, 0.885, 4.42] };
+const WARM = [3, 2.1, 1.05];
+// What moves by itself in some of the rooms, and where its middle is.
+export const THINGS = { study: ["globe", [1.32, 0.9, 3.55]], kitchen: ["kettle", [1.66, 0.957, 4.08]], music: ["record", [1.42, 0.885, 4.42]] };
+// The hall has its front door under its window, and the cellar's window is bricked up.
+const windowOf = (id) => (id === "hall" ? [2.34, 0.35, 0.5] : SETS[id]?.dark ? [1.53, 1.16, 0] : [1.53, 1.16, 1]);
+const opens = (id) => id !== "hall" && !SETS[id].dark;
+export const CELLAR = -3; // the cell right under the hall's
 
 // Which room the dial has brought, and how far up something in room `k` is, at [x, z]. It's
 // what the shader does with the rest of the furniture, so that they move together.
 const third = (n) => ((Math.round(n) % 3) + 3) % 3;
 export const standing = ({ from, to, go }) => third(go < 0.5 ? from : to);
-export function risen({ from, to, go }, k, [x, z]) {
+export function risen({ from, to, go }, k, [x, z], way) {
   if (from === to) return third(to) === k ? 1 : 0;
-  const late = lateAt([x, z]);
+  const late = lateAt([x, z], way);
   if (third(to) === k) return ease((go - 0.42 - late * 0.3) / 0.28);
   return third(from) === k ? 1 - ease((go - late * 0.16) / 0.26) : 0;
 }
 
 // ---------- The light at any time ----------
-// 0 is half past four, 0.42 a quarter past six, 0.7 sunset and 1 a little after half past eight.
+// The front looks west: the sun's behind the house all morning, comes round to the windows
+// after one, and goes down at about twenty past seven behind the house across the square.
 const HOURS = [
-  { at: 0, zenith: [0.2, 0.36, 0.72], horizon: [0.95, 0.88, 0.76], glow: [0.55, 0.4, 0.2], sun: [8.6, 7.1, 4.9], inside: [2.5, 2.55, 2.6], fill: [0.42, 0.4, 0.37], exposure: 0.62 },
-  { at: 0.42, zenith: [0.2, 0.3, 0.56], horizon: [1.05, 0.74, 0.46], glow: [1.5, 0.72, 0.24], sun: [10.5, 6.1, 2.7], inside: [2.3, 2.0, 1.75], fill: [0.42, 0.36, 0.31], exposure: 0.66 },
-  { at: 0.7, zenith: [0.11, 0.14, 0.34], horizon: [0.78, 0.36, 0.24], glow: [1.5, 0.45, 0.12], sun: [0, 0, 0], inside: [0.7, 0.52, 0.6], fill: [0.12, 0.1, 0.11], exposure: 0.95 },
-  { at: 1, zenith: [0.008, 0.017, 0.066], horizon: [0.045, 0.055, 0.13], glow: [0.5, 0.19, 0.06], sun: [0, 0, 0], inside: [0.05, 0.065, 0.14], fill: [0.02, 0.019, 0.026], exposure: 1.15 },
+  { at: 8, up: 0.3, round: 2.5, zenith: [0.2, 0.36, 0.72], horizon: [0.92, 0.9, 0.86], glow: [0.2, 0.16, 0.1], sun: [7.4, 5.9, 4.1], inside: [3.0, 3.15, 3.4], fill: [0.5, 0.5, 0.52], exposure: 0.74 },
+  { at: 12.5, up: 0.98, round: 1.52, zenith: [0.19, 0.37, 0.78], horizon: [0.93, 0.92, 0.88], glow: [0.35, 0.28, 0.16], sun: [9, 8, 6.3], inside: [3.3, 3.4, 3.55], fill: [0.55, 0.54, 0.52], exposure: 0.68 },
+  { at: 16.5, up: 0.56, round: 0.72, zenith: [0.2, 0.36, 0.72], horizon: [0.95, 0.88, 0.76], glow: [0.55, 0.4, 0.2], sun: [8.6, 7.1, 4.9], inside: [3.1, 3.1, 3.1], fill: [0.52, 0.49, 0.45], exposure: 0.7 },
+  { at: 18.2, up: 0.2, round: 0.43, zenith: [0.2, 0.3, 0.56], horizon: [1.05, 0.74, 0.46], glow: [1.5, 0.72, 0.24], sun: [10.5, 6.1, 2.7], inside: [2.6, 2.25, 1.95], fill: [0.48, 0.41, 0.35], exposure: 0.7 },
+  { at: 19.35, up: -0.03, round: 0.3, zenith: [0.11, 0.14, 0.34], horizon: [0.78, 0.36, 0.24], glow: [1.5, 0.45, 0.12], sun: [0, 0, 0], inside: [0.7, 0.52, 0.6], fill: [0.12, 0.1, 0.11], exposure: 0.95 },
+  { at: 20.6, up: -0.05, round: 0.3, zenith: [0.008, 0.017, 0.066], horizon: [0.045, 0.055, 0.13], glow: [0.5, 0.19, 0.06], sun: [0, 0, 0], inside: [0.05, 0.065, 0.14], fill: [0.02, 0.019, 0.026], exposure: 1.15 },
 ];
-export function lightAt(day) {
-  const t = clamp(day);
+// `cloud` is how much of it there is, from 0 to 1.
+export function lightAt(hour, cloud = 0) {
+  const t = clamp(hour, HOURS[0].at, HOURS.at(-1).at);
   const i = Math.max(1, HOURS.findIndex((h) => h.at >= t));
   const [a, b] = [HOURS[i - 1], HOURS[i]];
   const s = (t - a.at) / (b.at - a.at);
-  const out = { exposure: lerp(a.exposure, b.exposure, s) };
+  const out = { exposure: lerp(a.exposure, b.exposure, s) * (1 + cloud * 0.12) };
   for (const key of ["zenith", "horizon", "glow", "sun", "inside", "fill"]) out[key] = mix3(a[key], b[key], s);
-  const up = lerp(0.56, -0.05, clamp(t / 0.72)) ;
-  const round = lerp(0.72, 0.3, clamp(t / 0.6));
-  out.toSun = unit([-Math.sin(round) * Math.cos(up), Math.sin(Math.max(up, -0.05)), -Math.cos(round) * Math.cos(up)]);
+  const grey = (c, by) => { const v = (c[0] + c[1] * 1.4 + c[2] * 0.6) / 3; return mix3(c, [v * 0.97, v, v * 1.06], by * cloud); };
+  out.zenith = mix3(grey(out.zenith, 0.8), times(out.horizon, 0.62), cloud * 0.55);
+  out.horizon = times(grey(out.horizon, 0.8), 1 - cloud * 0.2);
+  out.inside = times(grey(out.inside, 0.8), 1 - cloud * 0.22);
+  out.glow = times(out.glow, 1 - cloud * 0.8);
+  out.sun = times(out.sun, 1 - cloud * 0.97);
+  const [up, round] = [lerp(a.up, b.up, s), lerp(a.round, b.round, s)];
+  out.toSun = unit([-Math.sin(round) * Math.cos(up), Math.sin(up), -Math.cos(round) * Math.cos(up)]);
+  // None of it gets into a room until it's come round to the front.
+  out.sunIn = times(out.sun, clamp((-out.toSun[2] - 0.03) / 0.12));
   return out;
 }
 
@@ -72,12 +94,30 @@ function ready(gl, program) {
   return { program, at };
 }
 
-const breathe = () => new Promise((done) => setTimeout(done, 0));
 
-// `told` hears how far along it is, from 0 to 1.
-export async function open(canvas, told = () => {}) {
+const breathe = () => new Promise((done) => setTimeout(done, 0));
+const grow = (x, y, z) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+// The triangles to draw for a room with these `doors`, as runs of [from, how many].
+export function runsOf(parts, doors, { over = true, shades = true } = {}) {
+  const runs = [];
+  for (const name of PARTS) {
+    const [from, n] = parts[name];
+    const side = name.at(-1);
+    if (!n || (name.startsWith("fill") && doors.includes(side)) || (name.startsWith("over") && (!over || !doors.includes(side))) || (name === "shades" && !shades)) continue;
+    const last = runs.at(-1);
+    if (last && last[0] + last[1] === from) last[1] += n;
+    else runs.push([from, n]);
+  }
+  return runs;
+}
+
+// `make(name, ...)` gives the shapes, wherever they're made (maker.js). `told` hears how far
+// along it is, from 0 to 1.
+export async function open(canvas, { make, told = () => {} }) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, stencil: false, powerPreference: "high-performance" });
   if (!gl) return null;
+  // All of it is made somewhere else while the paint's done here.
+  const shapes = Object.fromEntries(["shell", "behind", "hull", "stairhead", "parts", "front", "town"].map((name) => { const made = make(name); made.catch(() => {}); return [name, made]; }));
 
   const sent = {
     room: compile(gl, GL.SOLID_VS, GL.ROOM_FS), out: compile(gl, GL.SOLID_VS, GL.OUT_FS), pane: compile(gl, GL.SOLID_VS, GL.PANE_FS), window: compile(gl, GL.SOLID_VS, GL.WINDOW_FS),
@@ -102,7 +142,7 @@ export async function open(canvas, told = () => {}) {
   if (fine) gl.texParameterf(gl.TEXTURE_2D_ARRAY, fine.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(fine.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
 
   // ---------- Shapes ----------
-  const meshOf = ({ data, index, count, casts = count }) => {
+  const meshOf = ({ data, index, count, parts }) => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -111,27 +151,26 @@ export async function open(canvas, told = () => {}) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count, casts };
+    return { vao, count, parts };
   };
-  told(0.52);
-  await breathe();
-  const made = makeRooms();
-  const rooms = meshOf(made.rooms);
-  const hull = meshOf(made.hull);
-  told(0.72);
-  await breathe();
-  const parts = Object.fromEntries(Object.entries(makeParts()).map(([name, { solid, glass }]) => [name, { solid: meshOf(solid), glass: glass && meshOf(glass) }]));
-  const house = makeFront();
+  const shared = {};
+  for (const name of ["shell", "behind", "hull", "stairhead"]) { shared[name] = meshOf(await shapes[name]); await breathe(); }
+  const parts = Object.fromEntries(Object.entries(await shapes.parts).map(([name, { solid, glass }]) => [name, { solid: meshOf(solid), glass: glass && meshOf(glass) }]));
+  told(0.7);
+  const house = await shapes.front;
   const front = meshOf(house.front);
   const windows = meshOf(house.glass);
-  const spare = meshOf(house.spare);
-  told(0.86);
   await breathe();
-  const outside = makeTown();
+  told(0.8);
+  const outside = await shapes.town;
   const town = meshOf(outside.town);
   const ground = meshOf(outside.ground);
-  told(0.96);
+  told(0.9);
   await breathe();
+  // Rooms come as they're wanted, and then they're kept.
+  const rooms = {};
+  const coming = {};
+  const need = (id) => (coming[id] ??= make("room", id).then((made) => { if (!gl.isContextLost()) rooms[id] = meshOf(made); }, (error) => { delete coming[id]; throw error; }));
 
   const dust = gl.createVertexArray();
   gl.bindVertexArray(dust);
@@ -176,65 +215,128 @@ export async function open(canvas, told = () => {}) {
   const set = (name, value, kind) => { const u = on.at[name]; if (u) gl[`uniform${kind}`](u, value); };
   const set4 = (name, ...v) => { const u = on.at[name]; if (u) gl.uniform4f(u, ...v); };
   const matrix = (name, m) => { const u = on.at[name]; if (u) gl.uniformMatrix4fv(u, false, m); };
-  const show = (mesh, model = IDENTITY, count = mesh.count) => { matrix("uModel", model); gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); };
+  const show = (mesh, model = IDENTITY, runs = null) => {
+    matrix("uModel", model);
+    gl.bindVertexArray(mesh.vao);
+    if (!runs) gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+    else for (const [from, n] of runs) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4);
+  };
+  // What's the same for everything that's drawn at once: which room it's in, its place on the
+  // dial, and where the floor is that it may have gone through.
+  let dialNow = [0, 0, 1, 0];
+  const within = ({ k = 2, place = 0, turning = false, way = [-2, 2.4], low = -1000 }) => {
+    set("uK", k, "1i");
+    set("uSet", place, "1f");
+    set4("uDial", ...(turning ? dialNow : [0, 0, 1, dialNow[3]]));
+    set("uWay", way, "2fv");
+    set("uLow", low, "1f");
+  };
 
-  // ---------- What moves, and where it is ----------
-  const mid = MIDS[0];
-  function pieces(s) {
+  // ---------- What's there, and where ----------
+  // The rooms there are at this moment, from what `s` says. `k` is which of the two it is, and
+  // `place` where on the dial.
+  function standingIn(s) {
     const list = [];
-    for (const [m, open2] of [[MIDS[0], 0], [MIDS[1], s.window]]) {
-      list.push(["leafA", mul(move(m - PANE.half, PANE.low, -0.12), turn("y", -open2))]);
-      list.push(["leafB", mul(move(m + PANE.half, PANE.low, -0.12), turn("y", open2))]);
-    }
-    list.push(["door", mul(move(DOOR.x - 0.1, 0.008, DOOR.far - 0.005), turn("y", -s.door))]);
-    // The dial is on the door's face, which looks along -x.
-    const wide = DOOR.far - DOOR.near - 0.01;
-    list.push(["pointer", mul(mul(list.at(-1)[1], mul(move(-0.026, DIAL.y, -wide / 2), turn("y", -Math.PI / 2))), turn("z", -(s.pointer - 1) * 1.05))]);
-    // The tall clock faces +x. It's in the same hour as the sky.
-    const hour = 16.5 + s.day * 4.1;
-    const clock = mul(move(mid - 1.98, 0, 3.15), turn("y", Math.PI / 2));
-    list.push(["hour", mul(mul(clock, move(0, 1.88, 0.276)), turn("z", -(hour / 12) * Math.PI * 2))]);
-    list.push(["minute", mul(mul(clock, move(0, 1.88, 0.28)), turn("z", -hour * Math.PI * 2))]);
-    list.push(["pendulum", mul(mul(clock, move(0, 1.52, 0.14)), turn("z", Math.sin(s.time * Math.PI) * 0.07))]);
-    // And what stands on the furniture, which goes up and down with it.
-    const tilt = { globe: mul(turn("z", 0.4), turn("y", s.globe)), kettle: turn("y", 0.9), record: turn("y", -s.record) };
-    for (const [k, name] of ["globe", "kettle", "record"].entries()) {
-      const [x, y, z] = THINGS[name];
-      const up = risen(s.dial, k, [x, z]);
-      if (up > 0) list.push([name, mul(move(x, y - (1 - up) * 2.9, z), tilt[name])]);
-    }
-    return list;
+    if (s.here) list.push({ k: 0, at: placeOf(s.here.cell), place: 0, turning: false, ...s.here });
+    if (s.there) for (const [place, room] of s.there.rooms.entries()) list.push({ k: 1, at: placeOf(s.there.cell), place, turning: true, cell: s.there.cell, lamp: s.there.lamp, from: s.there.from, ...room });
+    return list.filter(({ id }) => rooms[id]);
   }
-
-  const lampsOf = (s) => [LANDING_LAMP, SETS[standing(s.dial)].lamp];
+  // The slats and the furniture that show in a room's place at rest.
+  const shown = (s, r) => !r.turning || s.dial.from !== s.dial.to || third(s.dial.to) === r.place;
+  const wayOf = (from) => { const { at } = WAYS[from ?? "L"]; return [clamp(at[0], -2, 2), clamp(at[1], 0, 5)]; };
+  const doorAt = (at, way, outside = false) => mul(move(at[0] + WAYS[way].at[0], at[1], WAYS[way].at[1]), turn("y", WAYS[way].yaw + (outside ? Math.PI : 0)));
+  // Everything that moves by itself: [name, where, which room it's in, the floor it's gone through].
+  function pieces(s, list) {
+    const all = [];
+    const wide = DOOR.half * 2 - 0.01;
+    const tall = DOOR.high - 0.112;
+    const hang = (frame, { k, low = -1000, open = 0, blind = 0, dial = false }) => {
+      all.push(["doorway", frame, k, low]);
+      const leaf = mul(mul(frame, move(0, 0.008, DOOR.half - 0.005)), turn("y", -open));
+      all.push(["door", leaf, k, low]);
+      if (blind < 0.995) all.push(["blind", mul(mul(leaf, move(0, tall, -wide / 2)), grow(1, 1.23 * (1 - blind) + 0.02, 1)), k, low]);
+      if (!dial) return;
+      const face = mul(mul(leaf, move(-0.012, DIAL.y, -wide / 2)), turn("y", -Math.PI / 2));
+      all.push(["dial", face, k, low]);
+      all.push(["pointer", mul(mul(face, move(0, 0, 0.014)), turn("z", -(s.pointer - 1) * 1.05)), k, low]);
+    };
+    const active = { open: s.door, blind: s.blind, dial: s.dialed, k: 2 };
+    if (s.here) for (const way of s.here.doors) hang(doorAt(placeOf(s.here.cell), way), way === s.way ? active : { k: 0 });
+    else if (s.there) hang(doorAt(placeOf(s.there.cell), "B", true), active);
+    const windows = new Set();
+    for (const r of list) {
+      const { at, id, k, place } = r;
+      if (opens(id) && !windows.has(k)) {
+        windows.add(k);
+        const wind = k ? 0 : s.window;
+        all.push(["leafA", mul(move(at[0] - PANE.half, at[1] + PANE.low, -0.12), turn("y", -wind)), k]);
+        all.push(["leafB", mul(move(at[0] + PANE.half, at[1] + PANE.low, -0.12), turn("y", wind)), k]);
+      }
+      const way = wayOf(r.from);
+      const up = (p) => (r.turning ? risen(s.dial, place, p, way) : 1);
+      if (r.turning) for (const side of r.doors) { if (side === r.from) continue; const h = up(WAYS[side].at); if (h > 0) hang(mul(move(0, (h - 1) * 2.9, 0), doorAt(at, side)), { k, low: h < 1 ? at[1] - 0.02 : undefined }); }
+      if (THINGS[id]) {
+        const [name, [x, y, z]] = THINGS[id];
+        const h = up([x, z]);
+        const tilt = { globe: mul(turn("z", 0.4), turn("y", s.globe)), kettle: turn("y", 0.9), record: turn("y", -s.record) };
+        if (h > 0) all.push([name, mul(move(at[0] + x, at[1] + y - (1 - h) * 2.9, z), tilt[name]), k, at[1] - 0.02]);
+      }
+      const { clock } = SETS[id];
+      if (clock && up([clock.at[0], clock.at[2]]) === 1) {
+        // Every clock has an idea of its own about what time it is.
+        const hour = s.hour + (r.wrong?.[0] ?? 0) + (r.wrong?.[1] ?? 0) / 60;
+        const face = mul(mul(move(at[0] + clock.at[0], at[1] + clock.at[1], clock.at[2]), turn("y", clock.yaw)), grow(clock.r / 0.2, clock.r / 0.2, 1));
+        const off = clock.tall ? 0.002 : 0.041;
+        all.push(["hour", mul(mul(face, move(0, 0, off)), turn("z", -(hour / 12) * Math.PI * 2)), k]);
+        all.push(["minute", mul(mul(face, move(0, 0, off + 0.004)), turn("z", -hour * Math.PI * 2)), k]);
+        if (clock.tall) all.push(["pendulum", mul(mul(move(at[0] - 1.98, at[1], 3.5), turn("y", Math.PI / 2)), mul(move(0, 1.52, 0.14), turn("z", Math.sin(s.time * Math.PI) * 0.07))), k]);
+      }
+    }
+    return all;
+  }
+  const NOWHERE = { at: [0, -1000, 0], bulb: 0.1, light: [0, 0, 0], side: [0, 0, 0], up: 0, down: 0, on: 0 };
+  // The lamp of each of the two.
+  function lampsOf(s, list) {
+    return [0, 1].map((k) => {
+      const r = list.find((one) => one.k === k && (!one.turning || one.place === standing(s.dial)));
+      if (!r) return NOWHERE;
+      const { lamp } = SETS[r.id];
+      return { ...lamp, at: add(r.at, lamp.at), on: r.lamp ?? 0 };
+    });
+  }
   const FACES = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
   const wideLook = perspective(Math.PI / 2, 1, 0.06, 9);
   const faceView = (at, [ahead, right, up]) => mul(wideLook, [right[0], up[0], -ahead[0], 0, right[1], up[1], -ahead[1], 0, right[2], up[2], -ahead[2], 0, -dot(right, at), -dot(up, at), dot(ahead, at), 1]);
-  function sunViewOf(toSun) {
-    const at = [-2.15, 1.55, 2.35];
+  function sunViewOf(toSun, middle) {
+    const at = add(middle, [0, 1.55, 2.35]);
     const view = lookAt(add(at, times(toSun, 12)), at);
     const [right, up] = [[view[0], view[4], view[8]], [view[1], view[5], view[9]]];
-    const reach = (v) => Math.abs(v[0]) * 4.3 + Math.abs(v[1]) * 1.75 + Math.abs(v[2]) * 2.75;
+    const reach = (v) => Math.abs(v[0]) * 4.5 + Math.abs(v[1]) * 1.75 + Math.abs(v[2]) * 2.75;
     return mul(ortho(reach(right) * 2, reach(up) * 2, 4, 20), view);
   }
 
   const last = ["", ""]; // what each lamp's shadows were drawn for
   let lastSun = "";
   let age = 0; // pictures since the sun's were
-  function shadows(s, light, moving, dial) {
-    const pose = JSON.stringify([dial.slice(0, 3), s.door]);
-    const sunView = sunViewOf(light.toSun);
+  function shadows(s, light, list, moving, lamps, middle) {
+    const pose = JSON.stringify([s.here?.id, s.here?.cell, s.here?.doors, s.there, s.way, s.dial, s.door, s.blind, s.window, list.length]);
+    const sunView = sunViewOf(light.toSun, middle);
     const cast = (view) => {
       matrix("uView", view);
-      show(hull);
-      show(rooms, IDENTITY, rooms.casts);
-      for (const [name, model] of moving) show(parts[name].solid, model);
+      for (const r of list) {
+        if (!shown(s, r)) continue;
+        within({ ...r, way: wayOf(r.from) });
+        if (!r.turning || r.place === standing(s.dial)) show(shared.hull, move(...r.at), runsOf(shared.hull.parts, r.doors, { over: false }));
+        within({ ...r, way: wayOf(r.from) });
+        show(rooms[r.id], move(...r.at), runsOf(rooms[r.id].parts, r.doors, { shades: false }));
+      }
+      for (const [name, model, k, low] of moving) { within({ k, low }); show(parts[name].solid, model); }
     };
-    const begin = () => { use("shadow"); set4("uDial", ...dial); set("uWind", s.wind, "1f"); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); };
+    const begin = () => { use("shadow"); set("uWind", s.wind, "1f"); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); };
     const sunny = pose + light.toSun.join();
     // The curtains stir all the time, but too little to draw it afresh for every picture.
     age += 1;
-    if (light.sun[0] > 0.01 && (sunny !== lastSun || age >= 4)) {
+    if (light.sunIn[0] > 0.01 && (sunny !== lastSun || age >= 4)) {
       lastSun = sunny;
       age = 0;
       begin();
@@ -243,8 +345,8 @@ export async function open(canvas, told = () => {}) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       cast(sunView);
     }
-    lampsOf(s).forEach(({ at }, i) => {
-      if (s.lamps[i] <= 0) return;
+    lamps.forEach(({ at, on: lit }, i) => {
+      if (lit <= 0) return;
       const now = pose + at.join();
       if (last[i] === now) return;
       last[i] = now;
@@ -260,31 +362,38 @@ export async function open(canvas, told = () => {}) {
   }
 
   // Where the middle of the sun's patch falls, and how much light it throws back.
-  function bounceOf(m, light) {
-    if (light.sun[0] < 0.01) return { at: [m, 0.3, 2], light: [0, 0, 0] };
+  function bounceOf(room, light) {
+    if (light.sunIn[0] < 0.01) return { at: add(room, [0, 0.3, 2]), light: [0, 0, 0] };
     const d = times(light.toSun, -1);
-    const from = [m, 1.5, 0];
+    const from = [0, 1.5, 0];
     const t = Math.min(d[1] < 0 ? from[1] / -d[1] : 9, 4.9 / d[2], d[0] > 0 ? 1.95 / d[0] : 9);
     const at = add(from, times(d, t * 0.96));
-    return { at: [at[0], Math.max(0.15, at[1]), at[2]], light: times(mix3(light.sun, [light.sun[0], light.sun[1] * 0.8, light.sun[2] * 0.6], 1), 0.052) };
+    const { sunIn: sun } = light;
+    return { at: add(room, [at[0], Math.max(0.15, at[1]), at[2]]), light: times([sun[0], sun[1] * 0.8, sun[2] * 0.6], 0.052) };
   }
 
   // Whether any of a window, sill and all, could be on the screen. It can't when all its corners are off the
   // same side.
-  function inSight(view, m) {
-    const corners = [-1, 1].flatMap((i) => [PANE.low - 0.35, PANE.high + 0.35].flatMap((y) => [0.15, -0.3].map((z) => [m + i * (PANE.half + 0.35), y, z])));
-    const on = corners.map(([x, y, z]) => [0, 1, 3].map((k) => view[k] * x + view[k + 4] * y + view[k + 8] * z + view[k + 12]));
-    return ![([x, , w]) => x < -w, ([x, , w]) => x > w, ([, y, w]) => y < -w, ([, y, w]) => y > w].some((off) => on.every(off));
+  function inSight(view, [x0, y0]) {
+    const corners = [-1, 1].flatMap((i) => [PANE.low - 0.35, PANE.high + 0.35].flatMap((y) => [0.15, -0.3].map((z) => [x0 + i * (PANE.half + 0.35), y0 + y, z])));
+    const seen = corners.map(([x, y, z]) => [0, 1, 3].map((k) => view[k] * x + view[k + 4] * y + view[k + 8] * z + view[k + 12]));
+    return ![([x, , w]) => x < -w, ([x, , w]) => x > w, ([, y, w]) => y < -w, ([, y, w]) => y > w].some((off) => seen.every(off));
   }
 
   // ---------- One picture ----------
   // Returns what turns a place in the house into one on the screen.
   function draw(s) {
     const { width, height } = canvas;
-    const light = lightAt(s.day);
-    const moving = pieces(s);
-    const dial = [s.dial.from, s.dial.to, s.dial.go, s.time];
-    const sunView = shadows(s, light, moving, dial);
+    const light = lightAt(s.hour, s.cloud);
+    if (s.here && SETS[s.here.id].dark) light.sunIn = [0, 0, 0];
+    dialNow = [s.dial.from, s.dial.to, s.dial.go, s.time];
+    const list = standingIn(s);
+    const moving = pieces(s, list);
+    const lamps = lampsOf(s, list);
+    const places = [s.here, s.there].map((r) => (r ? placeOf(r.cell) : [1000, 0, 0]));
+    const real = [s.here, s.there].filter(Boolean).map((r) => placeOf(r.cell));
+    const middle = real.length ? times(real.reduce(add), 1 / real.length) : [0, 0, 0];
+    const sunView = shadows(s, light, list, moving, lamps, middle);
 
     const aspect = width / height;
     const look = s.look ?? heading(s.yaw, s.pitch);
@@ -298,15 +407,27 @@ export async function open(canvas, told = () => {}) {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, lampMap);
 
-    const lamps = lampsOf(s);
+    const ids = [0, 1].map((k) => (k ? s.there?.rooms[standing(s.dial)]?.id : s.here?.id));
+    const panes = ids.map((id, k) => (id && list.some((r) => r.k === k) ? windowOf(id) : [1.53, 1.16, 0]));
+    const live = list.map((r) => r.cell).filter((cell) => cell >= 0);
     const cells = new Float32Array(90 * 4);
     for (const [i, c] of s.cells.entries()) if (c) cells.set(c, i * 4);
-    for (const id of LIVE) cells[id * 4 + 3] = -1;
+    for (const id of live) cells[id * 4 + 3] = -1;
+    // The frames of the windows with a room behind them are made of `pieces` instead.
+    const frameRuns = [[0, house.walls]];
+    house.sashesOf.forEach(([from, n], id) => {
+      if (live.includes(id) && list.some((r) => r.cell === id && opens(r.id))) return;
+      const end = frameRuns.at(-1);
+      if (end[0] + end[1] === from) end[1] += n;
+      else frameRuns.push([from, n]);
+    });
+    const outdoors = s.eye[2] < -1;
+    const faint = ids.map((id) => (id && SETS[id].dark ? 0.16 : id ? 1 : 0.1));
     let through = view;
     let eye = s.eye;
-    const common = () => {
+    const common = (inside = false) => {
       matrix("uView", through);
-      set4("uDial", ...dial);
+      within({});
       set("uWind", s.wind, "1f");
       set("uEye", eye, "3fv");
       set4("uFrame", width, height, s.time % 1000, light.exposure * s.exposure);
@@ -316,20 +437,21 @@ export async function open(canvas, told = () => {}) {
       set("uLampMap", 2, "1i");
       matrix("uSunView", sunView);
       set("uSunDir", light.toSun, "3fv");
-      set("uSunCol", light.sun, "3fv");
+      set("uSunCol", inside ? light.sunIn : light.sun, "3fv");
       set("uZenith", light.zenith, "3fv");
       set("uHorizon", light.horizon, "3fv");
       set("uGlow", light.glow, "3fv");
       set("uSkyIn", light.inside, "3fv");
-      set("uMid", MIDS, "2fv");
-      set("uFill", [...light.fill, ...light.fill], "3fv");
+      set("uAt", places.flat(), "3fv");
+      set("uPane", panes.flat(), "3fv");
+      set("uFill", faint.flatMap((v) => times(light.fill, v)), "3fv");
       set("uLamp", lamps.flatMap(({ at, bulb }) => [...at, bulb]), "4fv");
-      set("uLampCol", lamps.flatMap((l, i) => times(l.light, s.lamps[i])), "3fv");
-      set("uSideCol", lamps.flatMap((l, i) => times(l.side, s.lamps[i])), "3fv");
+      set("uLampCol", lamps.flatMap((l) => times(l.light, l.on)), "3fv");
+      set("uSideCol", lamps.flatMap((l) => times(l.side, l.on)), "3fv");
       set("uShape", lamps.flatMap((l) => [l.up, l.down, 0, 0]), "4fv");
-      const bounces = MIDS.map((m) => bounceOf(m, light));
+      const bounces = places.map((at, k) => (panes[k][2] > 0 ? bounceOf(at, light) : { at, light: [0, 0, 0] }));
       set("uBounce", bounces.flatMap(({ at }) => [...at, 1]), "4fv");
-      set("uBounceCol", bounces.flatMap((b) => b.light), "3fv");
+      set("uBounceCol", bounces.flatMap((b, k) => times(b.light, panes[k][2])), "3fv");
       set("uMist", s.mist, "1f");
       set("uPost", LIGHTS.flatMap((p, i) => [...p, s.posts[i]]), "4fv");
       set("uPostCol", s.posts.some((v) => v > 0) ? [9, 5.6, 2.7] : [0, 0, 0], "3fv");
@@ -339,20 +461,44 @@ export async function open(canvas, told = () => {}) {
       set("uWet", outdoors ? 1 : 0, "1f");
     };
     const faced = mul(move(0, 0, -ACROSS), turn("y", Math.PI));
-    const outdoors = s.eye[2] < -1;
     // Turned away from a front, it isn't drawn.
     const nearby = !outdoors || look[2] > -0.35;
     // And indoors, the street isn't unless there's a window to see it through.
-    const street = outdoors || MIDS.some((m) => inSight(view, m));
+    const street = outdoors || list.some((r) => panes[r.k][2] > 0 && inSight(view, r.at));
 
+    const indoors = () => {
+      use("room");
+      common(true);
+      for (const r of list) {
+        const frame = { ...r, way: wayOf(r.from) };
+        within(frame);
+        if (shown(s, r)) show(rooms[r.id], move(...r.at), runsOf(rooms[r.id].parts, r.doors));
+      }
+      for (const k of [0, 1]) {
+        const r = list.find((one) => one.k === k);
+        if (!r) continue;
+        within({ k });
+        show(shared.shell, move(...r.at));
+        if (k && s.dial.from !== s.dial.to) show(shared.behind, move(...r.at), runsOf(shared.behind.parts, r.from));
+      }
+      if (!s.here ? s.there : s.way === "B") {
+        const at = placeOf((s.here ?? s.there).cell);
+        // The dark at the top of the stairs: whatever's in it comes through the door.
+        within({ k: 0 });
+        if (s.here) { set("uAt", [1000, 0, 0, ...places[1]], "3fv"); set("uFill", [...times(light.fill, 0.34), ...times(light.fill, faint[1])], "3fv"); }
+        show(shared.stairhead, move(...at));
+        if (s.here) { set("uAt", places.flat(), "3fv"); set("uFill", faint.flatMap((v) => times(light.fill, v)), "3fv"); }
+      }
+      for (const [name, model, k, low] of moving) { within({ k, low }); show(parts[name].solid, model); }
+    };
     const all = () => {
-      if (nearby) { use("room"); common(); show(rooms); for (const [name, model] of moving) show(parts[name].solid, model); }
+      if (nearby) indoors();
       if (!street) return;
       use("out");
       common();
-      if (nearby) show(front);
+      if (nearby) show(front, IDENTITY, frameRuns);
       show(town);
-      if (!outdoors || look[2] < 0.35) { show(front, faced); show(spare, faced); }
+      if (!outdoors || look[2] < 0.35) show(front, faced);
       use("window");
       common();
       if (nearby) show(windows);
@@ -374,7 +520,7 @@ export async function open(canvas, told = () => {}) {
     const up = cross(right, look);
     const u = on.at.uLook;
     if (u) gl.uniformMatrix3fv(u, false, [...times(right, tan * aspect), ...times(up, tan), ...look]);
-    set("uStars", s.stars, "1f");
+    set("uStars", s.stars * (1 - s.cloud), "1f");
     gl.bindVertexArray(nothing);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -383,23 +529,23 @@ export async function open(canvas, told = () => {}) {
     if (street) { use("out"); common(); show(ground); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
+    const dots = height / (2 * tan);
     if (nearby) {
       use("pane");
-      common();
-      for (const [name, model] of moving) if (parts[name].glass) show(parts[name].glass, model);
-      const dots = height / (2 * tan);
-      if (light.sun[0] > 0.01 && s.eye[2] > -1) {
+      common(true);
+      for (const [name, model, k, low] of moving) if (parts[name].glass) { within({ k, low }); show(parts[name].glass, model); }
+      if (light.sunIn[0] > 0.01 && !outdoors) {
         use("dust");
-        common();
+        common(true);
         gl.bindVertexArray(dust);
-        for (const m of MIDS) { set4("uDust", s.time, dots, 0.55 * clamp(light.sun[0] / 6), m); gl.drawArrays(gl.POINTS, 0, DOTS); }
+        for (const k of [0, 1]) if (panes[k][2] > 0) { set("uSpot", places[k], "3fv"); set4("uDust", s.time, dots, 0.55 * clamp(light.sunIn[0] / 6), 0); gl.drawArrays(gl.POINTS, 0, DOTS); }
       }
-      if (s.set === 1 && s.steam > 0) {
+      if (s.steam > 0 && s.here?.id === "kitchen") {
         use("puff");
         common();
-        set4("uFrom", 1.5, 1.14, 3.22, s.time * 2.4);
+        set4("uFrom", ...add(places[0], [1.5, 1.14, 3.95]), s.time * 2.4);
         set4("uPuff", 0.62, 0.34, dots, 0.2 * s.steam);
-        set("uTone", times(add(light.inside, times(lamps[1].light, 0.35 * s.lamps[1])), 0.42), "3fv");
+        set("uTone", times(add(light.inside, times(lamps[0].light, 0.35 * lamps[0].on)), 0.42), "3fv");
         gl.bindVertexArray(nothing);
         gl.drawArrays(gl.POINTS, 0, 22);
       }
@@ -407,9 +553,9 @@ export async function open(canvas, told = () => {}) {
     if (s.smoke > 0) {
       use("puff");
       common();
-      for (const [x, z, sign] of [[-10.2, 1.7, 1], [9.1, -ACROSS - 1.7, -1]]) {
+      for (const [x, z] of [[-10.2, 1.7], [9.1, -ACROSS - 1.7]]) {
         set4("uFrom", x, 25.6, z, s.time * 0.5);
-        set4("uPuff", 9 * sign * sign, 3.4, height / (2 * tan), 0.16 * s.smoke);
+        set4("uPuff", 9, 3.4, dots, 0.16 * s.smoke);
         set("uTone", times(mix3(light.zenith, light.horizon, 0.45), 0.8), "3fv");
         gl.bindVertexArray(nothing);
         gl.drawArrays(gl.POINTS, 0, 22);
@@ -419,14 +565,14 @@ export async function open(canvas, told = () => {}) {
       use("halo");
       common();
       gl.bindVertexArray(nothing);
-      const dots = height / (2 * tan);
       const spot = (x, y, z, wide, tone) => { set4("uSpot", x, y, z, wide * dots); set("uTone", tone, "3fv"); gl.drawArrays(gl.POINTS, 0, 1); };
       for (let id = 0; id < 90; id++) {
         const ours = id < 45;
-        const live = ours && LIVE.includes(id);
-        const c = live ? [1, 0.72, 0.4].map((v) => v * 0.16 * clamp(s.lamps[LIVE.indexOf(id)])) : s.cells[id] ? times(s.cells[id], 0.07 * s.cells[id][3]) : null;
+        const room = ours ? list.find((r) => r.cell === id) : null;
+        const c = room ? times(WARM, 0.055 * clamp(room.lamp ?? 0)) : s.cells[id] ? times(s.cells[id], 0.07 * s.cells[id][3]) : null;
         if (!c || c[0] <= 0 || (ours ? !nearby : look[2] > 0.35)) continue;
-        const [x, y] = [((id % 45) % COLS - 2) * 4.3, (Math.floor((id % 45) / COLS) - UP) * FLOOR + 1.53];
+        const [x, floor] = placeOf(id % 45);
+        const y = floor + (id % 45 === 2 ? 2.34 : 1.53);
         for (const flip of [1, 0]) spot(ours ? x : -x, flip ? 2 * GROUND - y : y, ours ? -0.9 : -ACROSS + 0.9, 6.5, times(c, flip ? 0.25 : 1));
       }
       LIGHTS.forEach((p, i) => { if (s.posts[i] > 0) spot(...p, 4, [0.3 * s.posts[i], 0.19 * s.posts[i], 0.09 * s.posts[i]]); });
@@ -437,11 +583,16 @@ export async function open(canvas, told = () => {}) {
     return view;
   }
 
-  return { gl, canvas, draw, lost: () => gl.isContextLost(), close: () => gl.getExtension("WEBGL_lose_context")?.loseContext() };
+  return { gl, canvas, draw, need, has: (id) => Boolean(rooms[id]), lost: () => gl.isContextLost(), close: () => gl.getExtension("WEBGL_lose_context")?.loseContext() };
 }
 
 // A moment with nothing happening in it, to change from.
+//   here    { id, cell, doors, lamp, wrong }: the room you're in. `doors` is any of L, R and B.
+//   there   { cell, from, rooms: [{ id, doors, wrong }], lamp }: what's through the door you're at.
+//           `from` is which of its own walls that door is in.
+//   way     which of `here`'s doors you're at, if any. With no `here`, you're at the top of the
+//           back stairs, outside `there`.
 export const still = () => ({
-  eye: [MIDS[0] - 1, 1.6, 4], yaw: 2.6, pitch: -0.05, fov: 1.3, look: null, day: 0.05, time: 0, exposure: 1, fade: 1, mist: 0.011, haze: 0.0022, stars: 0, smoke: 0, wind: 1,
-  dial: { from: 0, to: 0, go: 1 }, pointer: 0, door: 0, window: 0, lamps: [0, 0], posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0,
+  eye: [0, 1.6, 4], yaw: 2.6, pitch: -0.05, fov: 1.3, look: null, hour: 16.7, cloud: 0, time: 0, exposure: 1, fade: 1, mist: 0.011, haze: 0.0022, stars: 0, smoke: 0, wind: 1,
+  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0,
 });

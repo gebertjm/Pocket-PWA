@@ -2,7 +2,7 @@
 // Each is a square that repeats. The fourth channel is how polished it is, so a seam between
 // two boards doesn't shine.
 export const SIDE = 512;
-export const PAINT = Object.freeze(Object.fromEntries(["plain", "boards", "parquet", "checker", "stripe", "flowers", "tiles", "brick", "stone", "rug", "books", "picture", "wood", "setts", "slate", "cloth", "dial", "leaves", "keys", "score", "clock", "damask", "street", "globe"].map((name, i) => [name, i])));
+export const PAINT = Object.freeze(Object.fromEntries(["plain", "boards", "parquet", "checker", "stripe", "flowers", "tiles", "brick", "stone", "rug", "books", "picture", "wood", "setts", "slate", "cloth", "dial", "leaves", "keys", "score", "clock", "damask", "street", "globe", "linen", "sprigs", "stars", "portraits", "plan", "flags"].map((name, i) => [name, i])));
 export const PAINTS = Object.keys(PAINT).length;
 
 function dice(seed) {
@@ -493,6 +493,80 @@ const PAINTERS = {
     for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo((i * S) / 12, 0); c.lineTo((i * S) / 12, S); c.moveTo(0, (i * S) / 12); c.lineTo(S, (i * S) / 12); c.stroke(); }
     g.fillStyle = shiny(0.9);
     g.fillRect(0, 0, S, S);
+  },
+  linen(c, g, roll) {
+    c.fillStyle = "#efe7d6"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.1); g.fillRect(0, 0, S, S);
+    // Folded edges, one on another.
+    for (let y = 0; y < S; y += 32) { c.fillStyle = `rgb(${90 + roll() * 40} ${74 + roll() * 30} 58 / .34)`; c.fillRect(0, y, S, 4); c.fillStyle = "rgb(255 255 255 / .35)"; c.fillRect(0, y + 5, S, 6); }
+    for (let i = 0; i < 260; i++) { c.fillStyle = `rgb(120 100 80 / ${0.03 + roll() * 0.05})`; c.fillRect(roll() * S, 0, 1 + roll() * 2, S); }
+  },
+  sprigs(c, g, roll) {
+    c.fillStyle = "#f2e8dc"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.3); g.fillRect(0, 0, S, S);
+    const step = S / 4;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const [x, y] = [(i + (j % 2 ? 0.75 : 0.25)) * step, (j + 0.5) * step];
+      wrap(c, x, y, 50, (k) => {
+        k.rotate((i + j) % 2 ? 0.35 : -0.35);
+        k.strokeStyle = "#6f8060"; k.lineWidth = 3; k.beginPath(); k.moveTo(0, 34); k.quadraticCurveTo(5, 8, 0, -12); k.stroke();
+        k.fillStyle = "#7d9169"; for (const s of [-1, 1]) { k.beginPath(); k.ellipse(s * 11, 14, 11, 5, s * -0.6, 0, 7); k.fill(); }
+        k.fillStyle = "#b9596a"; for (let n = 0; n < 5; n++) { const a = n * 1.257; k.beginPath(); k.arc(Math.cos(a) * 9, -18 + Math.sin(a) * 9, 7.5, 0, 7); k.fill(); }
+        k.fillStyle = "#f0cf84"; k.beginPath(); k.arc(0, -18, 5, 0, 7); k.fill();
+      });
+    }
+    worn(c, roll, 0.05);
+  },
+  stars(c, g, roll) {
+    c.fillStyle = "#3d5a78"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.2); g.fillRect(0, 0, S, S);
+    const star = (k, r) => { k.beginPath(); for (let n = 0; n < 10; n++) { const a = (n * Math.PI) / 5 - Math.PI / 2; const q = n % 2 ? r * 0.44 : r; k.lineTo(Math.cos(a) * q, Math.sin(a) * q); } k.fill(); };
+    for (const [n, size, tint] of [[9, 23, "#f0d9a0"], [16, 11, "#d9c9a4"], [30, 4, "#b9c6d0"]]) for (let i = 0; i < n; i++) { const [x, y, a] = [((i * 0.618) % 1) * S, ((i + roll() * 0.3) / n) * S, roll() * 1.2]; wrap(c, x, y, 30, (k) => { k.rotate(a); k.fillStyle = tint; star(k, size); }); wrap(g, x, y, 30, (k) => { k.rotate(a); k.fillStyle = shiny(0.9); star(k, size); }); }
+    worn(c, roll, 0.05);
+  },
+  // Four faces, for frames: each has a quarter of it.
+  portraits(c, g, roll) {
+    g.fillStyle = shiny(0.5); g.fillRect(0, 0, S, S);
+    const q = S / 2;
+    [["#3a2c22", "#c99a78", "#241a14", "#31424a"], ["#2b3a34", "#d8ab86", "#8d8378", "#5b2a2a"], ["#4a3a2a", "#b98562", "#1c1512", "#8a6a34"], ["#26303a", "#e0b694", "#6b3f22", "#3f5a48"]].forEach(([back, skin, hair, coat], n) => {
+      c.save(); c.translate((n % 2) * q, Math.floor(n / 2) * q); c.beginPath(); c.rect(0, 0, q, q); c.clip();
+      const wash = c.createRadialGradient(q * 0.4, q * 0.35, 10, q / 2, q / 2, q * 0.8); wash.addColorStop(0, back); wash.addColorStop(1, "#100c0a"); c.fillStyle = wash; c.fillRect(0, 0, q, q);
+      c.fillStyle = coat; c.beginPath(); c.ellipse(q / 2, q * 1.06, q * 0.42, q * 0.42, 0, 0, 7); c.fill();
+      c.fillStyle = "#e8dfcd"; c.beginPath(); c.moveTo(q * 0.42, q * 0.68); c.lineTo(q * 0.5, q * 0.86); c.lineTo(q * 0.58, q * 0.68); c.fill();
+      c.fillStyle = skin; c.fillRect(q * 0.44, q * 0.52, q * 0.12, q * 0.18); c.beginPath(); c.ellipse(q / 2, q * 0.4, q * 0.14, q * 0.19, 0, 0, 7); c.fill();
+      c.fillStyle = hair; c.beginPath(); c.ellipse(q / 2, q * 0.28, q * 0.165, q * (n % 2 ? 0.12 : 0.09), 0, Math.PI, 0); c.fill(); c.fillRect(q * 0.34, q * 0.27, q * 0.035, q * (n % 2 ? 0.26 : 0.1)); c.fillRect(q * 0.625, q * 0.27, q * 0.035, q * (n % 2 ? 0.26 : 0.1));
+      c.fillStyle = "rgb(20 12 8 / .75)"; for (const s of [-1, 1]) c.fillRect(q / 2 + s * q * 0.055 - 5, q * 0.385, 10, 5); c.fillRect(q * 0.465, q * 0.495, q * 0.07, 3);
+      c.fillStyle = "rgb(40 20 10 / .3)"; c.beginPath(); c.ellipse(q * 0.58, q * 0.42, q * 0.06, q * 0.17, 0, 0, 7); c.fill();
+      for (let i = 0; i < 70; i++) { c.strokeStyle = `rgb(20 14 8 / ${roll() * 0.25})`; c.beginPath(); const [x, y] = [roll() * q, roll() * q]; c.moveTo(x, y); c.lineTo(x + roll() * 26 - 13, y + roll() * 26 - 13); c.stroke(); }
+      c.restore();
+    });
+  },
+  // A floor of big flat stones, no two the same colour.
+  flags(c, g, roll) {
+    c.fillStyle = "#4d473f"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.05); g.fillRect(0, 0, S, S);
+    for (let j = 0; j < 4; j++) for (let x = j % 2 ? -64 : 0, n = 0; x < S; n++) {
+      const wide = [128, 176, 144, 128][(n + j) % 4];
+      const v = 128 + roll() * 34;
+      const stone = (k, paint) => { k.fillStyle = paint; for (const dx of [0, S]) { k.beginPath(); k.roundRect(x + dx + 3, j * 128 + 3, wide - 6, 122, 7); k.fill(); } };
+      stone(c, `rgb(${v + 8} ${v + 2} ${v - 10})`);
+      stone(g, shiny(0.35 + roll() * 0.4));
+      for (let i = 0; i < 26; i++) { c.fillStyle = `rgb(${roll() < 0.5 ? "30 24 18" : "230 222 205"} / ${roll() * 0.1})`; c.beginPath(); c.ellipse(x + 10 + roll() * (wide - 20), j * 128 + 10 + roll() * 108, 3 + roll() * 16, 2 + roll() * 7, roll() * 3, 0, 7); c.fill(); }
+      x += wide;
+    }
+    worn(c, roll, 0.04);
+  },
+  // A working drawing of a tall house, in white on blue.
+  plan(c, g) {
+    c.fillStyle = "#2f5878"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.1); g.fillRect(0, 0, S, S);
+    c.strokeStyle = "#dfe9ee"; c.lineWidth = 2.5;
+    c.strokeRect(150, 40, 212, 410);
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) c.strokeRect(162 + i * 40, 54 + j * 44, 26, 32);
+    c.lineWidth = 1.2; for (let j = 0; j < 10; j++) { c.beginPath(); c.moveTo(110, 46 + j * 44); c.lineTo(140, 46 + j * 44); c.stroke(); }
+    c.beginPath(); c.moveTo(118, 40); c.lineTo(118, 450); c.stroke();
+    c.fillStyle = "#dfe9ee"; c.font = "600 20px Georgia, serif"; c.fillText("SOUTH FRONT", 196, 484);
+    for (let i = 0; i < 5; i++) c.fillRect(394, 70 + i * 26, 84 - (i % 3) * 18, 3);
   },
 };
 
