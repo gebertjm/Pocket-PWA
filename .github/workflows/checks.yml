@@ -25,7 +25,8 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # One job per device, side by side. Together with unit this is npm run check.
+  # Two jobs per device, each with half of the tests, side by side. Together with unit this is
+  # npm run check.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -33,6 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         device: [iphone, android]
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,4 +43,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=${{ matrix.device }}
+      - run: npx playwright test --project=${{ matrix.device }} --shard=${{ matrix.half }}/2
