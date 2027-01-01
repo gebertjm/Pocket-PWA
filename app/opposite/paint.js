@@ -1,8 +1,10 @@
 // Every surface in the house, painted once as the game opens: wood, paper, tile, brick.
 // Each is a square that repeats. The fourth channel is how polished it is, so a seam between
 // two boards doesn't shine.
+import { EMBLEMS, emblem, sampler } from "./emblems.js";
+
 export const SIDE = 512;
-export const PAINT = Object.freeze(Object.fromEntries(["plain", "boards", "parquet", "checker", "stripe", "flowers", "tiles", "brick", "stone", "rug", "books", "picture", "wood", "setts", "slate", "cloth", "dial", "leaves", "keys", "score", "clock", "damask", "street", "globe", "linen", "sprigs", "stars", "portraits", "plan", "flags", "chalk"].map((name, i) => [name, i])));
+export const PAINT = Object.freeze(Object.fromEntries(["plain", "boards", "parquet", "checker", "stripe", "flowers", "tiles", "brick", "stone", "rug", "books", "picture", "wood", "setts", "slate", "cloth", "dial", "leaves", "keys", "score", "clock", "damask", "street", "globe", "linen", "sprigs", "stars", "portraits", "plan", "flags", "chalk", "plates", "samplers"].map((name, i) => [name, i])));
 export const PAINTS = Object.keys(PAINT).length;
 
 function dice(seed) {
@@ -583,7 +585,34 @@ const PAINTERS = {
     c.beginPath(); c.moveTo(390, 496); c.lineTo(476, 496); c.lineTo(468, 490); c.moveTo(476, 496); c.lineTo(468, 502); c.moveTo(380, 484); c.lineTo(380, 250); c.lineTo(376, 260); c.moveTo(380, 250); c.lineTo(384, 260); c.stroke();
     for (let i = 0; i < 2600; i++) { c.fillStyle = `rgb(47 61 54 / ${roll() * 0.6})`; c.fillRect(roll() * S, roll() * S, 1 + roll() * 3, 1 + roll()); }
   },
+  // Everything that's engraved on brass, and a plate with nothing on it at the end.
+  plates(c, g, roll) {
+    c.fillStyle = "#e0b65c"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.75); g.fillRect(0, 0, S, S);
+    worn(c, roll, 0.1, 50, 60);
+    const wide = S / 6;
+    ENGRAVED.forEach((name, i) => { const [x, y] = [(i % 6) * wide, Math.floor(i / 6) * wide]; emblem(c, name, x + wide * 0.13, y + wide * 0.13, wide * 0.74, { ink: "#1f1408", cut: "#e0b65c", thick: 7 }); emblem(g, name, x + wide * 0.13, y + wide * 0.13, wide * 0.74, { ink: shiny(0.1), cut: shiny(0.75), thick: 7 }); });
+  },
+  // Three samplers, and a calendar.
+  samplers(c, g, roll) {
+    c.fillStyle = "#e8dcc0"; c.fillRect(0, 0, S, S);
+    g.fillStyle = shiny(0.05); g.fillRect(0, 0, S, S);
+    const [w, h] = [S / 3, (S / 3) * 1.333];
+    for (let i = 0; i < 3; i++) sampler(c, i, i * w, 0, w);
+    c.save(); c.translate(0, h); c.fillStyle = "#f4eedd"; c.fillRect(0, 0, w, h); c.fillStyle = "#8a2f26"; c.fillRect(0, 0, w, h * 0.22);
+    c.fillStyle = "#f4eedd"; c.fillRect(w * 0.2, h * 0.09, w * 0.6, h * 0.045);
+    c.fillStyle = "#2a211a"; c.beginPath(); c.roundRect(w * 0.3, h * 0.33, w * 0.4, h * 0.28, 8); c.fill(); c.fillStyle = "#f4eedd"; c.beginPath(); c.roundRect(w * 0.39, h * 0.38, w * 0.22, h * 0.18, 5); c.fill();
+    for (let i = 0; i < 4; i++) { c.fillStyle = "rgb(42 33 26 / 45%)"; c.fillRect(w * 0.18, h * (0.72 + i * 0.055), w * (0.64 - (i % 2) * 0.12), 3); }
+    c.restore();
+    worn(c, roll, 0.05, 30, 60);
+  },
 };
+
+// Where one of the engraved plates is in its paint, as sheet() wants it: six to a row.
+const ENGRAVED = Object.keys(EMBLEMS);
+export function plateUv(name) { const i = ENGRAVED.indexOf(name); const [x, y] = [i % 6, Math.floor(i / 6)]; return [x / 6, 1 - (y + 1) / 6, (x + 1) / 6, 1 - y / 6]; }
+// And one of the samplers, or the calendar after them: three to a row.
+export const samplerUv = (i) => { const [x, y] = [i % 3, Math.floor(i / 3)]; return [(x + 0.01) / 3, 1 - (y + 0.99) * 0.444, (x + 0.99) / 3, 1 - (y + 0.01) * 0.444]; };
 
 // Paints one and returns its picture, 4 bytes to a dot. Row 0 is the bottom.
 export function painted(name) {

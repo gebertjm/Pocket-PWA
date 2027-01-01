@@ -2,6 +2,7 @@
 // out and what has to stay clear.
 import { PAINT } from "./paint.js";
 import { BRASS, COPPER, EBONY, HIGH, IRON, MAHOGANY, OAK, WHITE, WOOD, chair, crate, disc, drapes, drawers, folded, frame, hatch, jars, legs, pendant, rack, rug, sideTable, tableLamp, trunk } from "./pieces.js";
+import { sampler } from "./under.js";
 
 const plain = (tint, gloss = 0.5) => ({ paint: PAINT.plain, tint, gloss });
 const cloth = (tint, size = 0.5) => ({ paint: PAINT.cloth, tint, size, gloss: 0 });
@@ -38,6 +39,7 @@ function larder(b) {
 }
 
 function sewing(b) {
+  sampler(b, 1);
   drapes(b, "#b06a6f");
   rug(b, 0.15, 2.8, 1.9, 2.1, "#e9dccf");
   // The machine, on its table over an iron treadle.
@@ -203,6 +205,7 @@ function spare(b) {
 }
 
 function school(b) {
+  sampler(b, 2);
   drapes(b, "#b98a46", WHITE);
   // The board.
   b.at([0.58, 0, 4.98], Math.PI, () => {

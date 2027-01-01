@@ -199,7 +199,7 @@ test("it stays light enough for a phone to draw", () => {
 });
 
 test("every room can be drawn, and has a lamp and a clock inside its walls and something to touch", () => {
-  assert.deepEqual(Object.keys(SETS).sort(), [...ROOMS.map(({ id }) => id), "cellar"].sort());
+  assert.deepEqual(Object.keys(SETS).sort(), [...ROOMS.map(({ id }) => id), "cellar", "keeper"].sort());
   for (const [id, { lamp, clock, touch, dark }] of Object.entries(SETS)) for (const [x, y, z] of [lamp.at, touch?.at, clock?.at].filter(Boolean)) assert.ok(Math.abs(x) <= 2.05 && y > 0 && y < 3.1 && z >= 0 && z <= 5.05 && (clock || dark), `${id}: ${[x, y, z]}`);
   assert.equal(still().here, null);
 });

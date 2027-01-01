@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ROOM, ROOMS } from "../../app/opposite/deck.js";
 import { CELLS, DOOR, beside, belongsIn, call, callable, cellAt, dice, distances, floorOf, goThrough, goTo, homeOf, litWindows, mirrored, newDay, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, take, unlock, wallsHere, wayOut, waysOut } from "../../app/opposite/plan.js";
+import { noteIn } from "../../app/opposite/bells.js";
 import * as story from "../../app/opposite/story.js";
 import { ABOUT, ACROSS, DOWN, END, HOME, MARKS, MORNING, PAPERS, STRUCK, THINGS, TOUCH, WHOLE } from "../../app/opposite/words.js";
 import { nextMove, play } from "../../scripts/opposite/bots.mjs";
@@ -164,7 +165,8 @@ test("everything that can be found or said has its words", () => {
   const life = story.fresh(2);
   for (const [asked, home] of [[story.TOPMOST, 0], [story.LAST, 2]]) {
     Object.assign(life, { asked, home });
-    for (const { id } of ROOMS) for (let n = 0; n < 3; n++) { const mark = story.markIn(life, id); if (mark) { assert.ok(MARKS[mark], mark); assert.equal(story.readMark(life, mark), mark); } else break; }
+    for (const { id } of ROOMS) for (let n = 0; n < 3; n++) { const mark = story.markIn(life, id); if (mark) { assert.ok(MARKS[mark], mark); assert.equal(story.readMark(life, mark), mark); assert.ok(story.scrawledIn(life, id), "it's still there to be seen once it's been read"); } else break; }
+    for (const { id } of ROOMS) { const note = noteIn(life, id); if (note) story.readMark(life, note); }
   }
   assert.deepEqual(Object.keys(MARKS).filter((mark) => !life.marks.includes(mark)), [], "every mark's there to be found");
 });

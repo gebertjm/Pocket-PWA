@@ -13,6 +13,7 @@ export const LIGHT = 24; // rooms' worth of daylight in a day
 export const START = { keys: 1, fuses: 2 };
 // How likely a door is to be locked, by the floor it leads to.
 const LOCKS = [0, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7];
+export const WENT = 300; // the most rooms a day's record has
 const DRAWN = 0.22; // how often a door has the room that belongs behind it, during the climb
 
 export const colOf = (cell) => cell % WIDE;
@@ -49,6 +50,9 @@ export function newDay(seed, number, extra = {}) {
     seed, number, at: DOOR, light: LIGHT + (extra.light ?? 0), keys: START.keys + (extra.keys ?? 0), fuses: START.fuses + (extra.fuses ?? 0),
     walls: extra.walls ?? 1, redraws: extra.redraws ?? 0, calls: extra.calls ?? 0, unlocked: extra.unlocked ?? 1, climb: Boolean(extra.right), top: Boolean(extra.top), clock: 0, carry: "",
     rooms: { [DOOR]: { id: "hall", doors: "LRU", lit: true, took: true, right: Boolean(extra.right) } }, offers: {}, came: [DOOR],
+    // Everywhere you go, in order, for the record (story.js); what's been rung (bells.js); and
+    // whether there's a plate on the hall floor.
+    went: [DOOR], rung: 0, swung: [], plate: Boolean(extra.plate),
   };
   for (const [id, doors] of Object.entries(extra.right ?? {})) day.rooms[homeOf(id)] = { id, doors, lit: false, took: false, right: true };
   return day;
@@ -218,6 +222,7 @@ function arrive(day, cell) {
   day.clock += (much * (1 - day.clock)) / Math.max(1, day.light);
   day.light = Math.max(0, day.light - much);
   if (!day.came.includes(cell)) day.came.push(cell);
+  if (day.went.length < WENT) day.went.push(cell);
 }
 // Goes through a door to a room that's already there.
 export function goTo(day, way) {

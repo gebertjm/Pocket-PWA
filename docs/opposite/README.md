@@ -1,7 +1,9 @@
 # Opposite Number
 
 **Status: complete, in Settings → Preview since 1.72.0.** All 31 rooms are in, the first ending,
-what's beyond it, and the real one. Afterwards the days go on, for finishing the house.
+what's beyond it, and the real one. Afterwards the days go on, for finishing the house. Since
+1.73.0 there's more to it than it says. Both endings can be reached without any of that, and
+the game never mentions that it's there.
 
 A tall, narrow house, five windows wide and nine floors high, and one exactly like it
 across the square. You're an electrician, and you're there about the meter. Each door has a
@@ -11,7 +13,8 @@ The owner plays this one without knowing what's coming. **Nothing about why the 
 change, the house across the square, or what any evening asks for belongs here**, in an issue,
 in a pull request or in chat. It's all in [spoilers.md](spoilers.md), which has to be read
 before changing the story, and kept in step with it. `app/opposite/story.js`,
-`app/opposite/words.js`, `tests/unit/opposite-days.test.js`, `tests/e2e/opposite.spec.js` and
+`words.js`, `bells.js`, `emblems.js` and `under.js` beside it, `tests/unit/opposite-days.test.js`,
+`tests/unit/opposite-under.test.js`, `tests/e2e/opposite.spec.js`, `scripts/opposite/moments.js` and
 `scripts/opposite/climber.mjs` give it away too.
 
 ## How a day goes
@@ -36,6 +39,7 @@ The notebook has the map of today (tap a room to walk to it), last evening, and 
 |---|---|
 | `deck.js`, `plan.js` | The rooms and the rules of a day. No screen in them |
 | `story.js`, `words.js` | **Spoilers.** What's kept between days, and everything that's said |
+| `bells.js`, `emblems.js`, `under.js` | **Spoilers.** What the game doesn't mention: its rules, its drawings and its shapes |
 | `play.js`, `book.js` | What taps do, and the notebook |
 | `shell.js`, `furniture.js`, `upstairs.js`, `pieces.js`, `sets.js`, `house.js`, `maker.js` | Shapes |
 | `paint.js`, `shaders.js`, `stage.js`, `pace.js` | The picture |
@@ -46,6 +50,9 @@ The notebook has the map of today (tap a room to walk to it), last evening, and 
 - Everything that matters can be seen. Sound adds to it, and nothing hangs on hearing or on
   colour alone.
 - A game that was begun in an earlier version carries on in the next, wherever it had got to.
+- Anything hidden can be worked out from at least three separate things in the house, is never
+  in the way of either ending, and is never counted or hinted at by the game itself. Somebody
+  who knows nothing plays it, from the screen alone, before it's released.
 - With reduced motion on, every move of the camera is a cut through black, and the dial
   swaps the room at once.
 - No libraries. The 3D is written by hand, and every texture, shape and sound is made on the

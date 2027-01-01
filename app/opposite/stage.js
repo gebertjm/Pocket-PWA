@@ -9,7 +9,7 @@
 import { IDENTITY, add, clamp, cross, dot, ease, heading, lerp, lookAt, mix3, move, mul, ortho, perspective, times, turn, unit } from "./math.js";
 import { STRIDE } from "./build.js";
 import { PAINT, PAINTS, SIDE, painted } from "./paint.js";
-import { DIAL, DOOR, PANE, PARTS, WAYS, lateAt } from "./shell.js";
+import { DIAL, DOOR, PANE, PARTS, PULL, WAYS, lateAt } from "./shell.js";
 import { SETS } from "./sets.js";
 import { ACROSS, FLOOR, GROUND, LIGHTS, UP, placeOf } from "./house.js";
 import * as GL from "./shaders.js";
@@ -26,6 +26,12 @@ export const THINGS = { study: ["globe", [1.32, 0.9, 3.55]], kitchen: ["kettle",
 const windowOf = (id) => (id === "hall" ? [2.34, 0.35, 0.5] : SETS[id]?.dark ? [1.53, 1.16, 0] : [1.53, 1.16, 1]);
 const opens = (id) => id !== "hall" && !SETS[id].dark;
 export const CELLAR = -3; // the cell right under the hall's
+export const KEEPER = -2; // and the one beside it
+// Where a bell hangs on the board in the cellar, by the cell it's for, and where that board and
+// the door beside the cage are.
+export const BELLS = { z: 2.55, low: 0.62, along: 0.25, up: 0.24 };
+export const bellAt = (cell) => [-1.94, BELLS.low + Math.floor(cell / 5) * BELLS.up + 0.15, BELLS.z - ((cell % 5) - 2) * BELLS.along];
+export const PLANK = { z: 1.95, half: 0.42 };
 
 // Which room the dial has brought, and how far up something in room `k` is, at [x, z]. It's
 // what the shader does with the rest of the furniture, so that they move together.
@@ -293,7 +299,18 @@ export async function open(canvas, { make, told = () => {} }) {
         all.push(["minute", mul(mul(face, move(0, 0, off + 0.004)), turn("z", -hour * Math.PI * 2)), k]);
         if (clock.tall) all.push(["pendulum", mul(mul(move(at[0] - 1.98, at[1], 3.5), turn("y", Math.PI / 2)), mul(move(0, 1.52, 0.14), turn("z", Math.sin(s.time * Math.PI) * 0.07))), k]);
       }
+      if (!SETS[id].dark) { const h = up([PULL[0], 0.1]); if (h > 0) all.push(["crank", mul(move(at[0] + PULL[0], at[1] + PULL[1] - 0.07 - (1 - h) * 2.9, 0.019), turn("z", -(r.crank ?? 0) * 1.1)), k, at[1] - 0.02]); }
+      // Pencil by the door, and by the bell-pull.
+      if (r.scrawl && up([-1.9, 3.0]) === 1) all.push(["scrawl", mul(move(at[0] - (r.doors.includes("L") ? 1.964 : 1.998), at[1] + 1.55, 2.915), turn("y", Math.PI / 2)), k]);
+      if (r.note && up([PULL[0], 0.1]) === 1) all.push(["scrawl", mul(move(at[0] + PULL[0], at[1] + 1.54, 0.004), grow(1.1, 1.1, 1)), k]);
+      if (r.plate) all.push([r.plate === 2 ? "eaten" : "covered", mul(move(at[0] + 1.3, at[1] + 0.002, 1.7), turn("y", 0.5)), k]);
       if (id === "cellar") {
+        for (const [i, { cell, size, polished, swing }] of (r.bells ?? []).entries()) { const [x, y, z] = bellAt(cell); all.push([polished ? "bell" : "oldbell", mul(mul(mul(move(at[0] + x, at[1] + y, z), turn("y", Math.PI / 2)), grow(size, size, 1)), turn("z", (swing ?? 0) * (s.wind ? Math.sin(s.time * 7 + i) * 0.4 : 0.35))), k]); }
+        if (r.ajar !== undefined) {
+          const wall = (z, y = 0) => mul(move(at[0] + 1.97, at[1] + y, z), turn("y", -Math.PI / 2));
+          all.push(["plank", mul(wall(PLANK.z - PLANK.half), turn("y", -r.ajar * 1.15)), k]);
+          all.push(["bell", mul(wall(PLANK.z, 2.5), grow(1.7, 1.7, 1.4)), k]);
+        }
         if (r.lever !== undefined) all.push(["lever", mul(move(at[0] - 0.52, at[1] + 1.45, 4.9), turn("x", lerp(-0.25, -2.3, r.lever))), k]);
         if (r.down !== undefined) {
           const box = mul(move(at[0] + 1.66, at[1] + 1.3, 3.84), turn("y", -Math.PI / 2));
@@ -333,7 +350,7 @@ export async function open(canvas, { make, told = () => {} }) {
   let lastSun = "";
   let age = 0; // pictures since the sun's were
   function shadows(s, light, list, moving, lamps, middle) {
-    const pose = JSON.stringify([s.here?.id, s.here?.cell, s.here?.doors, s.there, s.way, s.dial, s.door, s.blind, s.window, list.length]);
+    const pose = JSON.stringify([s.here?.id, s.here?.cell, s.here?.doors, s.here?.ajar, s.here?.plate, s.there, s.way, s.dial, s.door, s.blind, s.window, list.length]);
     const sunView = sunViewOf(light.toSun, middle);
     const cast = (view) => {
       matrix("uView", view);

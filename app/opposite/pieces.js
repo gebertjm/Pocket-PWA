@@ -49,11 +49,10 @@ export function drapes(b, tint, rail = BRASS) {
   b.look(rail, () => { for (const s of [-1, 1]) b.pipe([[s * 1.3, 1.16, 0.1], [s * 1.28, 1.1, 0.215], [s * 1.14, 1.06, 0.23], [s * 1.01, 1.08, 0.215], [s * 0.99, 1.1, 0.1]], 0.013); });
   b.look(rail, () => { b.rod([-1.4, 2.88, 0.16], [1.4, 2.88, 0.16], 0.018); for (const x of [-1.42, 1.42]) b.ball([x, 2.88, 0.16], 0.04, { sides: 10, quiet: true }); });
 }
-export function frame(b, [x, y, z], w, h, face, { paint = PAINT.picture, edge = BRASS, tint = "#ffffff" } = {}) {
+export function frame(b, [x, y, z], w, h, face, { paint = PAINT.picture, edge = BRASS, tint = "#ffffff", uv = [0, 0, 1, 1], t = 0.06 } = {}) {
   b.at([x, y, z], face, () => {
-    const t = 0.06;
     b.look(edge, () => { b.box([-w / 2 - t, -h / 2 - t, 0], [w / 2 + t, -h / 2, 0.05]); b.box([-w / 2 - t, h / 2, 0], [w / 2 + t, h / 2 + t, 0.05]); b.box([-w / 2 - t, -h / 2, 0], [-w / 2, h / 2, 0.05]); b.box([w / 2, -h / 2, 0], [w / 2 + t, h / 2, 0.05]); });
-    b.look({ paint, tint, gloss: 0.3 }, () => b.sheet([-w / 2, -h / 2, 0.02], [w, 0, 0], [0, h, 0], { uv: [0, 0, 1, 1] }));
+    b.look({ paint, tint, gloss: 0.3 }, () => b.sheet([-w / 2, -h / 2, 0.02], [w, 0, 0], [0, h, 0], { uv }));
   });
 }
 // A lamp on something. The shade glows when it's on, and is left out of its own shadow.
