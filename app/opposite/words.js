@@ -27,6 +27,15 @@ export const TOUCH = {
   workshop: "Fuses by size, screws by size, and a drawer of pencil ends.",
   boxroom: "Locked, and a V painted on the end.",
   library: "A page about tides. Somebody has underlined “twice a day”.",
+  larder: "Most of a cheese, and a mousetrap nobody’s set.",
+  sewing: "A hem, half done. The needle’s still threaded.",
+  billiard: "You pot the red. It comes back.",
+  switch: "Every line’s dead but one.",
+  darkroom: "Something’s coming up in the tray.",
+  spare: "A canvas bag, and a letter.",
+  school: "Chalk dust. It comes off on your sleeve.",
+  lookout: "It’s trained on the other house, and it won’t be turned.",
+  top: "Two dials on one clock, and two weights on one chain. When one of them goes down, the other comes up. Each has the day of the month in a little window. Yours is right. The other one’s got yesterday.",
   cellar: "Twenty-one fuses, and not one of them live.",
 };
 export const AGAIN = { record: ["A waltz, a little worn.", "It stops."] };
@@ -46,6 +55,15 @@ export const MARKS = {
   laundry: "“All my sheets. I have been here FOUR DAYS. V.”",
   plants: "“Nice to have somewhere to sit. I can see your hall from here. V.”",
   dining: "“Laid for six again. I’ve stopped counting who’s coming. V.”",
+  sewing: "“It STRUCK at me. I only walked in. V.”",
+  billiard: "“Didn’t have to look for this one today. It was just here. V.”",
+  larder: "“You don’t notice going through a room that’s stopped moving. I did six and it was still breakfast. V.”",
+  switch: "“There’s no telephone exchange on the plans. I’ve GOT the plans. V.”",
+  darkroom: "“Can’t stop in here. It shows you things you haven’t done yet. V.”",
+  school: "“Whoever wrote that on the board: thank you. V.”",
+  lookout: "“I can see straight in. Sorry. I only look at the clocks. V.”",
+  spare: "“This one’s mine. Mind the bag. V.”",
+  top: "“Counted them going up. Nine. See you here. V.”",
 };
 
 const V = "— V.";
@@ -59,6 +77,23 @@ export const PAPERS = {
   jemmy: { title: "On the handle of a jemmy", lines: ["That’s the one I see best from my kitchen. I waved. I don’t suppose you saw.", "The firm gave me two of these. You’d think they’d have said there was somebody else on the job.", V] },
   photograph: { title: "A photograph", lines: ["It’s the front of this house, from the square, in the evening. The windows that are lit are the ones you lit last night.", "It’s curled and brown at the edges. There’s a stamp on the back from the shop that printed it, with the day and the month, which are right, and a year, which isn’t.", "Under that, in pencil: “You’re very cheerful for an empty house.”"] },
   trunk: { title: "In the green trunk", lines: ["A set of work clothes, folded. The firm’s badge is on the pocket, in the old lettering.", "A job sheet with the same address on it, and the same words: find what it is, and turn it off. The name at the top is I. Varga.", "And sandwiches, in a paper bag. You try a corner. They’re fresh."] },
+  "slip-clocks": { title: "Under the front door", lines: ["What’s the matter with all your clocks?", "Mine are just as bad, bar one or two that have come right. Light me one of yours that’s RIGHT, and nothing else. The hall doesn’t count. Everybody’s hall is right.", V] },
+  lodestone: { title: "Round a lump of brass", lines: ["That’s the sort. It struck, didn’t it? They don’t go anywhere, once they’ve struck. I’ve four of them now, just standing there in the morning.", "This is a lodestone, it says on it. Hold it to a door and think of a room whose clock you’ve looked at. Once a day. It gets tired, and so do I.", V] },
+  "slip-hands": { title: "Under the front door", lines: ["I’ve a clock here that’s 3 h 25 min ahead. Where does it LIVE?", "One window, please.", V] },
+  watch: { title: "In a watch case", lines: ["So you’ve worked it out. It took me two days and the back of my hand.", "Have my watch. An hour for each window along, and five minutes for each floor up, and it doesn’t argue. It’ll mark them on your map for you.", "I’ve put the date on it right twice and it won’t have it.", V] },
+  cagekey: { title: "Tied to a small key", lines: ["Thank you. I wanted to see whether it was you, or only the house.", "This is off the firm’s ring, and it does the cage in the cellar. I’ve looked in mine. I haven’t touched it.", V] },
+  "slip-house": { title: "Under the front door", lines: ["That’s my house, as it stands. Every light’s a room that’s where it was built to be.", "Show me yours. Seven of them or more, whichever you like, and nobody who’s in the wrong place.", V] },
+  roofkey: { title: "On a long key", lines: ["Look at it! It’s like a house.", "There’s one clock left. It’s at the very top, in the middle, and it won’t come on any dial without this. It takes three fuses to run, which is more than I’ve ever had spare.", "I’m going up. I’ll wait for you there.", V] },
+  blackboard: { title: "On the blackboard", lines: ["HOURS go along.", "MINUTES go up, in fives.", "Where do YOU go?"] },
+  bag: { title: "On the bed in the spare room", lines: ["A canvas bag, with a tin mug in it, a clean collar and half a railway ticket.", "And a letter, not finished. “Dear Mum, It’s a funny sort of job. The rooms are nicer than ours and there’s nobody in them, except that there’s somebody opposite. I don’t think they know what they’re here for either. I’ll be home by”", "That’s as far as it goes. The ink’s wet."] },
+  line: { title: "In the switch room", lines: ["You put the plug in the only socket with a light over it.", "Somebody’s humming a waltz, a little flat. They stop.", "“Is somebody THERE?”", "The light goes out."] },
+  print: { title: "In the tray", lines: ["It’s still coming up. It’s the front of this house, with the light gone, and the windows that are lit are the ones you’d have if the evening came now."] },
+  crate: { title: "In the crate", lines: ["A mains switch, painted red, with the firm’s seal on it. Two cables go into it. One’s from your meter. The other goes off under the floor, toward the square.", "There are two tags on it, tied with the same string. One has your name and yesterday’s date. The other’s in pencil: I. VARGA. It’s the same day and the same month, and the year that’s on the back of the photograph.", "You try the switch. It’s stiff. It wants somebody at the other end."] },
+  "phone-clocks": { title: "On the telephone", lines: ["“You’ll know when you’ve got one,” somebody says. “It strikes. And it’s still there in the morning. Light me that.”"] },
+  "phone-hands": { title: "On the telephone", lines: ["“Hours go along,” somebody says. “Minutes go up. In fives, obviously.”"] },
+  "phone-dark": { title: "On the telephone", lines: ["“I put everything out,” somebody says. “Every single one. It was very dark. It’s your turn.”"] },
+  "phone-house": { title: "On the telephone", lines: ["“Any seven,” somebody says. “So long as they’re all at home. And put the others OUT.”"] },
+  "phone-home": { title: "On the telephone", lines: ["“You’ve got a yellow jacket,” she says. “I didn’t know that. I had you down as older.”", "You say your name, and who sent you. She says they sent her, too. On Monday. She’s Ines. She says there’s one sandwich left and you can have it.", "You ask what Monday that was, and she tells you, and then she says the year.", "You don’t say anything.", "“Oh,” she says."] },
   "phone-first": { title: "On the telephone", lines: ["Nobody speaks. Then: “Hello? Who is this?”", "They ring off before you can say."] },
   "phone-row": { title: "On the telephone", lines: ["“All I did was put three on,” somebody says, away from the telephone. “It’s not hard. You just do it back.”"] },
   "phone-cross": { title: "On the telephone", lines: ["“Five of them,” somebody says. “Like a plus. Same as before.”"] },
@@ -70,11 +105,16 @@ export const DOWN = {
   board: "You wire the accumulator to the board and throw the lever. Somewhere over your head a great many things click.",
   boardDone: "The board hums. There’ll be a fuse more every morning, and the second floor’s doors have stopped locking.",
   cage: "A cage, and a crate in it. There’s no keyhole on this side.",
+  cageOpen: "The red switch. It’s stiff, and it wants somebody at the other end.",
   empty: "The shaft’s empty. It’s a good deal wider down here than any of the hatches upstairs.",
   trunk: "The green trunk, at the foot of the shaft. The fall has sprung its lock.",
   accumulator: "The accumulator, at the foot of the shaft, and not a drop spilt.",
 };
 export const FLOORS = ["the ground floor", "the first floor", "the second floor", "the third floor", "the fourth floor", "the fifth floor", "the sixth floor", "the seventh floor", "the eighth floor"];
-export const THINGS = { pencil: "A pencil stub", servicekey: "The service key", dial: "A spare dial", jemmy: "A second jemmy", photograph: "A photograph", board: "The fuse board, working" };
-export const ABOUT = { pencil: "The map keeps what the clocks said.", servicekey: "Opens the door by the coats, in the front hall.", dial: "Once a day, another three rooms at a door.", jemmy: "Two walls a day can be opened.", photograph: "With a year on the back of it.", board: "A fuse more every morning. The second floor never locks." };
+export const THINGS = { pencil: "A pencil stub", servicekey: "The service key", dial: "A spare dial", jemmy: "A second jemmy", photograph: "A photograph", board: "The fuse board, working", lodestone: "A lodestone", watch: "A wristwatch", cagekey: "The cage key", roofkey: "The roof key" };
+export const ABOUT = { pencil: "The map keeps what the clocks said.", servicekey: "Opens the door by the coats, in the front hall.", dial: "Once a day, another three rooms at a door.", jemmy: "Two walls a day can be opened.", photograph: "With a year on the back of it.", board: "A fuse more every morning. The second floor never locks.", lodestone: "Once a day, calls a room to a door, if you’ve read its clock.", watch: "Marks the map with where the clocks belong.", cagekey: "Opens the cage in the cellar.", roofkey: "For the middle of the top floor." };
+// What's said when a room comes home, and what the telescope shows.
+export const STRUCK = ["It strikes, and it’s right. Something settles in the walls.", "It strikes, and the walls settle round you.", "It strikes. That’s another that won’t be going anywhere."];
+export const ACROSS = { seen: (name, floor, n) => `${name} over there, on ${floor}, where your map would have window ${n}. Its clock’s right.`, none: "There’s nothing over there that you haven’t a place for." };
+export const HOME = { title: "Somebody’s home", lines: ["That’s the first of the endings. There’s another, and it’s still being built.", "The days go on. The job sheet still says what it said."] };
 export const HEAVY = { accumulator: { label: "Lift the accumulator", name: "the accumulator", down: "You put it down." }, trunk: { label: "Lift the green trunk", name: "the green trunk", down: "You put it down." } };

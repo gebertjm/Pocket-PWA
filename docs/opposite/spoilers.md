@@ -90,15 +90,16 @@ last evening's lights in it. It's dated 31 years ago. That's where stage 2 stops
 
 Every room has **one clock**, and they're all wrong, each by its own amount. Everybody notices
 by the fifth room, and most people will take it for dressing. Each room's clock is always wrong
-by the same number of hours. In stage 3 the rooms whose clocks agree are the ones that were
-always neighbours in the house as it was first built: the hours count columns and floors.
-Stage 2 only has to be consistent about it: `clock` in `app/opposite/deck.js`, and the map
+by the same number of hours. In stage 3 it turns out to be
+where the room goes in the house as it was first built.
+Stage 2 only had to be consistent about it: `clock` in `app/opposite/deck.js`, and the map
 notes what a room's clock said once you've looked at it.
 
-What the number means: `hours ahead = column`, 1 to 5 from the left as you face the front, and
-`minutes past, in fives = floor`, 1 to 9 from the ground. So a room with a clock 2 h 35 ahead
-belongs in the second column on the seventh floor. Twenty rooms, twenty different places. Every
-place on the map that's claimed by a room here stays claimed.
+What the number means, on the map in the notebook: `hours ahead = column`, 1 to 5 from the
+left, and `minutes ahead, in fives = floor`, 1 to 8 as the map numbers them. So a room with a
+clock 2 h 35 ahead belongs in the second column on the seventh floor. Thirty rooms, thirty
+different places. The front hall's clock is the only one that's right, because it's where it
+belongs.
 
 ## The drop
 
@@ -126,3 +127,106 @@ She doesn't like the nursery.
 - It mustn't have a villain, a ghost or a death.
 - The first answer must be found by nearly everybody without help, and the third by most people
   within four nights. Each step has a second clue that comes by itself after three misses.
+
+# Stage 3: the climb
+
+## The idea
+
+**A room that's drafted into the place it was built for stays there.** Its clock strikes and is
+right from then on, and every morning after, it's already standing. Nobody says so. There are
+four ways to find out, in the order most people will meet them:
+
+1. By accident. From the morning after the photograph, a door often has on its dial the very room
+   that belongs behind it (`DRAWN` in `plan.js`, 22 in 100). Somebody who drafts as they please puts one right within a few days,
+   and the clock strikes: "It strikes, and it's right. Something settles in the walls."
+2. The next morning that room is still there, on the map, with a mark on it.
+3. Her asks, which are about exactly this (below), and her pencil in the new rooms.
+4. The schoolroom's blackboard: "HOURS go along. MINUTES go up, in fives."
+
+So the macro puzzle is the house itself: work out where thirty rooms go, from what their clocks
+say, and build it over many days. Every room put right makes the next day longer: walking into
+it takes no daylight at all, even when there's none left, it gives what it gives every day, and it
+has a door on both sides whatever it had before.
+
+Stage 2's tools all come to matter: the pencil keeps what clocks said, the spare dial asks for
+another three, the jemmy makes ways in, and the shaft needs `well` rooms one over another, two of
+which (kitchen, landing) are in the same column when they're right.
+
+## The evenings
+
+| # | She shows | It wants | What's on the step |
+|---|---|---|---|
+| 6 | The smile, door lit, and a slip: "What's the matter with your clocks?" | **One window: any room that's in its right place**, lit, and nothing else | **A lodestone** (a brass weight): once a day, a room you've read the clock of can be *called* to a door |
+| 7 | A clock face: a ring with hands at three and twelve (see *The hands*), door lit | The place it points at: hours along, minutes up. **That one window** | **Her watch.** The notebook works out every clock that's been read as a place: a faint name on the map. It comes after the question that it would give away |
+| 8 | Nothing at all. A dark house, for the first time | **A dark house.** No lamp at all but the hall | **The cage key**, with a note: "Thank you. I wanted to see whether it was you or the house" |
+| 9 | Her own house as it stands: the hall and eight rooms, the same ones every time | **Yours the same**: seven or more rooms in their right places, all lit, and nothing that isn't | **The roof key** |
+
+### The hands
+
+The picture is a dial in windows with no numbers. What makes it fair is the slip with it: "If
+mine's 3 h 25 ahead where do I LIVE?" That's the third column, the fifth floor.
+
+### Nine
+
+It's a big day, and it's meant to be. By then there are usually eight to twelve rooms settled. The
+notebook says how many are right. Lighting *all of seven or more* and nothing else is
+what counts, whatever they are. She doesn't mind which.
+
+## The cage
+
+In the cellar. The cage key opens it. In the crate: a mains switch, painted red, with its seal
+on, and the tag the firm puts on a job. Yours has yesterday's date. Hers, still wired to the
+other side of the same switch, has the same day, 31 years before. It's the thing the job sheet
+wants turned off: the house across the square is on your meter, and always has been.
+
+It can't be thrown yet. "It's stiff. It wants somebody at the other end."
+
+## The top
+
+The top middle window (column 3, floor 8) belongs to the **clock room**, which is the house's
+own clock, and is only ever offered there, once the roof key's been found, and always then. It costs three
+fuses. In it, one tall clock has two dials. One is yours and one is hers, and hers is a day behind.
+
+What it says when it's touched: the clock has two weights on one chain. When one goes down the
+other goes up. Two houses, one day between them.
+
+## The first ending
+
+In the clock room with the roof key, there's the clock's own winding handle. Winding it stops
+both hands together. Evening comes by itself. It's drawn back out of the top window this time,
+turns, and the other house isn't dark: it lights from the ground up, a floor at a time, as yours
+does, and somebody's in the top middle window over there, with a hand up. Then both go out but
+for that one window in each.
+
+In the morning there's no slip. The telephone rings, and for the first time it's two sentences
+each way. She says what year she thinks it is. You say nothing. She says "Oh."
+
+That's **the first ending**: it says who she is and when, and it doesn't say what to do about the
+job sheet. The card says so: "Somebody's home." The switch in the cellar is the fourth stage.
+
+What's true now and wasn't said before: 31 years; a day behind; she's the last electrician. What's
+still not said: why the firm sends one every 31 years, what happens if the switch is thrown, and
+whose voice said "Hello? Who is this?" on the second morning (yours. It's stage 4's).
+
+## The new rooms
+
+| Room | Place | Why |
+|---|---|---|
+| A larder | 1, 1 | Low floors only. Daylight, and the dumb waiter |
+| A sewing room | 2, 3 | A key, under the machine |
+| A billiard room | 3, 3 | Two fuses for one |
+| A switch room | 4, 4 | The exchange. Touch it and you hear the line to the other house |
+| A darkroom | 5, 6 | A print that's developing. It shows your front as it'll be tonight |
+| A spare room | 1, 7 | Her room. Her bag's on the bed |
+| A schoolroom | 4, 7 | The blackboard with the rule on it |
+| An observatory | 2, 8 | High floors only. The telescope shows a room across the square, by day: one of hers, in its right place. Each look names a room and its window |
+| The clock room | 3, 8 | The top |
+
+## How long it should take
+
+`node scripts/opposite/climber.mjs 150`: a bot that goes by the clocks from the start ends stage 3
+in 10 days (the middle one; nine in ten within 15, the longest 23). One that takes what comes until
+it's given the watch takes 11 (17, 24). Both get there every time. Somebody who drafts carelessly
+sees the first room come home on the second day, usually, and nine in ten by the sixth. People
+who don't know the rule should take 15 to 25. Each ask has its second
+clue after three misses, as before. The lodestone makes sure that luck can't hold anybody up.

@@ -4,7 +4,7 @@
 import { el } from "../quiet/dom.js";
 import { setSound, soundOn, wake } from "../quiet/ring.js";
 import { add, clamp, cross, ease, heading, lerp, mix3, nearTurn, project, step as part, times, unit, yawTo, pitchTo } from "./math.js";
-import { LIGHTS, placeOf } from "./house.js";
+import { ACROSS as SQUARE, LIGHTS, placeOf } from "./house.js";
 import { DIAL, WAYS } from "./shell.js";
 import { SETS } from "./sets.js";
 import { CELLAR, THINGS, open, still } from "./stage.js";
@@ -12,9 +12,9 @@ import { maker } from "./maker.js";
 import { gate, pacer } from "./pace.js";
 import { NIGHT, aside, clearOf, clockText, clockWords, cloudOn, hourOf, shortWay, wayTo } from "./reckon.js";
 import { ROOM } from "./deck.js";
-import { DOOR, WIDE, beside, cellAt, colOf, dice, floorOf, goThrough, goTo, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, stuck, take, unlock, wallsHere, wayOut } from "./plan.js";
+import { DOOR, TALL, WIDE, beside, call, callable, cellAt, colOf, dice, distances, floorOf, goThrough, goTo, homeOf, litWindows, mirrored, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, stuck, take, unlock, wallsHere, wayOut } from "./plan.js";
 import * as story from "./story.js";
-import { ABOUT, AGAIN, DOWN, DRAWING, FLOORS, HEAVY, MARKS, PAPERS, THINGS as KEPT, TOUCH } from "./words.js";
+import { ABOUT, ACROSS, AGAIN, DOWN, DRAWING, FLOORS, HEAVY, HOME, MARKS, PAPERS, STRUCK, THINGS as KEPT, TOUCH } from "./words.js";
 import { loadOpposite, saveOpposite } from "./save.js";
 import { notebook, picture } from "./book.js";
 import * as sound from "./sound.js";
@@ -54,7 +54,7 @@ export async function play(root, { leave }) {
 
   let stage = null;
   let s = still();
-  let step = ""; // start, room, door, window, choice, dusk, out, end
+  let step = ""; // start, room, door, window, lens, choice, dusk, out, end
   let raf = 0;
   let stopped = false;
   const made = maker();
@@ -106,7 +106,7 @@ export async function play(root, { leave }) {
     spinning.globe *= Math.exp(-dt * 0.45);
     s.record += spinning.record * dt;
     // You see a little more of a door than of a room, so that its dial's in the picture.
-    if (!["out", "end"].includes(step)) s.fov = lerp(s.fov, lensNow(), 1 - Math.exp(-dt * 5));
+    if (!["out", "end", "lens"].includes(step)) s.fov = lerp(s.fov, lensNow(), 1 - Math.exp(-dt * 5));
     // A look keeps going for a moment after you let go. However long the picture took, it's
     // what a smooth one would have come to.
     if (!held && !busy && !calm.matches) { const far = (1 - Math.exp(-dt * 6)) / 6; turnBy(glide[0] * far, glide[1] * far); glide = glide.map((v) => v * Math.exp(-dt * 6)); }
@@ -231,7 +231,8 @@ export async function play(root, { leave }) {
     if (busy) return;
     const ray = rayAt(x, y);
     if (step === "door") {
-      // The dial itself can be tapped, by its numerals.
+      // The dial itself can be tapped, by its numerals, unless there's something else to choose.
+      if (!panel.querySelector(".on-turn")) return;
       const way = s.here ? s.way : "B";
       const [face2, side] = way === "B" ? [[0, 0, -1], [-1, 0, 0]] : way === "R" ? [[1, 0, 0], [0, 0, 1]] : [[-1, 0, 0], [0, 0, -1]];
       const door = real([WAYS[way].at[0], DIAL.y, WAYS[way].at[1]]);
@@ -322,7 +323,8 @@ export async function play(root, { leave }) {
     const down = Boolean(rooms[beside(cell, "D")]?.doors.includes("U"));
     return `${meets("L", "R") ? "L" : ""}${meets("R", "L") ? "R" : ""}${up || down ? "B" : ""}`;
   }
-  const roomAt = (cell) => { const r = life.day.rooms[cell]; return { id: r.id, cell, doors: sidesOf(r, cell), lamp: r.lit ? 1 : 0, wrong: ROOM[r.id].clock }; };
+  const roomAt = (cell) => { const r = life.day.rooms[cell]; return { id: r.id, cell, doors: sidesOf(r, cell), lamp: r.lit ? 1 : 0, wrong: r.right ? [0, 0] : ROOM[r.id].clock }; };
+  let newly = null; // how a room that's just come home looked before it had
   // The rooms on the dial of a door, as they'd stand in `to` if you came by `way`.
   const onDial = (offer, to, way) => offer.rooms.map((r) => { const sides = sidesOf(r, to); const by = COME[way]; return { id: r.id, doors: sides.includes(by) ? sides : sides + by, wrong: ROOM[r.id].clock }; });
   const need = (ids) => Promise.all(ids.map((id) => stage.need(id)));
@@ -339,7 +341,7 @@ export async function play(root, { leave }) {
   const nameOf = (id) => ROOM[id].name;
   function stand({ quiet = false } = {}) {
     const { day } = life;
-    Object.assign(s, { here: roomAt(day.at), there: null, way: "", dialed: false, door: 0, blind: 0, dial: { from: 0, to: 0, go: 1 } });
+    Object.assign(s, { here: { ...roomAt(day.at), ...newly }, there: null, way: "", dialed: false, door: 0, blind: 0, dial: { from: 0, to: 0, go: 1 } });
     home = null;
     enter("room", `${nameOf(s.here.id)}. Arrow keys look around.`);
     prepare();
@@ -383,6 +385,7 @@ export async function play(root, { leave }) {
       if (life.things.includes("servicekey")) list.push({ id: "service", at: real([1.95, 1.0, 3.55]), label: "The service door", act: toCellar });
     }
     list.push({ id: "clock", at: real(set.clock.at), label: "The clock", act: readClock });
+    if (story.canWind(life)) list.push({ id: "wind", at: real([0.5, 1.0, 4.4]), label: "The winding handle", lead: true, act: windUp });
     if (ROOM[id].well) list.push({ id: "well", at: real([-1.9, 1.15, 0.62]), label: "The dumb waiter", more: day.carry ? `put ${HEAVY[day.carry].name} in` : "", act: well });
     const heavy = story.heavyIn(life);
     if (heavy) list.push({ id: "heavy", at: real(id === "workshop" ? [1.55, 0.5, 3.5] : [0.35, 0.28, 2.9]), label: HEAVY[heavy].label, act: () => { story.lift(life); keep(); sound.once("shut"); say("You’ve got it. It isn’t something you’d want to carry up a ladder."); offer(); } });
@@ -400,7 +403,10 @@ export async function play(root, { leave }) {
     const { id } = day.rooms[day.at];
     await look(real(SETS[id].touch.at));
     const gives = take(day);
+    const find = story.findIn(life, id);
     keep();
+    if (find) { if (id === "switch") sound.once("latch"); await read(find); }
+    if (id === "lookout") { await lens(); return; }
     const thing = THINGS[id]?.[0];
     if (thing === "globe") { spinning.globe = 7; sound.once("globe"); }
     if (thing === "kettle") { sound.once("kettle"); over(3, (t) => { s.steam = Math.max(s.steam, t); }); }
@@ -409,6 +415,26 @@ export async function play(root, { leave }) {
     if (id === "keys") sound.once("chime");
     if (gives) { sound.once("lamp"); say(`${ROOM[id].found} ${given(gives)}.`); } else say(TOUCH[id]);
   });
+  // Through the telescope: a room in the other house, where it belongs.
+  async function lens() {
+    const seen = story.lookAcross(life);
+    keep();
+    if (!seen) { say(ACROSS.none); return; }
+    const from = { eye: s.eye, yaw: s.yaw, pitch: s.pitch, fov: s.fov };
+    const [x, y] = placeOf(seen.cell);
+    const at2 = [-x, y + 1.45, -SQUARE];
+    const glass = el("div", { class: "on-lens" });
+    await cut(() => {
+      enter("lens", "The other house, through a telescope.");
+      spots.before(glass);
+      s.eye = add(placeOf(life.day.at), [0.2, 1.5, -1.3]);
+      Object.assign(s, { ...face(at2), fov: 0.15 });
+      s.cells[45 + seen.cell] = [...WARM, 1];
+      say(ACROSS.seen(nameOf(seen.id), FLOORS[floorOf(seen.cell)], colOf(seen.cell) + 1));
+    }, 2);
+    await new Promise((done) => { show(el("div", { class: "on-row" }, button("Step back", done))); });
+    await cut(() => { glass.remove(); s.cells[45 + seen.cell] = null; Object.assign(s, from); enter("room", `${nameOf(s.here.id)}. Arrow keys look around.`); }, 2);
+  }
   const lamp = () => busily(async () => {
     const { day } = life;
     const mine = day.rooms[day.at];
@@ -424,9 +450,8 @@ export async function play(root, { leave }) {
   const readClock = () => busily(async () => {
     const { id } = s.here;
     await look(real(SETS[id].clock.at));
-    const ahead = story.readClock(life, id);
+    const [h, m] = life.day.rooms[life.day.at].right && id !== "hall" ? [0, 0] : story.readClock(life, id);
     keep();
-    const [h, m] = ahead;
     say(h || m ? `It says ${clockWords(s.hour + h + m / 60)}. It’s ${clockWords(s.hour)}.` : `It says ${clockWords(s.hour)}, and it’s right.`);
   });
   let before = null;
@@ -462,7 +487,7 @@ export async function play(root, { leave }) {
   }
 
   // ---------- Papers, the telephone and the front door ----------
-  const paper = (key) => { const { title, lines } = PAPERS[key]; return el("div", { class: "on-paper" }, [el("h2", { text: title, tabindex: "-1" }), ...lines.map((text) => el("p", { text })), key === "photograph" ? picture(life.photo, { label: "The front, with some windows lit" }) : null]); };
+  const paper = (key) => { const { title, lines } = PAPERS[key]; return el("div", { class: "on-paper" }, [el("h2", { text: title, tabindex: "-1" }), ...lines.map((text) => el("p", { text })), key === "photograph" ? picture(mirrored(life.photo), { label: "The front, with some windows lit" }) : key === "print" ? picture(mirrored(litWindows(life.day)), { label: "The front, as it would be this evening" }) : null]); };
   // Shows a paper over everything, until it's put away.
   const read = (key, done = "Put it away") => new Promise((put2) => {
     const close = button(done, () => { hidePanel(); root.dataset.step = step; put2(); });
@@ -483,14 +508,14 @@ export async function play(root, { leave }) {
       keep();
       await read(life.papers.includes(`${item}-back`) ? `${item}-back` : item);
       if (KEPT[item]) say(`${KEPT[item]}. ${ABOUT[item]}`);
-      if (item === "photograph") { await asFar(); }
     }
     sound.once("shut");
   });
+  // Where it stops, until there's more of it.
   const asFar = () => new Promise((done) => {
     root.dataset.step = "paper";
-    const head = el("h2", { text: "That’s as far as it goes, for now", tabindex: "-1" });
-    show(el("div", { class: "on-paper" }, [head, el("p", { text: "The rest of the house is still being built. The days go on if you’d like to look for what you’ve missed: there are papers, pencil marks and a cellar." })]), el("div", { class: "on-row" }, button("Go on", () => { hidePanel(); root.dataset.step = step; done(); })));
+    const head = el("h2", { text: HOME.title, tabindex: "-1" });
+    show(el("div", { class: "on-paper" }, [head, ...HOME.lines.map((text) => el("p", { text }))]), el("div", { class: "on-row" }, button("Go on", () => { hidePanel(); root.dataset.step = step; done(); })));
     head.focus({ preventScroll: true });
   });
   const phone = () => busily(async () => {
@@ -501,6 +526,7 @@ export async function play(root, { leave }) {
     await wait(0.6);
     await read(`phone-${said}`, "Hang up");
     sound.once("latch");
+    if (said === "home") await asFar();
   });
 
   // ---------- Down below ----------
@@ -520,7 +546,7 @@ export async function play(root, { leave }) {
     put([
       { id: "up", at: real([-1.375, 1.4, 4.95]), label: "Back up to the hall", lead: true, act: () => busily(async () => { await look(real([-1.375, 1.2, 4.95])); await cut(() => { s.here = roomAt(DOOR); s.eye = real([0.9, EYE, 1.4], DOOR); s.yaw = 0.9; s.pitch = -0.1; }, 3); stand(); }) },
       { id: "board", at: real([0.4, 1.35, 4.85]), label: "The fuse board", act: () => (board && !life.papers.includes("board") ? busily(async () => { await look(real([0.4, 1.35, 4.85])); say(DOWN.board); sound.once("hum"); life.papers.push("board"); keep(); await wait(2.4); say(DOWN.boardDone); }) : tell([0.4, 1.35, 4.85], board ? DOWN.boardDone : TOUCH.cellar)()) },
-      { id: "cage", at: real([1.6, 1.2, 3.9]), label: "The cage", act: tell([1.6, 1.2, 3.9], DOWN.cage) },
+      { id: "cage", at: real([1.6, 1.2, 3.9]), label: "The cage", act: () => (life.things.includes("cagekey") && !life.papers.includes("crate") ? busily(async () => { await look(real([1.6, 1.2, 3.9])); sound.once("unlock"); await wait(0.6); story.openCage(life); keep(); await read("crate"); }) : tell([1.6, 1.2, 3.9], life.papers.includes("crate") ? DOWN.cageOpen : DOWN.cage)()) },
       { id: "shaft", at: real([-1.9, 0.9, 0.82]), label: "The foot of the shaft", act: () => (sent.includes("trunk") && !life.papers.includes("trunk") ? busily(async () => { await look(real([-1.9, 0.9, 0.82])); say(DOWN.trunk); await wait(1.2); story.openTrunk(life); keep(); await read("trunk"); }) : tell([-1.9, 0.9, 0.82], sent.includes("accumulator") && !life.papers.includes("board") ? DOWN.accumulator : DOWN.empty)()) },
     ]);
   }
@@ -590,8 +616,10 @@ export async function play(root, { leave }) {
     }
     const choices = NUMERALS.map((text, i) => el("button", { type: "button", class: "on-turn", role: "radio", "aria-checked": String(i === pick), "aria-label": `Position ${i + 1}`, text, onclick: () => { wake(); sound.begin(); turnTo(i); } }));
     const go = button("Go in", goIn, "on-go");
-    const spare = day.redraws > 0 ? plainButton("Hold the spare dial to it", another) : null;
-    show(el("div", { class: "on-what" }), el("div", { class: "on-dial", role: "radiogroup", "aria-label": "The dial" }, choices), spare ? el("div", { class: "on-row" }, spare) : null, el("div", { class: "on-row" }, [back, go]));
+    const canCall = callable(day, at.cell, at.way, life.clocks).length > 0;
+    const both = day.redraws > 0 && canCall;
+    const spare = [day.redraws > 0 && plainButton(both ? "Spare dial" : "Hold the spare dial to it", another), canCall && plainButton(both ? "Lodestone" : "Hold the lodestone to it", chooseCall)].filter(Boolean);
+    show(el("div", { class: "on-what" }), el("div", { class: "on-dial", role: "radiogroup", "aria-label": "The dial" }, choices), spare.length ? el("div", { class: "on-row" }, spare) : null, el("div", { class: "on-row" }, [back, go]));
     what();
   }
   // What's behind the door now, what it takes and where it goes on to.
@@ -646,6 +674,26 @@ export async function play(root, { leave }) {
     sound.once("slats", 1.4);
     if (offer) await lookThrough(offer);
   });
+  // The lodestone: a room that's asked for by name.
+  const chooseCall = () => busily(async () => {
+    const { day } = life;
+    const known = callable(day, at.cell, at.way, life.clocks).sort((a, b) => nameOf(a).replace(/^An? /, "").localeCompare(nameOf(b).replace(/^An? /, "")));
+    const head = el("strong", { text: "Which room?", tabindex: "-1" });
+    show(el("div", { class: "on-what" }, head), el("div", { class: "on-list", role: "group", "aria-label": "Rooms whose clocks you’ve read" }, known.map((id) => plainButton(nameOf(id).replace(/^An? (.)/, (_, c) => c.toUpperCase()), () => called(id)))), el("div", { class: "on-row" }, button("Never mind", doorPanel)));
+    head.focus({ preventScroll: true });
+  });
+  const called = (id) => busily(async () => {
+    const { day } = life;
+    hidePanel();
+    sound.once("call");
+    await blind(0);
+    const where = call(day, at.cell, at.way, id, pick);
+    keep();
+    if (where !== null) pick = want = where;
+    Object.assign(s, { pointer: pick, dial: { from: pick, to: pick, go: 1 }, there: null });
+    sound.once("slats", 1.4);
+    await lookThrough(offerAt(day, at.cell, at.way));
+  });
   const stepBack = () => busily(async () => {
     const { way } = at;
     say("");
@@ -680,21 +728,40 @@ export async function play(root, { leave }) {
   }
   const goIn = () => busily(async () => {
     const { way } = at;
-    if (!goThrough(life.day, way, pick)) { what(); return; }
+    const seen = s.there.rooms[pick];
+    const went = goThrough(life.day, way, pick);
+    if (!went) { what(); return; }
+    if (went.right) newly = { doors: seen.doors, wrong: seen.wrong };
     keep();
     enter("room");
     count();
     say("");
-    await goInto(way);
+    try { await goInto(way); } finally { newly = null; }
     const { id, took } = life.day.rooms[life.day.at];
     if (!took && !Object.keys(ROOM[id].gives).length) take(life.day);
+    if (went.right) await strikes(id, seen);
   });
+  // A room that's come to where it belongs. Its clock runs round to the right time and strikes,
+  // and if that gives it a door it hadn't, the light dips while it comes.
+  async function strikes(id, seen) {
+    await look(real(SETS[id].clock.at));
+    const [h, m] = seen.wrong;
+    await over(calm.matches ? 0.01 : 1.6, (t) => { s.here.wrong = [h * (1 - t), m * (1 - t)]; });
+    sound.once("strike");
+    const so = story.comeHome(life.day);
+    say(STRUCK[so === 1 ? 0 : 1 + (so % 2)]);
+    await wait(calm.matches ? 0.3 : 2.2);
+    const now = roomAt(life.day.at);
+    if (now.doors !== s.here.doors) await cut(() => { s.here = now; }, 1.5); else s.here = now;
+    prepare();
+    keep();
+  }
   // To a room that's there already, which has nothing on its dial.
   const through = (way) => busily(async () => {
     say("");
-    if (life.day.light < 1) { say("It’s too dark to go any further."); return; }
-    const side = SIDE[way];
     const to = beside(life.day.at, way);
+    if (life.day.light < 1 && !life.day.rooms[to].right) { say("It’s too dark to go any further."); return; }
+    const side = SIDE[way];
     await stage.need(life.day.rooms[to].id);
     await stroll(STAND[side].at, { yaw: STAND[side].yaw, pitch: -0.05 });
     s.way = side;
@@ -717,8 +784,8 @@ export async function play(root, { leave }) {
   const climb = (way) => busily(async () => {
     const { day } = life;
     say("");
-    if (day.light < 1) { say("It’s too dark to go any further."); return; }
     const out = wayOut(day, day.at, way);
+    if (day.light < 1 && !(out.built && day.rooms[out.to].right)) { say("It’s too dark to go any further."); return; }
     if (out.built) await stage.need(day.rooms[out.to].id);
     await stroll(STAND.B.at, { yaw: 0, pitch: -0.05 });
     s.way = "B";
@@ -743,7 +810,7 @@ export async function play(root, { leave }) {
   const goFar = (cell) => busily(async () => {
     const { day } = life;
     const path = pathTo(day, cell);
-    if (!path?.length || path.length > day.light) return;
+    if (!path?.length || distances(day).get(cell) > day.light) return;
     say("");
     await stage.need(day.rooms[cell].id);
     await cut(async () => {
@@ -773,7 +840,9 @@ export async function play(root, { leave }) {
   const nightAir = (t) => { sound.where({ night: t, out: 0 }); };
   const others = (lit) => { for (const cell of lit) if (cell !== s.here?.cell) s.cells[cell] = [...WARM, 1]; };
   // How much of the picture the whole house needs, whatever shape the screen is.
-  const wholeHouse = () => { const wide = (canvas.clientWidth || 1) / tall(); return wide > 1 ? { fov: 0.9, pitch: 0.3, end: [-0.34, 0] } : { fov: Math.max(1.02, 2 * Math.atan(0.272 / wide)), pitch: 0.17, end: [0, -0.15] }; };
+  const wholeHouse = (high = false) => { const wide = (canvas.clientWidth || 1) / tall(); const all = Math.max(1.02, 2 * Math.atan(0.272 / wide)); if (high && wide <= 1) return { fov: Math.max(1.18, all), pitch: 0.09, end: [0, 0] }; return wide > 1 ? { fov: 0.9, pitch: 0.3, end: [-0.34, 0] } : { fov: all, pitch: 0.17, end: [0, -0.15] }; };
+  // With a light on the top floor, the card leaves that in sight as well.
+  const topLit = () => Boolean(life.last?.shown.some((cell) => floorOf(cell) === TALL - 1));
   const nightfall = () => busily(async () => {
     const came = story.evening(life);
     keep();
@@ -837,21 +906,88 @@ export async function play(root, { leave }) {
       await over(0.35, (t) => light([cell], Math.max(0.001, t)));
       await wait(came.shows.length > 6 ? 0.12 : 0.5);
     }
-    await wait(1.2);
+    await wait(came.shows.length ? 1.2 : 2.4);
     hurry = 1;
     say("");
     finish();
   }
+
+  // ---------- SPOILERS: the top of the house ----------
+  const windUp = () => busily(async () => {
+    const top = homeOf("top");
+    await look(real([0.55, 1.5, 4.5]));
+    say("");
+    sound.once("wind", 3.2);
+    const came = story.wind(life);
+    keep();
+    enter("dusk", "The clock room, as the evening comes.");
+    s.here.stopped = s.hour;
+    await over(calm.matches ? 0.4 : 3.2, (t) => { s.wound = t; }, (t) => t);
+    say("Both of them stop.");
+    await wait(2);
+    // The evening comes by itself.
+    say("");
+    const [from, lamp0] = [s.hour, s.here.lamp];
+    const dusk = (t) => { s.hour = lerp(from, NIGHT, t); s.stars = part(19.6, NIGHT, s.hour); s.here.lamp = lerp(lamp0, 1, part(0.5, 0.8, t)); nightAir(t); };
+    if (calm.matches) await cut(() => dusk(1), 2); else {
+      const gone = over(6.5, dusk);
+      await wait(1.5);
+      await stroll([0.1, EYE, 1.1], { yaw: Math.PI, pitch: -0.03 });
+      sound.once("sash");
+      over(2, (t) => { s.window = 1.5 * t; });
+      await Promise.all([walk([real([0, 1.62, 0.9])], { yaw: 0, pitch: 0.02, secs: 2.8 }), gone]);
+    }
+    enter("out", "The house from outside.");
+    sound.where({ night: 1, out: 1 });
+    others(came.lit);
+    const end = wholeHouse();
+    const begun = { eye: s.eye, pitch: s.pitch, fov: s.fov, lamp: s.here.lamp };
+    // Each house lights from the ground up. `side` is 0 for this one and 45 for the other.
+    const light = (side, floor, v) => { for (let col = 0; col < WIDE; col++) { const cell = cellAt(col, floor); if (side || cell !== top) s.cells[side + cell] = v > 0 ? [...WARM, v] : null; } };
+    const rise = async (side) => { for (let f = 0; f < TALL; f++) { sound.once("floor", f); await over(0.45, (t) => light(side, f, Math.max(0.001, t))); await wait(0.25); } };
+    const back = (t) => { const down = part(0.1, 1, t); s.eye = [lerp(begun.eye[0], 0, down), lerp(begun.eye[1], -9.3, down), lerp(begun.eye[2], -46.5, t)]; s.pitch = lerp(begun.pitch, end.pitch, down); s.fov = lerp(begun.fov, end.fov, t); s.here.lamp = lerp(begun.lamp, 2.3, t); s.smoke = part(0.3, 0.7, t); s.stars = 1; posts(part(0.4, 1, t)); };
+    if (calm.matches) { await cut(() => { s.window = 1.5; s.yaw = 0; back(1); }, 2); await rise(0); } else {
+      const out = over(11, back);
+      await wait(4);
+      await Promise.all([rise(0), out]);
+    }
+    await wait(1);
+    await walk([[0, -9.3, -36], [0, -9.3, -25.5]], { yaw: Math.PI, pitch: end.pitch, secs: 5, quietly: true });
+    await wait(1.4);
+    await rise(45);
+    await wait(1.6);
+    // Then everything goes out, but for one in each.
+    sound.once("home");
+    const all = Array.from({ length: 45 }, (_, i) => i).filter((cell) => cell !== top);
+    await over(2.2, (t) => { for (const cell of all) for (const side of [0, 45]) s.cells[side + cell] = t < 1 ? [...WARM, 1 - t] : null; });
+    // And there's somebody in it.
+    const near2 = [0, placeOf(top)[1] + 1.2, -SQUARE + 8];
+    const low = { eye: s.eye, pitch: s.pitch, fov: s.fov };
+    const wide = (canvas.clientWidth || 1) / tall();
+    const close = clamp(0.44 / Math.min(1, wide * 1.3), 0.44, 0.8);
+    s.across = { cell: top, up: 0, wave: 0 };
+    const to = (t) => { s.eye = mix3(low.eye, near2, t); s.pitch = lerp(low.pitch, 0.02, t); s.fov = lerp(low.fov, close, t); };
+    if (calm.matches) await cut(() => to(1), 2); else await over(7, to);
+    await over(0.9, (t) => { s.across.up = t; });
+    await over(4.2, (t) => { s.across.wave = calm.matches ? 0 : t * 3; }, (t) => t);
+    await wait(1.4);
+    const away = (t) => to(1 - t);
+    if (calm.matches) await cut(() => away(1), 2); else await over(4, away);
+    s.across = null;
+    hurry = 1;
+    say("");
+    finish();
+  });
   function finish() {
     enter("end", "The house across the square, with some of its windows lit.");
     // The house moves over, so that the card doesn't cover what's lit.
-    const { end, pitch } = wholeHouse();
-    const from = [s.yaw, s.pitch];
+    const { end, pitch, fov } = wholeHouse(topLit());
+    const from = [s.yaw, s.pitch, s.fov];
     const to = aside(s.yaw, end[0]);
-    over(calm.matches ? 0.01 : 1.4, (t) => { s.yaw = lerp(from[0], to, t); s.pitch = lerp(from[1], pitch + end[1], t); });
+    over(calm.matches ? 0.01 : 1.4, (t) => { s.yaw = lerp(from[0], to, t); s.pitch = lerp(from[1], pitch + end[1], t); s.fov = lerp(from[2], fov, t); });
     const { last, nights } = life;
     const head = el("h2", { text: `Evening ${nights}`, tabindex: "-1" });
-    const line = nights === 1 ? "The job sheet said there was nobody in either of them." : last.answered ? "Whoever it is, they saw." : life.asked >= story.LAST ? "It hasn’t stopped smiling." : "The same as last night.";
+    const line = nights === 1 ? "The job sheet said there was nobody in either of them." : life.home ? "One window each." : last.answered ? `Whoever it is, they saw.${last.shown.length ? "" : " And then they put everything out."}` : life.asked >= story.LAST ? "There’s one light, right at the top." : last.shown.length ? "The same as last night." : "Not one light, in the whole of it.";
     show(el("div", { class: "on-end" }, [
       head,
       el("p", { text: line }),
@@ -930,7 +1066,7 @@ export async function play(root, { leave }) {
     const dots = Math.min(window.devicePixelRatio || 1, 2) * sharp;
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight].map((v) => Math.max(1, Math.round(v * dots)));
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
-    if (step === "end") { const { fov, pitch, end } = wholeHouse(); Object.assign(s, { fov, yaw: aside(s.yaw, end[0]), pitch: pitch + end[1] }); }
+    if (step === "end") { const { fov, pitch, end } = wholeHouse(topLit()); Object.assign(s, { fov, yaw: aside(s.yaw, end[0]), pitch: pitch + end[1] }); }
   }
   new ResizeObserver(fit).observe(canvas);
   function frame(now) {

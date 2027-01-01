@@ -16,6 +16,8 @@ import * as GL from "./shaders.js";
 
 const SUN_MAP = 2048;
 const LAMP_MAP = 512; // one side of the cube a lamp sees
+// The wheels in the clock room: where, how big across, and how fast.
+const WHEELS = [[-0.27, 1.17, 4.78, 0.54, 1], [1.47, 1.17, 4.78, 0.54, 1], [0.6, 1.33, 4.46, 0.26, -2.08]];
 const DOTS = 260; // of dust
 const WARM = [3, 2.1, 1.05];
 // What moves by itself in some of the rooms, and where its middle is.
@@ -281,15 +283,20 @@ export async function open(canvas, { make, told = () => {} }) {
         const tilt = { globe: mul(turn("z", 0.4), turn("y", s.globe)), kettle: turn("y", 0.9), record: turn("y", -s.record) };
         if (h > 0) all.push([name, mul(move(at[0] + x, at[1] + y - (1 - h) * 2.9, z), tilt[name]), k, at[1] - 0.02]);
       }
-      const { clock } = SETS[id];
-      if (clock && up([clock.at[0], clock.at[2]]) === 1) {
+      for (const clock of [SETS[id].clock, SETS[id].also]) {
+        if (!clock || up([clock.at[0], clock.at[2]]) !== 1) continue;
         // Every clock has an idea of its own about what time it is.
-        const hour = s.hour + (r.wrong?.[0] ?? 0) + (r.wrong?.[1] ?? 0) / 60;
+        const hour = (r.stopped ?? s.hour) + (r.wrong?.[0] ?? 0) + (r.wrong?.[1] ?? 0) / 60;
         const face = mul(mul(move(at[0] + clock.at[0], at[1] + clock.at[1], clock.at[2]), turn("y", clock.yaw)), grow(clock.r / 0.2, clock.r / 0.2, 1));
         const off = clock.tall ? 0.002 : 0.041;
         all.push(["hour", mul(mul(face, move(0, 0, off)), turn("z", -(hour / 12) * Math.PI * 2)), k]);
         all.push(["minute", mul(mul(face, move(0, 0, off + 0.004)), turn("z", -hour * Math.PI * 2)), k]);
         if (clock.tall) all.push(["pendulum", mul(mul(move(at[0] - 1.98, at[1], 3.5), turn("y", Math.PI / 2)), mul(move(0, 1.52, 0.14), turn("z", Math.sin(s.time * Math.PI) * 0.07))), k]);
+      }
+      if (id === "top" && up([0.6, 4.7]) === 1) {
+        // Its works, going round by how far it's been wound, and its two weights.
+        for (const [x, y, z, size, by] of WHEELS) all.push(["wheel", mul(mul(move(at[0] + x, at[1] + y, z), grow(size, size, 0.7)), turn("z", by * (s.time * 0.25 + s.wound * 20))), k]);
+        for (const [x, way2] of [[0.24, 1], [0.96, -1]]) all.push(["weight", move(at[0] + x, at[1] + 0.86 + way2 * (0.5 - s.wound) * 0.16, 4.72), k]);
       }
     }
     return all;
@@ -499,6 +506,13 @@ export async function open(canvas, { make, told = () => {} }) {
       if (nearby) show(front, IDENTITY, frameRuns);
       show(town);
       if (!outdoors || look[2] < 0.35) show(front, faced);
+      if (s.across) {
+        // Somebody at one of the windows over there.
+        const [x, y] = placeOf(s.across.cell);
+        const there = mul(faced, move(x, y, -0.3));
+        show(parts.somebody.solid, there);
+        show(parts.arm.solid, mul(mul(there, move(0.15, 1.3, 0)), turn("z", Math.sin(s.across.wave * Math.PI * 2) * 0.28 - 2.3 * (1 - s.across.up))));
+      }
       use("window");
       common();
       if (nearby) show(windows);
@@ -587,12 +601,14 @@ export async function open(canvas, { make, told = () => {} }) {
 }
 
 // A moment with nothing happening in it, to change from.
-//   here    { id, cell, doors, lamp, wrong }: the room you're in. `doors` is any of L, R and B.
+//   here    { id, cell, doors, lamp, wrong, stopped }: the room you're in. `doors` is any of L,
+//           R and B, and `stopped` the time its clocks say if they aren't going.
 //   there   { cell, from, rooms: [{ id, doors, wrong }], lamp }: what's through the door you're at.
 //           `from` is which of its own walls that door is in.
+//   across  { cell, up, wave }: somebody at a window of the other house, and their arm.
 //   way     which of `here`'s doors you're at, if any. With no `here`, you're at the top of the
 //           back stairs, outside `there`.
 export const still = () => ({
   eye: [0, 1.6, 4], yaw: 2.6, pitch: -0.05, fov: 1.3, look: null, hour: 16.7, cloud: 0, time: 0, exposure: 1, fade: 1, mist: 0.011, haze: 0.0022, stars: 0, smoke: 0, wind: 1,
-  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0,
+  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0, wound: 0, across: null,
 });

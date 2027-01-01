@@ -1,7 +1,7 @@
 # Opposite Number
 
-**Status: its first full days, in Settings → Preview since 1.70.0.** The drafting, 22 rooms, the
-evenings and the first of what there is to work out are in. The rest of the house isn't yet.
+**Status: playable as far as the first ending, in Settings → Preview since 1.71.0.** All 31 rooms
+are in. What's beyond the first ending isn't yet.
 
 A tall, narrow house, five windows wide and nine floors high, and one exactly like it
 across the square. You're an electrician, and you're there about the meter. Each door has a
@@ -11,7 +11,8 @@ The owner plays this one without knowing what's coming. **Nothing about why the 
 change, the house across the square, or what any evening asks for belongs here**, in an issue,
 in a pull request or in chat. It's all in [spoilers.md](spoilers.md), which has to be read
 before changing the story, and kept in step with it. `app/opposite/story.js`,
-`app/opposite/words.js` and `tests/unit/opposite-days.test.js` give it away too.
+`app/opposite/words.js`, `tests/unit/opposite-days.test.js`, `tests/e2e/opposite.spec.js` and
+`scripts/opposite/climber.mjs` give it away too.
 
 ## How a day goes
 
@@ -36,7 +37,7 @@ The notebook has the map of today (tap a room to walk to it), last evening, and 
 | `deck.js`, `plan.js` | The rooms and the rules of a day. No screen in them |
 | `story.js`, `words.js` | **Spoilers.** What's kept between days, and everything that's said |
 | `play.js`, `book.js` | What taps do, and the notebook |
-| `shell.js`, `furniture.js`, `pieces.js`, `sets.js`, `house.js`, `maker.js` | Shapes |
+| `shell.js`, `furniture.js`, `upstairs.js`, `pieces.js`, `sets.js`, `house.js`, `maker.js` | Shapes |
 | `paint.js`, `shaders.js`, `stage.js`, `pace.js` | The picture |
 | `sound.js` | Every sound, made as it's wanted |
 
@@ -44,6 +45,7 @@ The notebook has the map of today (tap a room to walk to it), last evening, and 
 
 - Everything that matters can be seen. Sound adds to it, and nothing hangs on hearing or on
   colour alone.
+- A game that was begun in an earlier version carries on in the next, wherever it had got to.
 - With reduced motion on, every move of the camera is a cut through black, and the dial
   swaps the room at once.
 - No libraries. The 3D is written by hand, and every texture, shape and sound is made on the
@@ -58,4 +60,5 @@ anything in `app/opposite/` that's drawn.
 ## Playing without a screen
 
 `node scripts/opposite/bots.mjs` plays hundreds of days with a plan and without one, to show
-how often a plan works out. `tests/unit/opposite-days.test.js` plays whole games.
+how often a plan works out. `node scripts/opposite/climber.mjs` plays whole games to the first
+ending and says how many days they take. `tests/unit/opposite-days.test.js` does too.

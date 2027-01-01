@@ -2,8 +2,9 @@
 // you've been given or have found.
 import { el } from "../quiet/dom.js";
 import { ROOM } from "./deck.js";
-import { TALL, WIDE, cellAt, distances } from "./plan.js";
+import { TALL, WIDE, cellAt, distances, stepsTo } from "./plan.js";
 import { aheadText } from "./reckon.js";
+import { comeHome, knownHomes } from "./story.js";
 import { ABOUT, DRAWING, HEAVY, MARKS, PAPERS, THINGS } from "./words.js";
 
 // A front as a small grid, with the top floor first. `lit` is the windows with a light in them.
@@ -27,27 +28,34 @@ export function notebook(sheet, ask) {
     const { day } = life;
     const here = ask.here();
     const far = distances(day, day.at);
+    const homes = knownHomes(life);
+    const struck = comeHome(day);
+    const short = (id) => ROOM[id].name.replace(/^(An?|The) /, "").replace("observatory", "observa\u00adtory").replace("schoolroom", "school\u00adroom");
     const grid = el("div", { class: "on-map", role: "group", "aria-label": "The house, from the top floor down" });
     for (let floor = TALL - 1; floor >= 0; floor--) {
       grid.append(el("span", { class: "on-floor", text: floor ? String(floor) : "G", "aria-hidden": "true" }));
       for (let col = 0; col < WIDE; col++) {
         const cell = cellAt(col, floor);
         const r = day.rooms[cell];
-        if (!r) { grid.append(el("span", { class: "on-cell is-none" })); continue; }
+        if (!r) { grid.append(homes[cell] ? el("span", { class: "on-cell is-none is-home", role: "img", "aria-label": `Floor ${floor}, window ${col + 1}: where ${ROOM[homes[cell]].name.replace(/^The/, "the").replace(/^A/, "a")} belongs` }, el("span", { text: short(homes[cell]) })) : el("span", { class: "on-cell is-none" })); continue; }
         const doors = ["L", "R", "U"].filter((w) => r.doors.includes(w)).map((w) => `has-${w}`).join(" ");
-        const name = ROOM[r.id].name.replace(/^(An?|The) /, "");
-        grid.append(el("button", { type: "button", class: `on-cell ${doors}${r.lit ? " is-lit" : ""}${cell === here ? " is-here" : ""}`, "aria-pressed": String(cell === chosen), "aria-label": `${ROOM[r.id].name}, ${floor ? `floor ${floor}` : "ground floor"}, window ${col + 1}${r.lit ? ", lit" : ""}${cell === here ? ", where you are" : ""}`, onclick: () => { chosen = cell; draw(); } }, el("span", { text: name })));
+        const name = short(r.id);
+        const here2 = r.right && r.id !== "hall";
+        grid.append(el("button", { type: "button", class: `on-cell ${doors}${r.lit ? " is-lit" : ""}${cell === here ? " is-here" : ""}${here2 ? " is-right" : ""}`, "aria-pressed": String(cell === chosen), "aria-label": `${ROOM[r.id].name}, ${floor ? `floor ${floor}` : "ground floor"}, window ${col + 1}${r.lit ? ", lit" : ""}${here2 ? ", where it belongs" : ""}${cell === here ? ", where you are" : ""}`, onclick: () => { chosen = cell; draw(); } }, el("span", { text: name })));
       }
     }
     const about = el("div", { class: "on-about" });
     const r = day.rooms[chosen];
     if (r) {
-      const steps = far.get(chosen);
-      const read = life.clocks.includes(r.id) ? ` Its clock’s ${aheadText(ROOM[r.id].clock)}.` : "";
-      const where = chosen === here ? "You’re in it." : steps ? `${steps} ${steps === 1 ? "room" : "rooms"} away.` : "There’s no way to it.";
+      const light = far.get(chosen);
+      const steps = stepsTo(day, chosen);
+      const costs = steps && light < steps ? `, for ${light ? `${light} ${light === 1 ? "room" : "rooms"} of light` : "no light at all"}` : "";
+      const read = r.right && r.id !== "hall" ? " It’s struck, and its clock’s right." : life.clocks.includes(r.id) ? ` Its clock’s ${aheadText(ROOM[r.id].clock)}.` : "";
+      const where = chosen === here ? "You’re in it." : steps ? `${steps} ${steps === 1 ? "room" : "rooms"} away${costs}.` : "There’s no way to it.";
       about.append(el("p", {}, [el("strong", { text: ROOM[r.id].name }), ` ${where}${read}`]));
-      if (chosen !== day.at && steps && here >= 0) { const go = button(steps > day.light ? "Too far for the light" : "Walk there", () => ask.walk(chosen)); go.disabled = steps > day.light; about.append(go); }
+      if (chosen !== day.at && steps && here >= 0) { const go = button(light > day.light ? "Too far for the light" : "Walk there", () => ask.walk(chosen)); go.disabled = light > day.light; about.append(go); }
     } else about.append(el("p", { text: "Left and right are as they are when you’re looking out of a window. A yellow room has its lamp lit. Tap a room to go back to it." }));
+    if (struck || Object.keys(homes).length) about.append(el("p", { class: "on-note", text: [struck && `A brass dot is a room that’s struck: ${struck} so far.`, Object.keys(homes).length && "A faint name is where that room belongs."].filter(Boolean).join(" ") }));
     const carry = day.carry ? el("p", { class: "on-note", text: `You’re carrying ${HEAVY[day.carry].name}.` }) : null;
     return [grid, about, carry, here >= 0 ? el("div", { class: "on-row" }, button("Let evening come", ask.evening, "on-button--plain")) : null];
   }

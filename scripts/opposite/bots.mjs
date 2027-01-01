@@ -7,7 +7,8 @@ import { CELLS, WIDE, beside, colOf, cellAt, distances, floorOf, goThrough, goTo
 // What a player with a plan would do next: one who goes for the windows in `goal`, and picks
 // what keeps the way open. It's { cell, way } to go to, with `wall` if it's to be opened there
 // or `pick` for the place on the dial. Null if there's nothing more to do.
-export function nextMove(day, goal, { skilled = true, roll = Math.random } = {}) {
+// `likes(id, cell)` is for a room it would rather have there than any other.
+export function nextMove(day, goal, { skilled = true, roll = Math.random, likes = () => false } = {}) {
   const left = () => goal.filter((cell) => !day.came.includes(cell));
   const gap = (a, b) => { const up = floorOf(b) - floorOf(a); return Math.abs(colOf(a) - colOf(b)) + (up < 0 ? -up * 2.2 : up * 1.3); };
   if (!left().length || day.light < 1) return null;
@@ -19,7 +20,7 @@ export function nextMove(day, goal, { skilled = true, roll = Math.random } = {})
       if (!out || out.built || steps >= day.light) continue;
       const offer = offerAt(day, cell, way);
       if (offer.locked && day.keys < 1) continue;
-      doors.push({ cell, way, to: out.to, offer, steps, worth: steps * 0.7 + Math.min(...left().map((g) => gap(out.to, g))) * 1.6 + (offer.locked ? 1.5 : 0) });
+      doors.push({ cell, way, to: out.to, offer, steps, worth: steps * 0.7 + Math.min(...left().map((g) => gap(out.to, g))) * 1.6 + (offer.locked ? 1.5 : 0) - (steps < 2 && !offer.locked && offer.rooms.some((r) => likes(r.id, out.to) && ROOM[r.id].cost <= day.fuses) ? 8 : 0) });
     }
     if (!doors.length || (skilled && day.walls > 0 && doors.every((d) => Math.min(...left().map((g) => gap(d.to, g))) > 3))) {
       // A wall, where it helps most.
@@ -36,7 +37,7 @@ export function nextMove(day, goal, { skilled = true, roll = Math.random } = {})
     const value = (i) => {
       const { id, doors: ways } = door.offer.rooms[i];
       const { gives, cost } = ROOM[id];
-      let v = (gives.day ?? 0) * 0.25 + (gives.keys ?? 0) * (day.keys < 2 ? 1.6 : 0.5) + (gives.fuses ?? 0) * 0.5 - cost * 0.6;
+      let v = (gives.day ?? 0) * 0.25 + (gives.keys ?? 0) * (day.keys < 2 ? 1.6 : 0.5) + (gives.fuses ?? 0) * 0.5 - cost * 0.6 + (likes(id, door.to) ? 20 : 0);
       const rest = left().filter((g) => g !== door.to);
       if (!rest.length) return v;
       const next = rest.reduce((a, b) => (gap(door.to, b) < gap(door.to, a) ? b : a));

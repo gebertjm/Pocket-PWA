@@ -2050,7 +2050,7 @@ A game in the manner of Blue Prince, in 3D, still being built. What's in it is i
   to tell a good save from a broken one (`story.js`, `plan.js` and `deck.js`).
 - **WebGL 2 by hand, with no library**, because the app has no runtime dependencies and one
   house doesn't need an engine. `build.js` makes shapes, `paint.js` paints textures on a
-  canvas, `shell.js` is a room's walls and doors, `furniture.js` and `pieces.js` fill it,
+  canvas, `shell.js` is a room's walls and doors, `furniture.js`, `upstairs.js` and `pieces.js` fill it,
   `sets.js` says how each is decorated, `house.js` is the outside, `shaders.js` lights, and
   `stage.js` draws.
 - **The rules know nothing of the picture.** `deck.js` is the rooms, `plan.js` one day's
@@ -2066,6 +2066,11 @@ A game in the manner of Blue Prince, in 3D, still being built. What's in it is i
   left, so gaining some slows the rest of the day rather than putting the sun back up.
 - **Everything's kept as it happens**, under `pocket-opposite-v1` and in backups from version 50.
   A save is read field by field: a day that makes no sense is dropped, and what was found stays.
+  What a later version adds begins empty, so an older save carries on from where it was. The
+  save grew in 1.71.0, so backups are version 51, which an older copy of the app won't take
+  rather than lose part of.
+- **An ending's kept before it's shown.** The save has the outcome from the moment the scene
+  begins, so leaving, a call or a flat battery in the middle of it loses nothing.
 - **`stage.draw(state)` is the whole interface.** A state says where you look from, how late
   it is, what the dial says and what's lit. Nothing is remembered between pictures, so any
   moment can be drawn by itself, and `scripts/opposite/look.mjs` does.
@@ -2117,7 +2122,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 50, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 51, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet, stopover, ferry, locks, opposite } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
