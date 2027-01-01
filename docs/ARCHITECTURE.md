@@ -2004,6 +2004,42 @@ landings are in [ferry/README.md](ferry/README.md).
   after the first tap, and takes it apart when it's left or the app goes out of sight. The
   audio context is the one every game shares, so it's never suspended or closed from here.
 
+## Locksmiths (a preview since 1.68.0)
+
+The eighth game, about cracking locks and building them. The rules, the numbers behind them
+and what is still to come are in [locks/README.md](locks/README.md).
+
+- **Behind Settings → Preview** (`pocket-locks-preview-v1`, on this device only and not in a
+  backup) and loaded when opened, through `FETCHED` in `app.js`. `locks/save.js` and
+  `locks/rules.js` come with the app, because a save is checked by playing it through the
+  rules. With the switch off, its address shows Home, and what's saved stays.
+- **A lock is one number** (`numberOf` and `lockOf` in `rules.js`): how many pins, and where
+  each part is or that it's left out. Saves, codes, the first six and the daily lock all hold
+  that number, so what it means can't change. New kinds of lock go after the 66,551 there are.
+  A unit test pins one of them, its code and three daily locks.
+- **A go is a list of tries, each the pins in the order they were pressed.** What happened is
+  always worked out again from the rules, so a save or a reply can't claim something that the
+  lock wouldn't have done. A try that couldn't have been made is left out, with all after it.
+- **Codes** (`code.js`) are a number times 251 plus 97 in 32 letters, as in Last Ferry. A lock
+  is six letters. Locks are spread over all that six letters have room for, so two that are
+  nearly the same don't look it. There's room for 4,277,856, and every kit that's planned
+  needs fewer. A reply is the lock's code with its tries after it, with a check of their own.
+- **Everything travels in a message that somebody copies and pastes.** `read()` finds the codes
+  in it, so the words around them don't matter. There's no link to tap: on an iPhone that
+  opens Safari, whose saves aren't the installed app's.
+- **Each lock is tried once**, wherever it came from. `plays` holds one go for each number, and
+  a lock that comes again keeps the go it had.
+- **Fair numbers are worked out beforehand** (`scripts/locks/fairs.mjs`, into `fairs.js`): the
+  average of 400 goes by a pretend careful player at each of 697 shapes. A lock with its pins
+  in another order is the same shape, and `fairOf` finds it by trying every order.
+- **The daily lock** comes from the date, with nothing fetched. It has one go and no streak.
+- **Save** `pocket-locks-v1`, `{ plays, bench, shelf, swaps }`, always passed through
+  `sanitizeLocks`, and in backups since version 49.
+- **What a slip did is said three ways**, and stays until the next press: on the pins, in
+  words, and in the list of tries. The pins can't be pressed for a second after it, so
+  somebody tapping fast doesn't begin another try. A rod and a spring look just the same when
+  a pin falls, and sound will have to as well.
+
 ## Why no build step
 
 The owner chose plain HTML/JS: nothing to compile, nothing to break between

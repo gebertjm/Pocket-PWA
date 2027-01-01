@@ -97,6 +97,9 @@ folder is the whole site. The games are listed in the Play tab:
   Seat them so that they pay and the boat stays level, and cast off before one too many. The fares light eight
   lamps along a dark estuary, and each opens a landing with its own boat, water and passengers. They also fit out the boat, one thing at a time, for passengers who board for nothing else. There's a code for
   any night, one for everybody each evening, three looks and three kinds of sound. See [docs/ferry/](docs/ferry/README.md).
+- **Locksmiths** (a preview: turn it on in Settings → Preview): work out how a lock is put together from the way
+  it refuses to open, then build one for a friend. Locks and replies travel as short codes in a message, and you
+  can watch every press of a friend's go at yours. There's a lock for everybody each day. See [docs/locks/](docs/locks/README.md).
 - Six colour themes (Lavender, Ocean, Forest, Ember, Rose, Graphite), each
   in light, dark or system mode; offline support with explicit updates, install
   guidance for iPhone and Android, and backup export/import (settings and
@@ -166,6 +169,10 @@ it; leave out the plate for every room (about a minute and a half).
 Last Ferry: `npm run check:ferry` plays 2,000 nights with both pretend skippers and says
 what they earn and lose, in a few seconds. Run it after changing `app/ferry/rules.js`
 or `fittings.js`.
+
+Locksmiths: `npm run check:locks` checks the rules against a second copy of them, and plays a
+sample of locks again to see that their fair numbers hold, in about half a minute. After changing
+`app/locks/rules.js`, run `node scripts/locks/fairs.mjs` first, which works out all the fair numbers.
 
 Quiet Hours: `npm run check:quiet` proves that every puzzle has one answer and
 no bell to spare, and rates how hard each is, in a few seconds. It prints no

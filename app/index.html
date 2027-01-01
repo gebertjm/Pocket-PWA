@@ -120,6 +120,11 @@
           <span><strong class="game-card__name">Last Ferry</strong>
           <span class="card__text">The last boat of the night. Seat everybody, keep it level, and know when to cast off.</span></span>
         </a></li>
+        <li id="locks-card" hidden><a class="card game-card" href="#/locks">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 16.5v1.5"/><circle cx="12" cy="15" r="1.5"/></svg>
+          <span><strong class="game-card__name">Locksmiths <span class="game-card__preview">Preview</span></strong>
+          <span class="card__text">Crack a lock by the way it refuses to open. Then build one for a friend.</span></span>
+        </a></li>
       </ul>
     </section>
 
@@ -229,6 +234,9 @@
     <!-- And Last Ferry. -->
     <section class="view" data-view="ferry" aria-label="Last Ferry" hidden></section>
 
+    <!-- And Locksmiths. -->
+    <section class="view" data-view="locks" aria-label="Locksmiths" hidden></section>
+
     <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
       <h2 class="view__title" id="settings-title">Settings</h2>
 
@@ -264,6 +272,15 @@
           <span>Vibration <span class="card__text--inline">(Android)</span></span>
           <input type="checkbox" class="switch" id="game-vibrate">
         </label>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title">Preview</h3>
+        <label class="switch-row">
+          <span>Locksmiths</span>
+          <input type="checkbox" class="switch" id="locks-preview" aria-describedby="locks-preview-note">
+        </label>
+        <p class="card__text card__text--small" id="locks-preview-note">A game about cracking locks and building them, still being made. Turn it on to find it under Play. What you do in it is kept as it grows.</p>
       </div>
 
       <div class="card">
@@ -313,6 +330,8 @@
   <div class="so so-week" id="stopover" role="region" aria-label="Stopover, the stall" hidden></div>
 
   <div class="lf" id="ferry" role="region" aria-label="Last Ferry, the boat" hidden></div>
+
+  <div class="lk" id="locks" role="region" aria-label="Locksmiths, the lock" hidden></div>
 
   <div class="game" id="game" hidden>
     <canvas class="game__canvas" id="game-canvas" aria-label="Game"></canvas>
