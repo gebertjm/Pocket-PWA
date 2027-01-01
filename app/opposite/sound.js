@@ -117,6 +117,14 @@ const VOICES = {
       bell(t + i * 2.9 + 1.2, notes[4] + 12, 0.03, 2.6, { hall: 1 });
     });
   },
+  ring: (t) => { for (const at of [0, 0.45]) for (let i = 0; i < 9; i++) for (const f of [1320, 1660]) tone(f, t + at + i * 0.04, 0.07, 0.05, { type: "triangle", hall: 0.8 }); },
+  unlock: (t) => { hiss(t, 0.05, 0.12, { from: 3000, q: 5 }); knock(t + 0.18, 0.2, 620); knock(t + 0.34, 0.3, 240); },
+  wall: (t) => { for (const [at, f] of [[0, 120], [0.3, 100], [0.62, 84]]) { knock(t + at, 0.4, f); hiss(t + at, 0.3, 0.12, { from: 600, q: 0.5 }); } hiss(t + 0.8, 1.2, 0.08, { from: 1400, slide: 400, q: 0.4, rise: 0.05 }); },
+  rope: (t, far) => { for (let i = 0; i < 4 + far * 3; i++) { hiss(t + i * 0.22, 0.14, 0.07, { from: 420 + (i % 2) * 120, q: 3 }); } knock(t + 0.4 + (4 + far * 3) * 0.22, 0.34, 90); },
+  paper: (t) => { for (let i = 0; i < 5; i++) hiss(t + i * 0.05, 0.05, 0.07, { from: 3600 + Math.random() * 1600, q: 1.2, hall: 0.2 }); },
+  hum: (t) => { for (const f of [50, 100, 150]) tone(f, t, 3.4, 0.07, { type: "triangle", rise: 1, hold: 1.4 }); for (let i = 0; i < 7; i++) knock(t + 0.1 + i * 0.13, 0.14, 500 + i * 40); },
+  bath: (t) => hiss(t, 2.6, 0.08, { from: 1800, slide: 1300, q: 0.6, rise: 0.2, hold: 1.4 }),
+  chime: (t) => bell(t, 84, 0.12, 1.6),
   answer: (t, i) => { bell(t, [69, 72, 76][i], 0.16, 3.6, { hall: 1 }); tone(hz([45, 45, 48][i]), t, 3.4, 0.07, { type: "triangle", low: 500, rise: 0.05, hall: 1 }); },
 };
 

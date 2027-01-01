@@ -5,18 +5,19 @@
 // floor and then up, from the one at the lowest x on the ground.
 import { Builder } from "./build.js";
 import { PAINT } from "./paint.js";
-import { PANE, PITCH } from "./rooms.js";
+import { FLOOR, PANE, PITCH } from "./shell.js";
 
+export { FLOOR };
 export const ACROSS = 72; // metres between the two fronts
-export const FLOOR = 3.5;
 export const COLS = 5;
 export const ROWS = 9;
-export const UP = 3; // floors below the one you're on
+export const UP = 3; // floors below the one that's at y = 0
 export const GROUND = -UP * FLOOR - 0.6;
-export const LIVE = [UP * COLS + 1, UP * COLS + 2]; // the landing, and the room through the door
 export const POSTS = [[-6.4, -7.5], [6.4, -7.5], [-8, -36], [8, -36], [-6.4, -64.5], [6.4, -64.5]];
 const POST = 4.7;
 export const LIGHTS = POSTS.map(([x, z]) => [x, GROUND + POST - 0.25, z]);
+// Where the middle of a window's floor is.
+export const placeOf = (cell) => [((((cell % COLS) + COLS) % COLS) - 2) * PITCH, (Math.floor(cell / COLS) - UP) * FLOOR, 0];
 const SIDE = (COLS * PITCH) / 2;
 const EDGE = SIDE + 0.55;
 const FACE = -0.5; // the plane of the front
@@ -53,7 +54,7 @@ function sashes(b, door = false) {
 }
 
 // One window's worth of front. `floor` decides how grand it is.
-function bay(floor, { live = false, middle = false } = {}) {
+function bay(floor, middle) {
   const b = new Builder();
   b.style = { ...b.style, fine: 0.7 };
   const { half, low, high } = PANE;
@@ -110,27 +111,26 @@ function bay(floor, { live = false, middle = false } = {}) {
       b.box([-1.6, 2.98, FACE - 0.72], [1.6, 3.08, FACE]);
     });
   }
-  if (!live) sashes(b, door);
   return b.shade([{ lo: [x0 - 1, -1, -0.1], hi: [x1 + 1, FLOOR + 1, 0] }], { reach: 0.28 });
 }
 
 export function makeFront() {
   const b = new Builder();
   const glass = new Builder();
-  const spare = new Builder();
+  const frames = new Builder();
   const made = new Map();
   const { half, low, high } = PANE;
-  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-    const id = j * COLS + i;
-    // The two rooms that are really there have windows of their own (rooms.js). The house
-    // across the square has nobody's, so it's given `spare` ones.
-    const live = LIVE.includes(id);
-    const middle = i === 2;
-    const key = `${j}${middle}${live}`;
-    if (!made.has(key)) made.set(key, bay(j, { live, middle }));
-    const at = [(i - 2) * PITCH, (j - UP) * FLOOR, 0];
+  for (let id = 0; id < ROWS * COLS; id++) {
+    const j = Math.floor(id / COLS);
+    const middle = id % COLS === 2;
+    const key = `${j}${middle}`;
+    if (!made.has(key)) made.set(key, bay(j, middle));
+    const at = placeOf(id);
     b.take(made.get(key), at);
-    if (live) { const own = new Builder(); own.style.fine = 0.7; sashes(own); spare.take(own, at); }
+    const own = new Builder();
+    own.style.fine = 0.7;
+    sashes(own, j === 0 && middle);
+    frames.take(own, at);
     const lo = j === 0 && middle ? 2 : low;
     const mid = 1.53;
     glass.look({ paint: id, fine: 9 }, () => glass.sheet([at[0] + half, at[1] + lo, -0.12], [-half * 2, 0, 0], [0, high - lo, 0], { uv: [half, lo - mid, -half, high - mid], n: [0, 0, -1] }));
@@ -184,7 +184,15 @@ export function makeFront() {
   });
   rest.shade([], { reach: 1.2 });
   b.take(rest);
-  return { front: b.pack(), glass: glass.pack(), spare: spare.pack() };
+  // The windows' frames come last, one cell's after another, so that the ones with somebody
+  // behind them can be left out.
+  const from = b.tris.length;
+  const starts = [];
+  let owner = -1;
+  for (let i = 0; i < frames.tris.length; i++) { const { p } = frames.corners[frames.tris[i]]; const cell = Math.round(p[0] / PITCH + 2) + COLS * Math.floor(p[1] / FLOOR + UP + 0.01); if (cell !== owner) { owner = cell; starts[cell] = from + i; } }
+  b.take(frames);
+  const sashesOf = starts.map((at, i) => [at, (starts[i + 1] ?? from + frames.tris.length) - at]);
+  return { front: b.pack(), walls: from, sashesOf, glass: glass.pack() };
 }
 
 export function makeTown() {

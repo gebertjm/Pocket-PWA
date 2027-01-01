@@ -24,12 +24,13 @@ try {
     canvas.width = w;
     canvas.height = h;
     const { open } = await import(`${base}opposite/stage.js`);
-    window.stage = await open(canvas);
+    const { MAKES } = await import(`${base}opposite/maker.js`);
+    window.stage = await open(canvas, { make: async (name, ...more) => MAKES[name](...more) });
   }, [base, WIDE * DOTS, HIGH * DOTS]);
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(MOMENTS);
   for (const name of names) {
     const began = Date.now();
-    const url = await page.evaluate((s) => { window.stage.draw(s); return window.stage.canvas.toDataURL("image/png"); }, MOMENTS[name]);
+    const url = await page.evaluate(async (s) => { for (const r of [s.here, ...(s.there?.rooms ?? [])]) if (r) await window.stage.need(r.id); window.stage.draw(s); return window.stage.canvas.toDataURL("image/png"); }, MOMENTS[name]);
     await writeFile(new URL(`${name}.png`, out), Buffer.from(url.split(",")[1], "base64"));
     console.log(`${name}.png in ${Date.now() - began} ms`);
   }

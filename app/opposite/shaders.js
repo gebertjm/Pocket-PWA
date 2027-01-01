@@ -3,7 +3,8 @@
 // the room: the sun through the window (with a shadow map), the sky through the window as a
 // bright rectangle, one bounce off wherever the sun lands, and lamps with shadows.
 
-// How things move. Slats turn with the dial, and furniture goes through the floor.
+// How things move. Slats turn with the dial, and furniture goes through the floor. Each room
+// is drawn by itself, and uSet says which place on the dial it's at.
 const MOTION = `
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNorm;
@@ -15,6 +16,9 @@ layout(location=6) in vec3 aPivot;
 uniform mat4 uModel;
 uniform vec4 uDial; // from, to, how far along, seconds
 uniform float uWind;
+uniform float uSet;
+uniform vec2 uWay; // the door that the dial is on, in the room's own measure
+uniform float uLow; // what's below this has gone through the floor
 float soft(float x){ x=clamp(x,0.,1.); return x*x*x*(x*(x*6.-15.)+10.); }
 vec3 spin(vec3 v,float axis,float a){
   float c=cos(a),s=sin(a);
@@ -22,19 +26,21 @@ vec3 spin(vec3 v,float axis,float a){
   if(axis<1.5) return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);
   return vec3(c*v.x-s*v.y,s*v.x+c*v.y,v.z);
 }
+float lateAt(vec2 p){ return min(1.,distance(p,uWay)/6.3); }
 float act(inout vec3 p,inout vec3 n){
-  float cut=1.,kind=aKind.x,late=aKind.w/255.;
+  float cut=1.,kind=aKind.x;
+  bool rest=uDial.x==uDial.y; float shown=mod(uDial.x,3.);
   if(kind>.5&&kind<1.5){
-    float t=soft((uDial.z-late*.6)/.4),a=2.0943951*mix(uDial.x,uDial.y,t);
-    p=aPivot+spin(p-aPivot,aKind.z,a); n=spin(n,aKind.z,a);
-    // At rest only the face that shows is drawn: the others meet it at its edges, and
-    // would show there as thin lines.
-    if((t<=0.||t>=1.)&&abs(aKind.y-mod(t<=0.?uDial.x:uDial.y,3.))>.5) p=vec3(0.,-60.,0.);
+    // At rest only the face that shows is drawn: the others meet it at its edges, and would
+    // show there as thin lines.
+    float t=rest?0.:soft((uDial.z-lateAt(aPivot.xz)*.6)/.4);
+    if((t<=0.||t>=1.)&&abs(uSet-(t<=0.?shown:mod(uDial.y,3.)))>.5){ p=vec3(0.,-60.,0.); return -1.; }
+    if(!rest){ float a=2.0943951*(mix(uDial.x,uDial.y,t)-uSet); p=aPivot+spin(p-aPivot,aKind.z,a); n=spin(n,aKind.z,a); }
   }else if(kind>1.5&&kind<2.5){
-    float set=aKind.y,here=0.;
-    if(set>2.5||uDial.x==uDial.y&&abs(set-mod(uDial.x,3.))<.5) here=1.;
-    else if(abs(set-mod(uDial.y,3.))<.5) here=soft((uDial.z-.42-late*.3)/.28);
-    else if(abs(set-mod(uDial.x,3.))<.5) here=1.-soft((uDial.z-late*.16)/.26);
+    float here=0.,late=lateAt(vec2((aKind.y/255.-.5)*4.,aKind.z/255.*5.));
+    if(rest) here=abs(uSet-shown)<.5?1.:0.;
+    else if(abs(uSet-mod(uDial.y,3.))<.5) here=soft((uDial.z-.42-late*.3)/.28);
+    else if(abs(uSet-shown)<.5) here=1.-soft((uDial.z-late*.16)/.26);
     p.y+=aPivot.y*(1.-here);
     cut=aPivot.y<0.?p.y+.02:aPivot.z-p.y;
     if(here<=0.){ p=vec3(0.,-60.,0.); cut=-1.; }
@@ -89,6 +95,7 @@ void main(){
   vec3 p=aPos,n=aNorm;
   vCut=act(p,n);
   vec4 w=uModel*vec4(p,1.);
+  vCut=min(vCut,w.y-uLow);
   vP=w.xyz; vN=mat3(uModel)*n; vUV=aUV;
   vTint=vec4(pow(aTint.rgb,vec3(2.2)),aTint.a);
   vMat=vec4(aMat.x,aMat.yz/255.,aMat.w);
@@ -98,7 +105,7 @@ void main(){
 export const SHADOW_VS = `${HEAD}${MOTION}
 uniform mat4 uView;
 out float vCut;
-void main(){ vec3 p=aPos,n=aNorm; vCut=act(p,n); gl_Position=uView*(uModel*vec4(p,1.)); }`;
+void main(){ vec3 p=aPos,n=aNorm; vCut=act(p,n); vec4 w=uModel*vec4(p,1.); vCut=min(vCut,w.y-uLow); gl_Position=uView*w; }`;
 export const SHADOW_FS = `${HEAD}
 in float vCut;
 void main(){ if(vCut<0.) discard; }`;
@@ -106,24 +113,25 @@ void main(){ if(vCut<0.) discard; }`;
 // What the two rooms have in common with the glass in them.
 const ROOMS = `
 uniform vec3 uEye;
-uniform vec2 uMid; // the middle of each room, along x
+uniform vec3 uAt[2]; // where each room is: the middle of its window, at the floor
+uniform vec3 uPane[2]; // its window's middle, half its height, and how much light it lets in
+uniform int uK; // which room this is in, or 2 for whichever's nearer
 uniform vec3 uSkyIn;
 uniform vec3 uFill[2];
 uniform vec4 uLamp[2]; // where, and how wide the bulb is
 uniform vec3 uLampCol[2];
-const vec2 PANE=vec2(.76,1.16);
-const float PANE_Y=1.53;
-int roomOf(float x){ return x<-2.15?0:1; }
+const float HALF=.76;
+int roomOf(vec3 p){ return uK<2?uK:distance(p.xy,uAt[0].xy)<distance(p.xy,uAt[1].xy)?0:1; }
 // What a shiny thing sees when it looks along r: the room, its window, its lamps.
 vec3 mirror(vec3 p,vec3 r,int k,float gloss){
   vec3 c=uFill[k]*mix(vec3(.35,.28,.22),vec3(.9,.87,.8),smoothstep(-.5,.6,r.y));
   if(r.z<-.02){
     float t=(-.05-p.z)/r.z;
-    vec2 at=abs((p+r*t).xy-vec2(uMid[k],PANE_Y));
+    vec2 at=abs((p+r*t).xy-uAt[k].xy-vec2(0.,uPane[k].x)),PANE=vec2(HALF,uPane[k].y);
     float blur=.03+(1.-gloss)*t*.4;
     vec2 in2=smoothstep(PANE+blur,PANE-blur,at);
     vec2 bars=smoothstep(.02,.02+blur,at); // the bar up the middle
-    c+=uSkyIn*1.5*in2.x*in2.y*mix(1.,bars.x,.5);
+    c+=uSkyIn*uPane[k].z*1.5*in2.x*in2.y*mix(1.,bars.x,.5);
   }
   for(int i=0;i<2;i++){
     if(uLampCol[i].r<=0.||i!=k) continue;
@@ -188,14 +196,15 @@ void within(float from,float by,float lo,float hi,inout vec2 t){
   t=vec2(max(t.x,min(h.x,h.y)),min(t.y,max(h.x,h.y)));
 }
 float beam(vec3 ray,float away,int k){
+  if(uPane[k].z<=0.) return 0.;
   vec2 t=vec2(0.,away);
-  within(uEye.x,ray.x,uMid[k]-2.,uMid[k]+2.,t);
-  within(uEye.y,ray.y,0.,3.1,t);
+  within(uEye.x,ray.x,uAt[k].x-2.,uAt[k].x+2.,t);
+  within(uEye.y,ray.y,uAt[k].y,uAt[k].y+3.1,t);
   within(uEye.z,ray.z,0.,5.,t);
   if(t.y<=t.x) return 0.;
-  vec2 m=uSunDir.xy/uSunDir.z,q=uEye.xy-uEye.z*m-vec2(uMid[k],PANE_Y),d=ray.xy-ray.z*m;
+  vec2 m=uSunDir.xy/uSunDir.z,q=uEye.xy-uEye.z*m-uAt[k].xy-vec2(0.,uPane[k].x),d=ray.xy-ray.z*m;
   within(q.x,d.x,-.715,.715,t);
-  within(q.y,d.y,-1.09,1.115,t);
+  within(q.y,d.y,.07-uPane[k].y,uPane[k].y-.045,t);
   float sum=max(t.y-t.x,0.);
   for(int i=-1;i<2&&sum>0.;i++){
     vec2 a=t,b=t; float w=i==0?.032:.012;
@@ -209,17 +218,17 @@ void main(){
   if(vCut<0.) discard;
   vec3 v=uEye-vP; float away=length(v); v/=away;
   vec3 n=normalize(vN); if(dot(n,v)<0.) n=-n;
-  int k=roomOf(vP.x);
+  int k=roomOf(vP);
   vec4 paint=texture(uPaint,vec3(vUV,vMat.x));
   vec3 alb=paint.rgb*vTint.rgb;
   float open=pow(vTint.a,1.35),gloss=vMat.y*paint.a,kind=vMat.w;
   bool metal=kind>.5&&kind<1.5,cloth=kind>1.5&&kind<2.5;
 
   // The sky, as a bright rectangle in the wall.
-  vec3 to=vec3(uMid[k],PANE_Y,-.1)-vP; float d2=dot(to,to); vec3 l=to/sqrt(d2);
-  float face=max(-l.z,0.),area=4.*PANE.x*PANE.y;
+  vec3 to=uAt[k]+vec3(0.,uPane[k].x,-.1)-vP; float d2=dot(to,to); vec3 l=to/sqrt(d2);
+  float face=max(-l.z,0.),area=4.*HALF*uPane[k].y;
   float wrap=clamp(dot(n,l)*.8+.2,0.,1.);
-  vec3 lit=uSkyIn*wrap*area*(face*.85+.15)/(3.14*d2+area)*mix(open,1.,.3);
+  vec3 lit=uSkyIn*uPane[k].z*wrap*area*(face*.85+.15)/(3.14*d2+area)*mix(open,1.,.3);
   if(vP.z<.02) lit+=uSkyIn*.5*clamp(-n.z*.5+.5,0.,1.)*(vP.z<-.02?1.:0.);
   lit+=uFill[k]*open*(.72+.28*n.y);
   // Where the sun lands lights the rest of the room a little.
@@ -263,7 +272,7 @@ void main(){
     if(uLampCol[i].r<=0.) continue;
     vec3 q=uEye-uLamp[i].xyz; float bq=dot(q,ray),h=sqrt(max(dot(q,q)-bq*bq,.004));
     float air=(atan((away+bq)/h)-atan(bq/h))/h;
-    if((uLamp[i].x<-2.15)==(vP.x<-2.15)||uEye.z>-1.) col+=(uLampCol[i]*.7+uSideCol[i]*.3)*min(air,9.)*.0042;
+    if(i==k||uEye.z>-1.) col+=(uLampCol[i]*.7+uSideCol[i]*.3)*min(air,9.)*.0042;
   }
   oCol=finish(col);
 }`;
@@ -278,7 +287,7 @@ void main(){
   n=normalize(n+vec3(sin(vP.y*9.+vP.x*4.),cos(vP.z*7.+vP.x*8.),sin(vP.y*6.+vP.z*5.))*.006); // old glass
   float f=.03+.9*pow(1.-max(dot(n,v),0.),5.);
   vec3 r=reflect(-v,n);
-  vec3 c=vP.z<.3&&uEye.z<vP.z?skyOf(r):mirror(vP+r*.02,r,roomOf(uEye.x),.96);
+  vec3 c=vP.z<.3&&uEye.z<vP.z?skyOf(r):mirror(vP+r*.02,r,roomOf(uEye),.96);
   vec4 o=finish(c*f*1.4);
   oCol=vec4(o.rgb*uFade,min(1.,f*.8+.02));
 }`;
@@ -420,13 +429,14 @@ export const DUST_VS = `${HEAD}
 layout(location=0) in vec4 aSeed;
 uniform mat4 uView,uSunView;
 uniform sampler2DShadow uSunMap;
-uniform vec4 uDust; // seconds, dots to a metre one metre off, how bright, the room's middle
+uniform vec4 uDust; // seconds, dots to a metre one metre off, how bright
+uniform vec3 uSpot; // the room
 uniform vec3 uEye;
 out float vA;
 void main(){
   float t=uDust.x;
-  vec3 p=vec3(aSeed.x*3.8-1.9+uDust.w,mod(aSeed.y*3.1-t*.012*(.4+aSeed.w),3.1),aSeed.z*4.9+.05);
-  p+=vec3(sin(t*.21+aSeed.w*40.),sin(t*.17+aSeed.x*50.),cos(t*.19+aSeed.y*30.))*.13;
+  vec3 p=vec3(aSeed.x*3.8-1.9,mod(aSeed.y*3.1-t*.012*(.4+aSeed.w),3.1),aSeed.z*4.9+.05);
+  p+=vec3(sin(t*.21+aSeed.w*40.),sin(t*.17+aSeed.x*50.),cos(t*.19+aSeed.y*30.))*.13+uSpot;
   vec3 s=(uSunView*vec4(p,1.)).xyz*.5+.5;
   float far=distance(p,uEye);
   vA=textureLod(uSunMap,vec3(s.xy,s.z-.001),0.)*uDust.z*(.35+.65*aSeed.w)*smoothstep(.15,.6,far)*(.6+.4*sin(t*1.7+aSeed.z*70.));

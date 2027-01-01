@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
 const problems = new WeakMap();
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
   });
-  page.on("request", (r) => { if (/\/opposite\/(?!save\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
+  page.on("request", (r) => { if (/\/opposite\/(?!(save|story|deck|plan)\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
 });
 test.afterEach(async ({ page }) => {
   expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
@@ -22,31 +23,40 @@ test.afterEach(async ({ page }) => {
 test.use({ deviceScaleFactor: 1 });
 
 const KEY = "pocket-opposite-preview-v1";
-// The switch, and a clock that runs four times as fast. The house goes by how long each picture
-// says it took, so the same evening passes, in fewer pictures.
-const switchOn = (page) => page.addInitScript((key) => {
+const SAVE = "pocket-opposite-v1";
+const SEED = { v: 1, seed: 7 }; // a house whose first door on the left has a bedroom, a kitchen and a linen cupboard
+// The switch, and a clock that runs six times as fast. The house goes by how long each picture
+// says it took, so the same day passes, in fewer pictures.
+const switchOn = (page, save = SEED) => page.addInitScript(([key, where, save]) => {
   localStorage.setItem(key, "on");
+  if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem(where, JSON.stringify(save)); }
   const real = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (act) => real((now) => act(now * 4));
-}, KEY);
+  window.requestAnimationFrame = (act) => real((now) => act(now * 6));
+}, [KEY, SAVE, save]);
 const root = (page) => page.locator("#opposite");
 const spot = (page, id) => page.locator(`[data-spot="${id}"]`);
 const says = (page) => page.locator(".on-says");
+const press = (page, name) => page.getByRole("button", { name, exact: true }).click(SLOW);
+const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SAVE);
 // There's no graphics chip here, so a step can take a while when other tests are running.
 const SLOW = { timeout: 45_000 };
 const at = (page, step) => expect(root(page)).toHaveAttribute("data-step", step, SLOW);
+// In a room, and free to do something.
+const ready = async (page) => { await at(page, "room"); await expect(page.locator(".on-spot").first()).toBeAttached(SLOW); };
 async function goIn(page) {
   await switchOn(page);
   await page.goto("/#/opposite");
   await page.getByRole("link", { name: "Go in" }).click();
-  await at(page, "landing");
-  await expect(spot(page, "door")).toBeVisible(SLOW);
+  await expect(page.getByRole("heading", { name: "Job sheet" })).toBeVisible(SLOW);
+  await press(page, "Let yourself in");
+  await ready(page);
 }
 // Turns to whatever it is, if it's out of sight, and then touches it.
 async function touch(page, id) {
   await expect(spot(page, id)).toHaveCount(1, SLOW);
+  await expect(spot(page, id)).toHaveAttribute("data-side", /./, SLOW);
   if (await spot(page, id).getAttribute("data-away")) {
-    await spot(page, id).click();
+    await spot(page, id).dispatchEvent("click");
     await expect(page.locator(`[data-spot="${id}"]:not([data-away])`)).toBeVisible(SLOW);
   }
   await spot(page, id).click();
@@ -68,14 +78,16 @@ async function colour(page, { x, y, width, height }) {
 const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 // What doesn't fit, or is too small for a thumb, at the size the screen is now.
 const misfits = (page) => page.evaluate(() => {
-  const shown = (el) => el.checkVisibility() && el.getClientRects().length > 0;
+  const shown = (el) => el.checkVisibility() && el.getClientRects().length > 0 && !el.closest(".is-out");
+  const page = document.querySelector(".on-page");
+  const inPage = (el) => page?.contains(el); // what scrolls can be below the fold
   const home = document.querySelector("#opposite");
   const name = (el) => el.textContent.trim() || el.className;
   const buttons = [...home.querySelectorAll("button")].filter(shown);
   return {
     small: buttons.filter((el) => { const r = el.getBoundingClientRect(); return r.width < 43.9 || r.height < 43.9; }).map(name),
-    off: [...buttons, ...[...home.querySelectorAll(".on-says, .on-end, .on-spot span")].filter(shown)].filter((el) => { const r = el.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5; }).map(name),
-    cut: [...home.querySelectorAll(".on-button, .on-turn, .on-plain")].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map(name),
+    off: [...buttons, ...[...home.querySelectorAll(".on-says, .on-end, .on-paper, .on-spot span, .on-now > *")].filter(shown)].filter((el) => !inPage(el)).filter((el) => { const r = el.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5; }).map(name),
+    cut: [...home.querySelectorAll(".on-button, .on-turn, .on-plain, .on-cell span, .on-tabs button")].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map(name),
     wide: document.documentElement.scrollWidth - innerWidth,
   };
 });
@@ -121,12 +133,10 @@ test("it's behind a switch in Settings, and nothing of it is fetched until it's 
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBeNull();
 });
 
-test("the whole evening, with things kept still: the dial, the room, the lamp and both houses", async ({ page }) => {
-  test.setTimeout(200_000);
+test("a whole day, with things kept still: a door, a room, its lamp, the evening and the next morning", async ({ page }) => {
+  test.setTimeout(240_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const size = page.viewportSize();
-  await goIn(page);
-  await expect(page.locator(".on-time")).toHaveText("4:42");
   const fits = async (where) => {
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
@@ -134,102 +144,186 @@ test("the whole evening, with things kept still: the dial, the room, the lamp an
     }
     await page.setViewportSize(size);
   };
+  await goIn(page);
+  await expect(page.locator(".on-time")).toHaveText("8:00", SLOW);
+  await expect(page.locator(".on-purse")).toHaveText("24 rooms of light · 1 key · 2 fuses");
+  await fits("the hall");
 
-  await touch(page, "door");
+  await touch(page, "door-L");
   await at(page, "door");
-  await expect(page.getByRole("radio", { name: "Position 1" })).toBeChecked();
+  const go = page.locator(".on-go");
+  await expect(page.getByRole("radio", { name: "Position 1" })).toBeChecked(SLOW);
+  await expect(page.locator(".on-what")).toContainText("A bedroom");
+  await expect(page.locator(".on-what")).toContainText("No way on");
   await fits("the door");
 
-  // What's behind the glass changes with the dial.
-  const glass = { x: size.width * 0.3, y: size.height * 0.26, width: size.width * 0.4, height: size.height * 0.2 };
-  const study = await colour(page, glass);
+  // What's behind the glass changes with the dial, and some rooms take a fuse.
+  const glass = { x: size.width * 0.3, y: size.height * 0.2, width: size.width * 0.4, height: size.height * 0.2 };
+  const first = await colour(page, glass);
   await page.getByRole("radio", { name: "Position 2" }).click();
-  await expect(says(page)).toHaveText("A kitchen.", SLOW);
-  await expect(page.getByRole("radio", { name: "Position 2" })).toBeChecked();
-  const kitchen = await colour(page, glass);
-  expect(apart(study, kitchen), `${study} and ${kitchen}`).toBeGreaterThan(25);
+  await expect(page.locator(".on-what")).toContainText("A kitchen", SLOW);
+  await expect(go).toHaveText("Go in, for 1 fuse");
+  const second = await colour(page, glass);
+  expect(apart(first, second), `${first} and ${second}`).toBeGreaterThan(15);
 
-  // Going in costs some of the day.
-  await page.getByRole("button", { name: "Go in" }).click();
-  await at(page, "room");
-  await expect(says(page)).toContainText("6:13", SLOW);
-  await expect(page.locator(".on-time")).toHaveText("6:13");
+  // Going in costs some of the day, and what's in there is yours once.
+  await go.click();
+  await ready(page);
+  await expect(page.locator(".on-purse")).toHaveText("23 rooms of light · 1 key · 1 fuse");
+  await expect(page.locator(".on-time")).toHaveText("8:28", SLOW);
   await expect(page.locator(".on-view")).toHaveAttribute("aria-label", /A kitchen/);
-  await expect(spot(page, "lamp")).toBeVisible(SLOW);
   await fits("the room");
-
-  // Evening comes with the lamp, and the house is seen from outside.
+  await touch(page, "thing");
+  await expect(says(page)).toContainText("8 more rooms of light", SLOW);
+  await ready(page);
   await touch(page, "lamp");
-  await at(page, "out");
-  await expect(page.locator(".on-time")).toHaveText("8:36", SLOW);
-  await expect(spot(page, "lamp")).toHaveCount(0);
+  await expect(says(page)).toContainText("It’ll show from the square.", SLOW);
+  await ready(page);
+
+  // It's all in the notebook, and it's all there again after a reload.
+  await press(page, "Notebook");
+  await expect(page.getByRole("button", { name: "A kitchen, ground floor, window 2, lit, where you are" })).toBeVisible();
+  await fits("the map");
+  await page.getByRole("tab", { name: "Papers" }).click();
+  await expect(page.getByText("Job sheet")).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(page.locator(".on-purse")).toHaveText("31 rooms of light · 1 key · 1 fuse");
+  await press(page, "Notebook");
+  await page.getByRole("button", { name: /^The front hall/ }).click();
+  await press(page, "Walk there");
+  await ready(page);
+  await expect(page.locator(".on-view")).toHaveAttribute("aria-label", /The front hall/, SLOW);
+  await expect(page.locator(".on-purse")).toHaveText("30 rooms of light · 1 key · 1 fuse");
+
+  // Evening comes when it's asked to, and the house is seen from outside.
+  await press(page, "Notebook");
+  await press(page, "Let evening come");
   await at(page, "end");
+  await expect(page.getByRole("heading", { name: "Evening 1" })).toBeFocused();
+  await expect(page.locator(".on-time")).toHaveText("8:36");
+  await expect(page.getByRole("img", { name: "What you lit: floor 0, window 2; floor 0, window 3" })).toBeVisible();
   const sky = await colour(page, { x: 10, y: 60, width: 60, height: 30 });
   expect(Math.max(...sky), `a night sky: ${sky}`).toBeLessThan(110);
-  await expect(page.getByRole("heading", { name: "That’s as far as it goes" })).toBeFocused();
-  await expect(page.locator(".on-rate")).toHaveText(/^\d+ pictures a second, \d+% sharp\.$/);
   await fits("the end");
-
-  // Round again, from the start of the day, with the dial where it was.
-  await page.getByRole("button", { name: "Again" }).click();
-  await at(page, "landing");
-  await expect(page.locator(".on-time")).toHaveText("4:42", SLOW);
-  await touch(page, "door");
-  await expect(page.getByRole("radio", { name: "Position 2" })).toBeChecked(SLOW);
+  // Left there, it's where you come back to. Then there's another day.
+  await page.reload();
+  await at(page, "end");
+  await press(page, "Sleep");
+  await ready(page);
+  await expect(page.locator(".on-time")).toHaveText("8:00", SLOW);
+  expect(await saved(page)).toMatchObject({ number: 2, nights: 1, time: "day" });
+  expect(Object.keys((await saved(page)).day.rooms)).toEqual(["2"]);
 });
 
 test("looking, walking and turning the dial by hand, and leaving in the middle of it", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(200_000);
   await goIn(page);
   const { width, height } = page.viewportSize();
-  const where = () => spot(page, "door").evaluate((el) => [el.dataset.away ?? "", Number.parseFloat(el.style.getPropertyValue("--x"))]);
-  const drag = async (by) => { await page.mouse.move(width / 2, height * 0.7); await page.mouse.down(); await page.mouse.move(width / 2 + by / 2, height * 0.7, { steps: 3 }); await page.mouse.move(width / 2 + by, height * 0.7, { steps: 3 }); await page.waitForTimeout(150); await page.mouse.up(); };
-  const [, before] = await where();
-  // What's under your finger goes with it.
-  await drag(60);
-  await expect.poll(async () => (await where())[1], SLOW).toBeGreaterThan(before + 25);
-  // A long way round and it's out of sight, with an arrow to it. A tap turns you back.
-  await drag(-width * 0.49);
-  await drag(-width * 0.49);
-  await drag(-width * 0.49);
-  await drag(-width * 0.49);
-  await expect(spot(page, "door")).toHaveAttribute("data-away", "left", SLOW);
-  await spot(page, "door").click();
-  await expect(page.locator('[data-spot="door"]:not([data-away])')).toBeVisible(SLOW);
-  await at(page, "landing");
-
-  // The arrow keys do the same.
-  const [, mid] = await where();
-  await page.locator(".on-view").focus();
+  const view = page.locator(".on-view");
+  const yaw = async () => Number(await view.getAttribute("data-yaw"));
+  const drag = async (by) => { await page.mouse.move(width / 2, height * 0.78); await page.mouse.down(); await page.mouse.move(width / 2 + by, height * 0.78, { steps: 4 }); await page.waitForTimeout(150); await page.mouse.up(); };
+  const before = await yaw();
+  // What's under your finger goes with it, and the arrow keys do the same.
+  await drag(80);
+  await expect.poll(yaw, SLOW).toBeGreaterThan(before + 0.08);
+  const mid = await yaw();
+  await view.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect.poll(async () => (await where())[1], SLOW).toBeGreaterThan(mid + 10);
+  await expect.poll(yaw, SLOW).toBeGreaterThan(mid + 0.1);
+  // What's out of sight can still be got to without a finger, and is shown while it is.
+  const away = page.locator(".on-spot.is-out").first();
+  const name = await away.getAttribute("data-spot");
+  await away.focus();
+  await expect(spot(page, name)).not.toHaveClass(/is-out/, SLOW);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(`[data-spot="${name}"]:not([data-away])`)).toBeVisible(SLOW);
 
-  await touch(page, "door");
+  // A dial that's turned before the blind is up turns when it is.
+  await touch(page, "door-L");
   await at(page, "door");
-  await expect(page.getByRole("button", { name: "Go in" })).toBeEnabled(SLOW);
-  await expect(says(page)).toHaveText(/Turn the dial/, SLOW);
-  // The dial's own III, on the door. It goes the short way round and the room follows.
-  const box = await page.locator(".on-view").boundingBox();
-  await expect(says(page)).toHaveText(/Turn the dial/, SLOW);
-  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.665);
+  await page.locator(".on-turn").nth(1).dispatchEvent("click");
+  await page.locator(".on-turn").nth(2).dispatchEvent("click");
+  await expect(page.locator(".on-what")).toContainText("A linen cupboard", SLOW);
   await expect(page.getByRole("radio", { name: "Position 3" })).toBeChecked();
-  await expect(page.getByRole("button", { name: "Go in" })).toBeDisabled();
-  // Changed again on the way, it carries on to there.
-  await page.getByRole("radio", { name: "Position 1" }).click();
-  await expect(says(page)).toHaveText("A study.", SLOW);
-  await expect(page.getByRole("button", { name: "Go in" })).toBeEnabled();
 
-  // Leaving while you're walking in stops all of it, and it can be opened again.
-  await page.getByRole("button", { name: "Go in" }).click();
+  // However hard the view's flicked at the door, the door stays in it. It's all at once, as a
+  // thumb does it: a slow machine would spread it out, and lose the flick.
+  const door = await yaw();
+  await view.evaluate((v) => {
+    const send = (type, x) => v.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", bubbles: true, clientX: x, clientY: 250 }));
+    send("pointerdown", 20);
+    for (const x of [120, 240, 370]) send("pointermove", x);
+    send("pointerup", 370);
+  });
+  await page.waitForTimeout(1500);
+  expect(await yaw()).toBeGreaterThan(door + 0.2);
+  expect(await yaw()).toBeLessThanOrEqual(door + 0.501);
+
+  // Leaving while you're walking in stops all of it, and the room's still yours.
+  await press(page, "Go in");
   await at(page, "room");
-  await page.getByRole("button", { name: "Leave" }).click();
+  await press(page, "Leave");
   await expect(root(page)).toBeHidden();
-  await expect(page.locator(".on-view")).toHaveCount(0);
+  await expect(view).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.classList.contains("on-open"))).toBe(false);
+  expect((await saved(page)).day).toMatchObject({ at: 1, light: 23 });
   await page.getByRole("link", { name: "Go in" }).click();
-  await at(page, "landing");
+  await ready(page);
+  await expect(view).toHaveAttribute("aria-label", /A linen cupboard/);
   await page.goBack();
   await expect(root(page)).toBeHidden();
+});
+
+test("a backup carries the days, an older one leaves them alone, and they can be forgotten", async ({ page }) => {
+  const r = (id, doors) => ({ id, doors, lit: id === "hall", took: false });
+  await switchOn(page, { v: 1, seed: 7, number: 3, nights: 2, time: "day", papers: ["sheet"], day: { seed: 7, number: 3, at: 2, light: 20, keys: 1, fuses: 2, walls: 1, unlocked: 1, clock: 0.2, rooms: { 1: r("study", "R"), 2: r("hall", "LRU") }, offers: {}, came: [2, 1] } });
+  await page.goto("/#/settings");
+  const download = async () => { const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]); return readFile(await file.path(), "utf8"); };
+  const restore = async (body) => { await page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) }); await expect(page.locator("#toast")).toHaveText("Backup imported."); };
+  const text = await download();
+  const { version, data } = JSON.parse(text);
+  expect(version).toBe(50);
+  expect(data.opposite).toMatchObject({ number: 3, day: { light: 20 } });
+  expect(text).not.toMatch(/preview/);
+  const before = await saved(page);
+  await restore(JSON.stringify({ format: "pocket-backup", version: 49, data: { preferences: {} } }));
+  expect(await saved(page)).toEqual(before);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Reset app" }).click();
+  await expect(page.locator("#toast")).toHaveText("Pocket was reset.");
+  expect(await saved(page)).toBeNull();
+  await restore(text);
+  expect(await saved(page)).toEqual(data.opposite);
+
+  await page.getByRole("checkbox", { name: "Opposite Number" }).check();
+  await page.goto("/#/opposite");
+  await expect(page.getByRole("heading", { name: "Day 3" })).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Start from the beginning" }).click();
+  await expect(page.getByRole("heading", { name: "Day 3" })).toHaveCount(0);
+  expect(await saved(page)).toBeNull();
+});
+
+test("the kettle's steam stays in the kitchen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/manifest.webmanifest");
+  await page.goto("/#/settings");
+  const same = await page.evaluate(async () => {
+    const [{ open, still }, { MAKES }] = await Promise.all([import("./opposite/stage.js"), import("./opposite/maker.js")]);
+    const canvas = Object.assign(document.createElement("canvas"), { width: 196, height: 400 });
+    const stage = await open(canvas, { make: async (name, ...more) => MAKES[name](...more) });
+    const out = {};
+    for (const id of ["kitchen", "study"]) {
+      await stage.need(id);
+      const shot = (steam) => { const s = { ...still(), here: { id, cell: 17, doors: "", lamp: 0 }, steam, time: 3, hour: 10, fade: 1, wind: 0, yaw: 0.35, pitch: -0.2, fov: 1.2 }; s.eye = [0.6, 1.6, 1]; stage.draw(s); return canvas.toDataURL(); };
+      shot(0);
+      out[id] = shot(0) === shot(1);
+    }
+    stage.close();
+    return out;
+  });
+  expect(same).toEqual({ kitchen: false, study: true });
 });
 
 test("a browser without 3D says so, and one that loses the picture can start again", async ({ page }) => {
@@ -253,39 +347,21 @@ test("a browser without 3D says so, and one that loses the picture can start aga
 
   await page.evaluate(() => sessionStorage.removeItem("no3d"));
   await page.getByRole("link", { name: "Go in" }).click();
-  await at(page, "landing");
+  await press(page, "Let yourself in");
+  await ready(page);
   await page.evaluate(() => window.lastGL.getExtension("WEBGL_lose_context").loseContext());
-  await expect(page.getByRole("alert")).toContainText("start again");
+  await expect(page.getByRole("alert")).toContainText("The day’s kept");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0, SLOW);
-  await expect(spot(page, "door")).toBeVisible(SLOW);
+  await ready(page);
 
   // However often it has started again, leaving stops the one that's running.
   await page.evaluate(() => window.lastGL.getExtension("WEBGL_lose_context").loseContext());
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(spot(page, "door")).toBeVisible(SLOW);
+  await ready(page);
   const running = () => page.evaluate(() => window.lastGL.isContextLost());
   expect(await running()).toBe(false);
   await page.getByRole("button", { name: "Leave" }).click();
   await expect(root(page)).toBeHidden();
   await expect.poll(running, SLOW).toBe(true); // it gave its memory back
-});
-
-test("however hard the view is flicked at the door, the door stays in it", async ({ page }) => {
-  test.setTimeout(90_000);
-  await goIn(page);
-  await touch(page, "door");
-  await at(page, "door");
-  await expect(says(page)).toHaveText(/Turn the dial/, SLOW);
-  // All at once, as a thumb does it: a slow machine would spread it out, and lose the flick.
-  await page.locator(".on-view").evaluate((view) => {
-    const send = (type, x) => view.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", bubbles: true, clientX: x, clientY: 250 }));
-    send("pointerdown", 20);
-    for (const x of [120, 240, 370]) send("pointermove", x);
-    send("pointerup", 370);
-  });
-  await page.waitForTimeout(1500);
-  const yaw = Number(await page.locator(".on-view").getAttribute("data-yaw"));
-  expect(yaw).toBeGreaterThan(Math.PI / 2 + 0.2);
-  expect(yaw).toBeLessThanOrEqual(Math.PI / 2 + 0.501);
 });

@@ -2042,14 +2042,30 @@ and what is still to come are in [locks/README.md](locks/README.md).
 
 ## Opposite Number
 
-A look test of the next Blue Prince-like game, in 3D. What it's for is in
+A game in the manner of Blue Prince, in 3D, still being built. What's in it is in
 [opposite/README.md](opposite/README.md).
 
 - **Behind Settings → Preview**, for the device alone, and loaded when opened, through
-  `FETCHED` in `app.js`. Only `opposite/save.js` comes with the app.
+  `FETCHED` in `app.js`. Only `opposite/save.js` comes with the app, with the rules it needs
+  to tell a good save from a broken one (`story.js`, `plan.js` and `deck.js`).
 - **WebGL 2 by hand, with no library**, because the app has no runtime dependencies and one
   house doesn't need an engine. `build.js` makes shapes, `paint.js` paints textures on a
-  canvas, `rooms.js` and `house.js` furnish, `shaders.js` lights, and `stage.js` draws.
+  canvas, `shell.js` is a room's walls and doors, `furniture.js` and `pieces.js` fill it,
+  `sets.js` says how each is decorated, `house.js` is the outside, `shaders.js` lights, and
+  `stage.js` draws.
+- **The rules know nothing of the picture.** `deck.js` is the rooms, `plan.js` one day's
+  drafting, and `story.js` what's kept between days. They're plain data, and a day goes the
+  same way from its seed, so bots can play thousands. `play.js` turns taps into moves, and
+  asks `stage.js` for the picture.
+- **No more than two rooms are ever really there**: the one you're in and what's through the
+  door you're at. Other doors have their blinds down. That's what keeps nine floors within
+  a phone's reach.
+- **Rooms are made in a worker** (`maker.js`) when a door could lead to them, and kept. Each
+  takes about a tenth of a second here, which would otherwise be seen as a stutter.
+- **Time never goes back.** Each room walked into takes an equal share of the daylight that's
+  left, so gaining some slows the rest of the day rather than putting the sun back up.
+- **Everything's kept as it happens**, under `pocket-opposite-v1` and in backups from version 50.
+  A save is read field by field: a day that makes no sense is dropped, and what was found stays.
 - **`stage.draw(state)` is the whole interface.** A state says where you look from, how late
   it is, what the dial says and what's lit. Nothing is remembered between pictures, so any
   moment can be drawn by itself, and `scripts/opposite/look.mjs` does.
@@ -2074,14 +2090,15 @@ A look test of the next Blue Prince-like game, in 3D. What it's for is in
 - **Everything moves by time passed, in `pass()`**, never by counting pictures, so a slow
   phone sees the same evening in fewer steps. Nothing moves while the app is out of sight.
 - **What's tapped is real buttons** laid over the picture where things are, so they can be
-  reached by a screen reader or a keyboard, and the arrow keys look around.
+  reached by a screen reader or a keyboard, and the arrow keys look around. What's out of sight
+  isn't drawn but can still be reached, and choosing it turns you to it.
 - **Indoors, the street is drawn only when a window could be on the screen**, and the sun's
   shadows every fourth picture while nothing but the curtains is moving.
-- **A unit test looks every way from six places in the rooms**, for each position of the dial,
-  and fails if a look gets out except by a window. A gap of 2 cm by the door's frame let the
+- **A unit test looks every way from inside every room**, with different doors in it, and fails
+  if a look gets out except by the window or a door. A gap of 2 cm by the door's frame let the
   sky in, and only showed from one corner.
-- **Tests run it without a graphics chip**, at the roughest sharpness. They check the walk,
-  the layout and that what's behind the glass changes. How it looks is for a person.
+- **Tests run it without a graphics chip**, at the roughest sharpness. They play a
+  day, and check the layout and that what's behind the glass changes. How it looks is for a person.
 
 ## Why no build step
 
@@ -2100,8 +2117,8 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 44, exportedAt, data: {
-  preferences, game, lattice, loom, fold, palimpsest, quiet, stopover } }`. Imports reject other formats and newer versions. Exports use
+- Backup file: `{ format: "pocket-backup", version: 50, exportedAt, data: {
+  preferences, game, lattice, loom, fold, palimpsest, quiet, stopover, ferry, locks, opposite } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
 ## Offline and updates

@@ -1,39 +1,44 @@
 # Opposite Number
 
-**Status: a look test, in Settings → Preview since 1.69.0.** There's nothing to solve in it
-yet. It's there to find out whether the house is a good place to be before the game is built.
+**Status: its first full days, in Settings → Preview since 1.70.0.** The drafting, 22 rooms, the
+evenings and the first of what there is to work out are in. The rest of the house isn't yet.
 
 A tall, narrow house, five windows wide and nine floors high, and one exactly like it
-across the square. You're there to get the lights on. Each door has a brass dial, and the
-room behind it changes with the dial.
+across the square. You're an electrician, and you're there about the meter. Each door has a
+brass dial, and the room behind it changes with the dial.
 
 The owner plays this one without knowing what's coming. **Nothing about why the rooms
-change, or the house across the square, belongs here**, in an issue, in a pull request or in
-chat. When there's something to keep, it goes in a spoiler file of its own, as The
-Palimpsest's does.
+change, the house across the square, or what any evening asks for belongs here**, in an issue,
+in a pull request or in chat. It's all in [spoilers.md](spoilers.md), which has to be read
+before changing the story, and kept in step with it. `app/opposite/story.js`,
+`app/opposite/words.js` and `tests/unit/opposite-days.test.js` give it away too.
 
-## What's in the test
+## How a day goes
 
-1. A landing, in the late afternoon. Drag to look around, tap the floor to walk.
-2. A green door with glass in it. Turn its dial and the room behind turns over: a study, a
-   kitchen or a music room. The walls and floor are slats with three sides, and the
-   furniture goes down through the floor and up again.
-3. The room. Going in costs some of the day. There's one thing to touch in each, a window to
-   look out of, and a lamp.
-4. Lighting the lamp brings the evening. You're drawn back through the window until you see
-   the whole house, made of the rooms you were in. Then the other house answers.
-5. Four questions, and how many pictures a second the phone managed.
+1. You begin in the front hall with 24 rooms' worth of daylight, a key and two fuses. Walking
+   into a room takes one of daylight, whether it's new or you've been there before.
+2. A door that hasn't been opened has three rooms on its dial. One of them never costs
+   anything. The rest may take fuses. Higher up, more doors are locked and take a key.
+3. What you go in by decides which ways on there are. The card at the door says what they are.
+4. Each room has something to touch, a clock, a window and a lamp. Some give daylight, keys
+   or fuses for the day.
+5. Once a day a thin wall can be opened, to make a door where there isn't one.
+6. Evening comes when you ask for it, or when the light goes and you've nothing left to do.
+   The lamps you've lit are what shows from the square.
+7. In the morning the rooms have all gone back. What you've been given and found stays.
 
-It keeps nothing but its switch (`pocket-opposite-preview-v1`), which isn't in backups.
+The notebook has the map of today (tap a room to walk to it), last evening, and every paper.
 
-## What it has to show
+## Where things are
 
-The next stage is only worth building if the answers are good:
-
-- Did it feel like being there?
-- Would you turn that dial again?
-- How was the house from outside?
-- Did it stutter or look wrong?
+| | |
+|---|---|
+| `deck.js`, `plan.js` | The rooms and the rules of a day. No screen in them |
+| `story.js`, `words.js` | **Spoilers.** What's kept between days, and everything that's said |
+| `play.js`, `book.js` | What taps do, and the notebook |
+| `shell.js`, `furniture.js`, `pieces.js`, `sets.js`, `house.js`, `maker.js` | Shapes |
+| `paint.js`, `shaders.js`, `stage.js`, `pace.js` | The picture |
+| `sound.js` | Every sound, made as it's wanted |
 
 ## Rules for what comes next
 
@@ -49,3 +54,8 @@ The next stage is only worth building if the answers are good:
 `node scripts/opposite/look.mjs` draws named moments into `test-results/opposite/`, in a few
 seconds. The moments are in `scripts/opposite/moments.js`. Look at them after changing
 anything in `app/opposite/` that's drawn.
+
+## Playing without a screen
+
+`node scripts/opposite/bots.mjs` plays hundreds of days with a plan and without one, to show
+how often a plan works out. `tests/unit/opposite-days.test.js` plays whole games.
