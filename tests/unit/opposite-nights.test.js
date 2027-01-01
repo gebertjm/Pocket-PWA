@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { ROOM } from "../../app/opposite/deck.js";
 import { CELLS, DOOR, TALL, belongsIn, beside, cellAt, colOf, floorOf, goThrough, homeOf, mirrored, offerAt, setLamp, wayOut } from "../../app/opposite/plan.js";
 import { PLATE } from "../../app/opposite/bells.js";
-import { CALLS, DUE, HATCH, LONG, PAUSE, TOWER, canKeep, downstairs, finished, hers, hourAt, litBy, move, movesTo, newNight, onRoof, sitsOut, swinging, waysBy, whereabouts } from "../../app/opposite/nights.js";
+import { CALLS, DUE, HATCH, LONG, PAUSE, TOWER, canKeep, downstairs, finished, hers, hourAt, howFar, litBy, madeHere, move, movesTo, newNight, onRoof, sitsOut, swinging, waysBy, whereabouts } from "../../app/opposite/nights.js";
 import { BELOWNIGHT, HATCH as OVERHEAD, KEEPER, MARKS, NIGHTS, PAINTED, PAPERS, PLATES, ROOF } from "../../app/opposite/words.js";
 import { clockText } from "../../app/opposite/reckon.js";
 import * as story from "../../app/opposite/story.js";
@@ -198,6 +198,73 @@ test("all seven in one night draws the bolt, and six of them don't", () => {
   assert.deepEqual(story.stayUp(missed).kept, []);
 });
 
+// What only the hall and two rooms made, with the rest of the house as it's built.
+const sparse = (extra = {}) => ({ [DOOR]: { id: "hall", doors: "LRU", lit: true, right: true }, ...extra });
+test("a room that's been walked through at night is there on later nights, unless yesterday put another there", () => {
+  const life = lent();
+  life.left = sparse({ 1: { id: "corridor", doors: "LR", lit: true, right: false }, 0: { id: "landing", doors: "RU", lit: false, right: false }, 3: { id: "corridor", doors: "LR", lit: false, right: false } });
+  story.stayUp(life);
+  assert.equal(madeHere(life, 1), false);
+  goTo(life.night, 0);
+  story.morning(life);
+  assert.deepEqual(life.made, { 0: { id: "landing", doors: "RU" }, 1: { id: "corridor", doors: "LR" } }); // and not the one that wasn't gone into
+  assert.deepEqual(story.readLife(json(life)), life);
+  // The next night nothing was built there, or the same with another door, or something else.
+  story.evening(life);
+  life.left = sparse();
+  let night = story.stayUp(life);
+  assert.deepEqual([night.rooms[1], night.rooms[3], madeHere(life, 1)], [{ id: "corridor", doors: "LR", lit: false, right: false }, undefined, true]);
+  goTo(night, 0);
+  story.morning(life);
+  story.evening(life);
+  life.left = sparse({ 1: { id: "corridor", doors: "LU", lit: true, right: false }, 0: { id: "store", doors: "L", lit: false, right: false } });
+  night = story.stayUp(life);
+  assert.deepEqual([night.rooms[1], night.rooms[0].id, madeHere(life, 1), madeHere(life, 0)], [{ id: "corridor", doors: "LRU", lit: true, right: false }, "store", false, false]);
+  // And it doesn't put a lamp on anywhere, which the roof goes by.
+  assert.deepEqual(litBy(night), [1, DOOR]);
+  // None of it's there by day.
+  story.morning(life);
+  assert.equal(life.day.rooms[0]?.id === "landing" && !life.right.landing, false);
+});
+test("whatever's wrong with what was left made up in a save, the rest of it's read", () => {
+  const life = lent();
+  for (const made of [null, 4, "x", [1], { 99: { id: "corridor", doors: "LR" } }, { 3: { id: "nowhere", doors: "L" } }, { 3: null }, { 3: { id: "corridor" } }]) assert.deepEqual(story.readLife({ ...json(life), made }).made, {});
+  for (const card of [null, 4, "x", { to: "nowhere" }, { all: 1 }]) assert.equal(story.readLife({ ...json(life), card }).card, null);
+  for (const card of [{ all: true }, { to: "larder" }, { missed: "stairs" }]) assert.deepEqual(story.readLife({ ...json(life), card }).card, card);
+});
+test("the morning after company there's word of how far it went, until it's gone all the way", () => {
+  assert.deepEqual([[], [0], [0, 1, 2], [0, 2], [3], [0, 1, 2, 3, 4, 5, 6]].map(howFar), [null, { to: "larder" }, { to: "sewing" }, { missed: "stairs" }, { missed: "larder" }, { all: true }]);
+  const the = (id) => ROOM[id].name.replace(/^(An?|The) /, "the ");
+  assert.match(KEEPER.card({ to: "sewing" }, the), /as far as the sewing room\. I finished by myself/);
+  assert.match(KEEPER.card({ missed: "stairs" }, the), /weren’t in the stair hall/);
+  assert.match(KEEPER.card({ all: true }, the), /all the way round\. I’ve drawn the bolt/);
+  const life = Object.assign(lent(), { left: whole() });
+  story.stayUp(life);
+  goTo(life.night, homeOf(CALLS[0]));
+  waitFor(life.night, DUE[0]);
+  story.morning(life);
+  assert.deepEqual(life.card, { to: "larder" });
+  assert.equal(life.day.plate, true); // it comes with the breakfast
+  // A night asleep, and there's nothing to say.
+  story.evening(life);
+  story.morning(life);
+  assert.equal(life.card, null);
+  story.evening(life);
+  life.left = whole();
+  story.stayUp(life);
+  assert.ok(keepRound(life));
+  story.morning(life);
+  assert.deepEqual(life.card, { all: true });
+  story.evening(life);
+  life.left = whole();
+  story.stayUp(life);
+  goTo(life.night, homeOf(CALLS[0]));
+  waitFor(life.night, DUE[0]);
+  assert.equal(life.night.kept.length, 1);
+  story.morning(life);
+  assert.equal(life.card, null);
+});
+
 // ---------- The roof ----------
 test("the four windows are the painting's, either way round, and nothing else lit but the hall", () => {
   assert.deepEqual(TOWER.map((cell) => [floorOf(cell), colOf(cell) + 1]), [[1, 3], [3, 2], [5, 1], [8, 5]]);
@@ -308,7 +375,7 @@ test("a night's kept as it's going on, and is gone back into", () => {
 });
 
 test("a save from any release before this one goes on, whatever it was in the middle of", () => {
-  const older = (life) => { const old = json(life); for (const key of ["left", "night", "late", "calls"]) delete old[key]; return old; };
+  const older = (life) => { const old = json(life); for (const key of ["left", "night", "late", "calls", "made", "card"]) delete old[key]; return old; };
   const found = toTheBells(wholeClimb(3).life).life;
   const begun = story.fresh(5);
   story.morning(begun);

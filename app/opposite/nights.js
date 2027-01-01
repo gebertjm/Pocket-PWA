@@ -30,12 +30,29 @@ export const litBy = (night) => Object.keys(night.rooms).map(Number).filter((cel
 export const HATCH = homeOf("ladder"); // and where the way up to it is
 
 // What's there at night is the house as it stood the day before. `rooms` is that, or nothing if
-// it wasn't kept, and then it's what's there every day.
-export function newNight(rooms, right = {}) {
+// it wasn't kept, and then it's what's there every day. `made` is the rooms that have been
+// walked through on other nights: they're left made up, wherever yesterday put nothing else.
+export function newNight(rooms, right = {}, made = {}) {
   const own = Object.keys(rooms ?? {}).length ? rooms : Object.fromEntries(Object.entries(right).map(([id, doors]) => [homeOf(id), { id, doors, lit: false, right: true }]));
   const house = Object.fromEntries(Object.entries(own).map(([cell, { id, doors, lit, right: home }]) => [cell, { id, doors, lit: Boolean(lit), right: Boolean(home) }]));
   house[DOOR] ??= { id: "hall", doors: "LRU", lit: true, right: true };
-  return { at: DOOR, beat: 0, down: false, out: false, kept: [], rooms: house };
+  for (const [cell, { id, doors }] of Object.entries(made)) {
+    if (!house[cell]) house[cell] = { id, doors, lit: false, right: false };
+    else if (house[cell].id === id) house[cell].doors = both(house[cell].doors, doors);
+  }
+  return { at: DOOR, beat: 0, down: false, out: false, kept: [], went: [], rooms: house };
+}
+const both = (a, b) => [..."LRU"].filter((way) => a.includes(way) || b.includes(way)).join("");
+// What there is to leave made up after a night, on top of what there was.
+export const madeUp = (night, made = {}) => ({ ...made, ...Object.fromEntries(night.went.filter((cell) => cell !== DOOR && night.rooms[cell]).map((cell) => [cell, { id: night.rooms[cell].id, doors: night.rooms[cell].doors }])) });
+// Whether a room's only there because it was walked through on another night.
+export const madeHere = (life, cell) => { const r = life.night.rooms[cell]; return Boolean(r) && !r.right && Number(cell) !== DOOR && life.left?.[cell]?.id !== r.id; };
+// How a night with her in it went, for her to say so in the morning: null if it wasn't one, or
+// how far you got, or the first of the seven you weren't in.
+export function howFar(kept) {
+  if (!kept.length) return null;
+  const missed = CALLS.findIndex((id, i) => !kept.includes(i));
+  return missed < 0 ? { all: true } : missed > kept.at(-1) ? { to: CALLS[kept.at(-1)] } : { missed: CALLS[missed] };
 }
 // Only where there's a room is there a way, in the dark.
 export const waysBy = (night, cell = night.at) => ["L", "R", "U", "D"].map((way) => wayOut(night, cell, way)).filter((out) => out?.built);
@@ -63,6 +80,7 @@ export function move(night, to = night.at) {
 export function downstairs(night, down = true) { if (night.at !== DOOR || night.down === down) return null; night.down = down; return pass(night, night.at); }
 function pass(night, to) {
   night.at = to;
+  if (!night.went.includes(to)) night.went.push(to);
   night.beat += 1;
   const { beat } = night;
   const i = night.out ? -1 : DUE.indexOf(beat);

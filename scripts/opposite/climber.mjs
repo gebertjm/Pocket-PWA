@@ -276,7 +276,7 @@ function nightNeeds(day, legs = LEGS) {
   return { doors: [...doors.values()], build };
 }
 // Spends a day on tomorrow night. Says whether it'll do.
-export const layOut = (life) => buildFor(life, LEGS, () => canKeep(newNight(life.day.rooms)));
+export const layOut = (life) => buildFor(life, LEGS, () => canKeep(newNight(life.day.rooms, life.right, life.made)));
 function buildFor(life, legs, done) {
   const { day } = life;
   story.eat(life);
@@ -352,7 +352,7 @@ export function toTheRoof(life, { most = 160, each = () => {} } = {}) {
     story.borrowLamp(life);
     if (life.late < 2) layOut(life); else paint(life);
     story.evening(life);
-    if (story.stayUp(life)) { if (life.late < 2) { if (canKeep(life.night)) keepRound(life); } else if (sitsOut(life.night) || life.late < 3) upAtNight(life); }
+    if (story.stayUp(life)) { if (life.late < 2) keepRound(life); else if (sitsOut(life.night) || life.late < 3) upAtNight(life); }
     at[life.late] ??= life.number - from;
     each(life);
   }

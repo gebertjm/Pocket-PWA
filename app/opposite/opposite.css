@@ -41,7 +41,7 @@
   pointer-events: none;
 }
 .on-now { display: grid; justify-items: center; line-height: 1.15; text-align: center; }
-.on-purse { max-width: min(56vw, 100vw - 200px); color: #eadcc2; font-size: 13px; font-weight: 550; text-wrap: balance; text-shadow: 0 1px 2px #000; }
+.on-purse { max-width: min(56vw, max(120px, 100vw - 232px)); color: #eadcc2; font-size: 13px; font-weight: 550; text-wrap: balance; text-shadow: 0 1px 2px #000; }
 .on-purse:empty { display: none; }
 .on-time { font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .on-plain { justify-self: start; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; pointer-events: auto; }

@@ -2,7 +2,7 @@
 // from one day to the next. It's all plain data and sums, with no screen in it, so that it can
 // be tested. docs/opposite/spoilers.md says what it means.
 import { ROOM, ROOMS } from "./deck.js";
-import { CALLS, LONG, newNight, sitsOut } from "./nights.js";
+import { CALLS, LONG, howFar, madeUp, newNight, sitsOut } from "./nights.js";
 import { CELLS, DOOR, TALL, WENT, cellAt, colOf, dice, floorOf, homeOf, litWindows, mirrored, newDay, shaftFrom } from "./plan.js";
 
 // ---------- Pictures ----------
@@ -67,7 +67,7 @@ export function showing(life) {
 
 // ---------- A life in the house ----------
 const VERSION = 1;
-export const fresh = (seed) => ({ v: VERSION, seed, number: 0, time: "before", day: null, asked: 0, misses: 0, step: [], ring: "", things: [], papers: [], marks: [], clocks: [], last: null, photo: [], shown: [], sent: [], nights: 0, backwards: false, right: {}, spied: [], looked: 0, home: 0, thrown: [], plates: [], under: 0, log: [], left: null, night: null, late: 0, calls: [] });
+export const fresh = (seed) => ({ v: VERSION, seed, number: 0, time: "before", day: null, asked: 0, misses: 0, step: [], ring: "", things: [], papers: [], marks: [], clocks: [], last: null, photo: [], shown: [], sent: [], nights: 0, backwards: false, right: {}, spied: [], looked: 0, home: 0, thrown: [], plates: [], under: 0, log: [], left: null, made: {}, card: null, night: null, late: 0, calls: [] });
 const has = (life, thing) => life.things.includes(thing);
 const gain = (list, item) => { if (item && !list.includes(item)) list.push(item); };
 
@@ -80,6 +80,11 @@ const SLIPS = { count: "slip-count", clocks: "slip-clocks", hands: "slip-hands",
 export function morning(life) {
   // The house as it was left, which is what's walked in on the night after this one.
   life.left = life.day && life.number ? standing(life.day.rooms) : null;
+  // And what came of last night, if you were up: the rooms you were in, and who was in them.
+  const { night } = life;
+  life.made = night ? madeUp(night, life.made) : life.made;
+  const far = night && howFar(night.kept);
+  life.card = far && (far.all || life.late < 2) ? far : null;
   life.night = null;
   life.number += 1;
   life.time = "day";
@@ -89,7 +94,9 @@ export function morning(life) {
   // first question.
   const slip = SLIPS[asking(life)?.id];
   if (life.asked >= CLIMB && life.asked < TOPMOST && slip && ![...life.papers, ...life.step].includes(slip)) { life.step.push(slip); gain(life.shown, ASKS[life.asked].id); }
-  life.ring = life.home === 1 ? "home" : life.number === 2 && life.asked === 0 ? "first" : life.misses >= 3 && asking(life) ? asking(life).id : "";
+  // The same call twice in a row tells nobody anything, so after the first it's every third day.
+  const stuck = life.misses >= 3 && asking(life)?.id;
+  life.ring = life.home === 1 ? "home" : life.number === 2 && life.asked === 0 ? "first" : stuck && (life.misses % 3 === 0 || !life.papers.includes(`phone-${stuck}`)) ? stuck : "";
   return life.day;
 }
 const standing = (rooms) => Object.fromEntries(Object.entries(rooms).map(([cell, { id, doors, lit, right }]) => [cell, { id, doors, lit, right: Boolean(right) }]));
@@ -262,7 +269,7 @@ export function eat(life) { const { day } = life; if (!day.plate || day.at !== D
 export const canBorrow = (life) => life.under > 2 && !has(life, "lamp");
 export function borrowLamp(life) { if (!canBorrow(life)) return false; gain(life.things, "lamp"); life.late = Math.max(life.late, 1); return true; }
 export const canStayUp = (life) => has(life, "lamp") && life.time === "night" && life.home !== OFF && Boolean(life.day);
-export function stayUp(life) { if (!canStayUp(life)) return null; life.time = "late"; life.night = newNight(life.left, life.right); life.night.out = life.late > 1 && sitsOut(life.night); return life.night; }
+export function stayUp(life) { if (!canStayUp(life)) return null; life.time = "late"; life.night = newNight(life.left, life.right, life.made); life.night.out = life.late > 1 && sitsOut(life.night); return life.night; }
 // What's made out of the one who goes round is kept, once there's a pencil to keep it with:
 // which of the seven bells, and then, from 7 on, which of their windows.
 export function noteCall(life, i) { if (i >= 0 && has(life, "pencil") && !life.calls.includes(i)) life.calls = [...life.calls, i].sort((a, b) => a - b); }
@@ -278,6 +285,7 @@ export function goUp(life, company) {
 
 // Heavy things, and the dumb waiter.
 const HEAVY = { workshop: "accumulator", boxroom: "trunk" };
+export const shifted = (life, id) => Boolean(HEAVY[id]) && (life.sent.includes(HEAVY[id]) || life.day?.carry === HEAVY[id]); // it isn't where it was
 export const heavyIn = (life) => { const { day } = life; const item = HEAVY[day.rooms[day.at].id]; return item && !day.carry && !life.sent.includes(item) ? item : ""; };
 export function lift(life) { const item = heavyIn(life); if (item) life.day.carry = item; return item; }
 export function putDown(life) { const item = life.day.carry; life.day.carry = ""; return item; }
@@ -321,7 +329,7 @@ function readRooms(raw) {
 function readNight(raw) {
   const rooms = readRooms(raw?.rooms);
   if (!rooms || !cellOk(raw.at) || !rooms[raw.at]) return null;
-  return { at: raw.at, beat: whole(raw.beat, 0, LONG, 0), down: raw.down === true && raw.at === DOOR, out: raw.out === true, kept: (Array.isArray(raw.kept) ? raw.kept : []).filter((i) => Number.isInteger(i) && i >= 0 && i < CALLS.length), rooms };
+  return { at: raw.at, beat: whole(raw.beat, 0, LONG, 0), down: raw.down === true && raw.at === DOOR, out: raw.out === true, kept: (Array.isArray(raw.kept) ? raw.kept : []).filter((i) => Number.isInteger(i) && i >= 0 && i < CALLS.length), went: list(raw.went, cellOk).filter((cell) => rooms[cell]), rooms };
 }
 // Cells in order, which may well come round again.
 const trail = (v, other = []) => (Array.isArray(v) ? v.filter(cellOk).slice(0, WENT) : other);
@@ -353,6 +361,8 @@ export function readLife(raw) {
   life.late = whole(raw.late, 0, 4, 0);
   life.calls = (Array.isArray(raw.calls) ? [...new Set(raw.calls)] : []).filter((i) => Number.isInteger(i) && i >= 0 && i < CALLS.length * 2).sort((a, b) => a - b);
   life.left = readRooms(raw.left);
+  for (const [cell, r] of Object.entries(raw.made && typeof raw.made === "object" ? raw.made : {})) if (cellOk(Number(cell)) && ROOM[r?.id] && typeof r.doors === "string") life.made[cell] = { id: r.id, doors: tidied(r.doors) };
+  life.card = raw.card?.all === true ? { all: true } : CALLS.includes(raw.card?.to) ? { to: raw.card.to } : CALLS.includes(raw.card?.missed) ? { missed: raw.card.missed } : null;
   life.ring = typeof raw.ring === "string" ? raw.ring : "";
   life.backwards = raw.backwards === true;
   life.last = raw.last && typeof raw.last === "object" ? { lit: list(raw.last.lit, cellOk), shown: list(raw.last.shown, cellOk), answered: raw.last.answered === true } : null;

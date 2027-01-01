@@ -178,8 +178,10 @@ export const BELOWNIGHT = "You’re in the cellar, under the front hall.";
 export const PEAL = { title: "The bells", lines: ["Thirty-one of them, on a board on the cellar wall, each on a spring with a small brass plate under it. The board’s nine rows high and five across, with gaps.", "Nine of them are polished. The rest have gone green."], swinging: (plates) => `${plates.length === 1 ? "One’s" : "Some are"} still swinging: ${plates.map((v) => PLATES[v]).join(", ")}.` };
 export const KEEPER = {
   // In her book, from the next day, and as you get further.
-  since: ["“Bells: rung, all nine, in their order. I’d forgotten how it goes on, after. Breakfast for one, daily.”", "“Lamp: whoever’s up last may have the loan of it. They’re not to mind the rooms. I do yesterday’s. Today’s aren’t finished with.”"],
-  round: "“I look in at the same rooms at the same time, and I don’t wait about. Nobody’s ever kept me company.”",
+  since: ["“Bells: rung, all nine, in their order, and not by me. Breakfast for one, daily.”", "“Lamp: whoever’s up last may have the loan of it. They’re not to mind the rooms. I do yesterday’s. Today’s aren’t finished with.”"],
+  round: "“I look in at the same rooms at the same time, and I don’t wait about. Nobody’s ever kept me company all the way.”",
+  // And on a card with the breakfast, after a night when somebody has.
+  card: ({ all, to, missed }, the) => `“${all ? "Company, all the way round. I’ve drawn the bolt." : `${to ? `Company as far as ${the(to)}` : `You weren’t in ${the(missed)}`}. I finished by myself. I’ve left the rooms you came by made up.`}”`,
   chairs: "“I’ll sit out when there’s four lit, the same as in the painting. I’ll not sit out for less.”",
   sat: "“Company, on the roof. Three chairs out. The third’s not been sat in.”",
   shut: "There’s no handle on it, and no keyhole. There’s a bell over it, and it’s polished, but there’s nothing on its plate.",
@@ -197,11 +199,12 @@ const often = (n) => (n === 1 ? "once" : TIMES[n]);
 export const NIGHTS = {
   first: "Nine o’clock. It’s dark, and the rooms aren’t quite as you left them.",
   again: "Nine o’clock.",
+  made: "Nine o’clock. Some of the rooms you came by on other nights are still made up.",
   room: (name, lit) => `${name}.${lit ? " The lamp’s been left on." : ""}`,
   cellar: "The cellar. You can’t hear anything from down here but the bells.",
   away: "A long way down, a bell rings by itself.",
   below: (plate) => `A bell rings by itself. It’s one of the green ones: ${PLATES[plate]}.`,
-  company: (n) => `The lamp comes up, and there’s nobody by it. The bell-pull turns. A long way down a bell rings${n === 1 ? "," : ""} ${often(n)}.`,
+  company: (n) => `The lamp comes up, and there’s nobody by it. The bell-pull turns. A long way down a bell rings${n === 1 ? "," : ""} ${often(n)}.${n < 7 ? " Whoever it is isn’t stopping." : ""}`,
   bolt: "And then, over your head, somebody draws a bolt.",
   late: "The bell-pull’s still moving. You’ve only just missed somebody.",
   near: { U: "Footsteps, overhead.", D: "Footsteps, under the floor.", L: "Somebody’s keys, on the other side of the wall on the left.", R: "Somebody’s keys, on the other side of the wall on the right.", here: "Somebody’s keys go by, and there’s nobody there." },

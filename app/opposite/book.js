@@ -5,7 +5,7 @@ import { ROOM } from "./deck.js";
 import { TALL, WIDE, cellAt, colOf, distances, floorOf, homeOf, stepsTo } from "./plan.js";
 import { BOARD, PLATE, ROUND, bigness } from "./bells.js";
 import { emblem, sampler } from "./emblems.js";
-import { CALLS, DUE, LONG, TOWER, hourAt, movesTo } from "./nights.js";
+import { CALLS, DUE, LONG, TOWER, hourAt, madeHere, movesTo } from "./nights.js";
 import { aheadText, clockText } from "./reckon.js";
 import { comeHome, counted, knownHomes } from "./story.js";
 import { ABOUT, BELOW, BELOWNIGHT, DRAWING, HEAVY, MARKS, PAPERS, PLATES, THINGS } from "./words.js";
@@ -127,8 +127,9 @@ export function notebook(sheet, ask) {
       const steps = night ? far.get(chosen) ?? 0 : stepsTo(day, chosen);
       const costs = !night && steps && light < steps ? `, for ${light ? `${light} ${light === 1 ? "room" : "rooms"} of light` : "no light at all"}` : "";
       const read = r.right && r.id !== "hall" ? " It’s struck, and its clock’s right." : life.clocks.includes(r.id) ? ` Its clock’s ${aheadText(ROOM[r.id].clock)}.` : "";
+      const made = night && madeHere(life, chosen) ? " It’s been left made up." : "";
       const where = chosen === here ? "You’re in it." : steps ? `${steps} ${steps === 1 ? "room" : "rooms"} away${costs}.` : "There’s no way to it.";
-      about.append(el("p", {}, [el("strong", { text: ROOM[r.id].name }), ` ${where}${read}`]));
+      about.append(el("p", {}, [el("strong", { text: ROOM[r.id].name }), ` ${where}${made}${read}`]));
       if (night && chosen !== here && steps && here >= 0) about.append(el("p", { class: "on-note", text: night.beat + steps > LONG ? "It’d be light before you got there." : `You’d be there at ${clockText(hourAt(night.beat + steps))}.` }), button("Walk there", () => ask.walk(chosen)));
       else if (!night && chosen !== day.at && steps && here >= 0) { const go = button(light > day.light ? "Too far for the light" : "Walk there", () => ask.walk(chosen)); go.disabled = light > day.light; about.append(go); }
     } else about.append(el("p", { text: "Left and right are as they are when you’re looking out of a window. A yellow room has its lamp lit. Tap a room to go back to it." }));

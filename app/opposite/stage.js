@@ -39,6 +39,10 @@ export const ROOF = { y: 22.9, from: 2.1, to: 8.1, chairs: [0, 22.9, 3.1] };
 // Which room the dial has brought, and how far up something in room `k` is, at [x, z]. It's
 // what the shader does with the rest of the furniture, so that they move together.
 const third = (n) => ((Math.round(n) % 3) + 3) % 3;
+// What can be carried out of a room: what it is, and where it stands until then.
+const CARRIED = { workshop: ["accumulator", 1.55, 3.55, -0.2], boxroom: ["trunk", 0.25, 3.15, -0.25] };
+// No two rooms' pencil need look the same, and there are four shapes of it.
+const scrawlOf = (id, more = 0) => `scrawl${([...id].reduce((n, c) => n + c.charCodeAt(0), 0) + more) % 4}`;
 export const standing = ({ from, to, go }) => third(go < 0.5 ? from : to);
 export function risen({ from, to, go }, k, [x, z], way) {
   if (from === to) return third(to) === k ? 1 : 0;
@@ -307,9 +311,11 @@ export async function open(canvas, { make, told = () => {} }) {
         if (clock.tall) all.push(["pendulum", mul(mul(move(at[0] - 1.98, at[1], 3.5), turn("y", Math.PI / 2)), mul(move(0, 1.52, 0.14), turn("z", Math.sin(s.time * Math.PI) * 0.07))), k]);
       }
       if (!SETS[id].dark) { const h = up([PULL[0], 0.1]); if (h > 0) all.push(["crank", mul(move(at[0] + PULL[0], at[1] + PULL[1] - 0.07 - (1 - h) * 2.9, 0.019), turn("z", -(r.crank ?? 0) * 1.1)), k, at[1] - 0.02]); }
+      // Something heavy, unless it's been carried off.
+      if (CARRIED[id] && !r.gone) { const [name, x, z, yaw] = CARRIED[id]; const h = up([x, z]); if (h > 0) all.push([name, mul(move(at[0] + x, at[1] - (1 - h) * 2.9, z), turn("y", yaw)), k, at[1] - 0.02]); }
       // Pencil by the door, and by the bell-pull.
-      if (r.scrawl && up([-1.9, 3.0]) === 1) all.push(["scrawl", mul(move(at[0] - (r.doors.includes("L") ? 1.964 : 1.998), at[1] + 1.55, 2.915), turn("y", Math.PI / 2)), k]);
-      if (r.note && up([PULL[0], 0.1]) === 1) all.push(["scrawl", mul(move(at[0] + PULL[0], at[1] + 1.54, 0.004), grow(1.1, 1.1, 1)), k]);
+      if (r.scrawl && up([-1.9, 3.0]) === 1) all.push([scrawlOf(id), mul(move(at[0] - (r.doors.includes("L") ? 1.964 : 1.998), at[1] + 1.55, 2.915), turn("y", Math.PI / 2)), k]);
+      if (r.note && up([PULL[0], 0.1]) === 1) all.push([scrawlOf(id, 1), mul(move(at[0] + PULL[0], at[1] + 1.54, 0.004), grow(1.1, 1.1, 1)), k]);
       if (id === "ladder") { const h = up([LID[0], LID[2]]); if (h === 1) all.push([r.open ? "gap" : "lid", move(at[0] + LID[0], at[1] + LID[1], LID[2]), k]); }
       if (r.hooked) all.push(["hooked", move(at[0] - 1.895, at[1] + 1.15, 3.69), k]);
       if (r.plate) all.push([r.plate === 2 ? "eaten" : "covered", mul(move(at[0] + 1.3, at[1] + 0.002, 1.7), turn("y", 0.5)), k]);

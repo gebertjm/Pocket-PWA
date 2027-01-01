@@ -436,6 +436,10 @@ card at the end of an evening has **Stay up** beside **Sleep**, except on the ni
 - The doors with a room behind them open. The others don't. There are no dials and nothing to take.
 - The map shows the house you're walking in, and can walk you to any room in it.
 - The cellar can be gone down to from the hall, and waited in. Her own room's locked: she's out.
+- **Any room walked through at night stays made up.** It's there on every later night with the doors it
+  had, unless yesterday put something else in its place, and its lamp is off. So the house at night
+  is built up over as many days as it takes, and a night that went wrong isn't wasted. None of
+  it is there by day. (`made` in the save.)
 - A day is kept as it stood when the next one begins (`left` in the save). A save from before this
   has no yesterday, so its first night has only the hall and the rooms that are home.
 
@@ -460,6 +464,10 @@ Her times leave room for one short detour between any two. Being early is fine. 
 What it looks like when you're there: the lamp in the room comes up with nobody near it, the
 bell-pull turns, and its bell rings once for each you've kept tonight. If you've only just missed
 her, the pull's still moving. When she's in the next room you hear her go by.
+
+The morning after any company there's a card with the breakfast. It says how far you got, or the
+first room you weren't in, and that the rooms have been left made up. After all seven it says
+she's drawn the bolt.
 
 ## The roof
 
@@ -489,8 +497,10 @@ Ines as Ines is behind you, and she only gets the nights.
 - **Where she goes, and when.** In the cellar, the bell that rings is seen to swing. From any window, her lamp's in
   one of the windows across, and it's said which. Footsteps and keys, when she's next door. The
   notebook keeps the ones you've seen, with their times.
-- **That it's to be done with her.** Her book: nobody's ever kept her company, and she doesn't wait.
-  Ines's pencil in a bathroom. And the bell counts.
+- **That rooms stay made up.** The card says so, the next night begins by saying so, and the map marks
+  the ones that are only there for that.
+- **That it's to be done with her, all in one night.** Her book: nobody's ever kept her company all the
+  way, and she doesn't wait. Ines's pencil in a bathroom. The bell counts, and so does the card.
 - **The hatch.** The seven plates' first letters. The bolt, overhead, in the room under it. The hatch itself by
   day, and Ines's pencil in a ladder room.
 - **The four windows.** The painting, the picture in the lead, and a line in her book once you've been

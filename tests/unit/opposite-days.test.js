@@ -589,3 +589,11 @@ test("a save that's been spoiled is mended or refused, and never breaks anything
     if (back.day) { nextMove(back.day, [22]); assert.ok(back.day.rooms[back.day.at] && back.day.rooms[DOOR]); story.evening(back); } else assert.equal(back.time, "before");
   }
 });
+
+test("the telephone doesn't say the same thing two mornings running", () => {
+  const { life } = wholeClimb(3);
+  const rung = [];
+  for (let i = 0; i < 9; i++) { story.evening(life); story.morning(life); rung.push(life.ring); if (life.ring) story.answerPhone(life); while (life.step.length) story.takeStep(life); }
+  assert.ok(rung.filter(Boolean).length > 1, "it goes on ringing for somebody who's stuck");
+  assert.ok(rung.every((id, i) => !id || id !== rung[i - 1]), rung.join());
+});

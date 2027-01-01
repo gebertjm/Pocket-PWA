@@ -187,6 +187,10 @@ export function trunk(b, w, h, d, tint) {
   b.look(BRASS, () => { for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box([x - 0.012, 0, z - 0.012], [x + 0.012, h + 0.004, z + 0.012], { quiet: true }); for (const x of [-w * 0.25, w * 0.25]) b.box([x - 0.03, h * 0.6, -d / 2 - 0.008], [x + 0.03, h * 0.76, -d / 2], { quiet: true }); });
   b.look({ paint: PAINT.cloth, size: 0.2, tint: "#4a2c18", gloss: 0.3 }, () => { b.box([-w / 2 - 0.004, h * 0.68, -d / 2 - 0.004], [w / 2 + 0.004, h * 0.72, d / 2 + 0.004], { quiet: true }); });
 }
+// The two heavy things that can be carried off. Something with two terminals, and a trunk with
+// an initial. Where each stands is in stage.js.
+export function accumulator(b) { b.look({ ...WOOD, tint: "#6e4a2c", gloss: 0.3 }, () => b.box([-0.3, 0, -0.22], [0.3, 0.36, 0.22])); b.look({ paint: PAINT.plain, tint: "#9fc0b8", gloss: 1 }, () => { for (const x of [-0.15, 0.15]) b.box([x - 0.12, 0.3, -0.17], [x + 0.12, 0.56, 0.17]); }); b.look(BRASS, () => { for (const x of [-0.15, 0.15]) b.lathe([x, 0.56, 0], [[0.03, 0], [0.03, 0.05], [0.015, 0.07], [0, 0.09]], { sides: 10 }); }); b.look({ paint: PAINT.cloth, tint: "#4b3524" }, () => { for (const s of [-1, 1]) b.pipe([[s * 0.3, 0.2, -0.08], [s * 0.36, 0.26, 0], [s * 0.3, 0.2, 0.08]], 0.014); }); }
+export function greenTrunk(b) { trunk(b, 0.92, 0.5, 0.52, "#2f4a3c"); b.look({ paint: PAINT.plain, tint: "#e6d9b4", gloss: 0.2 }, () => { b.pipe([[-0.09, 0.3, -0.264], [-0.05, 0.18, -0.264], [-0.01, 0.3, -0.264]], 0.008, { sides: 5 }); }); }
 // Shelves against a wall, from x0 to x1, with `each` putting something on every one.
 export function rack(b, x0, x1, { deep = 0.34, high = 2.2, rows = 5, style = { ...OAK, tint: "#8d673f" }, each = () => {} } = {}) {
   b.look(style, () => {
