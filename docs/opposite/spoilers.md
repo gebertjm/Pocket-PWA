@@ -225,8 +225,8 @@ whose voice said "Hello? Who is this?" on the second morning (yours. It's stage 
 ## How long it should take
 
 `node scripts/opposite/climber.mjs 150`: a bot that goes by the clocks from the start ends stage 3
-in 10 days (the middle one; nine in ten within 16, the longest 21). One that takes what comes until
-it's given the watch takes 12 (19, 27). Both get there every time. Somebody who drafts carelessly
+in 10 days (the middle one; nine in ten within 15, the longest 23). One that takes what comes until
+it's given the watch takes 11 (17, 24). Both get there every time. Somebody who drafts carelessly
 sees the first room come home on the second day, usually, and nine in ten by the sixth. People
 who don't know the rule should take 15 to 25. Each ask has its second
 clue after three misses, as before. The lodestone makes sure that luck can't hold anybody up.

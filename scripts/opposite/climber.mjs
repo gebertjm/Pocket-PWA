@@ -35,7 +35,9 @@ const beyond = (day, { cell, way }) => wayOut(day, cell, way).to;
 export function lampsFor(life) {
   const ask = story.ASKS[life.asked];
   const right = rightCells(life.day);
-  if (ask?.id === "clocks") return right.slice(0, 1);
+  // Any one will do, so the nearest.
+  const far = distances(life.day);
+  if (ask?.id === "clocks") return right.filter((cell) => far.has(cell)).sort((x, y) => far.get(x) - far.get(y)).slice(0, 1);
   if (ask?.id === "house") return right.length >= story.MANY ? right : [];
   return ask?.one ?? [];
 }

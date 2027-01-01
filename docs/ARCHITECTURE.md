@@ -2122,7 +2122,7 @@ needs no server rewrites and works offline from the cached `index.html`.
   through `sanitizePrefs` on read, write and import.
 - Future feature data should go in IndexedDB with a versioned schema, and be
   included in the backup.
-- Backup file: `{ format: "pocket-backup", version: 50, exportedAt, data: {
+- Backup file: `{ format: "pocket-backup", version: 51, exportedAt, data: {
   preferences, game, lattice, loom, fold, palimpsest, quiet, stopover, ferry, locks, opposite } }`. Imports reject other formats and newer versions. Exports use
   the share sheet where file sharing is supported (iOS), otherwise a download.
 
