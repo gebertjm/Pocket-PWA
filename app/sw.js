@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.67.0";
+const VERSION = "1.68.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
-  "./": "bac65c4f885abd27",
-  "app.js": "1209b399f4577724",
+  "./": "84109b07db9bba05",
+  "app.js": "7d894a509cfd011c",
   "ferry/art.js": "1d0aafdb1c4c4ebe",
   "ferry/code.js": "ed3fd87bbc90099b",
   "ferry/ferry.css": "249fac64630993a1",
@@ -81,6 +81,20 @@ const PRECACHE = {
   "lattice/weft-pars.js": "8981717b8a572d34",
   "lattice/weft-trials.js": "f403f2e259662d48",
   "lattice/yarn.js": "7356afdd1a14b5bb",
+  "locks/art.js": "60958f7d808ad2ed",
+  "locks/bench.js": "2d73794029fbcb90",
+  "locks/code.js": "b996eba8be21248f",
+  "locks/fair.js": "2b45d852d2526013",
+  "locks/fairs.js": "499820207cb441f0",
+  "locks/locks.css": "c1ae6011cca8fac4",
+  "locks/main.js": "19ee7fa09a8dcfe4",
+  "locks/more.js": "1718d7d229ac70c5",
+  "locks/parts.js": "3929beecbed17afc",
+  "locks/play.js": "fbf945bafddb74c5",
+  "locks/rules.js": "fea0ee408ca28762",
+  "locks/save.js": "a93f2f64bd740f01",
+  "locks/watch.js": "652ffe7b184bd09d",
+  "locks/words.js": "ee08e6f1fbe7a207",
   "manifest.webmanifest": "a5f45672564f70df",
   "palimpsest/content/annexe-documents.js": "e5a6a24384cf5e01",
   "palimpsest/content/annexe-puzzles.js": "86906e65f459988c",
@@ -250,7 +264,7 @@ const PRECACHE = {
   "stopover/wash.js": "4db49de74feb127e",
   "stopover/week.js": "c3e4dafdb857ae25",
   "stopover/words.js": "324c12590430628f",
-  "styles.css": "3def8cda324e3ed3",
+  "styles.css": "80d299a34745e8db",
   "themes.js": "43f8a2845ce91a95",
 };
 

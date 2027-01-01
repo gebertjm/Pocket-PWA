@@ -348,7 +348,7 @@ test("backup exports and imports settings", async ({ page }) => {
   const backup = JSON.parse(await readFile(path, "utf8"));
   expect(backup).toMatchObject({
     format: "pocket-backup",
-    version: 48,
+    version: 49,
     data: {
       preferences: { appName: "Backed Up", theme: "dark", palette: "forest" },
       game: { levels: {}, sound: true, vibrate: true },
@@ -359,6 +359,7 @@ test("backup exports and imports settings", async ({ page }) => {
       quiet: { done: {}, tries: {}, listened: [], last: null },
       stopover: { week: null, done: [], daily: null },
       ferry: { night: null, daily: null, done: [], earned: 0, lit: [], fits: [], fit: "", told: {} },
+      locks: { plays: [], bench: 10985, shelf: [], swaps: [] },
     },
   });
 
