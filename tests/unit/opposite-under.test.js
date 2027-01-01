@@ -172,7 +172,7 @@ test("everything there is to read and see about it has its words", () => {
     assert.equal(noteIn(at([], { marks: [`${id}-pull`] }), id), "");
     assert.ok(!ROOM[id].late);
   }
-  for (const words of [PAPERS.orme.title, ...PAPERS.orme.lines, ...PEAL.lines, PEAL.swinging(["sun"]), PEAL.swinging(["sun", "cat"]), KEEPER.shut, KEEPER.since, BELOW, KEEPER.inside, KEEPER.cups, KEEPER.hooks, KEEPER.calendar(true), KEEPER.calendar(false), KEEPER.fire, ...BREAKFAST]) assert.ok(words && !/undefined/.test(words));
+  for (const words of [PAPERS.orme.title, ...PAPERS.orme.lines, ...PEAL.lines, PEAL.swinging(["sun"]), PEAL.swinging(["sun", "cat"]), KEEPER.shut, ...KEEPER.since, BELOW, KEEPER.inside, KEEPER.cups, KEEPER.hooks, KEEPER.calendar(true), KEEPER.calendar(false), KEEPER.fire, ...BREAKFAST]) assert.ok(words && !/undefined/.test(words));
   // Nothing that's said gives away anything that somebody who's only just got here mightn't know.
   for (const line of PAPERS.orme.lines) assert.doesNotMatch(line, /Ines|Varga|thirty|year/i);
 });

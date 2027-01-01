@@ -508,8 +508,6 @@ function workshop(b) {
     b.look(COPPER, () => { for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) b.pipe(Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return [-0.5 + k * 0.28 + Math.cos(a) * 0.09, 0.915 + j * 0.018, 0.34 + Math.sin(a) * 0.09]; }), 0.01, { sides: 5 }); });
     b.at([0.95, 0.9, 0.3], 0, () => drawers(b, 0.5, 0.26, 0.2, 2, "#5f6c60", 3));
   });
-  // Something heavy, with two terminals, on the floor.
-  b.at([1.55, 0, 3.55], -0.2, () => { b.look({ ...WOOD, tint: "#6e4a2c", gloss: 0.3 }, () => b.box([-0.3, 0, -0.22], [0.3, 0.36, 0.22])); b.look({ paint: PAINT.plain, tint: "#9fc0b8", gloss: 1 }, () => { for (const x of [-0.15, 0.15]) b.box([x - 0.12, 0.3, -0.17], [x + 0.12, 0.56, 0.17]); }); b.look(BRASS, () => { for (const x of [-0.15, 0.15]) b.lathe([x, 0.56, 0], [[0.03, 0], [0.03, 0.05], [0.015, 0.07], [0, 0.09]], { sides: 10 }); }); b.look({ paint: PAINT.cloth, tint: "#4b3524" }, () => { for (const s of [-1, 1]) b.pipe([[s * 0.3, 0.2, -0.08], [s * 0.36, 0.26, 0], [s * 0.3, 0.2, 0.08]], 0.014); }); });
   b.at([0.2, 0, 3.5], 0, () => b.look({ ...OAK, tint: "#8c6238" }, () => { b.lathe([0, 0.56, 0], [[0.17, 0], [0.18, 0.02], [0.17, 0.05], [0, 0.05]], { sides: 18 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4; b.rod([Math.cos(a) * 0.09, 0.56, Math.sin(a) * 0.09], [Math.cos(a) * 0.19, 0, Math.sin(a) * 0.19], 0.016); } }));
   b.at([1.5, 0, 0.6], 0.3, () => crate(b, 0.5, 0.4, 0.42));
   pendant(b, [0.4, 2.05, 3.7], { bowl: "#2d4f47", rod: IRON, tint: "#fff0cf", glow: 0.5 });
@@ -518,8 +516,6 @@ function workshop(b) {
 function boxroom(b) {
   drapes(b, "#77685a", IRON);
   b.at([0.85, 0, 4.45], 0.06, () => { trunk(b, 1.0, 0.52, 0.56, "#3d5560"); b.at([0.04, 0.52, 0], -0.1, () => trunk(b, 0.78, 0.3, 0.46, "#7a4a2c")); b.at([-0.02, 0.82, 0.02], 0.15, () => trunk(b, 0.56, 0.2, 0.36, "#6a3038")); });
-  // The one with initials, by itself.
-  b.at([0.25, 0, 3.15], -0.25, () => { trunk(b, 0.92, 0.5, 0.52, "#2f4a3c"); b.look({ paint: PAINT.plain, tint: "#e6d9b4", gloss: 0.2 }, () => { b.pipe([[-0.09, 0.3, -0.264], [-0.05, 0.18, -0.264], [-0.01, 0.3, -0.264]], 0.008, { sides: 5 }); }); });
   sheetOver(b, [1.25, 0, 3.1], [1.9, 1.15, 3.75]);
   sheetOver(b, [-0.5, 0, 4.3], [0.15, 1.5, 4.9], "#ddd5c4");
   b.at([1.9, 0, 4.1], -Math.PI / 2 + 0.05, () => { b.look({ ...BRASS, tint: "#a97d35" }, () => { b.box([-0.3, 0, 0], [0.3, 0.06, 0.05]); b.box([-0.3, 1.5, 0], [0.3, 1.58, 0.05]); for (const x of [-0.34, 0.28]) b.box([x, 0, 0], [x + 0.06, 1.58, 0.05]); }); b.look({ paint: PAINT.plain, tint: "#a9b4b6", gloss: 0.9, metal: 1 }, () => b.sheet([-0.28, 0.06, 0.03], [0.56, 0, 0], [0, 1.44, 0], { n: [0, 0, 1] })); });

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { cellAt, homeOf, newDay } from "../../app/opposite/plan.js";
+import { belongsIn, cellAt, homeOf, newDay } from "../../app/opposite/plan.js";
 import * as story from "../../app/opposite/story.js";
 
 const problems = new WeakMap();
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
   });
-  page.on("request", (r) => { if (/\/opposite\/(?!(save|story|deck|plan)\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
+  page.on("request", (r) => { if (/\/opposite\/(?!(save|story|deck|plan|nights)\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
 });
 test.afterEach(async ({ page }) => {
   expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
@@ -58,12 +58,16 @@ async function goIn(page) {
 // touched is noted as it lands: a picture can come between looking and tapping, and what was
 // in sight needn't be any more, just after the screen changes size.
 async function touch(page, id) {
+  const until = Date.now() + SLOW.timeout;
   for (;;) {
     await expect(spot(page, id)).toHaveCount(1, SLOW);
     await expect(page.locator(`[data-spot="${id}"]:is([data-side], [data-away])`)).toHaveCount(1, SLOW);
+    await page.evaluate(() => { window.turning = null; });
     if (await spot(page, id).getAttribute("data-away")) await spot(page, id).dispatchEvent("click");
-    else await spot(page, id).click();
-    if (!await page.evaluate(() => window.turning)) return;
+    else await spot(page, id).click({ timeout: 5000 }).catch((error) => { if (error.name !== "TimeoutError") throw error; });
+    const turning = await page.evaluate(() => window.turning);
+    if (turning === false) return;
+    if (turning === null) { expect(Date.now(), `${id} can be tapped`).toBeLessThan(until); continue; } // it went out of sight first
     await expect(page.locator(`[data-spot="${id}"]:not([data-away])`)).toBeVisible(SLOW);
   }
 }
@@ -452,6 +456,300 @@ test("what's under it: the pulls, the board, the door and the morning after", as
   expect((await saved(page)).day.light).toBe(day.light + 4);
   await expect(spot(page, "plate")).toHaveCount(0);
 });
+
+// A house at night, with everything in it that's ever there, and somebody in one of its rooms.
+const nightly = ({ at = 2, beat = 0, lit = [], late = 1, kept = [], out = false, ...more }) => {
+  const life = climbing({ asked: story.LAST, at: 2, rooms: [], home: 2, under: 3, right: {}, things: ["pencil", "servicekey", "lamp"], papers: ["orme"], plates: [], nights: 20, late, last: { lit: [2], shown: [], answered: false }, ...more });
+  const rooms = Object.fromEntries(Array.from({ length: 45 }, (_, cell) => [cell, { id: cell === 2 ? "hall" : belongsIn(cell) || "corridor", doors: "LRU", lit: cell === 2 || lit.includes(cell), right: cell === 2 || Boolean(belongsIn(cell)) }]));
+  life.left = rooms;
+  return { life, late: { ...life, time: "late", night: { at, beat, down: false, out, kept, rooms } } };
+};
+const upAtNight = async (page, step = "late") => { await at(page, step); await expect(page.locator(".on-spot").first()).toBeAttached(SLOW); };
+
+const inBoxroom = () => { const life = climbing({ asked: story.LAST, at: homeOf("boxroom"), home: 2, rooms: [[homeOf("boxroom"), "boxroom", "LR"]], things: ["pencil"], papers: [] }); Object.assign(life.day, { light: 28, keys: 1, fuses: 2 }); return life; };
+test("what there is for the day doesn't run into the notebook's button", async ({ page }) => {
+  await switchOn(page, inBoxroom());
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await expect(page.locator(".on-purse")).toHaveText("28 rooms of light · 1 key · 2 fuses");
+  const [purse, book] = await Promise.all([page.locator(".on-purse"), page.getByRole("button", { name: "Notebook" })].map((v) => v.boundingBox()));
+  expect(purse.x + purse.width).toBeLessThanOrEqual(book.x);
+});
+
+test("what's been lifted isn't still on the floor", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await switchOn(page, inBoxroom());
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await expect(spot(page, "thing")).toHaveCount(1);
+  await touch(page, "heavy");
+  await expect(says(page)).toContainText("You’ve got it", SLOW);
+  await ready(page);
+  await expect(spot(page, "heavy")).toHaveCount(0);
+  await expect(spot(page, "thing")).toHaveCount(0);
+});
+
+test("an evening with two lit here and one there isn't one window each", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const evening = (lit) => climbing({ asked: story.LAST, at: 2, home: 2, rooms: [], things: ["pencil"], papers: [], nights: 16, time: "night", last: { lit, shown: [2], answered: false } });
+  const line = page.locator(".on-two").locator("xpath=preceding-sibling::p");
+  await switchOn(page, evening([2, 16]));
+  await page.goto("/#/opposite/house");
+  await at(page, "end");
+  await expect(line).toHaveText("You’ve seen that before.");
+  await page.evaluate(([key, life]) => localStorage.setItem(key, JSON.stringify(life)), [SAVE, evening([2])]);
+  await page.reload();
+  await at(page, "end");
+  await expect(line).toHaveText("One window each.");
+});
+
+test("a night: staying up, what's heard and what's seen, and somewhere to be in time for", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { life } = nightly({});
+  life.time = "night";
+  await switchOn(page, life);
+  await page.goto("/#/opposite/house");
+  await at(page, "end");
+  await expect(page.getByRole("button", { name: "Stay up" })).toBeVisible(SLOW);
+  await fitsAll(page, "the evening's card");
+  await press(page, "Stay up");
+  await upAtNight(page);
+  await expect(page.locator(".on-time")).toHaveText("9:00");
+  await expect(says(page)).toContainText("as you left them");
+  await fitsAll(page, "the hall at night");
+  // Along to the left, twice, and up.
+  for (const [to, time] of [[1, "9:10"], [0, "9:20"]]) {
+    await touch(page, "door-L");
+    await expect(page.locator(".on-time")).toHaveText(time, SLOW);
+    await upAtNight(page);
+    expect((await saved(page)).night.at).toBe(to);
+  }
+  await touch(page, "stairs");
+  await expect(page.locator(".on-time")).toHaveText("9:30", SLOW);
+  await expect(says(page)).toContainText("A larder.", SLOW);
+  await upAtNight(page);
+  await touch(page, "window");
+  await expect(says(page)).toContainText("There’s a lamp going about", SLOW);
+  await at(page, "watch");
+  await fitsAll(page, "the window at night");
+  await press(page, "Wait ten minutes");
+  await expect(page.locator(".on-time")).toHaveText("9:40", SLOW);
+  await expect(says(page)).toContainText("window 1", SLOW);
+  // What comes in doesn't wait for you to have stepped back.
+  await press(page, "Wait ten minutes");
+  await expect(says(page)).toContainText("a bell rings, once", SLOW);
+  await upAtNight(page);
+  await fitsAll(page, "company");
+  expect((await saved(page)).night.kept).toEqual([0]);
+  // A reload's the same night, and no later.
+  await page.reload();
+  await upAtNight(page);
+  await expect(page.locator(".on-time")).toHaveText("9:50");
+  await press(page, "Wait ten minutes");
+  await expect(page.locator(".on-time")).toHaveText("10:00", SLOW);
+  await upAtNight(page);
+  // The map's of tonight, and there's no daylight to be spent.
+  await press(page, "Notebook");
+  await expect(page.getByRole("heading", { name: "Night 20" })).toBeVisible();
+  await page.getByRole("button", { name: /^A linen cupboard/ }).click();
+  await expect(page.getByText("You’d be there at 10:50.")).toBeVisible();
+  await fitsAll(page, "tonight's map");
+  await page.getByRole("button", { name: /^The front hall/ }).click();
+  await press(page, "Walk there");
+  await expect(page.locator(".on-time")).toHaveText("10:30", SLOW);
+  await upAtNight(page);
+  await touch(page, "service");
+  await expect(page.locator(".on-time")).toHaveText("10:40", SLOW);
+  await upAtNight(page);
+  await press(page, "Sit and listen");
+  await expect(says(page)).toContainText("a pear", SLOW);
+  await expect(page.locator(".on-time")).toHaveText("11:00");
+  await upAtNight(page);
+  await fitsAll(page, "the cellar at night");
+  await touch(page, "bells");
+  await expect(page.locator(".on-paper")).toContainText("One’s still swinging: a pear.", SLOW);
+  await press(page, "Step back");
+  await upAtNight(page);
+  await touch(page, "up");
+  await expect(says(page)).toContainText("The front hall.", SLOW);
+  await upAtNight(page);
+  await press(page, "Notebook");
+  await page.getByRole("tab", { name: "Papers" }).click();
+  await page.locator("summary", { hasText: "At night" }).click();
+  await expect(page.locator(".on-page")).toContainText("9:50 the bell with an umbrella on it; a lamp on floor 1, window 1");
+  await expect(page.locator(".on-page")).toContainText("11:00 the bell with a pear on it");
+  await press(page, "Close");
+  await press(page, "Go to bed");
+  await fitsAll(page, "bedtime");
+  await press(page, "Stay up");
+  await upAtNight(page);
+  await press(page, "Go to bed");
+  await press(page, "Go to bed now");
+  await ready(page);
+  expect(await saved(page)).toMatchObject({ number: 21, time: "day", night: null, calls: [0, 1, 7] });
+});
+
+test("rooms used on one night are there on the next, and the morning says how far it went", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { life, late } = nightly({ at: 0, beat: 3, kept: [] });
+  // One room that isn't where it belongs, between there and where the first of them is.
+  const few = Object.fromEntries([2, 1, 0, 5].map((cell) => [cell, late.night.rooms[cell]]));
+  few[1] = { id: "corridor", doors: "LR", lit: false, right: false };
+  few[0] = { id: "backstairs", doors: "RU", lit: false, right: false };
+  Object.assign(late, { left: few, night: { ...late.night, at: 2, beat: 0, rooms: few } });
+  expect(life.card ?? null).toBe(null);
+  await switchOn(page, late);
+  await page.goto("/#/opposite/house");
+  await upAtNight(page);
+  await touch(page, "door-L");
+  await expect(page.locator(".on-time")).toHaveText("9:10", SLOW);
+  await upAtNight(page);
+  await touch(page, "door-L");
+  await expect(page.locator(".on-time")).toHaveText("9:20", SLOW);
+  await upAtNight(page);
+  await touch(page, "stairs");
+  await expect(page.locator(".on-time")).toHaveText("9:30", SLOW);
+  await upAtNight(page);
+  for (const time of ["9:40", "9:50"]) { await press(page, "Wait ten minutes"); await expect(page.locator(".on-time")).toHaveText(time, SLOW); await upAtNight(page); }
+  await expect(says(page)).toContainText("the keys are off again", SLOW);
+  await press(page, "Go to bed");
+  await press(page, "Go to bed now");
+  await ready(page);
+  await touch(page, "plate");
+  await expect(says(page)).toContainText("of light", SLOW);
+  await ready(page);
+  await touch(page, "card");
+  await expect(says(page)).toHaveText("“Company as far as the larder. I finished by myself. I’ve left the rooms you came by made up.”", SLOW);
+  await ready(page);
+  await fitsAll(page, "the card");
+  // Nothing's built today or was yesterday, and the way's still there.
+  const next = await saved(page);
+  await page.evaluate(([key, v]) => localStorage.setItem(key, JSON.stringify(v)), [SAVE, { ...next, time: "night", last: { lit: [2], shown: [2], answered: false }, left: { 2: few[2] } }]);
+  await page.reload();
+  await at(page, "end");
+  await press(page, "Stay up");
+  await upAtNight(page);
+  await expect(says(page)).toContainText("still made up");
+  await fitsAll(page, "what a later night says first");
+  await press(page, "Notebook");
+  await page.getByRole("button", { name: /^A corridor/ }).click();
+  await expect(page.locator(".on-about")).toContainText("It’s been left made up.");
+});
+
+test("the front that's sewn gets an answer: that evening, and with the breakfast", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lit = Array.from({ length: 45 }, (_, cell) => cell).filter((cell) => [".###.", "#####", "#...#", "#.#.#", "#.#.#", "#...#", "#####", "#...#", ".###."][Math.floor(cell / 5)][cell % 5] === "#");
+  await switchOn(page, climbing({ asked: story.LAST, at: 2, home: 2, under: 3, rooms: [], things: ["pencil"], papers: [], nights: 16, time: "night", last: { lit, shown: [2], answered: false } }));
+  await page.goto("/#/opposite/house");
+  await at(page, "end");
+  await expect(page.locator(".on-two").locator("xpath=preceding-sibling::p")).toHaveText("It’s a lamp, and it’s as tall as the house.");
+  await press(page, "Sleep");
+  await ready(page);
+  await touch(page, "plate");
+  await expect(says(page)).toContainText("of light", SLOW);
+  await ready(page);
+  await touch(page, "card");
+  await expect(says(page)).toContainText("the lamp I sewed when I was nine", SLOW);
+  await ready(page);
+  await fitsAll(page, "the card about the lamp");
+});
+
+test("the last of them, and what it opens", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { late } = nightly({ at: homeOf("boxroom"), beat: 40, kept: [0, 1, 2, 3, 4, 5], lit: [7, 30] });
+  await switchOn(page, late);
+  await page.goto("/#/opposite/house");
+  await upAtNight(page);
+  await press(page, "Wait ten minutes");
+  await expect(says(page)).toContainText("seven times", SLOW);
+  await expect(says(page)).toContainText("draws a bolt", SLOW);
+  await upAtNight(page);
+  expect((await saved(page)).late).toBe(2);
+  await touch(page, "stairs");
+  await press(page, "Up");
+  await expect(says(page)).toContainText("A ladder room.", SLOW);
+  await upAtNight(page);
+  await touch(page, "hatch");
+  await upAtNight(page, "roof");
+  await expect(says(page)).toContainText("nobody on it", SLOW);
+  await fitsAll(page, "the roof");
+  await touch(page, "edge");
+  await expect(says(page)).toContainText("the ones you had on yesterday", SLOW);
+  await upAtNight(page, "roof");
+  await touch(page, "chairs");
+  await expect(page.getByRole("heading", { name: "On the roof" })).toBeVisible(SLOW);
+  await expect(page.getByRole("img", { name: /floor 1, window 3; floor 3, window 2; floor 5, window 1; floor 8, window 5$/ })).toBeVisible();
+  await fitsAll(page, "what's cut there");
+  await press(page, "Put it away");
+  await upAtNight(page, "roof");
+  await touch(page, "down");
+  await expect(says(page)).toContainText("A ladder room.", SLOW);
+  await upAtNight(page);
+  // And by day it's bolted again.
+  await press(page, "Go to bed");
+  await press(page, "Go to bed now");
+  await ready(page);
+  expect((await saved(page)).late).toBe(3);
+});
+
+test("the roof, when there's somebody else on theirs", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { late } = nightly({ at: homeOf("ladder"), beat: 12, late: 3, lit: [7, 16, 25, 44], out: true });
+  await switchOn(page, late);
+  await page.goto("/#/opposite/house");
+  await upAtNight(page);
+  await touch(page, "window");
+  await expect(says(page)).toContainText("on the roof across the square", SLOW);
+  await press(page, "Step back");
+  await upAtNight(page);
+  await touch(page, "hatch");
+  await expect(page.getByRole("heading", { name: "On the middle chair" })).toBeVisible(SLOW);
+  await fitsAll(page, "the letter");
+  await press(page, "Put it away");
+  await ready(page);
+  expect(await saved(page)).toMatchObject({ number: 21, late: 4, time: "day", night: null });
+  expect((await saved(page)).things).toContain("passkey");
+});
+
+test("a picture in one of the rooms can be looked into, and a lamp can be borrowed", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const life = climbing({ asked: story.LAST, at: 1, home: 2, under: 3, things: ["pencil", "servicekey"], papers: [], rooms: [[1, "study", "R"]] });
+  await switchOn(page, life);
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await touch(page, "painting");
+  await expect(page.getByRole("img", { name: /floor 8, window 5; floor 5, window 1; floor 3, window 2; floor 1, window 3/ })).toBeVisible(SLOW);
+  await fitsAll(page, "the picture");
+  await press(page, "Step back");
+  await ready(page);
+  await touch(page, "door-R");
+  await expect(says(page)).toHaveText("The front hall.", SLOW);
+  await ready(page);
+  await touch(page, "service");
+  await expect(says(page)).toHaveText("The cellar.", SLOW);
+  await ready(page);
+  await touch(page, "plank");
+  await expect(says(page)).toHaveText("The housekeeper’s room.", SLOW);
+  await ready(page);
+  await touch(page, "hooks");
+  await expect(says(page)).toContainText("You take the last one down", SLOW);
+  await ready(page);
+  expect(await saved(page)).toMatchObject({ late: 1 });
+  await touch(page, "hooks");
+  await expect(says(page)).toContainText("nothing on any of them", SLOW);
+  await ready(page);
+  await touch(page, "orme");
+  await expect(page.locator(".on-paper")).toContainText("the loan of it", SLOW);
+  await fitsAll(page, "her book");
+});
 // No more SPOILERS.
 
 test("what's written over the picture keeps clear of the rest of it", async ({ page }) => {
@@ -546,7 +844,7 @@ test("a backup carries the days, an older one leaves them alone, and they can be
   const restore = async (body) => { await page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) }); await expect(page.locator("#toast")).toHaveText("Backup imported."); };
   const text = await download();
   const { version, data } = JSON.parse(text);
-  expect(version).toBe(53);
+  expect(version).toBe(54);
   expect(data.opposite).toMatchObject({ number: 3, day: { light: 20 } });
   expect(text).not.toMatch(/preview/);
   const before = await saved(page);

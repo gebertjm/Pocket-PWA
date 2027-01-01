@@ -13,6 +13,7 @@ export const TRAP = 2; // comes up through the floor, or down from the ceiling
 export const CLOTH = 3; // stirs in the air
 
 const hex = (text) => [1, 3, 5].map((i) => parseInt(text.slice(i, i + 2), 16));
+export const FLAME = 4; // for `metal`: something that glows whatever else is lit
 const PLAIN = { paint: 0, tint: "#ffffff", gloss: 0.1, glow: 0, metal: false, size: 1, fine: 0.6, grain: false };
 
 export class Builder {
@@ -267,7 +268,7 @@ export class Builder {
       c.n.forEach((v, k) => { i8[at + 12 + k] = Math.round(v * 127); });
       f.set(c.uv, at / 4 + 4);
       u8.set([...tints.get(c.tint), Math.round(c.open * 255)], at + 24);
-      u8.set([c.paint, Math.round(c.gloss * 255), Math.round(c.glow * 255), c.metal ? 1 : 0], at + 28);
+      u8.set([c.paint, Math.round(c.gloss * 255), Math.round(c.glow * 255), c.metal === FLAME ? FLAME : c.metal ? 1 : 0], at + 28);
       u8.set([c.kind, c.set, c.axis, Math.round(c.delay * 255)], at + 32);
       f.set(c.pivot, at / 4 + 9);
     });

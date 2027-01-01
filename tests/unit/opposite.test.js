@@ -62,10 +62,10 @@ test("wherever you tap, you walk to somewhere clear, by way of somewhere clear",
 });
 
 // ---------- The light ----------
-test("the day goes from morning to night without a jump, whatever it's asked for", () => {
+test("the day goes from morning to night, and on to the next morning, without a jump, whatever it's asked for", () => {
   for (const cloud of [0, 0.4, 1]) {
     let last = lightAt(8, cloud);
-    for (let hour = 8; hour <= 20.61; hour += 0.04) {
+    for (let hour = 8; hour <= 31; hour += 0.04) {
       const now = lightAt(hour, cloud);
       for (const key of ["zenith", "horizon", "glow", "sun", "inside", "fill", "toSun"]) now[key].forEach((v, i) => assert.ok(Number.isFinite(v) && Math.abs(v - last[key][i]) < 0.6, `${key} at ${hour}`));
       last = now;
@@ -74,7 +74,8 @@ test("the day goes from morning to night without a jump, whatever it's asked for
   assert.ok(lightAt(17).sun[0] > 1);
   assert.deepEqual(lightAt(20.6).sun, [0, 0, 0]);
   assert.deepEqual(lightAt(-4), lightAt(8));
-  assert.deepEqual(lightAt(40), lightAt(20.6));
+  assert.deepEqual(lightAt(40), lightAt(30));
+  assert.ok(lightAt(25).zenith[2] < lightAt(20.6).zenith[2] && lightAt(30).zenith[2] > lightAt(25).zenith[2], "darker in the middle of the night, and light by six");
 });
 
 // ---------- The dial ----------

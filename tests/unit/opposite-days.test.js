@@ -163,8 +163,8 @@ test("everything that can be found or said has its words", () => {
   for (const { id } of story.ASKS) assert.ok(PAPERS[`phone-${id}`], id);
   for (const id of Object.keys(THINGS)) assert.ok(ABOUT[id], id);
   const life = story.fresh(2);
-  for (const [asked, home] of [[story.TOPMOST, 0], [story.LAST, 2]]) {
-    Object.assign(life, { asked, home });
+  for (const [asked, home, late] of [[story.TOPMOST, 0, 0], [story.LAST, 2, 0], [story.LAST, 2, 1]]) {
+    Object.assign(life, { asked, home, late });
     for (const { id } of ROOMS) for (let n = 0; n < 3; n++) { const mark = story.markIn(life, id); if (mark) { assert.ok(MARKS[mark], mark); assert.equal(story.readMark(life, mark), mark); assert.ok(story.scrawledIn(life, id), "it's still there to be seen once it's been read"); } else break; }
     for (const { id } of ROOMS) { const note = noteIn(life, id); if (note) story.readMark(life, note); }
   }
@@ -588,4 +588,12 @@ test("a save that's been spoiled is mended or refused, and never breaks anything
     const back = story.readLife({ ...good, day: { ...good.day, [key]: v } });
     if (back.day) { nextMove(back.day, [22]); assert.ok(back.day.rooms[back.day.at] && back.day.rooms[DOOR]); story.evening(back); } else assert.equal(back.time, "before");
   }
+});
+
+test("the telephone doesn't say the same thing two mornings running", () => {
+  const { life } = wholeClimb(3);
+  const rung = [];
+  for (let i = 0; i < 9; i++) { story.evening(life); story.morning(life); rung.push(life.ring); if (life.ring) story.answerPhone(life); while (life.step.length) story.takeStep(life); }
+  assert.ok(rung.filter(Boolean).length > 1, "it goes on ringing for somebody who's stuck");
+  assert.ok(rung.every((id, i) => !id || id !== rung[i - 1]), rung.join());
 });

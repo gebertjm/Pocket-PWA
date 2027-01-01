@@ -1,6 +1,7 @@
 // SPOILERS. What's under the front hall, besides what anybody would go down there for, and the
 // three samplers upstairs. Each is made in its room's own measure, as in furniture.js.
 import { BOARD } from "./bells.js";
+import { FLAME } from "./build.js";
 import { PAINT, plateUv, samplerUv } from "./paint.js";
 import { BRASS, HIGH, IRON, MAHOGANY, OAK, WOOD, armchair, chair, drawers, folded, frame, legs, rug, tableLamp } from "./pieces.js";
 
@@ -73,7 +74,6 @@ export function keeper(b) {
     b.look(IRON, () => { for (const x of [-0.34, 0, 0.34]) b.pipe([[x, 0.0, 0.02], [x, 0.0, 0.07], [x, -0.03, 0.095], [x, -0.005, 0.115]], 0.008); });
     // Where the other two have hung, the wall's darker.
     b.look({ paint: PAINT.plain, tint: "#a5834f", gloss: 0 }, () => { for (const x of [0.34, 0]) b.box([x - 0.07, -0.42, 0.0], [x + 0.07, -0.1, 0.002], { quiet: true }); });
-    handLamp(b, [-0.34, -0.4, 0.105]);
   });
 }
 function dresserAt(b) {
@@ -92,8 +92,8 @@ function dresserAt(b) {
   for (const y of [1.38, 1.83]) for (let i = 0; i < 6; i++) b.at([-0.77 + i * 0.31, y + 0.135, 0.07], 0, () => { b.look({ ...china, tint: "#eef0ee" }, () => round2(b, 0.13, 0.012)); b.look({ ...china, tint: "#3f628c" }, () => hoop(b, 0.105, 0.016)); b.look({ ...china, tint: "#3f628c" }, () => round2(b, 0.04, 0.0155)); });
   for (let i = 0; i < 5; i++) b.look({ ...china, tint: ["#e9dfc6", "#3f628c", "#e9dfc6", "#8a5a3a", "#e9dfc6"][i] }, () => b.lathe([-0.74 + i * 0.37, 0.9, 0.16], [[0.05, 0], [0.065, 0.05], [0.05, 0.11], [0.035, 0.13], [0.045, 0.15 + (i % 2) * 0.03]], { sides: 14, quiet: true }));
 }
-// A lamp to carry, lit. Its foot is at [x, y, z].
-export function handLamp(b, [x, y, z]) {
+// A lamp to carry, lit. Its foot is at [x, y, z]. In the hand it's a flame by itself.
+export function handLamp(b, [x, y, z] = [0, 0, 0], { metal = false, glow = 0.75 } = {}) {
   b.at([x, y, z], 0, () => {
     b.look({ ...BRASS, tint: "#c8923c" }, () => {
       b.lathe([0, 0, 0], [[0.07, 0], [0.072, 0.03], [0.05, 0.045]], { sides: 18, quiet: true });
@@ -101,7 +101,7 @@ export function handLamp(b, [x, y, z]) {
       for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + 0.78; b.rod([Math.cos(a) * 0.058, 0.04, Math.sin(a) * 0.058], [Math.cos(a) * 0.056, 0.205, Math.sin(a) * 0.056], 0.005); }
       b.pipe([[-0.055, 0.22, 0], [-0.06, 0.32, 0], [0, 0.395, 0], [0.06, 0.32, 0], [0.055, 0.22, 0]], 0.005);
     });
-    b.look({ paint: PAINT.plain, tint: "#ffd48a", glow: 0.75, gloss: 0.6 }, () => b.lathe([0, 0.045, 0], [[0.045, 0], [0.05, 0.07], [0.043, 0.155]], { sides: 16, quiet: true }));
+    b.look({ paint: PAINT.plain, tint: "#ffd48a", glow, metal, gloss: metal ? 0 : 0.6 }, () => b.lathe([0, 0.045, 0], [[0.045, 0], [0.05, 0.07], [0.043, 0.155]], { sides: 16, quiet: true }));
   });
 }
 const around = (n) => Array.from({ length: n + 1 }, (_, i) => (i / n) * Math.PI * 2);
@@ -109,3 +109,54 @@ const around = (n) => Array.from({ length: n + 1 }, (_, i) => (i / n) * Math.PI 
 function round2(b, r, z) { b.own += 1; const first = b.corners.length; b.corner([0, 0, z], [0, 0, 1], [0.5, 0.5]); for (const a of around(20)) b.corner([Math.cos(a) * r, Math.sin(a) * r, z + 0.004], [Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.94], [0.5, 0.5]); for (let i = 1; i <= 20; i++) b.tris.push(first, first + i, first + i + 1); }
 function hoop(b, r, z) { b.pipe(around(20).map((a) => [Math.cos(a) * r, Math.sin(a) * r, z + 0.002]), 0.006, { sides: 4 }); }
 export const UNDER = { keeper };
+
+// ---------- The nights ----------
+const YELLOW = { paint: PAINT.cloth, tint: "#c8942c", size: 0.3, gloss: 0 };
+const SKIN = { paint: PAINT.plain, tint: "#c99a78", gloss: 0.15 };
+// The lamp as you carry it, hung from your hand at its ring, with your sleeve going off down to
+// the right. It's made from the ring down.
+export function heldLamp(b) {
+  handLamp(b, [0, -0.4, 0], { metal: FLAME, glow: 0.16 });
+  b.look(SKIN, () => { b.ball([0.004, 0.012, 0.004], 0.036, { sides: 14, squash: 0.85 }); for (let i = 0; i < 4; i++) b.pipe([[-0.027 + i * 0.018, 0.03, -0.014], [-0.029 + i * 0.018, 0.012, -0.036], [-0.027 + i * 0.018, -0.012, -0.022]], 0.0105, { sides: 8 }); b.pipe([[0.02, 0.0, 0.01], [0.06, -0.02, 0.05]], 0.026, { sides: 10 }); });
+  b.look(YELLOW, () => b.pipe([[0.055, -0.016, 0.045], [0.2, -0.1, 0.2], [0.42, -0.34, 0.34]], 0.045, { to: 0.075, sides: 14 }));
+  b.look({ ...YELLOW, tint: "#8d6519" }, () => b.pipe([[0.05, -0.014, 0.042], [0.075, -0.026, 0.066]], 0.048, { sides: 14 }));
+}
+// What's over the ladder room's ladder: shut, and open.
+export function lid(b) { b.look({ ...OAK, tint: "#5b4029", gloss: 0.2 }, () => { for (let i = 0; i < 4; i++) b.box([-0.4 + i * 0.2 + 0.004, 0, -0.4], [-0.2 + i * 0.2 - 0.004, 0.006, 0.4], { quiet: true }); }); b.look({ ...OAK, tint: "#493220", gloss: 0.2 }, () => { for (const z of [-0.28, 0.22]) b.box([-0.38, -0.02, z], [0.38, 0, z + 0.08], { quiet: true }); }); }
+export function gap(b) {
+  b.look({ paint: PAINT.plain, tint: "#16233f", glow: 0.05, metal: FLAME, gloss: 0 }, () => b.box([-0.4, 0, -0.4], [0.4, 0.004, 0.4], { quiet: true }));
+  b.look({ paint: PAINT.plain, tint: "#ffffff", glow: 0.5, metal: FLAME, gloss: 0 }, () => { for (let i = 0; i < 17; i++) b.box([((i * 37) % 75) / 100 - 0.37, -0.001, ((i * 53) % 73) / 100 - 0.36], [((i * 37) % 75) / 100 - 0.366, 0, ((i * 53) % 73) / 100 - 0.356], { quiet: true }); });
+}
+// Three chairs in a row on the roof, facing the lowest z, and what's cut into the lead by them.
+export function chairs(b) {
+  for (const [i, x] of [-0.72, 0, 0.72].entries()) b.at([x, 0, 0.04 * ((i * 2) % 3)], [0.07, -0.02, -0.09][i], () => {
+    const wood = { ...OAK, tint: ["#8a6a48", "#7b5b3c", "#90734f"][i], gloss: 0.15 };
+    b.look(wood, () => {
+      legs(b, [-0.18, 0.18], [-0.17], 0.45, 0.02, wood);
+      for (const s of [-0.18, 0.18]) b.pipe([[s, 0, 0.21], [s, 0.45, 0.18], [s, 0.95, 0.25]], 0.02);
+      b.box([-0.21, 0.43, -0.2], [0.21, 0.465, 0.2]);
+      for (const y of [0.62, 0.78, 0.92]) b.box([-0.17, y, 0.19 + (y - 0.45) * 0.12], [0.17, y + 0.06, 0.21 + (y - 0.45) * 0.12]);
+      for (const y of [0.18, 0.28]) b.rod([-0.18, y, -0.17], [0.18, y, -0.17], 0.011);
+    });
+  });
+}
+// The housekeeper in a chair, and her arm with the lamp in it, which turns at the shoulder. She
+// faces the lowest z.
+const BLACK = { paint: PAINT.cloth, tint: "#2a2630", size: 0.3, gloss: 0 };
+export function orme(b) {
+  b.at([0, 0, 0], 0, () => {
+    b.look({ ...OAK, tint: "#7b5b3c", gloss: 0.15 }, () => { legs(b, [-0.18, 0.18], [-0.17, 0.17], 0.45, 0.02, OAK); b.box([-0.21, 0.43, -0.2], [0.21, 0.465, 0.2]); });
+    b.look(BLACK, () => {
+      b.pipe([[0, 0.5, 0.06], [0, 0.56, -0.2], [0, 0.42, -0.36], [0, 0.1, -0.4]], 0.17, { to: 0.24, sides: 20 });
+      b.lathe([0, 0.45, 0.05], [[0.2, 0], [0.16, 0.2], [0.165, 0.42], [0.15, 0.53], [0.06, 0.6]], { sides: 22 });
+      b.pipe([[-0.16, 0.95, 0.05], [-0.23, 0.74, 0.0], [-0.08, 0.62, -0.18]], 0.05, { sides: 12 });
+    });
+    b.look({ paint: PAINT.cloth, tint: "#efe9dc", size: 0.3, gloss: 0 }, () => { b.pipe([[0, 0.53, -0.02], [0, 0.6, -0.22], [0, 0.44, -0.42], [0, 0.16, -0.47]], 0.12, { to: 0.17, sides: 16 }); b.lathe([0, 1.0, 0.05], [[0.085, 0], [0.09, 0.03], [0.06, 0.05]], { sides: 16 }); });
+    b.look({ ...SKIN, tint: "#d3a88a" }, () => { b.ball([0, 1.19, 0.03], 0.098, { sides: 18, squash: 1.18 }); b.ball([0, 1.18, -0.07], 0.016, { sides: 8 }); b.ball([-0.05, 0.62, -0.2], 0.04, { sides: 10 }); });
+    b.look({ paint: PAINT.cloth, tint: "#b9b3ad", size: 0.1, gloss: 0.1 }, () => { b.ball([0, 1.23, 0.055], 0.112, { sides: 18 }); b.ball([0, 1.34, 0.08], 0.055, { sides: 14 }); });
+  });
+}
+export function ormeArm(b) {
+  b.look(BLACK, () => { b.ball([0, 0, 0], 0.062, { sides: 12 }); b.pipe([[0, 0, 0], [0.05, -0.13, -0.06], [0.06, -0.16, -0.26]], 0.05, { sides: 12 }); });
+  b.look({ ...SKIN, tint: "#d3a88a" }, () => b.ball([0.06, -0.16, -0.31], 0.04, { sides: 10 }));
+}
