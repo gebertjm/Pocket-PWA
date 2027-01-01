@@ -4,7 +4,7 @@ import { el } from "../quiet/dom.js";
 import { ROOM } from "./deck.js";
 import { TALL, WIDE, cellAt, distances, stepsTo } from "./plan.js";
 import { aheadText } from "./reckon.js";
-import { comeHome, knownHomes } from "./story.js";
+import { comeHome, counted, knownHomes } from "./story.js";
 import { ABOUT, DRAWING, HEAVY, MARKS, PAPERS, THINGS } from "./words.js";
 
 // A front as a small grid, with the top floor first. `lit` is the windows with a light in them.
@@ -56,6 +56,8 @@ export function notebook(sheet, ask) {
       if (chosen !== day.at && steps && here >= 0) { const go = button(light > day.light ? "Too far for the light" : "Walk there", () => ask.walk(chosen)); go.disabled = light > day.light; about.append(go); }
     } else about.append(el("p", { text: "Left and right are as they are when you’re looking out of a window. A yellow room has its lamp lit. Tap a room to go back to it." }));
     if (struck || Object.keys(homes).length) about.append(el("p", { class: "on-note", text: [struck && `A brass dot is a room that’s struck: ${struck} so far.`, Object.keys(homes).length && "A faint name is where that room belongs."].filter(Boolean).join(" ") }));
+    // After the top of the house, how many there are starts to matter.
+    if (life.home) { const lit = counted(day).length; about.append(el("p", { class: "on-note", text: `${lit ? `${lit} ${lit === 1 ? "window" : "windows"} lit` : "Nothing lit"}, besides the front hall.` })); }
     const carry = day.carry ? el("p", { class: "on-note", text: `You’re carrying ${HEAVY[day.carry].name}.` }) : null;
     return [grid, about, carry, here >= 0 ? el("div", { class: "on-row" }, button("Let evening come", ask.evening, "on-button--plain")) : null];
   }
@@ -74,7 +76,7 @@ export function notebook(sheet, ask) {
     for (const thing of life.things) if (THINGS[thing]) list.push(el("p", { class: "on-thing" }, [el("strong", { text: THINGS[thing] }), ` ${ABOUT[thing]}`]));
     for (const key of [...life.papers].reverse()) if (PAPERS[key]) list.push(el("details", { class: "on-fold" }, [el("summary", { text: PAPERS[key].title }), ...[...ask.paper(key).children].slice(1)]));
     const marks = life.marks.filter((id) => MARKS[id] || id === "drawing");
-    if (marks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Pencil, by the doors" }), ...marks.map((id) => el("p", {}, [el("strong", { text: ROOM[id]?.name ?? "In the nursery" }), ` ${id === "drawing" ? DRAWING : MARKS[id]}`]))]));
+    if (marks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Pencil, by the doors" }), ...marks.map((id) => el("p", {}, [el("strong", { text: ROOM[id.replace("-2", "")]?.name ?? "In the nursery" }), ` ${id === "drawing" ? DRAWING : MARKS[id]}`]))]));
     if (life.clocks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Clocks" }), ...life.clocks.map((id) => el("p", {}, [el("strong", { text: ROOM[id].name }), ` ${aheadText(ROOM[id].clock)}`]))]));
     return list;
   }

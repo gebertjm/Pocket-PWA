@@ -230,3 +230,73 @@ it's given the watch takes 11 (17, 24). Both get there every time. Somebody who 
 sees the first room come home on the second day, usually, and nine in ten by the sixth. People
 who don't know the rule should take 15 to 25. Each ask has its second
 clue after three misses, as before. The lodestone makes sure that luck can't hold anybody up.
+
+# Stage 4: what to do about the job sheet
+
+## What's true, and not said until now
+
+- After the clock's been wound they both know. So she stops drawing questions. **Her house just
+  does what yours did the evening before**: the same windows, the same way round as your own front
+  looks from the square. It always would have, if she hadn't been busy with lamps.
+- The switch in the cellar has an end in each house, a day apart. It has to be thrown at both.
+- When it goes, the houses come apart. She walks out on her own Monday, 31 years ago, and gets
+  the 31 years. Nobody's lost by it, and nobody's left behind.
+- **She sent you.** She stayed with the firm and ended up with the desk. She kept the address and
+  the day in a drawer for 31 years, because you'd told her them with your windows, and then she
+  wrote a job sheet: "Take as long as it takes." She's 60, and she's in the square.
+- Whoever said "Hello? Who is this?" on the second morning was you, ringing out a good deal later.
+
+## The evenings
+
+`shows` is last evening's lights for all of these. Each has a slip the first time, and a call after
+three misses.
+
+| # | The slip | It wants | On the step |
+|---|---|---|---|
+| 10 | "I didn't light those. I'd put everything out. ... Could we both have the SAME thing on, for once?" | Three windows or more, the same two evenings running | **The firm's lever**: in the cellar, it lights or puts out every room that's home, at once |
+| 11 | "Every window there is, between the two of us. None of them twice." | 22 windows one evening and the other 22 the next (not counting the halls). It has to be half each: by now all 45 can be built and lit in one day, so without that the other evening could be dark | **The meter card**: a line a year, 31 of them, and the top one's initialled I.V. |
+| 12 | "How long have I got to wait?" The same sort of question as the third, with a number for its answer | 31 windows lit, counting the hall. (A house with every room at home and every lamp lit is 31) | **An envelope**, "not till it's off", and how the switch is to be done |
+
+Eleven takes either way round, since she's a mirror.
+
+## The switch
+
+Once the twelfth's answered. Throwing it does nothing by itself: it gives a little and comes back,
+and it's noted what time that was. She does what you did the day before. So it has to be thrown
+**two days running at the same time of day** (within 20 minutes by the hall clock). Going straight
+down both mornings works, and that's fine: what's to be found is that it's two days.
+
+Then it stays down under your hand, and there's a choice: turn it off, or not yet. "Not yet" can be
+said as often as anybody likes, and it's asked again the next time.
+
+## Ringing out
+
+Once ten's answered, lifting the receiver in the hall gets a line, once. Somebody picks up and
+doesn't speak. You say "Hello? Who is this?" and it goes dead. Nothing says what that was.
+
+## The ending
+
+The switch goes. Every light in both houses goes out from the top down, hers a beat after yours.
+(Every window's shown lit as it begins, whatever was lit that day, so that there's something to go
+out.) Then it's morning, and it's the front door that's open. The other house is only a house. There's somebody by the lamp post in the square, with
+white hair. She puts a hand up. Then the envelope, which is your job sheet's other half. Then a
+card: the end.
+
+Afterwards the days go on for anybody who'd like to finish the house. The house opposite has
+ordinary lights, different every evening, and the telephone's only a telephone.
+
+It's kept as done from the moment "Turn it off" is chosen (`home` is 3). Whoever leaves before the
+envelope's read comes back to a dark evening, and the morning after it. `home` is 4 once it's read.
+
+## How long it takes
+
+A bot that knows what's wanted goes from the first ending to the last in 9 days or so, with one in
+ten over 17. Eleven is the long one, since both halves have to be built and reachable on
+consecutive days. The lever does for rooms that are home but can't be got to.
+
+## Small things
+
+- The telescope, once there's nothing left to find with it, shows her, at a window, with a hand up.
+- A second pencil mark in some rooms, after the first ending.
+- All thirty rooms at home: every clock in the house strikes at once.
+- `HOUSE` in question nine is mirrored, so that it agrees with the telescope.

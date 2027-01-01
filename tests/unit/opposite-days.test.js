@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { ROOM, ROOMS } from "../../app/opposite/deck.js";
 import { CELLS, DOOR, beside, belongsIn, call, callable, cellAt, dice, distances, floorOf, goThrough, goTo, homeOf, litWindows, mirrored, newDay, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, take, unlock, wallsHere, wayOut, waysOut } from "../../app/opposite/plan.js";
 import * as story from "../../app/opposite/story.js";
-import { ABOUT, ACROSS, HOME, MARKS, PAPERS, STRUCK, THINGS, TOUCH } from "../../app/opposite/words.js";
+import { ABOUT, ACROSS, DOWN, END, HOME, MARKS, MORNING, PAPERS, STRUCK, THINGS, TOUCH, WHOLE } from "../../app/opposite/words.js";
 import { nextMove, play } from "../../scripts/opposite/bots.mjs";
-import { spend, walk, wholeClimb } from "../../scripts/opposite/climber.mjs";
+import { spend, toTheEnd, walk, wholeClimb } from "../../scripts/opposite/climber.mjs";
 
 // ---------- A day ----------
 test("a day goes the same way whenever it's played the same way, and differently on the next", () => {
@@ -114,9 +114,9 @@ const light = (life, cells) => { for (const cell of cells) { life.day.rooms[cell
 const evening = (life, cells) => { story.morning(life); light(life, cells); return story.evening(life); };
 
 test("each evening's answered by what it should be, and by nothing else", () => {
-  // The ones with an answer that's the same every time. The other two go by the day, below.
+  // The ones with an answer that's the same every time. The others go by the day, below.
   const asks = story.ASKS.filter(({ one }) => one);
-  assert.deepEqual(story.ASKS.filter(({ one }) => !one).map(({ id }) => id), ["clocks", "house"]);
+  assert.deepEqual(story.ASKS.filter(({ one }) => !one).map(({ id }) => id), ["clocks", "house", "both", "between", "wait"]);
   const all = asks.map(({ one }) => one);
   for (const [n, ask] of asks.entries()) {
     assert.ok(ask.answers(ask.one));
@@ -162,9 +162,11 @@ test("everything that can be found or said has its words", () => {
   for (const { id } of story.ASKS) assert.ok(PAPERS[`phone-${id}`], id);
   for (const id of Object.keys(THINGS)) assert.ok(ABOUT[id], id);
   const life = story.fresh(2);
-  life.asked = story.LAST;
-  story.morning(life);
-  for (const { id } of ROOMS) { const mark = story.markIn(life, id); if (mark) assert.ok(MARKS[mark], id); }
+  for (const [asked, home] of [[story.TOPMOST, 0], [story.LAST, 2]]) {
+    Object.assign(life, { asked, home });
+    for (const { id } of ROOMS) for (let n = 0; n < 3; n++) { const mark = story.markIn(life, id); if (mark) { assert.ok(MARKS[mark], mark); assert.equal(story.readMark(life, mark), mark); } else break; }
+  }
+  assert.deepEqual(Object.keys(MARKS).filter((mark) => !life.marks.includes(mark)), [], "every mark's there to be found");
 });
 
 test("the way in can all be done, by drafting alone, in a reasonable number of days", () => {
@@ -386,12 +388,129 @@ test("the climb can be done to its end, by somebody who knows it and somebody wh
     for (let seed = 1; seed <= 40; seed++) {
       const { life, days: took, done } = wholeClimb(seed * 104729, { knows, each: (now) => { assert.deepEqual(story.readLife(JSON.parse(JSON.stringify(now))), now, "a save is the same when it's read back"); for (const item of now.step) assert.ok(PAPERS[item], item); } });
       assert.ok(done, `life ${seed} didn't get there`);
-      assert.equal(life.asked, story.LAST);
+      assert.equal(life.asked, story.TOPMOST);
       days.push(took);
     }
     days.sort((a, b) => a - b);
     assert.ok(days[20] <= 15 && days.at(-1) <= 40, `the middle one took ${days[20]} and the longest ${days.at(-1)}`);
   }
+});
+
+// ---------- After the top ----------
+const beyond = (seed, asked, more = {}) => climbing(seed, asked, { home: 2, things: ["pencil", "servicekey", "dial", "jemmy", "photograph", "lodestone", "watch", "cagekey", "roofkey", "lever", "meter", "envelope"].slice(0, asked), papers: ["crate"], last: { lit: [DOOR, homeOf("top")], shown: [homeOf("top")], answered: true }, ...more });
+const some = (n, from = 0) => Array.from({ length: CELLS }, (_, i) => i).filter((cell) => cell !== DOOR).slice(from, from + n);
+
+test("after the top, what's over there is what was here the evening before", () => {
+  const life = beyond(6, 9);
+  const first = evening(life, [10, 11, 17]);
+  assert.deepEqual(first.shows, mirrored([DOOR, homeOf("top")]));
+  const second = evening(life, [20]);
+  assert.deepEqual(second.shows, mirrored([DOOR, 10, 11, 17]));
+  assert.deepEqual(second.before, second.shows);
+  assert.equal(life.asked, 9);
+});
+
+test("the last three are answered by two evenings together, or by a number", () => {
+  const two = (asked, a, b) => { const life = beyond(6, asked); evening(life, a); assert.equal(life.asked, asked, "one evening isn't enough"); return evening(life, b).answered; };
+  const picture = [10, 11, 17, 23];
+  assert.equal(two(9, picture, picture), true);
+  assert.equal(two(9, picture, mirrored(picture)), true);
+  assert.equal(two(9, picture, [10, 11, 17]), false);
+  assert.equal(two(9, [10, 11], [10, 11]), false);
+  const [half, rest] = [some(22), some(22, 22)];
+  assert.equal(two(10, half, rest), true);
+  assert.equal(two(10, rest, half), true);
+  assert.equal(two(10, half, mirrored(rest)), true, "and she's a mirror");
+  assert.equal(two(10, half, [...rest.slice(1), half[0]]), false);
+  assert.equal(two(10, some(30), some(14, 30)), false, "not half each");
+  assert.equal(two(10, some(44), []), false);
+  for (const [n, yes] of [[29, false], [30, true], [31, false]]) assert.equal(evening(beyond(6, 11), some(n)).answered, yes);
+  // Each is asked once, and somebody who's stuck is told a little more.
+  const life = beyond(6, 9);
+  evening(life, [1]);
+  assert.deepEqual(life.step, ["slip-both"]);
+  for (let n = 0; n < 2; n++) evening(life, [1]);
+  story.morning(life);
+  assert.equal(life.ring, "both");
+  assert.equal(life.step.filter((v) => v === "slip-both").length, 1);
+});
+
+test("the lever sees to every room that's home, and no others", () => {
+  const life = beyond(6, 10, { right: { kitchen: "LR", study: "LR" } });
+  life.day.rooms[20] = { id: "corridor", doors: "LR", lit: false, took: false, right: false };
+  life.day.rooms[homeOf("study")].lit = true;
+  assert.equal(story.pullLever(life), true);
+  assert.deepEqual(story.counted(life.day), [homeOf("kitchen"), homeOf("study")]);
+  assert.equal(story.pullLever(life), false);
+  assert.deepEqual(litWindows(life.day), [DOOR]);
+  assert.equal(story.pullLever(beyond(6, 10)), null);
+});
+
+test("the switch goes when it's thrown at the same time two days running, and not before", () => {
+  assert.equal(story.throwSwitch(beyond(6, 11)).came, "stiff");
+  const on = (life, clock) => { life.day.clock = clock; return story.throwSwitch(life).came; };
+  const next = (life) => { story.evening(life); story.morning(life); };
+  const life = beyond(6, 12);
+  assert.equal(story.turnOff(beyond(6, 11)), false);
+  assert.equal(on(life, 0), "once");
+  assert.equal(on(life, 0.5), "once", "not twice on the same day");
+  next(life);
+  assert.equal(on(life, 0.25), "missed");
+  assert.equal(on(life, 0.52), "goes");
+  next(life);
+  next(life);
+  assert.equal(on(life, 0.52), "once", "and a day missed is a day missed");
+  next(life);
+  assert.equal(on(life, 0.5), "goes");
+  assert.deepEqual(story.readLife(JSON.parse(JSON.stringify(life))), life);
+  // Leaving it for now changes nothing. Turning it off is kept, and it's the morning after that's left.
+  assert.equal(life.home, 2);
+  assert.equal(story.turnOff(life), true);
+  assert.deepEqual([life.home, life.time, life.last.lit], [story.OFF, "night", []]);
+  assert.deepEqual(story.readLife(JSON.parse(JSON.stringify(life))), life);
+  assert.equal(story.turnOff(life), false);
+  assert.equal(story.meet(life), true);
+  assert.equal(story.meet(life), false);
+  // And then the days go on, with somebody else's lights over there, and nothing asked.
+  story.morning(life);
+  assert.equal(life.ring, "");
+  const over = story.evening(life).shows;
+  story.morning(life);
+  assert.notDeepEqual(story.evening(life).shows, over);
+  assert.ok(over.length > 4 && !life.step.length);
+  assert.ok(PAPERS.opened && MORNING.length === 5 && END.lines.length && DOWN.once("one") && DOWN.missed("one", "two"));
+});
+
+test("ringing out is done once, and never when it's ringing", () => {
+  const life = beyond(6, 9);
+  assert.equal(story.ringOut(life), false);
+  Object.assign(life, { asked: 10, ring: "both" });
+  assert.equal(story.ringOut(life), false);
+  life.ring = "";
+  assert.equal(story.ringOut(life), true);
+  assert.ok(PAPERS["phone-out"]);
+  assert.equal(story.ringOut(life), false);
+});
+
+test("the whole house can be put as it was built", () => {
+  const right = Object.fromEntries(ROOMS.filter(({ id }) => id !== "hall").map(({ id }) => [id, "LRU"]));
+  assert.equal(story.complete(beyond(6, 9, { right }).day), true);
+  delete right.kitchen;
+  assert.equal(story.complete(beyond(6, 9, { right }).day), false);
+  assert.ok(WHOLE);
+});
+
+test("it can be done from the first ending to the last, in a reasonable number of days", () => {
+  const days = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    const { life } = wholeClimb(seed * 104729);
+    const { days: took, done } = toTheEnd(life, { each: (now) => { assert.deepEqual(story.readLife(JSON.parse(JSON.stringify(now))), now); for (const item of now.step) assert.ok(PAPERS[item], item); } });
+    assert.ok(done, `life ${seed} didn't get there`);
+    for (const id of ["slip-both", "lever", "slip-between", "meter", "slip-wait", "envelope", "opened"]) assert.ok(life.papers.includes(id), id);
+    days.push(took);
+  }
+  days.sort((a, b) => a - b);
+  assert.ok(days[20] <= 14 && days.at(-1) <= 70, `the middle one took ${days[20]} and the longest ${days.at(-1)}`);
 });
 
 test("a save from before the climb carries on into it, wherever it had got to", () => {
@@ -433,13 +552,26 @@ test("a save from before the climb carries on into it, wherever it had got to", 
   }
 });
 
+test("a save from 1.71.0, at the end of what there was, goes on from there", () => {
+  for (const home of [1, 2]) {
+    const { life } = wholeClimb(104729);
+    Object.assign(life, { home });
+    life.shown = [...new Set([...life.shown, "after"])];
+    const old = JSON.parse(JSON.stringify(life));
+    delete old.thrown;
+    const back = story.readLife(old);
+    assert.deepEqual(back, life);
+    assert.equal(toTheEnd(back).done, true);
+  }
+});
+
 test("a save that's been spoiled is mended or refused, and never breaks anything", () => {
   const life = story.fresh(21);
   evening(life, story.ASKS[0].one);
   evening(life, story.ASKS[0].one);
   story.morning(life);
   play([12], { day: life.day });
-  Object.assign(life, { right: { kitchen: "LRU" }, spied: ["study"], looked: life.number });
+  Object.assign(life, { right: { kitchen: "LRU" }, spied: ["study"], looked: life.number, thrown: [{ number: life.number, clock: 0.25 }] });
   const good = JSON.parse(JSON.stringify(life));
   assert.deepEqual(story.readLife(good), life);
   for (const bad of [null, 4, "x", [], {}, { v: 9, seed: 1 }, { v: 1 }]) assert.equal(story.readLife(bad), null);

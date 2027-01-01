@@ -1,7 +1,7 @@
 # Opposite Number
 
-**Status: playable as far as the first ending, in Settings → Preview since 1.71.0.** All 31 rooms
-are in. What's beyond the first ending isn't yet.
+**Status: complete, in Settings → Preview since 1.72.0.** All 31 rooms are in, the first ending,
+what's beyond it, and the real one. Afterwards the days go on, for finishing the house.
 
 A tall, narrow house, five windows wide and nine floors high, and one exactly like it
 across the square. You're an electrician, and you're there about the meter. Each door has a
@@ -41,7 +41,7 @@ The notebook has the map of today (tap a room to walk to it), last evening, and 
 | `paint.js`, `shaders.js`, `stage.js`, `pace.js` | The picture |
 | `sound.js` | Every sound, made as it's wanted |
 
-## Rules for what comes next
+## Rules for changing it
 
 - Everything that matters can be seen. Sound adds to it, and nothing hangs on hearing or on
   colour alone.
@@ -60,5 +60,5 @@ anything in `app/opposite/` that's drawn.
 ## Playing without a screen
 
 `node scripts/opposite/bots.mjs` plays hundreds of days with a plan and without one, to show
-how often a plan works out. `node scripts/opposite/climber.mjs` plays whole games to the first
-ending and says how many days they take. `tests/unit/opposite-days.test.js` does too.
+how often a plan works out. `node scripts/opposite/climber.mjs` plays whole games to both
+endings and says how many days they take. `tests/unit/opposite-days.test.js` does too.

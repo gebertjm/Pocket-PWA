@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.71.0";
+const VERSION = "1.72.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
   "./": "82495608e901444e",
-  "app.js": "e910c2481c2bdc08",
+  "app.js": "87e2fb1ea054ad37",
   "ferry/art.js": "1d0aafdb1c4c4ebe",
   "ferry/code.js": "ed3fd87bbc90099b",
   "ferry/ferry.css": "249fac64630993a1",
@@ -96,7 +96,7 @@ const PRECACHE = {
   "locks/watch.js": "652ffe7b184bd09d",
   "locks/words.js": "ee08e6f1fbe7a207",
   "manifest.webmanifest": "a5f45672564f70df",
-  "opposite/book.js": "ee16de398bbfebb1",
+  "opposite/book.js": "ed38a99a235779df",
   "opposite/build.js": "62cc3b3ec6614f0e",
   "opposite/deck.js": "f0cd20c8db20cfe7",
   "opposite/furniture.js": "3b969cbb3d79b18a",
@@ -109,17 +109,17 @@ const PRECACHE = {
   "opposite/paint.js": "f505c2e68e2e9bf4",
   "opposite/pieces.js": "4b639c8a0bf7a823",
   "opposite/plan.js": "23d03db71d6c586f",
-  "opposite/play.js": "eaeb31ef7ca7360e",
+  "opposite/play.js": "25627099006ad648",
   "opposite/reckon.js": "8ad43380a043f37c",
   "opposite/save.js": "dd3a5638e52e0adb",
   "opposite/sets.js": "deafdb74002e5159",
   "opposite/shaders.js": "c2e7905116322358",
-  "opposite/shell.js": "16faa42fef5ab56f",
-  "opposite/sound.js": "72fc1e764e57a302",
-  "opposite/stage.js": "7705cacbc05ef1d0",
-  "opposite/story.js": "e017f784036d18a3",
+  "opposite/shell.js": "c6d60143c0068ba0",
+  "opposite/sound.js": "67be5a46cb2ab62c",
+  "opposite/stage.js": "e2b2ded51f5f62f7",
+  "opposite/story.js": "671b59df2f2cb350",
   "opposite/upstairs.js": "5e34f08f59a516ba",
-  "opposite/words.js": "119dd4f3b11e5451",
+  "opposite/words.js": "5c65652d10c8455d",
   "palimpsest/content/annexe-documents.js": "e5a6a24384cf5e01",
   "palimpsest/content/annexe-puzzles.js": "86906e65f459988c",
   "palimpsest/content/annexe-scenes.js": "1b6cc0180df123eb",
