@@ -16,7 +16,20 @@ const bells = (rung = []) => BOARD.map(({ id, cell, polished }) => ({ cell, size
 const front = (cells) => { const list = []; for (const id of cells) list[id] = [...WARM, 1]; return list; };
 const square = { eye: [0, -9.3, -46.5], yaw: 0, pitch: 0.17, fov: 1.05, hour: 20.6, stars: 1, smoke: 1, posts: [1, 1, 1, 1, 1, 1] };
 
+const late = { hour: 23, stars: 1, hand: 1, wind: 1 };
+const roof = { ...late, here: null, eye: [0.5, 24.5, 6.4], yaw: Math.PI, pitch: -0.1, fov: 1.25, posts: [1, 1, 1, 1, 1, 1], smoke: 1 };
+
 export const MOMENTS = {
+  ...Object.fromEntries(["hall", "stairs", "linen", "study", "ladder", "kitchen", "nursery", "gallery"].map((id) => [`${id}-late`, inside(id, { ...late, pitch: -0.05 })])),
+  "ladder-open": inside("ladder", { ...late, here: { ...inside("ladder").here, open: 1 }, pitch: 0.35 }),
+  "ladder-shut": inside("ladder", { pitch: 0.35 }),
+  "window-late": moment({ ...late, here: { id: "study", cell: 22, doors: "LR", lamp: 0 }, hand: 0, eye: at(22, [0.33, 1.6, -0.3]), yaw: Math.PI, pitch: 0.04, fov: 1.1, posts: [1, 1, 1, 1, 1, 1], cells: (() => { const c = []; c[45 + 30] = [...WARM, 0.8]; return c; })() }),
+  roof: moment({ ...roof, roof: { company: 0 } }),
+  "roof-down": moment({ ...roof, roof: { company: 0 }, eye: [0.9, 24.5, 1.2], pitch: -0.5, cells: front([11, 16, 25, 44]) }),
+  "roof-sits": moment({ ...roof, roof: { company: 1, up: 0 }, fov: 0.14, eye: [0.5, 24.5, 1.5], hand: 0, yaw: Math.PI, pitch: -0.01 }),
+  "roof-waves": moment({ ...roof, roof: { company: 1, up: 1 }, fov: 0.14, eye: [0.5, 24.5, 1.5], hand: 0, yaw: Math.PI, pitch: -0.01 }),
+  "roof-wide": moment({ ...roof, roof: { company: 1, up: 1 }, fov: 0.7, eye: [0.5, 24.5, 5] }),
+
   ...Object.fromEntries([...ROOMS.map(({ id }) => id), "cellar", "keeper"].flatMap((id) => [[id, inside(id, DARK[id] ? { here: { id, cell: DARK[id], doors: "", lamp: 1, ...(id === "cellar" ? { bells: bells(), ajar: 0 } : {}) } } : {})], [`${id}-night`, inside(id, { hour: 20.4, here: { ...inside(id).here, lamp: 1 } })], [`${id}-out`, inside(id, { eye: at(id === "hall" ? 2 : DARK[id] ?? 16, [0.9, 1.6, 4.3]), yaw: Math.PI + 0.35, pitch: -0.1 })]])),
   morning: inside("bedroom", { hour: 8.2, eye: at(16, [0.3, 1.6, 0.5]), yaw: Math.PI, pitch: -0.05 }),
   noon: inside("library", { hour: 13.5 }),

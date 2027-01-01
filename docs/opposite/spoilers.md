@@ -406,12 +406,111 @@ which hangs in six rooms and looks like a code, the **big bell with a rope in th
 be touched, and the hatch over the ladder room. It put the samplers' squares together unasked,
 and took them for an evening's lights, so that clue for Stage 7 is fair already.
 
-# Stages 6 to 8, in outline
+# Stage 6: nights
 
-**6, Nights.** The third lamp can be taken once her book's been read. With it you can stay up after
-evening. In the dark, rooms aren't where they were by day: the house is *hers*, and she's had
-it arranged to suit herself. You follow the bells. What's behind a door by night is what was behind it
-the day before by day, so the day is a way of laying out the night.
+## The idea
+
+Mrs Orme's third lamp can be borrowed, and with it you can **stay up** once the evening's over. It
+opens three puzzles, one inside the next. Each takes days to set up, and each uses the whole house.
+
+1. **The house at night is yesterday's.** The rooms, their doors and their lamps are as they stood
+   at the end of the day before. So today is for laying out tomorrow night.
+2. **Her round.** She looks in at seven rooms, always the same, at the same times. To keep
+   her company you have to be in each as she comes in, all seven in one night. That means
+   every one of them home, and a straight enough way from each to the next in *yesterday's* house.
+3. **The roof.** The round draws a bolt. On the roof there are three chairs and nobody in them. She
+   sits out when four particular windows are lit, and it's yesterday's lamps that count.
+
+Nothing asks for any of it, and neither ending needs it.
+
+## The lamp
+
+Her book has two lines more from the day after you've first been in: the one about the bells, and one that
+says whoever's last up may have the loan of the lamp. Then the hooks give it to you. After that the
+card at the end of an evening has **Stay up** beside **Sleep**, except on the night it's all turned off.
+
+## A night
+
+- It starts in the front hall at nine. Every room gone into, and every wait, takes **ten minutes**, and
+  the time's at the top of the screen. At six it's light and you go to bed.
+- The doors with a room behind them open. The others don't. There are no dials and nothing to take.
+- The map shows the house you're walking in, and can walk you to any room in it.
+- The cellar can be gone down to from the hall, and waited in. Her own room's locked: she's out.
+- A day is kept as it stood when the next one begins (`left` in the save). A save from before this
+  has no yesterday, so its first night has only the hall and the rooms that are home.
+
+## Her round
+
+She leaves the hall at twenty past nine, goes a room at a time, and stops for two moves in each.
+
+| | Room | Window, floor | Engraved | She's there at |
+|---|---|---|---|---|
+| 1 | A larder | 1, 1 | An **u**mbrella | 9:50 |
+| 2 | A stair hall | 3, 4 | A **p**ear | 11:00 |
+| 3 | A sewing room | 2, 3 | A **h**orseshoe | 11:40 |
+| 4 | A linen cupboard | 1, 6 | An **a**nchor | 12:40 |
+| 5 | A darkroom | 5, 6 | A **t**ree | 1:40 |
+| 6 | An observatory | 2, 8 | A **c**omb | 2:50 |
+| 7 | A box room | 5, 7 | A **h**eart | 3:50 |
+
+**Up, hatch.** The box room's right under the ladder room, which has one in its ceiling.
+
+Her times leave room for one short detour between any two. Being early is fine. Being late isn't.
+
+What it looks like when you're there: the lamp in the room comes up with nobody near it, the
+bell-pull turns, and its bell rings once for each you've kept tonight. If you've only just missed
+her, the pull's still moving. When she's in the next room you hear her go by.
+
+## The roof
+
+After the seventh, overhead, somebody draws a bolt. From then on the hatch is open at night, in the
+ladder room that's home. Before then it's "bolted, and on the outside".
+
+Up there: three chairs facing the square, and a picture cut into the lead of a tall house
+with four windows filled in: "IF THERE'S TO BE COMPANY". It's the painting that's hung in seven of the rooms
+since the first day: floor 8 window 5, floor 5 window 1, floor 3 window 2, floor 1 window 3. Two of
+those are rooms' own places and two aren't, so they want building that day. The ladder room's one
+of them.
+
+So: have those four lit and nothing else but the hall, either way round, one evening. Sleep. Then
+stay up the night after, when that's the house you're in, and get to the roof. Once the bolt's
+drawn she doesn't go round on such a night: nothing rings, and from any window there's a lamp on the
+roof across, and nowhere else. If it isn't drawn yet, she goes round first, and is out there
+after the seventh. She's there, on the roof across the square, with her lamp. On the middle chair there's a letter and her keys: no door's locked again.
+
+The letter says outright what the household book only let show: hers is the third house, as far behind
+Ines as Ines is behind you, and she only gets the nights.
+
+## The ways to each part
+
+- **That it's yesterday's house.** Rooms you didn't build today, and lamps you didn't light today, are
+  there. Her book: "I do yesterday's rooms. Today's aren't finished with." Her pencil (Ines's) in a stair hall. On
+  the roof, the light on the grass is from the windows you had on yesterday.
+- **Where she goes, and when.** In the cellar, the bell that rings is seen to swing. From any window, her lamp's in
+  one of the windows across, and it's said which. Footsteps and keys, when she's next door. The
+  notebook keeps the ones you've seen, with their times.
+- **That it's to be done with her.** Her book: nobody's ever kept her company, and she doesn't wait.
+  Ines's pencil in a bathroom. And the bell counts.
+- **The hatch.** The seven plates' first letters. The bolt, overhead, in the room under it. The hatch itself by
+  day, and Ines's pencil in a ladder room.
+- **The four windows.** The painting, the picture in the lead, and a line in her book once you've been
+  up there.
+
+## How it's made
+
+- `nights.js` is the rules, with no screen in them, and `play.js` has the rest under "SPOILERS: the
+  night". A night is kept in the save as it goes (`night`), and `left` is the house it's walked in.
+- The lamp in your hand casts no shadows. It's at the eye, near enough, so there'd be none to
+  see, and it saves drawing a third shadow map.
+- Sounds: keys, footsteps, a bolt and a far bell, each with its words on the screen.
+
+## What it plants
+
+- The third chair hasn't been sat in (Stage 8).
+- "I only get the nights": hers is the house to look for (Stage 8).
+- The big bell and its rope in the clock room are still unused.
+
+# Stages 7 and 8, in outline
 
 **7, The long threads.** The front on the samplers is an evening she wants: not tonight's, but one of
 your own. It's found in the record: the evening most like it is the one it's about, and what's wanted is

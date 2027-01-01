@@ -2,12 +2,13 @@
 // you've been given or have found.
 import { el } from "../quiet/dom.js";
 import { ROOM } from "./deck.js";
-import { TALL, WIDE, cellAt, distances, stepsTo } from "./plan.js";
+import { TALL, WIDE, cellAt, colOf, distances, floorOf, homeOf, stepsTo } from "./plan.js";
 import { BOARD, PLATE, ROUND, bigness } from "./bells.js";
 import { emblem, sampler } from "./emblems.js";
-import { aheadText } from "./reckon.js";
+import { CALLS, DUE, LONG, TOWER, hourAt, movesTo } from "./nights.js";
+import { aheadText, clockText } from "./reckon.js";
 import { comeHome, counted, knownHomes } from "./story.js";
-import { ABOUT, BELOW, DRAWING, HEAVY, MARKS, PAPERS, PLATES, THINGS } from "./words.js";
+import { ABOUT, BELOW, BELOWNIGHT, DRAWING, HEAVY, MARKS, PAPERS, PLATES, THINGS } from "./words.js";
 
 // A front as a small grid, with the top floor first. `lit` is the windows with a light in them.
 export function picture(lit, { label, mine = false } = {}) {
@@ -63,19 +64,46 @@ export function bellsPicture(swung) {
 export const samplerPicture = (key) => { const i = Number(key.at(-1)) - 1; const verse = PAPERS[key].lines.slice(0, 2).map((text) => { const at = text.indexOf(" ", text.length / 2 - 3); return [text.slice(0, at), text.slice(at + 1)]; }); return drawn(300, 400, (c) => sampler(c, i, 0, 0, 300, verse), { class: "on-sampler", role: "img", "aria-label": SAMPLED[i] }); };
 const SAMPLED = ["the sun, a cat and a mouse", "a boot, a crown and a ship", "a fish, a star and the moon"].map((things, i) => `Needlework: ${things}. Over them, three rows of five squares, some filled in: ${[["the middle three", "the first and last", "all five"], ["the first and last", "the first, middle and last", "the first, middle and last"], ["the first and last", "all five", "the middle three"]][i].join("; ")}.`);
 
+// SPOILERS. The picture that's hung in some of the rooms, near enough to see into its windows.
+export const paintedPicture = () => drawn(300, 340, (c) => {
+  const sky = c.createLinearGradient(0, 0, 0, 340);
+  for (const [at, tint] of [[0, "#33507a"], [0.6, "#9c93ab"], [0.85, "#e6a878"]]) sky.addColorStop(at, tint);
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 300, 340);
+  c.fillStyle = "#e9dcc0";
+  c.beginPath(); c.arc(246, 44, 15, 0, 7); c.fill();
+  c.fillStyle = "#56546a";
+  [212, 236, 222, 248, 230, 214, 240, 226, 246, 218].forEach((y, i) => c.fillRect(i * 31 - 4, y, 32, 130));
+  c.fillStyle = "#2c2c3e";
+  c.beginPath(); c.moveTo(78, 44); c.lineTo(150, 10); c.lineTo(222, 44); c.lineTo(216, 44); c.lineTo(216, 312); c.lineTo(84, 312); c.lineTo(84, 44); c.fill();
+  c.fillStyle = "#4b4548";
+  c.fillRect(0, 306, 300, 34);
+  for (let floor = 0; floor < TALL; floor++) for (let col = 0; col < WIDE; col++) {
+    const lit = TOWER.includes(cellAt(col, floor));
+    const [x, y] = [94 + col * 24, 278 - floor * 28];
+    c.fillStyle = lit ? "#ffd57d" : "#566080";
+    c.fillRect(x, y, 15, 20);
+    c.fillStyle = "#2c2c3e";
+    c.fillRect(x + 7, y, 1, 20);
+    c.fillRect(x, y + 9.5, 15, 1);
+  }
+}, { class: "on-sampler", role: "img", "aria-label": `The painting. The windows that are lit: ${[...TOWER].reverse().map((cell) => `floor ${floorOf(cell)}, window ${colOf(cell) + 1}`).join("; ")}.` });
+
 // `ask` answers questions and does things: life, here, walk(cell), evening, close, paper(key),
 // sound and soundOn.
 export function notebook(sheet, ask) {
   let tab = "map";
   let chosen = null;
-  const TABS = [["map", "Today"], ["evenings", "Evenings"], ["papers", "Papers"]];
+  const late = () => ask.life().time === "late"; // and then the map's of the house you're up in
+  const tabsNow = () => [["map", late() ? "Tonight" : "Today"], ["evenings", "Evenings"], ["papers", "Papers"]];
   const button = (text, act, kind = "") => el("button", { type: "button", class: `on-button ${kind}`, text, onclick: act });
 
   function map() {
     const life = ask.life();
-    const { day } = life;
+    const night = late() ? life.night : null;
+    const day = night ?? life.day;
     const here = ask.here();
-    const far = distances(day, day.at);
+    const far = night ? movesTo(night).far : distances(day, day.at);
     const homes = knownHomes(life);
     const struck = comeHome(day);
     const short = (id) => ROOM[id].name.replace(/^(An?|The) /, "").replace("observatory", "observa\u00adtory").replace("schoolroom", "school\u00adroom");
@@ -95,17 +123,19 @@ export function notebook(sheet, ask) {
     const about = el("div", { class: "on-about" });
     const r = day.rooms[chosen];
     if (r) {
-      const light = far.get(chosen);
-      const steps = stepsTo(day, chosen);
-      const costs = steps && light < steps ? `, for ${light ? `${light} ${light === 1 ? "room" : "rooms"} of light` : "no light at all"}` : "";
+      const light = night ? 0 : far.get(chosen);
+      const steps = night ? far.get(chosen) ?? 0 : stepsTo(day, chosen);
+      const costs = !night && steps && light < steps ? `, for ${light ? `${light} ${light === 1 ? "room" : "rooms"} of light` : "no light at all"}` : "";
       const read = r.right && r.id !== "hall" ? " It’s struck, and its clock’s right." : life.clocks.includes(r.id) ? ` Its clock’s ${aheadText(ROOM[r.id].clock)}.` : "";
       const where = chosen === here ? "You’re in it." : steps ? `${steps} ${steps === 1 ? "room" : "rooms"} away${costs}.` : "There’s no way to it.";
       about.append(el("p", {}, [el("strong", { text: ROOM[r.id].name }), ` ${where}${read}`]));
-      if (chosen !== day.at && steps && here >= 0) { const go = button(light > day.light ? "Too far for the light" : "Walk there", () => ask.walk(chosen)); go.disabled = light > day.light; about.append(go); }
+      if (night && chosen !== here && steps && here >= 0) about.append(el("p", { class: "on-note", text: night.beat + steps > LONG ? "It’d be light before you got there." : `You’d be there at ${clockText(hourAt(night.beat + steps))}.` }), button("Walk there", () => ask.walk(chosen)));
+      else if (!night && chosen !== day.at && steps && here >= 0) { const go = button(light > day.light ? "Too far for the light" : "Walk there", () => ask.walk(chosen)); go.disabled = light > day.light; about.append(go); }
     } else about.append(el("p", { text: "Left and right are as they are when you’re looking out of a window. A yellow room has its lamp lit. Tap a room to go back to it." }));
     if (struck || Object.keys(homes).length) about.append(el("p", { class: "on-note", text: [struck && `A brass dot is a room that’s struck: ${struck} so far.`, Object.keys(homes).length && "A faint name is where that room belongs."].filter(Boolean).join(" ") }));
     // After the top of the house, how many there are starts to matter.
-    if (life.home) { const lit = counted(day).length; about.append(el("p", { class: "on-note", text: `${lit ? `${lit} ${lit === 1 ? "window" : "windows"} lit` : "Nothing lit"}, besides the front hall.` })); }
+    if (life.home && !night) { const lit = counted(day).length; about.append(el("p", { class: "on-note", text: `${lit ? `${lit} ${lit === 1 ? "window" : "windows"} lit` : "Nothing lit"}, besides the front hall.` })); }
+    if (night) return [grid, about, here < 0 ? el("p", { class: "on-note", text: BELOWNIGHT }) : null];
     const carry = day.carry ? el("p", { class: "on-note", text: `You’re carrying ${HEAVY[day.carry].name}.` }) : null;
     return [grid, about, carry, here >= 0 ? el("div", { class: "on-row" }, button("Let evening come", ask.evening, "on-button--plain")) : el("p", { class: "on-note", text: BELOW })];
   }
@@ -124,19 +154,20 @@ export function notebook(sheet, ask) {
     for (const thing of life.things) if (THINGS[thing]) list.push(el("p", { class: "on-thing" }, [el("strong", { text: THINGS[thing] }), ` ${ABOUT[thing]}`]));
     for (const key of [...life.papers].reverse()) if (PAPERS[key]) list.push(el("details", { class: "on-fold" }, [el("summary", { text: PAPERS[key].title }), ...[...ask.paper(key).children].slice(1)]));
     const marks = life.marks.filter((id) => MARKS[id] || id === "drawing");
-    if (marks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Pencil, by the doors" }), ...marks.map((id) => el("p", {}, [el("strong", { text: ROOM[id.replace(/-(2|pull)$/, "")]?.name ?? "In the nursery" }), ` ${id === "drawing" ? DRAWING : MARKS[id]}`]))]));
+    if (marks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Pencil, by the doors" }), ...marks.map((id) => el("p", {}, [el("strong", { text: ROOM[id.replace(/-(2|pull|late)$/, "")]?.name ?? "In the nursery" }), ` ${id === "drawing" ? DRAWING : MARKS[id]}`]))]));
     if (life.clocks.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Clocks" }), ...life.clocks.map((id) => el("p", {}, [el("strong", { text: ROOM[id].name }), ` ${aheadText(ROOM[id].clock)}`]))]));
+    if (life.calls.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "At night" }), ...CALLS.map((id, i) => ({ id, i, rang: life.calls.includes(i), seen: life.calls.includes(i + CALLS.length) })).filter((v) => v.rang || v.seen).map(({ id, i, rang, seen }) => el("p", {}, [el("strong", { text: clockText(hourAt(DUE[i])) }), ` ${[rang && `the bell with ${PLATES[PLATE[id]]} on it`, seen && `a lamp on floor ${floorOf(homeOf(id))}, window ${colOf(homeOf(id)) + 1}`].filter(Boolean).join("; ")}`]))]));
     if (life.plates.length) list.push(el("details", { class: "on-fold" }, [el("summary", { text: "Bell-pulls" }), ...life.plates.map((id) => el("p", {}, [el("strong", { text: ROOM[id].name }), ` ${PLATES[PLATE[id]]}`]))]));
     return list;
   }
 
   function draw() {
     const life = ask.life();
-    const tabs = el("div", { class: "on-tabs", role: "tablist" }, TABS.map(([id, text]) => el("button", { type: "button", role: "tab", "aria-selected": String(id === tab), text, onclick: () => { tab = id; draw(); sheet.querySelector(`[aria-selected="true"]`).focus({ preventScroll: true }); } })));
+    const tabs = el("div", { class: "on-tabs", role: "tablist" }, tabsNow().map(([id, text]) => el("button", { type: "button", role: "tab", "aria-selected": String(id === tab), text, onclick: () => { tab = id; draw(); sheet.querySelector(`[aria-selected="true"]`).focus({ preventScroll: true }); } })));
     const quiet = el("button", { type: "button", class: "on-plain", text: ask.soundOn() ? "Sound on" : "Sound off", "aria-pressed": String(ask.soundOn()), onclick: () => { const now = ask.sound(); quiet.textContent = now ? "Sound on" : "Sound off"; quiet.setAttribute("aria-pressed", String(now)); } });
     const where = document.activeElement?.closest?.(".on-cell") ? chosen : null;
     sheet.replaceChildren(
-      el("div", { class: "on-head" }, [quiet, el("h2", { text: `Day ${life.number}`, tabindex: "-1" }), button("Close", ask.close, "on-button--plain on-close")]),
+      el("div", { class: "on-head" }, [quiet, el("h2", { text: `${late() ? "Night" : "Day"} ${life.number}`, tabindex: "-1" }), button("Close", ask.close, "on-button--plain on-close")]),
       tabs,
       el("div", { class: "on-page", role: "tabpanel" }, { map, evenings, papers }[tab]().filter(Boolean)),
     );

@@ -2,8 +2,8 @@
 
 **Status: complete, in Settings → Preview since 1.72.0.** All 31 rooms are in, the first ending,
 what's beyond it, and the real one. Afterwards the days go on, for finishing the house. Since
-1.73.0 there's more to it than it says. Both endings can be reached without any of that, and
-the game never mentions that it's there.
+1.73.0 there's more to it than it says, and 1.74.0 added a good deal to that. Both endings can
+be reached without any of it, and the game never mentions that it's there.
 
 A tall, narrow house, five windows wide and nine floors high, and one exactly like it
 across the square. You're an electrician, and you're there about the meter. Each door has a
@@ -13,8 +13,8 @@ The owner plays this one without knowing what's coming. **Nothing about why the 
 change, the house across the square, or what any evening asks for belongs here**, in an issue,
 in a pull request or in chat. It's all in [spoilers.md](spoilers.md), which has to be read
 before changing the story, and kept in step with it. `app/opposite/story.js`,
-`words.js`, `bells.js`, `emblems.js` and `under.js` beside it, `tests/unit/opposite-days.test.js`,
-`tests/unit/opposite-under.test.js`, `tests/e2e/opposite.spec.js`, `scripts/opposite/moments.js` and
+`words.js`, `bells.js`, `emblems.js`, `under.js` and `nights.js` beside it, `tests/unit/opposite-days.test.js`,
+`tests/unit/opposite-under.test.js`, `tests/unit/opposite-nights.test.js`, `tests/e2e/opposite.spec.js`, `scripts/opposite/moments.js` and
 `scripts/opposite/climber.mjs` give it away too.
 
 ## How a day goes
@@ -39,7 +39,7 @@ The notebook has the map of today (tap a room to walk to it), last evening, and 
 |---|---|
 | `deck.js`, `plan.js` | The rooms and the rules of a day. No screen in them |
 | `story.js`, `words.js` | **Spoilers.** What's kept between days, and everything that's said |
-| `bells.js`, `emblems.js`, `under.js` | **Spoilers.** What the game doesn't mention: its rules, its drawings and its shapes |
+| `bells.js`, `emblems.js`, `under.js`, `nights.js` | **Spoilers.** What the game doesn't mention: its rules, its drawings and its shapes |
 | `play.js`, `book.js` | What taps do, and the notebook |
 | `shell.js`, `furniture.js`, `upstairs.js`, `pieces.js`, `sets.js`, `house.js`, `maker.js` | Shapes |
 | `paint.js`, `shaders.js`, `stage.js`, `pace.js` | The picture |

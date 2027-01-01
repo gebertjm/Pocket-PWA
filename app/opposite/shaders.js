@@ -110,6 +110,30 @@ export const SHADOW_FS = `${HEAD}
 in float vCut;
 void main(){ if(vCut<0.) discard; }`;
 
+// Lamps that are carried. They're near whoever's looking, or a long way off, so there are no
+// shadows to be seen from them.
+const CARRIED = `
+uniform vec4 uHand[2]; // where, and how bright
+const vec3 FLAME=vec3(1.,.62,.27);
+vec3 carried(vec3 p,vec3 n,float open){
+  vec3 c=vec3(0.);
+  for(int i=0;i<2;i++){
+    if(uHand[i].w<=0.) continue;
+    vec3 t=uHand[i].xyz-p; float t2=dot(t,t);
+    c+=FLAME*uHand[i].w*clamp(dot(n,t)/sqrt(t2)*.8+.2,0.,1.)*(.35+.65*open)/(t2+1.3);
+  }
+  return c;
+}
+vec3 glint(vec3 p,vec3 r,float gloss){
+  vec3 c=vec3(0.);
+  for(int i=0;i<2;i++){
+    if(uHand[i].w<=0.) continue;
+    vec3 t=uHand[i].xyz-p; float far=dot(t,r),wide=.07+(1.-gloss)*max(far,0.)*.3;
+    if(far>0.) c+=FLAME*uHand[i].w*.4*smoothstep(wide*1.4,wide*.4,length(t-r*far))/(1.+(1.-gloss)*far*5.);
+  }
+  return c;
+}`;
+
 // What the two rooms have in common with the glass in them.
 const ROOMS = `
 uniform vec3 uEye;
@@ -156,7 +180,7 @@ uniform vec4 uShape[2]; // how far down and up the shade lets light out, and the
 uniform vec4 uBounce[2];
 uniform vec3 uBounceCol[2];
 uniform float uMist;
-${ROOMS}
+${ROOMS}${CARRIED}
 float sunAt(vec3 p,float slack){
   vec4 q=uSunView*vec4(p,1.);
   vec3 s=q.xyz*.5+.5; s.z-=slack;
@@ -252,13 +276,14 @@ void main(){
     lit+=from*ndl*s/(t2+.12);
     if(i==k) lit+=uLampCol[i]*.045*open; // off the walls
   }
+  lit+=carried(vP,n,open);
   float ndv=max(dot(n,v),0.);
   float edge=pow(1.-ndv,5.);
   vec3 col;
-  if(metal){ col=alb*(mirror(vP,r,k,gloss)*(.8+.5*edge)*mix(open,1.,.4)*1.25+lit*.3); }
+  if(metal){ col=alb*((mirror(vP,r,k,gloss)+glint(vP,r,gloss))*(.8+.5*edge)*mix(open,1.,.4)*1.25+lit*.3); }
   else{
     col=alb*lit;
-    if(gloss>.02) col+=mirror(vP,r,k,gloss)*(.035+.6*edge)*gloss*mix(open,1.,.5);
+    if(gloss>.02) col+=(mirror(vP,r,k,gloss)+glint(vP,r,gloss))*(.035+.6*edge)*gloss*mix(open,1.,.5);
   }
   if(vMat.z>0.) col+=alb*vMat.z*(kind>2.5?vec3(1.):uLampCol[k]*.9+uSideCol[k]*.4)*6.;
 
@@ -301,6 +326,7 @@ uniform sampler2DArray uPaint;
 uniform vec4 uPost[6];
 uniform vec3 uPostCol;
 uniform float uHaze,uWet;
+${CARRIED}
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 void main(){
@@ -321,8 +347,10 @@ void main(){
     lit+=uPostCol*uPost[i].w*clamp(dot(n,t)/sqrt(t2)*.85+.15,0.,1.)*open/(t2*.8+1.5);
     if(gloss>.3){ float f=dot(t,r),m=length(t-r*f); wet+=uPostCol*uPost[i].w*.5*step(0.,f)*pow(smoothstep(.7+f*.22,0.,m),2.)/(1.+f*.2); }
   }
+  lit+=carried(vP,n,open);
   vec3 col=alb*lit;
-  if(vMat.w>2.5) col+=alb*vMat.z*uPostCol*1.5;
+  if(vMat.w>3.5) col+=alb*vMat.z*6.; // a flame, whatever else is lit
+  else if(vMat.w>2.5) col+=alb*vMat.z*uPostCol*1.5;
   if(gloss>.02){
     float edge=pow(1.-max(dot(n,v),0.),4.);
     col+=(skyOf(r)*.5*(1.-uWet)+wet*1.2)*gloss*(.05+.75*edge);

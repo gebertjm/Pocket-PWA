@@ -3,14 +3,14 @@
 // Bump VERSION on every release that changes any file in PRECACHE, and run
 // `npm run stamp` to refresh the list. A changed sw.js is what tells installed
 // copies an update exists.
-const VERSION = "1.73.0";
+const VERSION = "1.74.0";
 const CACHE = `pocket-shell-${VERSION}`;
 // "./" is index.html. Hosts like Cloudflare redirect /index.html to /, so the
 // page is cached under "./" only. Each file has the start of its SHA-256, so an
 // update can tell which files the phone already has.
 const PRECACHE = {
   "./": "82495608e901444e",
-  "app.js": "1b88a8c50ffd82c6",
+  "app.js": "2369bddbc4f7d229",
   "ferry/art.js": "1d0aafdb1c4c4ebe",
   "ferry/code.js": "ed3fd87bbc90099b",
   "ferry/ferry.css": "249fac64630993a1",
@@ -96,9 +96,9 @@ const PRECACHE = {
   "locks/watch.js": "652ffe7b184bd09d",
   "locks/words.js": "ee08e6f1fbe7a207",
   "manifest.webmanifest": "a5f45672564f70df",
-  "opposite/bells.js": "fd9a1da145e6f1e9",
-  "opposite/book.js": "73ad9d58d004b52c",
-  "opposite/build.js": "62cc3b3ec6614f0e",
+  "opposite/bells.js": "7fe862e3dbc02d5c",
+  "opposite/book.js": "4dfe2b4e13dcf3d6",
+  "opposite/build.js": "3ed4a37f2bca25e8",
   "opposite/deck.js": "f0cd20c8db20cfe7",
   "opposite/emblems.js": "00dd0d88b67b19d2",
   "opposite/furniture.js": "532aa50c0426b8bf",
@@ -106,23 +106,24 @@ const PRECACHE = {
   "opposite/main.js": "11f39f16b15ff441",
   "opposite/maker.js": "138ba4112f4ba5d7",
   "opposite/math.js": "7644abeb298536d7",
+  "opposite/nights.js": "e1ec5c5e24b0d293",
   "opposite/opposite.css": "8d2efdce2d19e40f",
   "opposite/pace.js": "181a4ad74d9bf07e",
   "opposite/paint.js": "bde6197392cfa0be",
   "opposite/pieces.js": "538fee634e033076",
   "opposite/plan.js": "d20bf51c03c8e1f7",
-  "opposite/play.js": "ed9b491197e2d41f",
+  "opposite/play.js": "9ad9972fd2d4bf5e",
   "opposite/reckon.js": "8ad43380a043f37c",
   "opposite/save.js": "dd3a5638e52e0adb",
   "opposite/sets.js": "c6cd68f12f210016",
-  "opposite/shaders.js": "c2e7905116322358",
-  "opposite/shell.js": "41e07d128205be9d",
-  "opposite/sound.js": "0f633b14fef821d6",
-  "opposite/stage.js": "f10e05ec3d69654f",
-  "opposite/story.js": "ca89a31d4a7bf5aa",
-  "opposite/under.js": "5d2d9420e3ea1ef5",
+  "opposite/shaders.js": "8ce7d6b2a893c6f7",
+  "opposite/shell.js": "5c1e08c1cea8e29d",
+  "opposite/sound.js": "0a96a8152da8ac75",
+  "opposite/stage.js": "368eebf53f2639a9",
+  "opposite/story.js": "32abb2d06db20370",
+  "opposite/under.js": "118f1c43d8e0d7ba",
   "opposite/upstairs.js": "021326f379ee449b",
-  "opposite/words.js": "a8776c243fff8745",
+  "opposite/words.js": "58eb2a90817a5902",
   "palimpsest/content/annexe-documents.js": "e5a6a24384cf5e01",
   "palimpsest/content/annexe-puzzles.js": "86906e65f459988c",
   "palimpsest/content/annexe-scenes.js": "1b6cc0180df123eb",

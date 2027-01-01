@@ -4,11 +4,12 @@
 // floor is y = 0. It's 4 wide, 3.1 high and 5 deep, and the window is in the wall at z = 0.
 // Any of three walls may have a door: L at x = -2, R at x = 2 and B, the back, at z = 5. So
 // each wall is made both ways, and whichever is wanted is drawn (`parts` in makeRoom).
-import { Builder, PRISM, TRAP } from "./build.js";
+import { Builder, FLAME, PRISM, TRAP } from "./build.js";
 import { PAINT, plateUv } from "./paint.js";
 import { BRASS, EBONY, COPPER, IRON, MAHOGANY, OAK, WHITE, bands, disc, wallClock } from "./pieces.js";
 import { FURNISH } from "./furniture.js";
 import { SETS } from "./sets.js";
+import { chairs, gap, handLamp, heldLamp, lid, orme, ormeArm } from "./under.js";
 import { PLATE } from "./bells.js";
 
 export const WIDE = 4;
@@ -299,6 +300,10 @@ export function makeParts() {
     b.look({ ...OAK, tint: "#4a3321", gloss: 0.2 }, () => { for (const y of [0.25, 1.5]) b.box([0.02, y, 0.02], [0.82, y + 0.13, 0.04]); });
     b.look(IRON, () => { for (const y of [0.29, 1.54]) { b.box([0, y, 0.04], [0.5, y + 0.045, 0.047], { quiet: true }); b.ball([0.5, y + 0.022, 0.044], 0.028, { sides: 8, quiet: true }); } });
   });
+  // SPOILERS. For the nights.
+  part("hooked", (b) => handLamp(b));
+  for (const [name, make] of Object.entries({ held: heldLamp, lid, gap, chairs, orme, ormearm: ormeArm })) part(name, make);
+  part("ormelamp", (b) => handLamp(b, [0, 0, 0], { metal: FLAME, glow: 0.5 }));
   // A covered plate, for the floor.
   part("covered", (b) => {
     b.look({ paint: PAINT.plain, tint: "#f4efe2", gloss: 0.9 }, () => b.lathe([0, 0, 0], [[0.09, 0], [0.15, 0.015], [0.155, 0.02], [0.1, 0.012]], { sides: 26 }));

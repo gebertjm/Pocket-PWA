@@ -140,6 +140,11 @@ const VOICES = {
   slack: (t) => { knock(t + 0.05, 0.12, 640); hiss(t + 0.1, 0.16, 0.05, { from: 2200, q: 4 }); knock(t + 0.4, 0.07, 520); },
   every: (t) => { for (let i = 0; i < 44; i++) bell(t + (i / 44) * 2.6 + Math.random() * 0.1, 72 + [0, 2, 4, 7, 9, 12, 14][i % 7], 0.05, 1.4, { hall: 1 }); knock(t + 3.1, 0.5, 150); knock(t + 3.18, 0.3, 90); },
   chime: (t) => bell(t, 84, 0.12, 1.6),
+  // Somebody's keys going by, and their feet overhead or underneath; a bolt; and an owl.
+  keys: (t) => { for (let i = 0; i < 9; i++) { const at = t + i * 0.13 + Math.random() * 0.05; const loud = 0.03 * Math.sin(((i + 1) / 10) * Math.PI); for (const f of [3100, 4250, 5300]) tone(f * (0.96 + Math.random() * 0.08), at, 0.09, loud, { hall: 0.9 }); } },
+  tread: (t) => { for (let i = 0; i < 5; i++) { tone(i % 2 ? 66 : 72, t + i * 0.46, 0.2, 0.2, { slide: 44, hall: 0.9 }); if (i === 2) tone(260, t + i * 0.46 + 0.1, 0.3, 0.008, { type: "sawtooth", slide: 300, low: 700, rise: 0.1, hall: 1 }); } },
+  bolt: (t) => { hiss(t, 0.5, 0.2, { from: 700, slide: 1500, q: 2, rise: 0.05, hold: 0.3, hall: 1 }); tone(180, t, 0.5, 0.05, { type: "sawtooth", slide: 240, low: 600, rise: 0.06, hold: 0.3, hall: 1 }); knock(t + 0.56, 0.6, 150); knock(t + 0.6, 0.3, 430); },
+  owl: (t) => { for (const [at, secs] of [[0, 0.5], [0.85, 0.16], [1.1, 0.16], [1.34, 0.9]]) tone(392, t + at, secs, 0.03, { slide: 372, rise: 0.07, hold: secs * 0.5, hall: 1 }); },
   answer: (t, i) => { bell(t, [69, 72, 76][i], 0.16, 3.6, { hall: 1 }); tone(hz([45, 45, 48][i]), t, 3.4, 0.07, { type: "triangle", low: 500, rise: 0.05, hall: 1 }); },
 };
 

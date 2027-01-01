@@ -5,6 +5,7 @@ import { ROOM } from "../../app/opposite/deck.js";
 import { CELLS, DOOR, WIDE, belongsIn, beside, callable, call, distances, floorOf, goThrough, goTo, homeOf, offerAt, openWall, pathTo, setLamp, take, unlock, wallsHere, wayOut } from "../../app/opposite/plan.js";
 import * as story from "../../app/opposite/story.js";
 import { ROUND, goUnder, pull } from "../../app/opposite/bells.js";
+import { CALLS, DUE, HATCH, LONG, TOWER, canKeep, move, movesTo, newNight, onRoof, sitsOut } from "../../app/opposite/nights.js";
 import { nextMove } from "./bots.mjs";
 
 export const TOP = homeOf("top");
@@ -243,6 +244,119 @@ export function toTheBells(life, { most = 120, each = () => {} } = {}) {
     story.evening(life);
   }
   return { life, days: life.number - from, done: life.under === 2 };
+}
+// ---------- The nights ----------
+// What a house still wants before all seven could be kept in it, as roundNeeds has it. Each has
+// so many moves to be got to in, so a long way round won't do.
+const LEGS = CALLS.map((id, i) => [i ? homeOf(CALLS[i - 1]) : DOOR, homeOf(id), DUE[i] - (i ? DUE[i - 1] : 0)]);
+function nightNeeds(day, legs = LEGS) {
+  const doors = new Map();
+  const build = new Map();
+  const lacks = (cell, w) => { const r = day.rooms[cell]; return r ? (r.doors.includes(w) ? 0 : r.right ? 4 : 7) : w === "U" ? 1 : 0.2; };
+  const there = (cell) => { const r = day.rooms[cell]; return r ? 0.01 : belongsIn(cell) ? 2 : 2.5; };
+  const ask = (cell, way) => { const r = day.rooms[cell]; if (!r) build.set(cell, (build.get(cell) ?? "") + way); else if (!r.doors.includes(way)) doors.set(`${cell}${way}`, [cell, way]); };
+  for (const [from, to, most] of legs) {
+    // The cheapest way to everywhere in each number of moves.
+    let now = new Map([[from, { sum: 0, was: null }]]);
+    let best = null;
+    for (let n = 1; n <= most; n++) {
+      const next = new Map();
+      for (const [cell, step] of now) for (const way of ["L", "R", "U", "D"]) {
+        const on = beside(cell, way);
+        if (on < 0) continue;
+        const sum = step.sum + there(on) + (way === "U" ? lacks(cell, "U") : way === "D" ? lacks(on, "U") : lacks(cell, way) + lacks(on, way === "L" ? "R" : "L"));
+        if (sum < (next.get(on)?.sum ?? 1e9)) next.set(on, { sum, was: step, cell, way });
+      }
+      now = next;
+      if (now.has(to) && now.get(to).sum < (best?.[1].sum ?? 1e9)) best = [to, now.get(to)];
+    }
+    for (let [cell, step] = best; step.was; cell = step.cell, step = step.was) { if (step.way === "U") ask(step.cell, "U"); else if (step.way === "D") ask(cell, "U"); else { ask(step.cell, step.way); ask(cell, step.way === "L" ? "R" : "L"); } }
+  }
+  for (const [, to] of legs) if (!day.rooms[to]) build.set(to, build.get(to) ?? "");
+  return { doors: [...doors.values()], build };
+}
+// Spends a day on tomorrow night. Says whether it'll do.
+export const layOut = (life) => buildFor(life, LEGS, () => canKeep(newNight(life.day.rooms)));
+function buildFor(life, legs, done) {
+  const { day } = life;
+  story.eat(life);
+  const arrive = () => { take(day); story.readClock(life, day.rooms[day.at].id); };
+  const tend = () => { for (const cell of rightCells(day)) if (!day.rooms[cell].took && distances(day).get(cell) === 0) { walk(day, cell); arrive(); } };
+  tend();
+  const tried = new Set();
+  for (let turns = 0; turns < 90 && !done(); turns++) {
+    const far = distances(day);
+    const near = (cell) => (far.get(cell) ?? 99) < day.light;
+    const { doors, build } = nightNeeds(day, legs);
+    const wall = day.walls > 0 && doors.filter(([cell, way]) => near(cell) && wallsHere(day, cell).includes(way)).sort((a, b) => Number(day.rooms[b[0]].right) - Number(day.rooms[a[0]].right))[0];
+    if (wall) { walk(day, wall[0]); openWall(day, wall[1]); continue; }
+    const ways = [...far.keys()].filter(near).flatMap((cell) => ["L", "R", "U"].map((way) => [cell, way, wayOut(day, cell, way)])).filter(([cell, way, out]) => out && !out.built && !tried.has(`${cell}${way}`) && (!offerAt(day, cell, way).locked || day.keys > 0));
+    const wanted = ways.filter(([, , out]) => build.has(out.to)).sort((a, b) => far.get(a[0]) - far.get(b[0]))[0];
+    const gap = (cell) => Math.min(...[...build.keys()].map((to) => Math.abs((to % WIDE) - (cell % WIDE)) + Math.abs(floorOf(to) - floorOf(cell))));
+    const next = wanted ?? (build.size ? ways.sort((a, b) => gap(a[2].to) - gap(b[2].to))[0] : null);
+    if (!next) break;
+    const [cell, way, out] = next;
+    walk(day, cell);
+    if (offerAt(day, cell, way).locked) unlock(day, cell, way);
+    const home = belongsIn(out.to);
+    const called = home && ROOM[home].cost <= day.fuses && callable(day, cell, way, life.clocks.includes(home) ? [home] : []).length ? call(day, cell, way, home) : null;
+    const { rooms } = offerAt(day, cell, way);
+    const needs = build.get(out.to) ?? "";
+    const worth = ({ id, doors: has }) => (id === home ? 50 : 0) + [...needs].filter((w) => has.includes(w) || beside(out.to, w) === cell).length * 5 + has.length - ROOM[id].cost;
+    const can = [0, 1, 2].filter((i) => ROOM[rooms[i].id].cost <= day.fuses);
+    const pick = called ?? can.reduce((a, b) => (worth(rooms[b]) > worth(rooms[a]) ? b : a));
+    if (!goThrough(day, way, pick)) { tried.add(`${cell}${way}`); continue; }
+    arrive();
+    tend();
+  }
+  return done();
+}
+// Goes round all seven on a night that's begun. Says whether that's the bolt.
+export function keepRound(life) {
+  const { night } = life;
+  for (const [i, id] of CALLS.entries()) {
+    while (night.at !== homeOf(id) || night.beat < DUE[i]) {
+      const came = move(night, movesTo(night).way(homeOf(id))?.[0] ?? night.at);
+      if (!came || came.over || (night.beat >= DUE[i] && !came.company)) return false;
+      if (came.company) { story.noteCall(life, came.rang); if (came.all) return story.drawBolt(life) || life.late > 1; }
+    }
+  }
+  return false;
+}
+// To the ladder room and out. Says whether anybody was there, or null if there's no getting to it.
+export function upAtNight(life) {
+  const { night } = life;
+  for (const to of movesTo(night).way(HATCH) ?? [null]) if (to === null || !move(night, to) || night.beat >= LONG) return null;
+  if (life.late < 2 || !night.rooms[HATCH].right) return null;
+  story.goUp(life, onRoof(night));
+  return onRoof(night);
+}
+// Has those windows lit this evening and nothing else, if it can, and a way up to the ladder
+// room. Says whether it has.
+export function paint(life, want = TOWER) {
+  const { day } = life;
+  const legs = [...want.filter((cell) => cell !== HATCH).map((cell) => [DOOR, cell, 14]), [DOOR, HATCH, 20]];
+  buildFor(life, legs, () => { const far = distances(day); return legs.every(([, cell]) => far.has(cell)); });
+  const wrong = () => ALL.filter((cell) => day.rooms[cell] && day.rooms[cell].lit !== want.includes(cell) && (distances(day).get(cell) ?? 99) <= day.light);
+  for (let next = wrong(); next.length; next = wrong()) { const far = distances(day); next.sort((a, b) => far.get(a) - far.get(b)); walk(day, next[0]); setLamp(day, want.includes(next[0])); }
+  return sitsOut(newNight(day.rooms)) && movesTo(newNight(day.rooms), DOOR).far.has(HATCH) && Boolean(day.rooms[HATCH].right);
+}
+// However many days all of that takes, from any morning after the lamp can be had.
+export function toTheRoof(life, { most = 160, each = () => {} } = {}) {
+  const from = life.number;
+  const at = {};
+  while (life.late < 4 && life.number - from < most) {
+    story.morning(life);
+    if (life.ring) story.answerPhone(life);
+    while (life.step.length) story.takeStep(life);
+    story.borrowLamp(life);
+    if (life.late < 2) layOut(life); else paint(life);
+    story.evening(life);
+    if (story.stayUp(life)) { if (life.late < 2) { if (canKeep(life.night)) keepRound(life); } else if (sitsOut(life.night) || life.late < 3) upAtNight(life); }
+    at[life.late] ??= life.number - from;
+    each(life);
+  }
+  return { life, days: life.number - from, at, done: life.late === 4 };
 }
 if (process.argv[1]?.endsWith("climber.mjs")) {
   const lives = Number(process.argv[2] ?? 200);

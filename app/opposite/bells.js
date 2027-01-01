@@ -22,7 +22,7 @@ const gain = (list, item) => { if (!list.includes(item)) list.push(item); };
 export function pull(life) {
   const { day } = life;
   const { id, right } = day.rooms[day.at];
-  if (life.things.includes("pencil")) gain(life.plates, id);
+  notePlate(life, id);
   if (day.at !== DOOR && !right) return { plate: PLATE[id], rang: 0, opened: false };
   const i = ROUND.indexOf(id);
   const before = day.rung;
@@ -36,6 +36,8 @@ export function pull(life) {
   if (opened) life.under = 1;
   return { plate: PLATE[id], rang: Math.max(1, day.rung), opened, hushed: day.rung < before };
 }
+// What's engraved on the plate of a room you're in, which is there to be seen at any time.
+export function notePlate(life, id) { if (life.things.includes("pencil")) gain(life.plates, id); }
 // Going in, which is all there is to do once it's open.
 export function goUnder(life) { if (!life.under) return false; life.under = Math.max(life.under, 2); return true; }
 // Pencil by two of the pulls, from when there's first a pencil in the house.
