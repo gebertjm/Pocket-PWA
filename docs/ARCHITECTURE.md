@@ -1783,8 +1783,9 @@ the first story: the Trestle in 1.36.0, the last room in 1.37.0, a beginning and
 - **The fewest papers are worked out a little at a time** (`fewest()` is a generator), because
   a slow phone may need a second for it.
 
-CI runs the browser tests as one job per device, side by side, because a single
-job had come close to its time limit.
+CI runs the browser tests as two jobs per device, each with half of them
+(`--shard`), side by side, because one job per device had come close to its time
+limit.
 
 ## Quiet Hours (a preview since 1.52.0, released in 1.56.0)
 
