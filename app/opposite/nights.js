@@ -21,6 +21,9 @@ export const hourAt = (beat) => 21 + beat / 6;
 // The windows that are to be lit if there's to be company on the roof: what's in the painting
 // that hangs in some of the rooms.
 export const TOWER = Object.freeze([cellAt(2, 1), cellAt(1, 3), cellAt(0, 5), cellAt(4, 8)]);
+// And what the three pieces of needlework make, one over the other, as a front with its lamps lit.
+const SEWN = [".###.", "#...#", "#####", "#...#", "#.#.#", "#.#.#", "#...#", "#####", ".###."].flatMap((row, i) => [...row].flatMap((v, col) => (v === "#" ? [cellAt(col, 8 - i)] : []))).sort((a, b) => a - b).join();
+export const isSewn = (lit) => [...lit].sort((a, b) => a - b).join() === SEWN;
 // Whether they were, in the house you're in, and nothing else but the front hall.
 export const sitsOut = (night) => { const lit = litBy(night).filter((cell) => cell !== DOOR).join(); return [TOWER, mirrored(TOWER)].some((want) => want.join() === lit); };
 // Whether she's out there. She is once her round's done, and `out` is a night when she doesn't

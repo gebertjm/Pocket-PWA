@@ -15,8 +15,8 @@ import { ROOM } from "./deck.js";
 import { DOOR, TALL, WIDE, beside, call, callable, cellAt, colOf, dice, distances, floorOf, goThrough, goTo, homeOf, litWindows, mirrored, offerAt, openWall, pathTo, redraw, setLamp, shaftFrom, stuck, take, unlock, wallsHere, wayOut } from "./plan.js";
 import * as story from "./story.js";
 import { BOARD, PLATE, bigness, goUnder, notePlate, noteIn, notedIn, pull as pullBell, readSampler, samplerIn } from "./bells.js";
-import { CALLS, DUE, HATCH, TOWER, downstairs, finished, hers, hourAt, litBy, madeHere, move, movesTo, onRoof, swinging } from "./nights.js";
-import { ABOUT, ACROSS, AGAIN, BREAKFAST, DOWN, DRAWING, END, FLOORS, HATCH as OVERHEAD, HEAVY, HOME, KEEPER as ORME, MARKS, MORNING, NIGHTS, PAINTED, PAPERS, PEAL, PLATES, PULLED, ROOF as UPTHERE, STRUCK, THINGS as KEPT, TOUCH, WHOLE } from "./words.js";
+import { CALLS, DUE, HATCH, TOWER, downstairs, finished, hers, hourAt, litBy, madeHere, isSewn, sitsOut, move, movesTo, onRoof, swinging } from "./nights.js";
+import { ABOUT, ACROSS, AGAIN, BREAKFAST, DOWN, DRAWING, END, FLOORS, HATCH as OVERHEAD, HEAVY, HOME, KEEPER as ORME, MARKS, MORNING, NIGHTS, PAINTED, PAPERS, PEAL, PLATES, PULLED, ROOF as UPTHERE, SEWN as SEWNUP, STRUCK, THINGS as KEPT, TOUCH, WHOLE } from "./words.js";
 import { loadOpposite, saveOpposite } from "./save.js";
 import { bellsPicture, notebook, paintedPicture, picture, samplerPicture } from "./book.js";
 import * as sound from "./sound.js";
@@ -628,7 +628,7 @@ export async function play(root, { leave }) {
     put([
       { id: "out", at: real([-1.95, 1.2, PLANK.z]), label: "Back to the cellar", lead: true, act: () => busily(async () => { await look(real([-1.95, 1.3, PLANK.z])); sound.once("shut"); await cut(() => { s.here = cellarNow(); s.eye = real([0.9, EYE, PLANK.z], CELLAR); s.yaw = -0.7; s.pitch = -0.1; }, 3); enter("room", "The cellar. Arrow keys look around."); say("The cellar."); }) },
       { id: "orme", at: real([0.02, 0.82, 2.62]), label: "The book", act: () => busily(async () => { await look(real([0.02, 0.82, 2.62])); if (!life.papers.includes("orme")) life.papers.push("orme"); keep(); await read("orme"); }) },
-      { id: "cups", at: real([0.42, 0.8, 2.66]), label: "The cups", act: tell([0.42, 0.8, 2.66], ORME.cups) },
+      { id: "cups", at: real([0.42, 0.8, 2.66]), label: "The cups", act: tell([0.42, 0.8, 2.66], life.late > 3 ? ORME.two : ORME.cups) },
       { id: "hooks", at: real([-1.9, 1.5, 3.35]), label: "The hooks", act: () => busily(async () => { await look(real([-1.9, 1.35, 3.35])); if (!story.borrowLamp(life)) { say(life.things.includes("lamp") ? ORME.hung : ORME.hooks); return; } keep(); sound.once("latch"); s.here.hooked = false; say(`${ORME.borrow} ${ABOUT.lamp}`); }) },
       { id: "calendar", at: real([0.75, 1.72, 4.95]), label: "The calendar", act: tell([0.75, 1.72, 4.95], ORME.calendar(life.things.includes("photograph"))) },
       { id: "fire", at: real([1.8, 0.45, 2.45]), label: "The fire", act: tell([1.8, 0.45, 2.45], ORME.fire) },
@@ -1175,7 +1175,9 @@ export async function play(root, { leave }) {
     over(calm.matches ? 0.01 : 1.4, (t) => { s.yaw = lerp(from[0], to, t); s.pitch = lerp(from[1], pitch + end[1], t); s.fov = lerp(from[2], fov, t); });
     const { last, nights } = life;
     const head = el("h2", { text: `Evening ${nights}`, tabindex: "-1" });
-    const line = nights === 1 ? "The job sheet said there was nobody in either of them." : life.home === story.OFF ? "Not one light, in either of them." : life.home > story.OFF ? "Somebody’s having supper. Somebody’s practising the piano." : life.home && last.shown.length === 1 && last.lit.length === 1 ? "One window each." : last.answered ? `${life.home ? "She" : "Whoever it is, they"} saw.${last.shown.length ? "" : " And then they put everything out."}` : life.home ? (last.shown.length ? "You’ve seen that before." : "Not one light, in the whole of it.") : life.asked >= story.TOPMOST ? "There’s one light, right at the top." : last.shown.length ? "The same as last night." : "Not one light, in the whole of it.";
+    const [mine, theirs] = [last.lit, last.shown].map(isSewn);
+    const sewn = mine && theirs ? "both" : mine ? "mine" : theirs ? "theirs" : "";
+    const line = nights === 1 ? "The job sheet said there was nobody in either of them." : life.home === story.OFF ? "Not one light, in either of them." : sewn && !last.answered ? SEWNUP[sewn] : life.home > story.OFF ? "Somebody’s having supper. Somebody’s practising the piano." : life.home && last.shown.length === 1 && last.lit.length === 1 ? "One window each." : last.answered ? `${life.home ? "She" : "Whoever it is, they"} saw.${last.shown.length ? "" : " And then they put everything out."}` : life.home ? (last.shown.length ? "You’ve seen that before." : "Not one light, in the whole of it.") : life.asked >= story.TOPMOST ? "There’s one light, right at the top." : last.shown.length ? "The same as last night." : "Not one light, in the whole of it.";
     show(el("div", { class: "on-end" }, [
       head,
       el("p", { text: line }),
@@ -1426,7 +1428,7 @@ export async function play(root, { leave }) {
       sound.where({ night: 1, out: 1 });
       say("");
     }, 3);
-    say(there ? UPTHERE.sits : UPTHERE.nobody);
+    say(there ? UPTHERE.sits : sitsOut({ rooms: life.day.rooms }) ? UPTHERE.soon : UPTHERE.nobody);
     if (!there) return;
     await wait(calm.matches ? 0.5 : 2.4);
     await wave(first ? UPTHERE.waves : UPTHERE.again);
@@ -1461,7 +1463,7 @@ export async function play(root, { leave }) {
     const { night } = life;
     const stand2 = () => walk([OUT.eye], { yaw: OUT.yaw, pitch: OUT.pitch, secs: 1.2 });
     put([
-      { id: "chairs", at: [ROOF.chairs[0], ROOF.y + 0.6, ROOF.chairs[2]], label: "The chairs", lead: !s.roof.company, act: () => busily(async () => { await stand2(); await look([ROOF.chairs[0], ROOF.y, ROOF.chairs[2]]); await read("roof"); }) },
+      { id: "chairs", at: [ROOF.chairs[0], ROOF.y + 0.6, ROOF.chairs[2]], label: "The chairs", lead: !s.roof.company, act: () => busily(async () => { await stand2(); await look([ROOF.chairs[0], ROOF.y, ROOF.chairs[2]]); if (life.late > 3) say(UPTHERE.sat); else await read("roof"); }) },
       { id: "edge", at: [0.36, ROOF.y, ROOF.from], label: "Over the edge", act: () => busily(async () => { await walk([[1.5, 24.5, 4], [1.5, 24.5, 1.3]], { yaw: Math.PI + 0.1, pitch: -0.5 }); say(UPTHERE.lights(litBy(night).length)); }) },
       ...(s.roof.company ? [{ id: "across", at: notHer, label: "The other roof", lead: true, act: () => busily(async () => { await stand2(); await wave(UPTHERE.again); }) }] : []),
       { id: "down", at: [0.5, ROOF.y + 0.2, ROOF.to], label: "Back down the ladder", lead: true, act: () => busily(async () => { await look([0.5, ROOF.y, ROOF.to]); await cut(() => { Object.assign(s, { ...before, roof: null, cells: [] }); stand(); sound.where({ night: 1, out: 0 }); }, 3); say(NIGHTS.room(nameOf(s.here.id), night.rooms[night.at].lit)); }) },

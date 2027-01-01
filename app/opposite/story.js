@@ -2,7 +2,7 @@
 // from one day to the next. It's all plain data and sums, with no screen in it, so that it can
 // be tested. docs/opposite/spoilers.md says what it means.
 import { ROOM, ROOMS } from "./deck.js";
-import { CALLS, LONG, howFar, madeUp, newNight, sitsOut } from "./nights.js";
+import { CALLS, LONG, howFar, isSewn, madeUp, newNight, sitsOut } from "./nights.js";
 import { CELLS, DOOR, TALL, WENT, cellAt, colOf, dice, floorOf, homeOf, litWindows, mirrored, newDay, shaftFrom } from "./plan.js";
 
 // ---------- Pictures ----------
@@ -84,7 +84,7 @@ export function morning(life) {
   const { night } = life;
   life.made = night ? madeUp(night, life.made) : life.made;
   const far = night && howFar(night.kept);
-  life.card = far && (far.all || life.late < 2) ? far : null;
+  life.card = life.under && isSewn(life.last?.lit ?? []) ? { lamp: true } : far && (far.all || life.late < 2) ? far : null;
   life.night = null;
   life.number += 1;
   life.time = "day";
@@ -94,9 +94,9 @@ export function morning(life) {
   // first question.
   const slip = SLIPS[asking(life)?.id];
   if (life.asked >= CLIMB && life.asked < TOPMOST && slip && ![...life.papers, ...life.step].includes(slip)) { life.step.push(slip); gain(life.shown, ASKS[life.asked].id); }
-  // The same call twice in a row tells nobody anything, so after the first it's every third day.
+  // The same call over and over tells nobody anything, so it's twice as long each time.
   const stuck = life.misses >= 3 && asking(life)?.id;
-  life.ring = life.home === 1 ? "home" : life.number === 2 && life.asked === 0 ? "first" : stuck && (life.misses % 3 === 0 || !life.papers.includes(`phone-${stuck}`)) ? stuck : "";
+  life.ring = life.home === 1 ? "home" : life.number === 2 && life.asked === 0 ? "first" : stuck && (Number.isInteger(Math.log2(life.misses / 3)) || !life.papers.includes(`phone-${stuck}`)) ? stuck : "";
   return life.day;
 }
 const standing = (rooms) => Object.fromEntries(Object.entries(rooms).map(([cell, { id, doors, lit, right }]) => [cell, { id, doors, lit, right: Boolean(right) }]));
@@ -362,7 +362,7 @@ export function readLife(raw) {
   life.calls = (Array.isArray(raw.calls) ? [...new Set(raw.calls)] : []).filter((i) => Number.isInteger(i) && i >= 0 && i < CALLS.length * 2).sort((a, b) => a - b);
   life.left = readRooms(raw.left);
   for (const [cell, r] of Object.entries(raw.made && typeof raw.made === "object" ? raw.made : {})) if (cellOk(Number(cell)) && ROOM[r?.id] && typeof r.doors === "string") life.made[cell] = { id: r.id, doors: tidied(r.doors) };
-  life.card = raw.card?.all === true ? { all: true } : CALLS.includes(raw.card?.to) ? { to: raw.card.to } : CALLS.includes(raw.card?.missed) ? { missed: raw.card.missed } : null;
+  life.card = raw.card?.lamp === true ? { lamp: true } : raw.card?.all === true ? { all: true } : CALLS.includes(raw.card?.to) ? { to: raw.card.to } : CALLS.includes(raw.card?.missed) ? { missed: raw.card.missed } : null;
   life.ring = typeof raw.ring === "string" ? raw.ring : "";
   life.backwards = raw.backwards === true;
   life.last = raw.last && typeof raw.last === "object" ? { lit: list(raw.last.lit, cellOk), shown: list(raw.last.shown, cellOk), answered: raw.last.answered === true } : null;

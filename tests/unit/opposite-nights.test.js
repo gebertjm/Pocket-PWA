@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { ROOM } from "../../app/opposite/deck.js";
 import { CELLS, DOOR, TALL, belongsIn, beside, cellAt, colOf, floorOf, goThrough, homeOf, mirrored, offerAt, setLamp, wayOut } from "../../app/opposite/plan.js";
 import { PLATE } from "../../app/opposite/bells.js";
-import { CALLS, DUE, HATCH, LONG, PAUSE, TOWER, canKeep, downstairs, finished, hers, hourAt, howFar, litBy, madeHere, move, movesTo, newNight, onRoof, sitsOut, swinging, waysBy, whereabouts } from "../../app/opposite/nights.js";
+import { SAMPLERS } from "../../app/opposite/emblems.js";
+import { CALLS, DUE, HATCH, LONG, PAUSE, TOWER, canKeep, downstairs, finished, hers, hourAt, howFar, isSewn, litBy, madeHere, move, movesTo, newNight, onRoof, sitsOut, swinging, waysBy, whereabouts } from "../../app/opposite/nights.js";
 import { BELOWNIGHT, HATCH as OVERHEAD, KEEPER, MARKS, NIGHTS, PAINTED, PAPERS, PLATES, ROOF } from "../../app/opposite/words.js";
 import { clockText } from "../../app/opposite/reckon.js";
 import * as story from "../../app/opposite/story.js";
@@ -263,6 +264,29 @@ test("the morning after company there's word of how far it went, until it's gone
   assert.equal(life.night.kept.length, 1);
   story.morning(life);
   assert.equal(life.card, null);
+});
+
+test("the front the needlework makes is known for what it is, here or over there, and thanked for", () => {
+  const rows = SAMPLERS.flatMap(({ band }) => band);
+  const lit = rows.flatMap((row, i) => [...row].flatMap((v, col) => (v === "1" || v === "#" || v === 1 ? [cellAt(col, TALL - 1 - i)] : [])));
+  assert.equal(rows.length, TALL);
+  assert.equal(lit.length, 28);
+  assert.ok(lit.includes(DOOR) && isSewn(lit) && isSewn(mirrored(lit)));
+  assert.ok(!isSewn(lit.slice(1)) && !isSewn([...lit, cellAt(1, 1) === lit[0] ? 0 : cellAt(1, 2)]) && !isSewn([]));
+  const life = lent();
+  life.last.lit = lit;
+  story.morning(life);
+  assert.deepEqual(life.card, { lamp: true });
+  assert.deepEqual(story.readLife(json(life)).card, { lamp: true });
+  assert.match(KEEPER.card(life.card), /the lamp I sewed/);
+  story.evening(life);
+  story.morning(life);
+  assert.equal(life.card, null);
+  // Nobody who hasn't been in her room hears from her.
+  const other = wholeClimb(3).life;
+  other.last.lit = lit;
+  story.morning(other);
+  assert.equal(other.card, null);
 });
 
 // ---------- The roof ----------

@@ -181,12 +181,13 @@ export const KEEPER = {
   since: ["“Bells: rung, all nine, in their order, and not by me. Breakfast for one, daily.”", "“Lamp: whoever’s up last may have the loan of it. They’re not to mind the rooms. I do yesterday’s. Today’s aren’t finished with.”"],
   round: "“I look in at the same rooms at the same time, and I don’t wait about. Nobody’s ever kept me company all the way.”",
   // And on a card with the breakfast, after a night when somebody has.
-  card: ({ all, to, missed }, the) => `“${all ? "Company, all the way round. I’ve drawn the bolt." : `${to ? `Company as far as ${the(to)}` : `You weren’t in ${the(missed)}`}. I finished by myself. I’ve left the rooms you came by made up.`}”`,
+  card: ({ all, to, missed, lamp }, the) => `“${lamp ? "That’s the lamp I sewed when I was nine, window for window. I never thought to see it lit. I sat and looked at it till it went out." : all ? "Company, all the way round. I’ve drawn the bolt." : `${to ? `Company as far as ${the(to)}` : `You weren’t in ${the(missed)}`}. I finished by myself. I’ve left the rooms you came by made up.`}”`,
   chairs: "“I’ll sit out when there’s four lit, the same as in the painting. I’ll not sit out for less.”",
   sat: "“Company, on the roof. Three chairs out. The third’s not been sat in.”",
   shut: "There’s no handle on it, and no keyhole. There’s a bell over it, and it’s polished, but there’s nothing on its plate.",
   inside: "It’s warm in here.",
   cups: "Three cups. Two of them have never been used. The other one’s warm.",
+  two: "Three cups. Two of them are warm. The other one’s never been used.",
   hooks: "Three hooks. Two of the lamps have gone, and the paper’s darker where they hung. The third one’s lit. You leave it. It’s somebody’s.",
   borrow: "You take the last one down. It’s warm, and it’s full.",
   hung: "Three hooks, and nothing on any of them.",
@@ -198,13 +199,13 @@ export const BREAKFAST = ["Two eggs and a slice of toast, and it’s all still h
 const often = (n) => (n === 1 ? "once" : TIMES[n]);
 export const NIGHTS = {
   first: "Nine o’clock. It’s dark, and the rooms aren’t quite as you left them.",
-  again: "Nine o’clock.",
-  made: "Nine o’clock. Some of the rooms you came by on other nights are still made up.",
+  again: "Nine o’clock, and it’s the house as it was yesterday.",
+  made: "Nine o’clock, and it’s the house as it was yesterday. Some of the rooms you came by on other nights are still made up.",
   room: (name, lit) => `${name}.${lit ? " The lamp’s been left on." : ""}`,
   cellar: "The cellar. You can’t hear anything from down here but the bells.",
   away: "A long way down, a bell rings by itself.",
   below: (plate) => `A bell rings by itself. It’s one of the green ones: ${PLATES[plate]}.`,
-  company: (n) => `The lamp comes up, and there’s nobody by it. The bell-pull turns. A long way down a bell rings${n === 1 ? "," : ""} ${often(n)}.${n < 7 ? " Whoever it is isn’t stopping." : ""}`,
+  company: (n) => `The lamp comes up, and there’s nobody by it. The bell-pull turns. A long way down a bell rings${n === 1 ? "," : ""} ${often(n)}.${n < 7 ? " Then the keys are off again." : ""}`,
   bolt: "And then, over your head, somebody draws a bolt.",
   late: "The bell-pull’s still moving. You’ve only just missed somebody.",
   near: { U: "Footsteps, overhead.", D: "Footsteps, under the floor.", L: "Somebody’s keys, on the other side of the wall on the left.", R: "Somebody’s keys, on the other side of the wall on the right.", here: "Somebody’s keys go by, and there’s nobody there." },
@@ -221,10 +222,14 @@ export const NIGHTS = {
 };
 export const HATCH = { shut: "There’s a hatch in the ceiling, over the ladder. It’s bolted, and the bolt’s on the outside.", day: "It’s bolted again, now that it’s day.", open: "The bolt’s off. It lifts, and there’s cold air, and stars." };
 export const PAINTED = { title: "The painting", line: "A tall house on a square, in the evening. It’s nine floors high and five windows across, and four of them have been painted lit." };
+// The front with the needlework's windows lit: here, over there, or both.
+export const SEWN = { mine: "It’s a lamp, and it’s as tall as the house.", theirs: "There’s your lamp, over there, as tall as the house.", both: "Two lamps, and each of them’s as tall as a house." };
 export const ROOF = {
   view: "The roof, at night, and the house across the square.",
   lights: (n) => (n ? `There’s light from ${n === 1 ? "one of your windows" : "your windows"} lying on the square, a long way down. ${n === 1 ? "It’s the one" : "They’re the ones"} you had on yesterday.` : "There’s no light from your windows on the square, a long way down. You’d none on yesterday."),
   nobody: "Three chairs, and the roof across the square with nobody on it.",
+  soon: "Three chairs, and nobody on the roof across the square yet. The light down there’s still yesterday’s.",
+  sat: "Three chairs. Yours is where you left it, and the middle one’s been moved a bit nearer.",
   sits: "There’s a lamp on the roof across the square, and somebody in a chair beside it.",
   waves: "She holds it up. You hold yours up.",
   again: "She’s out on her roof. She lifts the lamp an inch or two, and puts it down.",

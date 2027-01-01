@@ -615,7 +615,7 @@ test("rooms used on one night are there on the next, and the morning says how fa
   await expect(page.locator(".on-time")).toHaveText("9:30", SLOW);
   await upAtNight(page);
   for (const time of ["9:40", "9:50"]) { await press(page, "Wait ten minutes"); await expect(page.locator(".on-time")).toHaveText(time, SLOW); await upAtNight(page); }
-  await expect(says(page)).toContainText("isn’t stopping", SLOW);
+  await expect(says(page)).toContainText("the keys are off again", SLOW);
   await press(page, "Go to bed");
   await press(page, "Go to bed now");
   await ready(page);
@@ -634,9 +634,29 @@ test("rooms used on one night are there on the next, and the morning says how fa
   await press(page, "Stay up");
   await upAtNight(page);
   await expect(says(page)).toContainText("still made up");
+  await fitsAll(page, "what a later night says first");
   await press(page, "Notebook");
   await page.getByRole("button", { name: /^A corridor/ }).click();
   await expect(page.locator(".on-about")).toContainText("It’s been left made up.");
+});
+
+test("the front that's sewn gets an answer: that evening, and with the breakfast", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lit = Array.from({ length: 45 }, (_, cell) => cell).filter((cell) => [".###.", "#####", "#...#", "#.#.#", "#.#.#", "#...#", "#####", "#...#", ".###."][Math.floor(cell / 5)][cell % 5] === "#");
+  await switchOn(page, climbing({ asked: story.LAST, at: 2, home: 2, under: 3, rooms: [], things: ["pencil"], papers: [], nights: 16, time: "night", last: { lit, shown: [2], answered: false } }));
+  await page.goto("/#/opposite/house");
+  await at(page, "end");
+  await expect(page.locator(".on-two").locator("xpath=preceding-sibling::p")).toHaveText("It’s a lamp, and it’s as tall as the house.");
+  await press(page, "Sleep");
+  await ready(page);
+  await touch(page, "plate");
+  await expect(says(page)).toContainText("of light", SLOW);
+  await ready(page);
+  await touch(page, "card");
+  await expect(says(page)).toContainText("the lamp I sewed when I was nine", SLOW);
+  await ready(page);
+  await fitsAll(page, "the card about the lamp");
 });
 
 test("the last of them, and what it opens", async ({ page }) => {

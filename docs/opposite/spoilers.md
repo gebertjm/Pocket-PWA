@@ -518,7 +518,28 @@ Ines as Ines is behind you, and she only gets the nights.
 
 - The third chair hasn't been sat in (Stage 8).
 - "I only get the nights": hers is the house to look for (Stage 8).
+- **The front on the samplers gets an answer.** Lighting those 28 windows takes a whole day, and a
+  tester who did it heard nothing back. Now the evening says what it is, and there's a card of thanks with
+  the breakfast. It asks for nothing more, so nobody's left looking for what isn't there until
+  Stage 7.
 - The big bell and its rope in the clock room are still unused.
+
+## The blind test of it
+
+A separate Claude played from the morning after her room was first opened, with only the
+screen, in two sittings of about 350 moves each.
+
+- **First sitting, days 16 to 19.** It borrowed the lamp, worked out her whole timetable from the cellar
+  in one night, and understood what was wanted. It got three rooms into the round. One miss had cost it two days of
+  building, and nothing told it whether it could try again.
+- **What changed.** Rooms walked through at night stay made up. The card in the morning says how far you
+  got. The line in her book says *all the way*.
+- **Second sitting, days 19 to 27, from the same save.** It went all the way round on its third night, found the
+  hatch from the bolt and the pencil, matched the picture in the lead to the painting at once, lost one night
+  to an empty roof, and met her on day 24. It called the card the most useful clue there was.
+- **What changed after that.** The roof says "yet" when the four are lit today. Every night begins by
+  saying whose house it is. Her cups and the chairs notice that she's had company. The samplers'
+  front gets its answer.
 
 # Stages 7 and 8, in outline
 
