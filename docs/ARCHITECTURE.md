@@ -2068,6 +2068,9 @@ A look test of the next Blue Prince-like game, in 3D. What it's for is in
 - **Sharpness follows the phone** (`pace.js`): up to two dots a pixel, and fewer when pictures
   come slower than 45 a second. If that doesn't help, as on a phone saving its battery, which
   draws 30 whatever it's asked for, it goes back to sharp.
+- **No more than two pictures wait to be drawn** (`gate` in `pace.js`), and a very slow phone
+  rests between them. Left to pile up, they kept a tap waiting for as long as six pictures
+  take, and on GitHub's machines for minutes.
 - **Everything moves by time passed, in `pass()`**, never by counting pictures, so a slow
   phone sees the same evening in fewer steps. Nothing moves while the app is out of sight.
 - **What's tapped is real buttons** laid over the picture where things are, so they can be

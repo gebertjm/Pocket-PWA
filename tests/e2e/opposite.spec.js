@@ -17,6 +17,10 @@ test.afterEach(async ({ page }) => {
   expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
 });
 
+// There's no graphics chip here. One dot a pixel is a quarter of the drawing, and everything
+// on the page is where it would be.
+test.use({ deviceScaleFactor: 1 });
+
 const KEY = "pocket-opposite-preview-v1";
 // The switch, and a clock that runs four times as fast. The house goes by how long each picture
 // says it took, so the same evening passes, in fewer pictures.

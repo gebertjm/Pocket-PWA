@@ -7,7 +7,7 @@ import { add, clamp, cross, ease, heading, lerp, mix3, nearTurn, project, step a
 import { LIGHTS } from "./house.js";
 import { DIAL, DOOR, MIDS, SETS } from "./rooms.js";
 import { THINGS, open, still } from "./stage.js";
-import { pacer } from "./pace.js";
+import { gate, pacer } from "./pace.js";
 import { aside, clockText, shortWay } from "./reckon.js";
 import * as sound from "./sound.js";
 
@@ -468,6 +468,7 @@ export async function play(root, { leave }) {
 
   // ---------- Every picture ----------
   const pace = pacer();
+  const way = gate(stage.gl);
   let sharp = 1;
   let was = 0;
   function fit() {
@@ -480,12 +481,14 @@ export async function play(root, { leave }) {
   new ResizeObserver(fit).observe(canvas);
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (!way.open(performance.now())) return;
     const ms = was ? now - was : 16;
     was = now;
     const next = pace.note(ms);
     if (next) { sharp = next; fit(); }
     pass(Math.min(ms, 1000) / 1000);
     place(stage.draw(s));
+    way.sent(performance.now());
     canvas.dataset.yaw = s.yaw.toFixed(3);
     const at = clockText(s.day);
     if (time.textContent !== at) time.textContent = at;

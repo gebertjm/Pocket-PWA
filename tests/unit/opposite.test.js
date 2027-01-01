@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { add, cross, dot, heading, lookAt, mul, near, nearTurn, perspective, point, project, sub, times, turn } from "./opposite-help.js";
 import { aside, clockText, shortWay } from "../../app/opposite/reckon.js";
-import { pacer } from "../../app/opposite/pace.js";
+import { gate, pacer } from "../../app/opposite/pace.js";
 import { lightAt, risen, standing, still, THINGS } from "../../app/opposite/stage.js";
 import { DOOR, MIDS, PANE, SETS, lateAt, makeParts, makeRooms } from "../../app/opposite/rooms.js";
 import { LIVE, makeFront, makeTown } from "../../app/opposite/house.js";
@@ -201,4 +201,35 @@ test("one slow picture changes nothing", () => {
   const pace = pacer();
   let n = 0;
   assert.deepEqual(feed(pace, () => (++n % 40 ? 16.7 : 300), 1200), []);
+});
+
+// A phone that takes `each` ms to draw a picture, one after another, asked for one 60 times a
+// second. Gives back how many were waiting at worst, how many it drew, and how long it was idle.
+function queueOf(each, secs = 4) {
+  let now = 0;
+  let free = 0; // when it'll have drawn everything it's been sent
+  let idle = 0;
+  const gl = { TIMEOUT_EXPIRED: 1, fenceSync: () => ({ done: free }), flush() {}, deleteSync() {}, clientWaitSync: ({ done }) => (now >= done ? 0 : 1) };
+  const way = gate(gl);
+  let most = 0;
+  let drawn = 0;
+  for (; now < secs * 1000; now += 1000 / 60) {
+    if (!way.open(now)) continue;
+    idle += Math.max(0, now - free);
+    free = Math.max(free, now) + each;
+    drawn += 1;
+    way.sent(now);
+    most = Math.max(most, (free - now) / each);
+  }
+  return { most, rate: drawn / secs, idle: idle / (secs * 1000) };
+}
+test("pictures never pile up, so a tap isn't kept waiting behind them", () => {
+  for (const each of [5, 14, 18, 30, 60, 150, 500]) {
+    const { most } = queueOf(each);
+    assert.ok(most <= 2.01, `${each} ms a picture: ${most.toFixed(1)} waiting`);
+  }
+  // One that keeps up draws as fast as it can, and one that's very slow gets time off.
+  assert.ok(queueOf(14).rate > 59, `${queueOf(14).rate}`);
+  assert.ok(queueOf(18).rate > 50, `${queueOf(18).rate}`);
+  assert.ok(queueOf(200).idle > 0.2, `${queueOf(200).idle}`);
 });

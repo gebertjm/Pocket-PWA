@@ -39,3 +39,30 @@ export function pacer() {
     report: () => ({ sharp: LEVELS[level], rate: spent ? Math.round((1000 * shown) / spent) : 0 }),
   };
 }
+
+// Whether to send another picture yet. Pictures wait in a line to be drawn, and if it's let
+// grow, a tap isn't answered until everything before it is done. So no more than two are ever
+// waiting, or one when they're slow, and a slow phone gets some time off between them.
+export function gate(gl) {
+  const line = []; // pictures that were sent and may not be drawn yet
+  let slow = 0; // how long the last one took from being sent to being seen as done, if it's slow
+  let rest = 0;
+  const drawn = ({ sync }) => { const state = gl.clientWaitSync(sync, 0, 0); return state !== gl.TIMEOUT_EXPIRED; };
+  return {
+    open(now) {
+      while (line.length && drawn(line[0])) {
+        const { sync, at } = line.shift();
+        gl.deleteSync(sync);
+        const took = now - at;
+        slow = took > 70 ? took : 0;
+        rest = slow ? now + Math.min(took * 0.5, 250) : 0;
+      }
+      return line.length < (slow ? 1 : 2) && now >= rest;
+    },
+    sent(now) {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (sync) line.push({ sync, at: now });
+    },
+  };
+}
