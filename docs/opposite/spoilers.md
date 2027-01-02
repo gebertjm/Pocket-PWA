@@ -541,12 +541,109 @@ screen, in two sittings of about 350 moves each.
   saying whose house it is. Her cups and the chairs notice that she's had company. The samplers'
   front gets its answer.
 
-# Stages 7 and 8, in outline
+# Stage 7: the long threads
 
-**7, The long threads.** The front on the samplers is an evening she wants: not tonight's, but one of
-your own. It's found in the record: the evening most like it is the one it's about, and what's wanted is
-the way you went that day, walked again at night. It comes out different for everybody.
+## The idea
 
-**8, The bottom of it.** Three houses, three lamps, three people at three windows on one
+Three houses, each a day behind the last and 31 years. So far that's been something to be told. Now it can be
+*used*: what's left with Mrs Orme tonight has had 62 years by the morning, and what you light
+tonight is hers the night after next. Four puzzles, one inside the next, over a week or more.
+
+1. **The pear.** There's a stick in a pot in the winter garden. Left on her table overnight, it's a tree in the
+   square by the morning, as tall as the fourth floor, and it's been there all along.
+2. **The tin.** She's hung something in it, outside a window that no room belongs behind.
+3. **The evening she'd have again.** It's one of your own. In the tin is an album: she's drawn
+   every evening you've had. Three separate things say which one she means, and it's different for everybody.
+4. **Three evenings running.** Yours tonight is Ines's tomorrow and hers the day after. Have the same on for three
+   evenings and all three houses have it on at once. Over Ines's roof there's another front.
+
+It's open once she's been met on the roof (`late` 4) and the clock's been wound (`home` 1 or more),
+and shut on the one night that everything's turned off. Nothing asks for it, and neither ending needs it.
+
+## The pear
+
+- The pot's in the winter garden from the first day, with its label: PEAR. TO BE PLANTED OUT. CROPS IN
+  FIFTEEN YEARS, BEST AT SIXTY. Until it's wanted there's nowhere to put it.
+- It's carried by hand. It won't go in the dumb waiter: it'd tip over. If it isn't put anywhere by the evening, it's back in the winter garden the next day. On her table there's a clear
+  space, and that's where it goes. It's gone in the morning.
+- From then on there's a tree by the railings at the right-hand end of the front, and it's in every
+  view of the square. **There's one by Ines's railings too, half the size.** There are leaves on the floor of the hall.
+
+Ways to it: her book, once she's been met ("Whatever's left on my table of an evening isn't there by the
+morning. It comes to me, sixty-two years before it was put there. So it's no use leaving me dinner. I like a
+thing that wants the time."). The label. The space on the table, which is the size of a flowerpot. Ines's pencil in
+the winter garden.
+
+## The tin
+
+It hangs outside **window 5 on floor 3**, which is no room's own place, so one has to be built there that
+day. Then it's at the window. Ways to it: her book says she's hung something in it "where nobody'll get at
+it from the ground". It can be seen hanging there from the windows round it and from the front step,
+which say where. And from any room that's built there.
+
+After that there's a pear at that window every day, worth two rooms of daylight.
+
+## The evening
+
+Chosen the morning there's a tree, since it's been cut in that for sixty years by then, and kept (`wish`), so that it doesn't move. It's an evening from the record
+with three to seven lit besides the hall, not one of the last two days, and with as few others
+like it as can be. One with a window or two that no room belongs behind is liked best, so that there's
+something to build, and one with five or fewer, since it's three evenings' work. Everybody's had at least one: the four that bring her out on the roof.
+
+The album has a page for each evening: the front as it was lit, which day, the time it was called a
+day, and which room you were in. What she says about the one she means is in three places, and no one of them
+need be enough:
+
+- **How many were lit.** On the flyleaf of the album: "There's one I'd have again, for all of us at once."
+- **Which room you finished up in.** In her household book.
+- **The lowest four floors of it**, cut in the bark of the tree. The rest has grown over in 62 years. It can be
+  read by going out of the front door, as soon as there's a tree.
+
+If one of the other evenings in the album is lit, there's a card with the breakfast to say that it isn't that one.
+
+## Three evenings
+
+Lit exactly, less the front hall, either way round, and the same each time. What says that it's to be three:
+
+- "For all of us at once", and that hers comes a night after Ines's, as the letter on the roof says.
+- Ines, long ago, on the telephone: "Whatever you have on tonight, I'll have on tomorrow."
+- The evening itself says whose have it: "That's the one. It's on in yours." "It's on in yours, and it's on in hers." The morning after the first there's a card: she'll
+  have it the night after Ines does. If it's taken off too soon there's another: it had only got as far as her.
+
+Once Ines has gone home (`home` 4) her house has ordinary lights. While this is going on it has yours again, all the same.
+
+On the third evening the view goes on up, over Ines's roof. There's a third front behind it, higher, as if
+the ground went on rising, with the same windows lit and somebody on its roof with a lamp. From then on it's
+there every evening, with what you had on two evenings before, and at night it can be seen from the roof.
+
+**Between them the house is left as it was**, rooms, lamps and all, so that the second and third evenings
+only have to be let come. What's in those rooms isn't to be had twice, and the telephone doesn't ring about
+anything else.
+
+In the morning there's a letter with the breakfast, and it's there every morning until it's been read.
+She's never seen her own front lit: she's always been inside. Ines had gone up by then, and she'll tell her
+about it in the morning. It has to read as an ending, because until Stage 8 it's the end of this.
+
+## What it plants
+
+- Ines missed it, and there's a bell in the house that isn't one of Mrs Orme's (Stage 8).
+- The three houses are in one view, and the third chair's still empty (Stage 8).
+
+## What a blind player made of it
+
+Somebody who'd only seen the screen worked out all four, in order, in six days and about 270 taps. What was
+changed after it:
+
+- The space on the table was "as big as a dinner plate", and it was taken for a place for a dinner. It's now a flowerpot's,
+  and her book says that it's no use leaving her one.
+- The second and third evenings were a chore of forty taps each, so the house is left as it was.
+- The letter said that none of her bells would wake Ines, which was taken for the next puzzle and cost three nights
+  on the roof. It says now that she'll be told.
+- The third house had its lights on the wrong side. There's a test for that.
+- What's being carried is seen, the card's on the floor to be seen, and the tin's looked at from nearer to.
+
+# Stage 8, in outline
+
+**The bottom of it.** Three houses, three lamps, three people at three windows on one
 evening. The third ending is the one where all three see each other. And then a fourth house, with one
 window lit, and nothing else said.

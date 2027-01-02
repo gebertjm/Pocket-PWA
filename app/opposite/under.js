@@ -160,3 +160,59 @@ export function ormeArm(b) {
   b.look(BLACK, () => { b.ball([0, 0, 0], 0.062, { sides: 12 }); b.pipe([[0, 0, 0], [0.05, -0.13, -0.06], [0.06, -0.16, -0.26]], 0.05, { sides: 12 }); });
   b.look({ ...SKIN, tint: "#d3a88a" }, () => b.ball([0.06, -0.16, -0.31], 0.04, { sides: 10 }));
 }
+
+// ---------- What grows ----------
+const BARE = { paint: PAINT.wood, size: 0.6, tint: "#6a5646", gloss: 0.1 };
+// A bare stick in a pot, with a label tied to it.
+export function pearPot(b) {
+  b.look({ paint: PAINT.stone, tint: "#b0623f", size: 0.4, gloss: 0.15 }, () => b.lathe([0, 0, 0], [[0, 0], [0.062, 0], [0.08, 0.11], [0.09, 0.112], [0.09, 0.14], [0.078, 0.14], [0.074, 0.122], [0, 0.122]], { sides: 20 }));
+  b.look({ paint: PAINT.leaves, tint: "#3b2a1e", size: 0.3, gloss: 0 }, () => b.lathe([0, 0.123, 0], [[0.074, 0], [0.03, 0.006], [0, 0.008]], { sides: 14 }));
+  b.look(BARE, () => { b.pipe([[0, 0.12, 0], [0.008, 0.3, 0.004], [-0.006, 0.46, 0], [0.004, 0.58, 0.006]], 0.0075, { to: 0.003, sides: 7 }); b.pipe([[0.002, 0.34, 0], [0.05, 0.41, 0.02]], 0.0035, { to: 0.0015, sides: 5 }); b.pipe([[-0.004, 0.42, 0], [-0.045, 0.49, -0.015]], 0.003, { to: 0.0015, sides: 5 }); });
+  b.look({ paint: PAINT.leaves, tint: "#8fb25f", size: 0.2, gloss: 0.2 }, () => { b.ball([0.054, 0.415, 0.021], 0.012, { sides: 6, squash: 0.6, quiet: true }); b.ball([0.005, 0.586, 0.006], 0.011, { sides: 6, squash: 0.8, quiet: true }); });
+  b.look({ paint: PAINT.plain, tint: "#efe3c4", gloss: 0 }, () => b.box([0.012, 0.21, -0.03], [0.014, 0.265, 0.045], { quiet: true }));
+}
+// Sixty years on. Its foot's at the origin, and it reaches to the left at the height of the window
+// it was hung at: `REACH` is where the end of that branch is.
+export const REACH = [-2.75, 13.1, 1.75];
+export function pearTree(b) {
+  b.style = { ...b.style, fine: 3 };
+  const limbs = [];
+  b.look({ paint: PAINT.wood, size: 0.9, tint: "#56473b", gloss: 0.1 }, () => {
+    b.pipe([[0, -0.1, 0], [0.03, 1.2, 0.02], [-0.06, 3.4, 0], [0.1, 6.4, 0.06], [-0.04, 9.6, 0], [0.06, 12.4, -0.04], [0, 15, 0]], 0.3, { to: 0.05, sides: 11 });
+    b.lathe([0, 0, 0], [[0.46, -0.05], [0.36, 0.12], [0.3, 0.5]], { sides: 11 });
+    // Limbs that go up more than out, all the way round.
+    for (let i = 0; i < 17; i++) {
+      const a = i * 2.4;
+      const from = 4 + i * 0.58;
+      const out = 1.95 * Math.sin(Math.PI * (0.22 + 0.72 * (i / 17))) + 0.2;
+      const end = [Math.cos(a) * out, from + 1.7, Math.sin(a) * out * 0.9];
+      limbs.push(end);
+      b.pipe([[0, from, 0], [Math.cos(a) * out * 0.5, from + 0.7, Math.sin(a) * out * 0.45], end], 0.085 - i * 0.003, { to: 0.02, sides: 6 });
+    }
+    b.pipe([[0, 11.6, 0], [-0.9, 12.3, 0.5], [-1.9, 12.9, 1.2], REACH], 0.075, { to: 0.016, sides: 7 });
+    b.pipe([[-1.9, 12.9, 1.2], [-2.2, 13.5, 1.1]], 0.02, { to: 0.006, sides: 5 });
+  });
+  const tints = ["#a5ae62", "#b9a95c", "#93a35c"];
+  limbs.forEach(([x, y, z], i) => b.look({ paint: PAINT.leaves, size: 1.3, tint: tints[i % 3], gloss: 0.1 }, () => { b.ball([x, y, z], 0.86 + 0.16 * Math.sin(i * 5), { sides: 10, squash: 0.74 }); b.ball([x * 0.5, y + 0.45, z * 0.5], 0.9 + 0.14 * Math.sin(i * 3), { sides: 10, squash: 0.8 }); b.ball([x * 0.72 + Math.sin(i) * 0.4, y - 0.42, z * 0.72 + Math.cos(i * 2) * 0.4], 0.62, { sides: 9, squash: 0.7 }); }));
+  b.look({ paint: PAINT.leaves, size: 1.3, tint: tints[0], gloss: 0.1 }, () => { b.ball([0, 15.1, 0], 0.72, { sides: 10, squash: 1.1 }); for (const [x, y, z, r] of [[-1.55, 13.05, 1.0, 0.3], [-2.15, 13.55, 1.05, 0.24], [-2.35, 13.2, 1.5, 0.16]]) b.ball([x, y, z], r, { sides: 8, squash: 0.7 }); });
+  // Pears, and two within reach of somebody.
+  b.look({ paint: PAINT.plain, tint: "#c9b548", gloss: 0.5 }, () => { for (const [x, y, z] of [...limbs.map(([x, y, z], i) => [x * 1.08 + 0.12 * Math.sin(i), y - 0.72, z * 1.1]), [-2.52, 12.86, 1.62], [-2.2, 12.72, 1.42]]) b.lathe([x, y, z], [[0, 0], [0.048, 0.02], [0.058, 0.06], [0.04, 0.115], [0.018, 0.15], [0, 0.158]], { sides: 9, quiet: true }); });
+}
+// A tin with a lid and a wire handle, hung by it. The top of the handle's at the origin.
+export function tin(b) {
+  b.look({ ...IRON, tint: "#6b5a48" }, () => b.pipe([[-0.11, -0.2, 0], [-0.09, -0.06, 0], [0, 0, 0], [0.09, -0.06, 0], [0.11, -0.2, 0]], 0.004, { sides: 5 }));
+  b.look({ paint: PAINT.plain, tint: "#8d3a2c", gloss: 0.6 }, () => b.lathe([0, -0.42, 0], [[0, 0], [0.11, 0], [0.115, 0.01], [0.115, 0.2]], { sides: 20 }));
+  b.look({ ...BRASS, gloss: 0.7 }, () => b.lathe([0, -0.22, 0], [[0.12, -0.015], [0.12, 0.02], [0.1, 0.028], [0, 0.03]], { sides: 20 }));
+}
+// Leaves that have blown in under the front door.
+export function fallen(b) {
+  for (let i = 0; i < 19; i++) {
+    const a = i * 2.4;
+    const r = 0.2 + 0.055 * i;
+    const [x, z] = [Math.cos(a) * r * 1.1, 0.35 + Math.abs(Math.sin(a)) * r * 0.9];
+    const [c, s] = [Math.cos(i * 1.7) * 0.045, Math.sin(i * 1.7) * 0.045];
+    b.look({ paint: PAINT.plain, tint: ["#b9923f", "#a5ae62", "#9a6b34"][i % 3], gloss: 0.2 }, () => b.sheet([x - c, 0.006 + (i % 3) * 0.004, z - s], [c * 2, 0.006, s * 2], [-s * 0.62, 0.004, c * 0.62], { n: [0, 1, 0] }));
+  }
+}
+// A card that's been left with the breakfast.
+export const card = (b) => { b.look({ paint: PAINT.plain, tint: "#f4ead2", gloss: 0.1 }, () => b.box([-0.085, 0, -0.06], [0.085, 0.004, 0.06])); b.look({ paint: PAINT.plain, tint: "#6b5a48", gloss: 0 }, () => { for (const [z, w] of [[-0.03, 0.06], [-0.008, 0.055], [0.014, 0.035]]) b.box([-0.06, 0.004, z], [-0.06 + w * 2, 0.0046, z + 0.006], { quiet: true }); }); };

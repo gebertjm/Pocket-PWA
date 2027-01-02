@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { CAST, CROSSINGS, KINDS, ON, WAIT, ashore, move, night, places, pot, replay, seatIn, seatsOf } from "../../app/ferry/rules.js";
 import { couldBe, sail } from "../../app/ferry/skippers.js";
 import { nightOf, toCode } from "../../app/ferry/code.js";
-import { FITS, LAMPS, PARTS } from "../../app/ferry/save.js";
+import { FITS, LAMPS, NIGHTS, PARTS } from "../../app/ferry/save.js";
 import { ENDING, REGULARS } from "../../app/ferry/stories.js";
 import { FITTED, PLACES, WHO, broughtBy, cap, guestOf } from "../../app/ferry/words.js";
 
@@ -58,6 +58,11 @@ const start = async (page, save) => {
   await page.goto("./#/ferry/night");
   await expect(heading(page)).toBeVisible();
 };
+// The first night that's dealt is this one, not any at random.
+const deals = (page, n) => page.addInitScript(([key, n, all]) => {
+  const any = Math.random;
+  Math.random = () => (localStorage.getItem(key)?.includes(`"seed":${n},`) ? any() : (n + 0.5) / all);
+}, [KEY, n, NIGHTS]);
 // One move, as somebody would tap it.
 async function tap(page, m) {
   if (m === WAIT) await wait(page).click();
@@ -362,7 +367,7 @@ test("a backup carries it, an older one leaves it alone, and a reset clears it a
   await page.goto("./#/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#export-data").click()]);
   const text = await readFile(await download.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ version: 54, data: { ferry: kept } });
+  expect(JSON.parse(text)).toMatchObject({ version: 55, data: { ferry: kept } });
   expect(text).not.toMatch(/preview/);
   const restore = (body) => page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) });
   await restore(JSON.stringify({ format: "pocket-backup", version: 44, data: { preferences: {} } }));
@@ -566,6 +571,7 @@ for (const [name, size] of Object.entries(SIZES)) for (const [part, fits] of [["
 
 test("the boat is fitted out with the fares, one thing on it at a time", async ({ page }) => {
   await seed(page, { done: DONE, earned: 71 });
+  await deals(page, 6); // it ends with somebody sitting down, where most end with casting off
   await page.goto("./#/ferry");
   await expect(page.locator(".lf-outfit")).toContainText("The first costs 150 coins.");
   await page.getByRole("link", { name: "Fit out the boat" }).click();
@@ -615,8 +621,7 @@ test("the boat is fitted out with the fares, one thing on it at a time", async (
   const plan = sail(one.seed, "odds", "home", "stove");
   await write(page, { ...(await saved(page)), done: [...DONE, { fit: "stove", seed: one.seed, pays: plan.landed.slice(0, 2).map((b) => b.pay) }], night: { ...one, moves: plan.moves.slice(0, -2) } });
   await page.reload();
-  await go(page).click();
-  await go(page).click();
+  for (const m of plan.moves.slice(-2)) await tap(page, m);
   await expect(game(page).locator(".lf-code b")).toHaveText(toCode(one.seed, "home", "stove"));
   await page.goto("./#/ferry/log");
   await expect(page.locator(".lf-nights li").first()).toContainText("With the stove");
@@ -704,6 +709,7 @@ for (const [fit, where, seats] of [["table", "at the table", [5, 6, 7, 8, 9]], [
 
 test("a lamp is lit with the fares, stays lit, and opens its landing", async ({ page }) => {
   await seed(page, { done: DONE, earned: 71 });
+  await deals(page, 29); // the same, from here
   await page.goto("./#/ferry");
   const map = page.getByRole("navigation", { name: "The estuary" });
   const estuary = page.locator(".lf-estuary");
@@ -744,8 +750,7 @@ test("a lamp is lit with the fares, stays lit, and opens its landing", async ({ 
   await expect(game(page).locator(".lf-seat[data-kind]")).toHaveCount(3);
   await write(page, { ...(await saved(page)), done: [...DONE, { from: "mill", seed: one.seed, pays: plan.landed.slice(0, 2).map((b) => b.pay) }], night: { ...one, moves: plan.moves.slice(0, -2) } });
   await page.reload();
-  await go(page).click();
-  await go(page).click();
+  for (const m of plan.moves.slice(-2)) await tap(page, m);
   await expect(game(page).locator(".lf-code b")).toHaveText(toCode(one.seed, "mill"));
   await go(page).click(); // another, from the same place, and straight to it
   await expect(game(page).locator(".lf-next")).toBeVisible();

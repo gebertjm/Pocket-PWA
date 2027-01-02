@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error" || /Content Security Policy/i.test(m.text())) found.push(m.text());
   });
-  page.on("request", (r) => { if (/\/opposite\/(?!(save|story|deck|plan|nights)\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
+  page.on("request", (r) => { if (/\/opposite\/(?!(save|story|deck|plan|nights|threads)\.js)/.test(r.url()) && !r.serviceWorker()) files.push(r.url()); });
 });
 test.afterEach(async ({ page }) => {
   expect(problems.get(page), "page errors, console errors or CSP violations").toEqual([]);
@@ -90,7 +90,7 @@ const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const misfits = (page) => page.evaluate(() => {
   const shown = (el) => el.checkVisibility() && el.getClientRects().length > 0 && !el.closest(".is-out");
   const page = document.querySelector(".on-page");
-  const inPage = (el) => page?.contains(el); // what scrolls can be below the fold
+  const inPage = (el) => page?.contains(el) || el.parentElement.closest(".on-paper"); // what scrolls can be below the fold
   const home = document.querySelector("#opposite");
   const name = (el) => el.textContent.trim() || el.className;
   const buttons = [...home.querySelectorAll("button")].filter(shown);
@@ -232,7 +232,7 @@ test("a whole day, with things kept still: a door, a room, its lamp, the evening
 function climbing({ asked, at, rooms, ...more }) {
   const life = { ...story.fresh(7), asked, number: 20, nights: 19, time: "day", things: ["pencil", "servicekey", "dial", "jemmy", "photograph", "lodestone", "watch", "cagekey", "roofkey"].slice(0, asked), clocks: ["kitchen", "study", "bedroom", "library", "plants", "stairs", "bathroom", "linen", "store"], papers: ["slip-clocks", "slip-hands", "slip-house"], shown: story.ASKS.map(({ id }) => id).concat("after"), ...more };
   life.day = newDay(life.seed, life.number, story.extras(life));
-  for (const [cell, id, doors, right = false] of rooms) life.day.rooms[cell] = { id, doors, lit: false, took: false, right };
+  for (const [cell, id, doors, right = false, lit = false] of rooms) life.day.rooms[cell] = { id, doors, lit, took: false, right };
   Object.assign(life.day, { at, came: [2, at] });
   return life;
 }
@@ -750,6 +750,175 @@ test("a picture in one of the rooms can be looked into, and a lamp can be borrow
   await expect(page.locator(".on-paper")).toContainText("the loan of it", SLOW);
   await fitsAll(page, "her book");
 });
+// What takes days. `deep` is how far it's gone, and the evenings are in the record.
+const WISHED = [10, 13, 20, 24]; // floor 2, windows 1 and 4; floor 4, windows 1 and 5
+const evening = (number, lit, last) => ({ number, clock: 0.4, lit: [2, ...lit], went: [7], house: { 2: "hall", 7: last } });
+const threads = ({ deep, before = 0, log = [], rooms = [], ...more }) => climbing({
+  rooms,
+  asked: story.LAST, home: 2, under: 3, late: 4, number: 20, things: ["pencil", "servicekey", "lamp"], papers: ["orme"], deep,
+  log: [...Array.from({ length: 11 }, (_, i) => evening(i + 3, i === 6 ? WISHED : [5 + i], i === 6 ? "library" : "study")), ...Array.from({ length: before }, (_, i) => evening(20 - before + i, WISHED, "study")), ...log],
+  wish: deep > 1 ? { number: 9, lit: WISHED, last: "library", upto: 12 } : null, last: { lit: [2, ...(before ? WISHED : [5])], shown: [2], answered: false }, ...more,
+});
+test("something's carried down, and put where there's room for it", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await switchOn(page, threads({ deep: 0, at: 1, rooms: [[1, "plants", "R"]] }));
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await touch(page, "mark");
+  await expect(says(page)).toContainText("it wants sixty years", SLOW);
+  await ready(page);
+  await touch(page, "heavy");
+  await expect(says(page)).toContainText("BEST AT SIXTY", SLOW);
+  expect((await saved(page)).day.carry).toBe("pear");
+  await touch(page, "door-R");
+  await expect(says(page)).toHaveText("The front hall.", SLOW);
+  await ready(page);
+  await touch(page, "service");
+  await expect(says(page)).toHaveText("The cellar.", SLOW);
+  await ready(page);
+  await touch(page, "shaft"); // it isn't anything to do with that
+  await expect(says(page)).toContainText("it’s the bottom already", SLOW);
+  await ready(page);
+  await touch(page, "plank");
+  await expect(says(page)).toHaveText("The housekeeper’s room.", SLOW);
+  await ready(page);
+  await expect(spot(page, "table")).toContainText("there’s room on it");
+  await touch(page, "table");
+  await expect(says(page)).toContainText("You put it down", SLOW);
+  await ready(page);
+  expect(await saved(page)).toMatchObject({ deep: 1, day: { carry: "" } });
+  await touch(page, "table");
+  await expect(says(page)).toContainText("where you left it", SLOW);
+  await ready(page);
+  await touch(page, "orme");
+  await expect(page.locator(".on-paper")).toContainText("left on my table", SLOW);
+});
+test("what's outside the front door by then, and what's cut in it", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await switchOn(page, threads({ deep: 2, at: 2 }));
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await expect(spot(page, "step")).toContainText("leaves have blown in");
+  await touch(page, "step");
+  await at(page, "tree");
+  await expect(says(page)).toContainText("It’s a pear tree", SLOW);
+  await fitsAll(page, "by the tree");
+  await expect(spot(page, "up")).toContainText("A tin");
+  await touch(page, "up");
+  await expect(says(page)).toContainText("on the third floor, where your map would have window 5", SLOW);
+  await at(page, "tree");
+  await touch(page, "bark");
+  await expect(page.getByRole("heading", { name: "Cut in the bark" })).toBeVisible(SLOW);
+  await expect(page.getByRole("img", { name: /bottom 4 floors.*: floor 0, window 3; floor 2, window 1; floor 2, window 4\.$/ })).toBeVisible();
+  await fitsAll(page, "the bark");
+  await press(page, "Put it away");
+  await at(page, "tree");
+  await press(page, "Go back in");
+  await ready(page);
+  await expect(spot(page, "step")).not.toContainText("leaves");
+  expect((await saved(page)).papers).toContain("bark");
+});
+test("the tin, the album in it, and a pear a day", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // The next window along to begin with.
+  await switchOn(page, threads({ deep: 2, at: 18, rooms: [[18, "study", "R"], [19, "corridor", "L"]] }));
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await touch(page, "window");
+  await expect(says(page)).toContainText("outside the next window along", SLOW);
+  await expect(spot(page, "tin")).toHaveCount(0);
+  await press(page, "Step back");
+  await ready(page);
+  await touch(page, "door-R");
+  await expect(says(page)).toHaveText("A corridor.", SLOW);
+  await ready(page);
+  await touch(page, "window");
+  await at(page, "window");
+  await expect(says(page)).toContainText("right outside", SLOW);
+  await fitsAll(page, "the tin at the window");
+  await touch(page, "tin");
+  await expect(page.getByRole("heading", { name: "An album, in a tin" })).toBeVisible(SLOW);
+  const card = page.locator(".on-paper");
+  await expect(card).toContainText("It had four on, besides the hall.");
+  await expect(card.locator("figure")).toHaveCount(9);
+  await expect(card.locator("figure").last()).toContainText("Day 13");
+  await expect(card.getByRole("button", { name: "Later" })).toBeDisabled();
+  await card.getByRole("button", { name: "Earlier" }).click();
+  await expect(card.locator("figure")).toHaveCount(2);
+  await expect(card.getByRole("button", { name: "Earlier" })).toBeDisabled();
+  await card.getByRole("button", { name: "Later" }).click();
+  await expect(card.locator("figure").filter({ hasText: "Day 9" })).toContainText("A library");
+  await fitsAll(page, "the album");
+  await press(page, "Put it away");
+  await at(page, "window");
+  await expect(page.getByRole("button", { name: "Step back" })).toBeVisible();
+  const { light } = (await saved(page)).day;
+  await touch(page, "pear");
+  await expect(says(page)).toContainText("2 more rooms of light", SLOW);
+  expect(await saved(page)).toMatchObject({ deep: 3, day: { light: light + 2 } });
+  await at(page, "window");
+  await touch(page, "pear");
+  await expect(says(page)).toContainText("You’ve had today’s", SLOW);
+  // It's all in the notebook.
+  await at(page, "window");
+  await page.getByRole("button", { name: "Notebook" }).click();
+  await page.getByRole("tab", { name: "Papers" }).click();
+  await page.locator("summary", { hasText: "An album, in a tin" }).click();
+  await page.getByRole("button", { name: "Earlier" }).click();
+  await expect(page.locator(".on-album figure")).toHaveCount(2);
+  await fitsAll(page, "the album in the notebook");
+});
+test("the evening after the evening before, and what's over the roof on the third", async ({ page }) => {
+  test.setTimeout(300_000);
+  const at4 = [[10, "study", "R"], [13, "kitchen", "L"], [20, "landing", "R"], [24, "music", "L"]].map((r) => [...r, false, true]);
+  await switchOn(page, threads({ deep: 3, before: 2, at: 2, rooms: at4 }));
+  await page.goto("/#/opposite/house");
+  await ready(page);
+  await page.getByRole("button", { name: "Notebook" }).click();
+  await page.getByRole("button", { name: "Let evening come" }).first().click();
+  await expect(says(page)).toContainText("Over her roof, there’s another one.", { timeout: 150_000 });
+  await at(page, "end");
+  const card = page.locator(".on-end");
+  await expect(card).toContainText("It’s on in all three.");
+  await expect(card.getByRole("img")).toHaveCount(3);
+  await expect(card.getByRole("img", { name: /What the one behind it lit.*floor 2, window 2; floor 2, window 5; floor 4, window 1; floor 4, window 5/ })).toBeVisible();
+  await fitsAll(page, "the card with three of them on it");
+  expect(await saved(page)).toMatchObject({ deep: 4, time: "night" });
+  // It's all still there if the app's been closed.
+  await page.reload();
+  await at(page, "end");
+  await expect(page.locator(".on-end").getByRole("img")).toHaveCount(3);
+  await press(page, "Sleep");
+  await ready(page);
+  await touch(page, "plate");
+  await expect(says(page)).toContainText("more rooms of light", SLOW);
+  await ready(page);
+  await touch(page, "card");
+  await expect(page.getByRole("heading", { name: "Under the plate" })).toBeVisible(SLOW);
+  await fitsAll(page, "what's under the plate");
+  await press(page, "Put it away");
+  await ready(page);
+  await expect(spot(page, "card")).toHaveCount(0);
+  expect((await saved(page)).papers).toContain("all-three");
+});
+test("each house in that picture has its lights on the side that the card says", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 800, height: 1100 });
+  // All down the one side, for three evenings: window 1 on your map, and the other end from here.
+  const side = [0, 5, 10, 15, 20, 25, 30, 35, 40];
+  const lit = [2, ...side];
+  const late = threads({ deep: 4, log: [18, 19, 20].map((n) => evening(n, side, "study")), last: { lit, shown: [2, ...side.map((cell) => cell + 4)], answered: false }, at: 2 });
+  await switchOn(page, { ...late, time: "night" });
+  await page.goto("/#/opposite/house");
+  await at(page, "end");
+  await expect(page.locator(".on-end").getByRole("img", { name: /What the one behind it lit: floor 0, window 3; floor 0, window 5;/ })).toBeVisible();
+  // The one behind stands over the other, in the middle. Its right is the brighter half.
+  await expect.poll(async () => { const [left, right] = [await colour(page, { x: 326, y: 246, width: 28, height: 190 }), await colour(page, { x: 448, y: 246, width: 28, height: 190 })]; return right[0] - left[0]; }, SLOW).toBeGreaterThan(25);
+});
 // No more SPOILERS.
 
 test("what's written over the picture keeps clear of the rest of it", async ({ page }) => {
@@ -844,7 +1013,7 @@ test("a backup carries the days, an older one leaves them alone, and they can be
   const restore = async (body) => { await page.locator("#import-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(body) }); await expect(page.locator("#toast")).toHaveText("Backup imported."); };
   const text = await download();
   const { version, data } = JSON.parse(text);
-  expect(version).toBe(54);
+  expect(version).toBe(55);
   expect(data.opposite).toMatchObject({ number: 3, day: { light: 20 } });
   expect(text).not.toMatch(/preview/);
   const before = await saved(page);

@@ -5,10 +5,11 @@ import { ROOM } from "./deck.js";
 import { TALL, WIDE, cellAt, colOf, distances, floorOf, homeOf, stepsTo } from "./plan.js";
 import { BOARD, PLATE, ROUND, bigness } from "./bells.js";
 import { emblem, sampler } from "./emblems.js";
+import { BARK, album } from "./threads.js";
 import { CALLS, DUE, LONG, TOWER, hourAt, madeHere, movesTo } from "./nights.js";
-import { aheadText, clockText } from "./reckon.js";
-import { comeHome, counted, knownHomes } from "./story.js";
-import { ABOUT, BELOW, BELOWNIGHT, DRAWING, HEAVY, MARKS, PAPERS, PLATES, THINGS } from "./words.js";
+import { aheadText, clockText, hourOf } from "./reckon.js";
+import { comeHome, counted, furthest, knownHomes } from "./story.js";
+import { ABOUT, BELOW, BELOWNIGHT, DRAWING, HEAVY, MARKS, PAPERS, PLATES, THINGS, THREADS } from "./words.js";
 
 // A front as a small grid, with the top floor first. `lit` is the windows with a light in them.
 export function picture(lit, { label, mine = false } = {}) {
@@ -16,6 +17,13 @@ export function picture(lit, { label, mine = false } = {}) {
   for (let floor = TALL - 1; floor >= 0; floor--) for (let col = 0; col < WIDE; col++) cells.push(el("i", { class: lit.includes(cellAt(col, floor)) ? "is-lit" : "" }));
   const words = lit.length ? `${label}: ${lit.map((cell) => `floor ${Math.floor(cell / WIDE)}, window ${(cell % WIDE) + 1}`).join("; ")}` : `${label}: none`;
   return el("div", { class: `on-front${mine ? " is-mine" : ""}`, role: "img", "aria-label": words }, cells);
+}
+
+// An evening as both houses had it, and as the one behind them did, once that's been seen.
+export function fronts(last, further) {
+  const [mine, theirs, hers] = further ? THREADS.three : ["Yours", "Theirs"];
+  const one = (lit, text, more) => el("figure", {}, [picture(lit, more), el("figcaption", { text })]);
+  return el("div", { class: `on-two${further ? " is-three" : ""}` }, [one(last.lit, mine, { label: "What you lit", mine: true }), one(last.shown, theirs, { label: "What the other house lit" }), further && one(further, hers, { label: "What the one behind it lit" })].filter(Boolean));
 }
 
 // A drawing that's `wide` by `high`, sharp on a phone.
@@ -89,6 +97,57 @@ export const paintedPicture = () => drawn(300, 340, (c) => {
   }
 }, { class: "on-sampler", role: "img", "aria-label": `The painting. The windows that are lit: ${[...TOWER].reverse().map((cell) => `floor ${floorOf(cell)}, window ${colOf(cell) + 1}`).join("; ")}.` });
 
+// SPOILERS. What's cut in the bark: the bottom floors of a front, and where the rest has closed up.
+export const barkPicture = (cut, floors) => drawn(300, 400, (c) => {
+  const grain = (i) => Math.sin(i * 12.9) * 0.5 + 0.5;
+  c.fillStyle = "#5d4c3d";
+  c.fillRect(0, 0, 300, 400);
+  for (let i = 0; i < 46; i++) { c.strokeStyle = i % 3 ? "#4a3b2f" : "#77634f"; c.lineWidth = 1 + grain(i) * 3; c.beginPath(); const x = i * 6.7; c.moveTo(x, 0); c.bezierCurveTo(x + grain(i + 3) * 14 - 7, 130, x - grain(i + 5) * 14 + 7, 260, x + grain(i + 9) * 8, 400); c.stroke(); }
+  // Where it's grown over, there's only a seam or two.
+  c.strokeStyle = "#8a745d";
+  c.lineWidth = 9;
+  for (const [y, w] of [[34, 70], [74, 92], [112, 104], [146, 112]]) { c.beginPath(); c.moveTo(150 - w, y + 6); c.quadraticCurveTo(150, y - 10, 150 + w, y + 4); c.stroke(); }
+  c.strokeStyle = "#d8bd92";
+  c.lineWidth = 4;
+  c.beginPath(); c.moveTo(46, 172); c.lineTo(44, 384); c.lineTo(256, 384); c.lineTo(255, 168); c.stroke();
+  for (let floor = 0; floor < floors; floor++) for (let col = 0; col < WIDE; col++) {
+    const deep = cut.includes(cellAt(col, floor));
+    const [x, y] = [59 + col * 38, 336 - floor * 50];
+    c.fillStyle = deep ? "#1a100a" : "#6d5946";
+    c.fillRect(x, y, 27, 36);
+    c.strokeStyle = deep ? "#f0d9ae" : "#a88f6f";
+    c.lineWidth = deep ? 4 : 1.5;
+    c.strokeRect(x, y, 27, 36);
+    if (deep) { c.fillStyle = "#e9a33c"; c.fillRect(x + 9, y + 11, 9, 14); }
+  }
+}, { class: "on-bark", role: "img", "aria-label": `The bottom ${floors} floors of a front. The windows that are cut deep: ${cut.map((cell) => `floor ${floorOf(cell)}, window ${colOf(cell) + 1}`).join("; ")}.` });
+
+// SPOILERS. Every evening there's been, as it was drawn, nine to a page.
+const EACH = 9;
+export function albumPaper(life) {
+  const { title, lines } = PAPERS.tin;
+  const all = album(life.log, life.number);
+  const last = Math.max(0, Math.ceil(all.length / EACH) - 1);
+  let at = last;
+  const pages = el("div", { class: "on-album" });
+  const where = el("p", { class: "on-note", role: "status" });
+  const turn = (by, text) => el("button", { type: "button", class: "on-button on-button--plain", text, onclick: () => { at = Math.min(last, Math.max(0, at + by)); draw(); } });
+  const [back, on] = [turn(-1, "Earlier"), turn(1, "Later")];
+  function draw() {
+    // The last page is a full one, and what's over is on the first.
+    const end = all.length - (last - at) * EACH;
+    pages.replaceChildren(...all.slice(Math.max(0, end - EACH), end).map((day) => {
+      const room = ROOM[day.house[day.went.at(-1)]]?.name ?? "The front hall";
+      return el("figure", {}, [picture(day.lit, { label: `Day ${day.number}` }), el("figcaption", {}, [el("strong", { text: `Day ${day.number}` }), el("span", { text: room }), el("span", { text: clockText(hourOf(day.clock)) })])]);
+    }));
+    where.textContent = all.length ? `Page ${at + 1} of ${last + 1}. Under each, the day, the room you finished up in, and the time.` : "";
+    back.disabled = at === 0;
+    on.disabled = at === last;
+  }
+  draw();
+  return el("div", { class: "on-paper" }, [el("h2", { text: title, tabindex: "-1" }), ...lines.map((text) => el("p", { text })), life.wish ? el("p", { text: THREADS.flyleaf(life.wish.lit.length) }) : null, el("p", { text: "A. Orme." }), pages, where, last ? el("div", { class: "on-row" }, [back, on]) : null].filter(Boolean));
+}
+
 // `ask` answers questions and does things: life, here, walk(cell), evening, close, paper(key),
 // sound and soundOn.
 export function notebook(sheet, ask) {
@@ -145,7 +204,7 @@ export function notebook(sheet, ask) {
     if (!last) return [el("p", { text: "Nothing yet. There’s a house across the square just like this one, and it’s dark." })];
     return [
       el("p", { text: `Last evening, the ${nights === 1 ? "first" : `${nights}${["th", "st", "nd", "rd"][nights % 100 > 10 && nights % 100 < 14 ? 0 : nights % 10] ?? "th"}`}.` }),
-      el("div", { class: "on-two" }, [el("figure", {}, [picture(last.lit, { label: "What you lit", mine: true }), el("figcaption", { text: "Yours" })]), el("figure", {}, [picture(last.shown, { label: "What the other house lit" }), el("figcaption", { text: "Theirs" })])]),
+      fronts(last, furthest(ask.life())),
       el("p", { class: "on-note", text: "Theirs is as you saw it from the square. Yours is laid out like the map." }),
     ];
   }

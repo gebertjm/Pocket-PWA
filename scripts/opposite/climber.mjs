@@ -6,6 +6,7 @@ import { CELLS, DOOR, WIDE, belongsIn, beside, callable, call, distances, floorO
 import * as story from "../../app/opposite/story.js";
 import { ROUND, goUnder, pull } from "../../app/opposite/bells.js";
 import { CALLS, DUE, HATCH, LONG, TOWER, canKeep, move, movesTo, newNight, onRoof, sitsOut } from "../../app/opposite/nights.js";
+import { GROWN, OPENED, SEEN, TIN, isWished } from "../../app/opposite/threads.js";
 import { nextMove } from "./bots.mjs";
 
 export const TOP = homeOf("top");
@@ -357,6 +358,40 @@ export function toTheRoof(life, { most = 160, each = () => {} } = {}) {
     each(life);
   }
   return { life, days: life.number - from, at, done: life.late === 4 };
+}
+// ---------- The long threads ----------
+// Has exactly those windows lit, besides the hall's, if it can. Says whether it did.
+export function lightUp(life, want) {
+  const { day } = life;
+  const legs = want.map((cell) => [DOOR, cell, 16]);
+  buildFor(life, legs, () => { const far = distances(day); return want.every((cell) => far.has(cell)); });
+  const wrong = () => ALL.filter((cell) => cell !== DOOR && day.rooms[cell] && day.rooms[cell].lit !== want.includes(cell) && distances(day).has(cell));
+  for (let next = wrong(); next.length; next = wrong()) { walk(day, next[0]); setLamp(day, want.includes(next[0])); }
+  return isWished({ lit: want }, [DOOR, ...want.filter((cell) => day.rooms[cell]?.lit)]);
+}
+// Builds a way to a place and goes there, if it can.
+export function buildAt(life, cell = TIN) { const there = () => distances(life.day).has(cell); return buildFor(life, [[DOOR, cell, 20]], there) && walk(life.day, cell) !== false; }
+// Takes them as far as `until`, a day at a time, from any morning after she's been met.
+export function toTheThird(life, { until = SEEN, most = 80, each = () => {} } = {}) {
+  const from = life.number;
+  const at = {};
+  while (life.deep < until && life.number - from < most) {
+    story.morning(life);
+    if (life.ring) story.answerPhone(life);
+    while (life.step.length) story.takeStep(life);
+    const { day } = life;
+    if (!life.deep) {
+      const pot = () => Object.keys(day.rooms).find((cell) => day.rooms[cell].id === "plants" && distances(day).has(Number(cell)));
+      buildFor(life, [[DOOR, homeOf("plants"), 20]], () => pot() !== undefined);
+      if (pot() !== undefined && walk(day, Number(pot())) !== false && story.lift(life) === "pear") { walk(day, DOOR); if (life.things.includes("servicekey")) story.leavePear(life); }
+    } else if (life.deep === GROWN) {
+      if (buildAt(life, TIN)) story.openTin(life);
+    } else if (life.deep === OPENED) lightUp(life, life.wish.lit);
+    story.evening(life);
+    at[life.deep] ??= life.number - from;
+    each(life);
+  }
+  return { life, days: life.number - from, at, done: life.deep >= until };
 }
 if (process.argv[1]?.endsWith("climber.mjs")) {
   const lives = Number(process.argv[2] ?? 200);
