@@ -85,6 +85,7 @@ export const MARKS = {
   "top-2": "“If you’re reading this on your way up, I was on my way down. I.V.”",
   "plants-2": "“I’ve left you the good chair. It’ll have kept. I.V.”",
   "sewing-2": "“Finished that hem. It only took thirty-one years. I.V.”",
+  "plants-pear": "“There’s a pear in a pot in here that’s never come to anything. It doesn’t want me, it wants sixty years. I don’t know anybody with sixty years. I.V.”",
 };
 
 const V = "— V.";
@@ -122,6 +123,9 @@ export const PAPERS = {
   orme: { title: "The household book", lines: ["It’s ruled in columns, in a round hand, and it’s up to date.", "“Hot dinner in the kitchen, daily. Somebody eats it, and it isn’t my place to ask who.”", "“There are two of them now. Each of them’s seen that there’s somebody opposite. It hasn’t crossed either of their minds to look for me.”", "“I go round when they’ve gone up. The rooms are no trouble at night. They stay where I put them.”", "“Bells: nobody’s rung them in their right order since I was nine. If anybody does, they’re to have breakfast.”", "A. Orme, housekeeper."] },
   roof: { title: "On the roof", lines: ["Three kitchen chairs, side by side, facing the square. They’ve been out in all weathers.", "Somebody’s cut a picture into the lead by your feet: a tall house, and four of its windows filled in. Under it: IF THERE’S TO BE COMPANY."] },
   "roof-letter": { title: "On the middle chair", lines: ["“There you are. I’d begun to think I only put the chairs out for the wet.”", "“I had the two of you down as lodgers. One in a blue jersey, and one in a yellow coat who never wipes their feet.”", "“I’m not over the square, whatever it looks like. I’m behind her, as far as she’s behind you. You’ll not see my house by day. I only get the nights.”", "“These are my keys. I’ve not locked a door since I was nine, so I couldn’t tell you who does.”", "A. Orme."] },
+  bark: { title: "Cut in the bark", lines: ["Somebody’s cut a front into it, windows and all, and cut some of them deeper than the rest. It’s a long time ago. The bark’s grown over the upper floors, and only the bottom four can still be read."] },
+  tin: { title: "An album, in a tin", lines: ["“For whoever left me the pear.”", "“These are your evenings, all of them, as they got here. I can’t put them in a frame, so I drew them.”"] },
+  "all-three": { title: "Under the plate", lines: ["“Three nights I had it on, and on the third I put my slippers on and went out on the step, and there was mine, and there was hers, and there was yours.”", "“I’d never seen my own front lit. One’s always inside.”", "“Ines had gone up. She never was any good after nine o’clock. I’ll tell her all about it in the morning.”", "“That’s all I wanted. The pears are very good this year.”", "A. Orme."] },
   blackboard: { title: "On the blackboard", lines: ["HOURS go along.", "MINUTES go up, in fives.", "Where do YOU go?"] },
   bag: { title: "On the bed in the spare room", lines: ["A canvas bag, with a tin mug in it, a clean collar and half a railway ticket.", "And a letter, not finished. “Dear Mum, It’s a funny sort of job. The rooms are nicer than ours and there’s nobody in them, except that there’s somebody opposite. I don’t think they know what they’re here for either. I’ll be home by”", "That’s as far as it goes. The ink’s wet."] },
   line: { title: "In the switch room", lines: ["You put the plug in the only socket with a light over it.", "Somebody’s humming a waltz, a little flat. They stop.", "“Is somebody THERE?”", "The light goes out."] },
@@ -168,7 +172,55 @@ export const HOME = { title: "Somebody’s home", lines: ["That’s the first of
 // The last morning, a line at a time, and the card after it.
 export const MORNING = ["It’s very quiet. Nothing’s humming.", "The front door’s open.", "It’s only a house. Somebody lives there. Several people do.", "There’s somebody by the lamp post, in a good coat.", "“You took your time,” she says."];
 export const END = { title: "The end", lines: ["The meter at 11 Garnet Square has stopped. Two electricians were sent, and two came out.", "She’s brought a sandwich.", "The house is still there, if you’d like to go on with it. There’s nobody left to ask you anything."] };
-export const HEAVY = { accumulator: { label: "Lift the accumulator", name: "the accumulator", down: "You put it down." }, trunk: { label: "Lift the green trunk", name: "the green trunk", down: "You put it down." } };
+export const HEAVY = { accumulator: { label: "Lift the accumulator", name: "the accumulator", down: "You put it down." }, trunk: { label: "Lift the green trunk", name: "the green trunk", down: "You put it down." }, pear: { label: "Lift the pot", name: "the pear, in its pot", down: "You put it down." } };
+// What takes days to come to anything.
+const NUMBERS = ["none", "one", "two", "three", "four", "five", "six", "seven"];
+export const THREADS = {
+  lifted: { accumulator: "You’ve got it. It isn’t something you’d want to carry up a ladder.", trunk: "You’ve got it. It isn’t something you’d want to carry up a ladder.", pear: "You’ve got it. It’s a bare stick in a pot, and there’s a label on it: PEAR. TO BE PLANTED OUT. CROPS AT FIFTEEN YEARS, BEST AT SIXTY." },
+  label: "A bare stick in a pot, with a label on it: PEAR. TO BE PLANTED OUT. CROPS AT FIFTEEN YEARS, BEST AT SIXTY.",
+  tips: "The stick’s too tall for the hatch, and it’d tip over. You keep hold of it.",
+  // Her table, and what's put on it.
+  big: "You’d have the table over. It’d never stand on there.",
+  under: "You could put it in at this end, but it’s the bottom already. It’d have to come down from somewhere.",
+  table: "There’s a clear space on it, by the lamp, no bigger round than a flowerpot. The cloth’s worn in a ring there, where things have been left.",
+  put: "You put it down in the clear space on the cloth, as if it had been kept for it.",
+  there: "It’s where you left it. It looks very small.",
+  worn: "There’s the clear space, and the ring in the cloth, and nothing on it.",
+  space: "“Whatever’s left on my table of an evening isn’t there by the morning. It comes to me, sixty-two years before it was put there. So it’s no use leaving me dinner. I like a thing that wants the time.”",
+  grew: "“Found a pear on the table, in a pot, with its label on. Had it put in by the railings, at the end, where it’ll get the sun.”",
+  kept: "The house is just as you left it last night, rooms and lamps and all. There’s something on the hall floor, with a lid on it, and a card.",
+  before: "You’ve seen both of those before.",
+  hung: "“I’ve hung a tin in the pear tree, for whoever it was. It’s well up, outside a window nobody’s room belongs behind, so that nobody’ll get at it who hasn’t gone to some trouble.”",
+  wished: (the) => `“I drew every evening of theirs, as it came. There’s one I’d have again. The last room they were in, that day, was ${the}.”`,
+  after: "“They had it on for me three nights. I went out on the step in my slippers and looked.”",
+  // The morning after, and the tree.
+  leaves: "There are leaves on the hall floor. They’ve blown in under the front door.",
+  step: "leaves have blown in",
+  outside: "The pavement, and a pear tree by the railings. Arrow keys look around.",
+  grown: "It’s a pear tree, and it’s taller than the third floor. You’d have said that it had always been there.",
+  again: "The pear tree. There are leaves all over the pavement.",
+  tin: "There’s a tin hanging up there by its handle, on the third floor, where your map would have window 5. You’d never reach it from down here.",
+  pears: "There’s nothing hanging up there now but pears.",
+  sixty: "It’s a pear tree, by the railings, and it comes up past the third floor. It wasn’t there yesterday. It’s been there sixty years.",
+  near: { here: "There’s a branch of the pear tree right outside, and a tin hanging from it by its handle.", side: "There’s a tin hanging in the pear tree, outside the next window along.", up: "There’s a tin hanging in the pear tree, outside the window over this one.", down: "There’s a tin hanging in the pear tree, outside the window under this one." },
+  opened: "You lean out, and unhook it. It’s rusted shut, and then it isn’t.",
+  picked: (light) => `You lean out and pick one. It’s perfectly ripe. ${light}.`,
+  eaten: "You’ve had today’s. They’d make you ill.",
+  // The album.
+  flyleaf: (n) => `“There’s one I’d have again, for all of us at once. It had ${NUMBERS[n]} on, besides the hall.”`,
+  // The evenings themselves, and the mornings after.
+  ends: { 1: "That’s the one. It’s on in yours.", 2: "That’s the one again. It’s on in yours, and it’s on in hers.", 3: "It’s on in all three." },
+  card: {
+    first: "“That’s the one! Ines has it tonight, and I have it the night after. I’ve left it all on for you, rooms and lamps. Don’t you dare put it out.”",
+    again: "“Ines had it. It’s on in mine tonight. I’ve left everything as it was. Don’t touch a thing.”",
+    off: "“It had only got as far as Ines, and you’d something else on by the time it got to me. All of us at once, I said.”",
+    other: "“I’ve that one in the album too. It isn’t the one I’d have again.”",
+    three: "“There’s a letter under the plate.”",
+  },
+  third: "Over her roof, there’s another one.",
+  beyond: "And over that one, there’s Mrs Orme’s.",
+  three: ["Yours", "Ines’s", "Mrs Orme’s"],
+};
 // The bell-pulls, and what they bring.
 export const PLATES = { sun: "the sun", cat: "a cat", mouse: "a mouse", boot: "a boot", crown: "a crown", ship: "a ship", fish: "a fish", star: "a star", moon: "the moon", hare: "a hare", pear: "a pear", feather: "a feather", anchor: "an anchor", kite: "a kite", candle: "a candle", snail: "a snail", drum: "a drum", leaf: "a leaf", spoon: "a spoon", bee: "a bee", heart: "a heart", egg: "an egg", umbrella: "an umbrella", horseshoe: "a horseshoe", cloud: "a cloud", acorn: "an acorn", tree: "a tree", wheel: "a wheel", cup: "a cup", comb: "a comb", scissors: "a pair of scissors" };
 const TIMES = ["", "once", "twice", "three times", "four times", "five times", "six times", "seven times", "eight times", "nine times"];
@@ -184,6 +236,7 @@ export const KEEPER = {
   card: ({ all, to, missed, lamp }, the) => `“${lamp ? "That’s the lamp I sewed when I was nine, window for window. I never thought to see it lit. I sat and looked at it till it went out." : all ? "Company, all the way round. I’ve drawn the bolt." : `${to ? `Company as far as ${the(to)}` : `You weren’t in ${the(missed)}`}. I finished by myself. I’ve left the rooms you came by made up.`}”`,
   chairs: "“I’ll sit out when there’s four lit, the same as in the painting. I’ll not sit out for less.”",
   sat: "“Company, on the roof. Three chairs out. The third’s not been sat in.”",
+  whole: "“Every clock in the house right, and all at once. I had to sit down. I’d not heard that since I was nine.”",
   shut: "There’s no handle on it, and no keyhole. There’s a bell over it, and it’s polished, but there’s nothing on its plate.",
   inside: "It’s warm in here.",
   cups: "Three cups. Two of them have never been used. The other one’s warm.",

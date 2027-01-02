@@ -3,6 +3,7 @@
 // be tested. docs/opposite/spoilers.md says what it means.
 import { ROOM, ROOMS } from "./deck.js";
 import { CALLS, LONG, howFar, isSewn, madeUp, newNight, sitsOut } from "./nights.js";
+import { GROWN, LEFT, OPENED, RUN, SEEN, TIN, chosen, hersOn, isAnother, isWished, runOf } from "./threads.js";
 import { CELLS, DOOR, TALL, WENT, cellAt, colOf, dice, floorOf, homeOf, litWindows, mirrored, newDay, shaftFrom } from "./plan.js";
 
 // ---------- Pictures ----------
@@ -59,7 +60,7 @@ export const asking = (life) => (life.asked < TOPMOST || life.home ? ASKS[life.a
 // What the other house shows once there's nothing left to ask, and once you've been up there.
 export function showing(life) {
   if (!life.home) return ASKS[life.asked]?.shows ?? [DOOR, TOP];
-  if (life.home < OFF) return mirrored(life.last?.lit ?? [TOP]);
+  if (life.home < OFF || (life.home > OFF && life.deep === OPENED && isWished(life.wish, life.last?.lit ?? []))) return mirrored(life.last?.lit ?? [TOP]);
   if (life.home === OFF) return [];
   const roll = dice(life.seed, life.number, "ordinary");
   return Array.from({ length: CELLS }, (_, cell) => cell).filter(() => roll() < 0.35);
@@ -67,7 +68,7 @@ export function showing(life) {
 
 // ---------- A life in the house ----------
 const VERSION = 1;
-export const fresh = (seed) => ({ v: VERSION, seed, number: 0, time: "before", day: null, asked: 0, misses: 0, step: [], ring: "", things: [], papers: [], marks: [], clocks: [], last: null, photo: [], shown: [], sent: [], nights: 0, backwards: false, right: {}, spied: [], looked: 0, home: 0, thrown: [], plates: [], under: 0, log: [], left: null, made: {}, card: null, night: null, late: 0, calls: [] });
+export const fresh = (seed) => ({ v: VERSION, seed, number: 0, time: "before", day: null, asked: 0, misses: 0, step: [], ring: "", things: [], papers: [], marks: [], clocks: [], last: null, photo: [], shown: [], sent: [], nights: 0, backwards: false, right: {}, spied: [], looked: 0, home: 0, thrown: [], plates: [], under: 0, log: [], left: null, made: {}, card: null, deep: 0, wish: null, picked: 0, night: null, late: 0, calls: [] });
 const has = (life, thing) => life.things.includes(thing);
 const gain = (list, item) => { if (item && !list.includes(item)) list.push(item); };
 
@@ -84,22 +85,35 @@ export function morning(life) {
   const { night } = life;
   life.made = night ? madeUp(night, life.made) : life.made;
   const far = night && howFar(night.kept);
-  life.card = life.under && isSewn(life.last?.lit ?? []) ? { lamp: true } : far && (far.all || life.late < 2) ? far : null;
+  const word = heard(life);
+  if (life.deep === LEFT) { life.deep = GROWN; life.wish = chosen(life.log, life.number + 1); }
+  life.card = word ? { word } : life.under && isSewn(life.last?.lit ?? []) ? { lamp: true } : far && (far.all || life.late < 2) ? far : null;
   life.night = null;
   life.number += 1;
   life.time = "day";
   if (life.under === 2) life.under = 3; // she's written it down
   life.day = newDay(life.seed, life.number, extras(life));
+  const kept = leftOn(life);
+  if (kept) asItWas(life.day, life.left);
   // Somebody who'd come to the end of what there was before the climb was built hasn't had its
   // first question.
   const slip = SLIPS[asking(life)?.id];
   if (life.asked >= CLIMB && life.asked < TOPMOST && slip && ![...life.papers, ...life.step].includes(slip)) { life.step.push(slip); gain(life.shown, ASKS[life.asked].id); }
   // The same call over and over tells nobody anything, so it's twice as long each time.
   const stuck = life.misses >= 3 && asking(life)?.id;
-  life.ring = life.home === 1 ? "home" : life.number === 2 && life.asked === 0 ? "first" : stuck && (Number.isInteger(Math.log2(life.misses / 3)) || !life.papers.includes(`phone-${stuck}`)) ? stuck : "";
+  life.ring = life.home === 1 ? "home" : life.number === 2 && life.asked === 0 ? "first" : stuck && !kept && (Number.isInteger(Math.log2(life.misses / 3)) || !life.papers.includes(`phone-${stuck}`)) ? stuck : "";
   return life.day;
 }
 const standing = (rooms) => Object.fromEntries(Object.entries(rooms).map(([cell, { id, doors, lit, right }]) => [cell, { id, doors, lit, right: Boolean(right) }]));
+// Between the evenings that have to be the same, the house is left as it was, lamps and all.
+export const leftOn = (life) => { const run = life.deep === OPENED && life.left ? runOf(life.log, life.wish, life.number - 1) : 0; return run > 0 && run < RUN; };
+function asItWas(day, left) {
+  for (const [cell, { id, doors, lit }] of Object.entries(left)) {
+    const here = day.rooms[cell];
+    if (here) Object.assign(here, { lit, doors: [..."LRU"].filter((way) => here.doors.includes(way) || doors.includes(way)).join("") });
+    else day.rooms[cell] = { id, doors, lit, took: true, right: false };
+  }
+}
 // Takes in what's on the step. Says what it was.
 export function takeStep(life) {
   const item = life.step.shift();
@@ -156,7 +170,11 @@ export function evening(life) {
   const key = asking(life)?.id ?? "after";
   if (SLIPS[key] && !life.shown.includes(key)) life.step.push(SLIPS[key]);
   gain(life.shown, key);
-  return { answered, before, shows, lit: life.last.lit, over: !asking(life) && answered };
+  // And how many evenings running it's been the one that was asked for.
+  const run = life.deep >= OPENED ? runOf(life.log, life.wish, life.number) : 0;
+  const third = life.deep === OPENED && run >= RUN;
+  if (third) life.deep = SEEN;
+  return { run, third, answered, before, shows, lit: life.last.lit, over: !asking(life) && answered };
 }
 function keepRight(life) { for (const { id, doors, right } of Object.values(life.day.rooms)) if (right && id !== "hall") life.right[id] = doors; }
 
@@ -239,6 +257,7 @@ export function turnOff(life) {
 }
 export function meet(life) { if (life.home !== OFF) return false; life.home = MET; gain(life.papers, "opened"); return true; }
 // Whether the whole house is as it was built.
+export const allRight = (life) => Object.keys(life.right).length === ROOMS.length - 1;
 export const complete = (day) => comeHome(day) === ROOMS.length - 1;
 
 // ---------- In the rooms ----------
@@ -249,12 +268,13 @@ const MARKS = { study: 1, kitchen: 1, landing: 1, nursery: 2, workshop: 2, libra
 const LATER = { study: 10, kitchen: 9, nursery: 10, library: 10, dining: 11, spare: 11, gallery: 11, lookout: 9, school: 10, plants: 12, laundry: 9, top: 11, sewing: 12 }; // and a second one in some, after the top
 const DARK = ["stairs", "bathroom", "ladder"]; // and in three more, once you've been lent a lamp
 export function markIn(life, id) {
+  if (id === "plants" && unhurried(life) && !life.deep && !life.marks.includes("plants-pear")) return "plants-pear";
   const again = `${id}-2`;
   if (life.late && DARK.includes(id) && !life.marks.includes(`${id}-late`)) return `${id}-late`;
   if (life.home && life.home < OFF && LATER[id] && life.asked >= LATER[id] && !life.marks.includes(again)) return again;
   return MARKS[id] && life.asked >= MARKS[id] && !life.marks.includes(id) ? id : "";
 }
-export const scrawledIn = (life, id) => Boolean((MARKS[id] && life.asked >= MARKS[id]) || (life.late && DARK.includes(id))); // whether there's any, read or not
+export const scrawledIn = (life, id) => Boolean((MARKS[id] && life.asked >= MARKS[id]) || (life.late && DARK.includes(id)) || (id === "plants" && unhurried(life) && !life.deep)); // whether there's any, read or not
 export function readMark(life, id) { gain(life.marks, id); return id; }
 
 // Breakfast, which somebody leaves on the hall floor once you've been under it.
@@ -284,15 +304,15 @@ export function goUp(life, company) {
 }
 
 // Heavy things, and the dumb waiter.
-const HEAVY = { workshop: "accumulator", boxroom: "trunk" };
-export const shifted = (life, id) => Boolean(HEAVY[id]) && (life.sent.includes(HEAVY[id]) || life.day?.carry === HEAVY[id]); // it isn't where it was
-export const heavyIn = (life) => { const { day } = life; const item = HEAVY[day.rooms[day.at].id]; return item && !day.carry && !life.sent.includes(item) ? item : ""; };
+const HEAVY = { workshop: "accumulator", boxroom: "trunk", plants: "pear" };
+export const shifted = (life, id) => Boolean(HEAVY[id]) && (life.sent.includes(HEAVY[id]) || life.day?.carry === HEAVY[id] || (id === "plants" && life.deep > 0)); // it isn't where it was
+export const heavyIn = (life) => { const { day } = life; const item = HEAVY[day.rooms[day.at].id]; return item && !day.carry && !shifted(life, day.rooms[day.at].id) && (item !== "pear" || unhurried(life)) ? item : ""; };
 export function lift(life) { const item = heavyIn(life); if (item) life.day.carry = item; return item; }
 export function putDown(life) { const item = life.day.carry; life.day.carry = ""; return item; }
 // Sends down what you're carrying. Says how far it went: -1 is all the way.
 export function send(life) {
   const far = shaftFrom(life.day);
-  if (far === null || !life.day.carry) return null;
+  if (far === null || !life.day.carry || life.day.carry === "pear") return null;
   if (far === -1) {
     const item = life.day.carry;
     life.day.carry = "";
@@ -300,6 +320,28 @@ export function send(life) {
     if (item === "accumulator") gain(life.things, "board");
   }
   return far;
+}
+// ---------- The long threads ----------
+// SPOILERS. `deep` is how far they've been taken, and threads.js says to what. They're there
+// for somebody who's been met on the roof, once there's an evening of yours over there to see.
+export const unhurried = (life) => life.late > 3 && life.home > 0 && life.home !== OFF;
+export function leavePear(life) { if (life.day?.carry !== "pear" || life.deep) return false; life.day.carry = ""; life.deep = LEFT; return true; }
+export function openTin(life) { if (life.deep !== GROWN || life.day.at !== TIN) return false; life.deep = OPENED; gain(life.papers, "tin"); return true; }
+// The evening just gone, as far as the long threads go: how many running it's been on, and
+// what the third house had that evening, once it's been seen.
+export const running = (life) => (life.deep >= OPENED && life.log.length ? runOf(life.log, life.wish, life.log.at(-1).number) : 0);
+export const furthest = (life) => (life.deep === SEEN && life.home !== OFF && life.log.length ? hersOn(life.log, life.log.at(-1).number) : null);
+const PEAR = 2; // rooms of light
+export const canPick = (life) => life.deep >= OPENED && life.day.at === TIN && life.picked !== life.number;
+export function pick(life) { if (!canPick(life)) return 0; life.picked = life.number; life.day.light += PEAR; return PEAR; }
+// What she has to say in the morning about the evening before, if anything.
+function heard(life) {
+  if (life.deep < OPENED || !life.last) return "";
+  if (life.deep === SEEN) return life.papers.includes("all-three") ? "" : "three";
+  const run = runOf(life.log, life.wish, life.number);
+  if (run) return run === 1 ? "first" : "again";
+  if (runOf(life.log, life.wish, life.number - 1)) return "off";
+  return isAnother(life.log, life.wish, life.last.lit) ? "other" : "";
 }
 export const inCellar = (life) => life.sent;
 export function openTrunk(life) { if (!life.sent.includes("trunk")) return false; gain(life.papers, "trunk"); return true; }
@@ -330,6 +372,10 @@ function readNight(raw) {
   const rooms = readRooms(raw?.rooms);
   if (!rooms || !cellOk(raw.at) || !rooms[raw.at]) return null;
   return { at: raw.at, beat: whole(raw.beat, 0, LONG, 0), down: raw.down === true && raw.at === DOOR, out: raw.out === true, kept: (Array.isArray(raw.kept) ? raw.kept : []).filter((i) => Number.isInteger(i) && i >= 0 && i < CALLS.length), went: list(raw.went, cellOk).filter((cell) => rooms[cell]), rooms };
+}
+function readWish(raw) {
+  const lit = list(raw?.lit, cellOk).filter((cell) => cell !== DOOR);
+  return lit.length ? { number: whole(raw.number, 0, 1e6, 0), lit, last: ROOM[raw.last] ? raw.last : "hall", upto: whole(raw.upto, -2, 1e6, 0) } : null;
 }
 // Cells in order, which may well come round again.
 const trail = (v, other = []) => (Array.isArray(v) ? v.filter(cellOk).slice(0, WENT) : other);
@@ -362,7 +408,11 @@ export function readLife(raw) {
   life.calls = (Array.isArray(raw.calls) ? [...new Set(raw.calls)] : []).filter((i) => Number.isInteger(i) && i >= 0 && i < CALLS.length * 2).sort((a, b) => a - b);
   life.left = readRooms(raw.left);
   for (const [cell, r] of Object.entries(raw.made && typeof raw.made === "object" ? raw.made : {})) if (cellOk(Number(cell)) && ROOM[r?.id] && typeof r.doors === "string") life.made[cell] = { id: r.id, doors: tidied(r.doors) };
-  life.card = raw.card?.lamp === true ? { lamp: true } : raw.card?.all === true ? { all: true } : CALLS.includes(raw.card?.to) ? { to: raw.card.to } : CALLS.includes(raw.card?.missed) ? { missed: raw.card.missed } : null;
+  life.deep = whole(raw.deep, 0, SEEN, 0);
+  life.wish = readWish(raw.wish);
+  if (life.deep >= GROWN && !life.wish) life.wish = chosen(life.log, life.number);
+  life.picked = whole(raw.picked, 0, 1e6, 0);
+  life.card = ["first", "again", "off", "other", "three"].includes(raw.card?.word) ? { word: raw.card.word } : raw.card?.lamp === true ? { lamp: true } : raw.card?.all === true ? { all: true } : CALLS.includes(raw.card?.to) ? { to: raw.card.to } : CALLS.includes(raw.card?.missed) ? { missed: raw.card.missed } : null;
   life.ring = typeof raw.ring === "string" ? raw.ring : "";
   life.backwards = raw.backwards === true;
   life.last = raw.last && typeof raw.last === "object" ? { lit: list(raw.last.lit, cellOk), shown: list(raw.last.shown, cellOk), answered: raw.last.answered === true } : null;

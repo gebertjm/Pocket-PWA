@@ -139,6 +139,8 @@
 .on-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .on-two figure { display: grid; gap: 5px; justify-items: center; margin: 0; }
 .on-two figcaption { font-size: 14px; }
+.on-two.is-three { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.on-two.is-three .on-front { grid-template-columns: repeat(5, 9px); gap: 3px 4px; padding: 7px; }
 .on-front { display: grid; grid-template-columns: repeat(5, 11px); gap: 4px 6px; padding: 9px; border-radius: 4px; background: #33241c; justify-self: center; }
 .on-front.is-mine { background: #2a2a31; }
 .on-front i { height: 9px; border-radius: 1px; background: #17110d; }
@@ -147,6 +149,19 @@
 .on-bells { display: grid; grid-template-columns: repeat(5, minmax(0, 54px)); gap: 3px; max-width: 100%; box-sizing: border-box; padding: 6px; border: 3px solid #6a482c; border-radius: 3px; background: #3a281b; justify-self: center; }
 .on-bells > * { width: 100%; aspect-ratio: 54 / 46; }
 .on-sampler { width: min(100%, 300px); aspect-ratio: 3 / 4; border: 8px solid #5b3a22; border-radius: 2px; box-sizing: border-box; justify-self: center; }
+.on-bark { width: min(100%, 264px); aspect-ratio: 3 / 4; border-radius: 6px; justify-self: center; }
+.on-fold .on-bark { display: block; margin: 0 auto 14px; }
+/* Evenings, nine to a page. */
+.on-album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 6px; }
+.on-album figure { display: grid; gap: 5px; align-content: start; justify-items: center; margin: 0; text-align: center; }
+.on-album .on-front { grid-template-columns: repeat(5, 9px); gap: 3px 4px; width: auto; padding: 7px; margin: 0; }
+.on-album .on-front i { height: 8px; }
+.on-album figcaption { display: grid; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.on-paper .on-note { color: #5b4a38; font-size: 14px; }
+.on-paper .on-button--plain { border: 1.5px solid #8a7355; background: none; color: #2b2118; }
+.on-paper .on-button--plain:disabled { opacity: 0.45; }
+.on-fold .on-album { margin: 0 10px 12px; }
+.on-fold .on-row { margin: 0 10px 14px; }
 .on-fold .on-sampler { display: block; margin: 0 auto 14px; }
 
 /* ---------- The notebook ---------- */

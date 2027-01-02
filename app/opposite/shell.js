@@ -9,7 +9,7 @@ import { PAINT, plateUv } from "./paint.js";
 import { BRASS, EBONY, COPPER, IRON, MAHOGANY, OAK, WHITE, accumulator, bands, disc, greenTrunk, wallClock } from "./pieces.js";
 import { FURNISH } from "./furniture.js";
 import { SETS } from "./sets.js";
-import { chairs, gap, handLamp, heldLamp, lid, orme, ormeArm } from "./under.js";
+import { chairs, card, fallen, gap, handLamp, heldLamp, lid, orme, ormeArm, pearPot, pearTree, tin } from "./under.js";
 import { PLATE } from "./bells.js";
 
 export const WIDE = 4;
@@ -302,7 +302,7 @@ export function makeParts() {
   });
   // SPOILERS. For the nights.
   part("hooked", (b) => handLamp(b));
-  for (const [name, make] of Object.entries({ held: heldLamp, lid, gap, chairs, orme, ormearm: ormeArm })) part(name, make);
+  for (const [name, make] of Object.entries({ held: heldLamp, lid, gap, chairs, orme, ormearm: ormeArm, pear: pearPot, peartree: pearTree, tin, fallen, card })) part(name, make);
   part("ormelamp", (b) => handLamp(b, [0, 0, 0], { metal: FLAME, glow: 0.5 }));
   // A covered plate, for the floor.
   part("covered", (b) => {

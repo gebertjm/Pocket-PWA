@@ -13,6 +13,7 @@ import { DIAL, DOOR, PANE, PARTS, PULL, WAYS, lateAt } from "./shell.js";
 import { SETS } from "./sets.js";
 import { ACROSS, FLOOR, GROUND, LIGHTS, UP, placeOf } from "./house.js";
 import * as GL from "./shaders.js";
+import { REACH } from "./under.js";
 
 const SUN_MAP = 2048;
 const LAMP_MAP = 512; // one side of the cube a lamp sees
@@ -33,6 +34,12 @@ export const BELLS = { z: 2.55, low: 0.62, along: 0.25, up: 0.24 };
 export const bellAt = (cell) => [-1.94, BELLS.low + Math.floor(cell / 5) * BELLS.up + 0.15, BELLS.z - ((cell % 5) - 2) * BELLS.along];
 export const PLANK = { z: 1.95, half: 0.42 };
 export const LID = [0.45, 3.055, 4]; // over the ladder room's ladder
+// SPOILERS. What's grown by the railings, what hangs in it, and the front that's behind the one
+// across the square. Theirs is the same place, from where they are.
+const PLANTED = [11.7, GROUND + 0.1, -3.45];
+export const TREE = { foot: PLANTED, tin: [PLANTED[0] + REACH[0], PLANTED[1] + REACH[1], PLANTED[2] + REACH[2]], pear: [PLANTED[0] - 2.52, PLANTED[1] + 12.94, PLANTED[2] + 1.62] };
+const HALF = 0.55; // how big it is over there, where it's only had half as long
+export const THIRD = { z: -2 * ACROSS, y: 26 };
 // The flat part of the roof, and where its chairs are. The other house has the same.
 export const ROOF = { y: 22.9, from: 2.1, to: 8.1, chairs: [0, 22.9, 3.1] };
 
@@ -40,7 +47,7 @@ export const ROOF = { y: 22.9, from: 2.1, to: 8.1, chairs: [0, 22.9, 3.1] };
 // what the shader does with the rest of the furniture, so that they move together.
 const third = (n) => ((Math.round(n) % 3) + 3) % 3;
 // What can be carried out of a room: what it is, and where it stands until then.
-const CARRIED = { workshop: ["accumulator", 1.55, 3.55, -0.2], boxroom: ["trunk", 0.25, 3.15, -0.25] };
+const CARRIED = { workshop: ["accumulator", 1.55, 3.55, -0.2], boxroom: ["trunk", 0.25, 3.15, -0.25], plants: ["pear", 1.62, 1.35, 0.4] };
 // No two rooms' pencil need look the same, and there are four shapes of it.
 const scrawlOf = (id, more = 0) => `scrawl${([...id].reduce((n, c) => n + c.charCodeAt(0), 0) + more) % 4}`;
 export const standing = ({ from, to, go }) => third(go < 0.5 ? from : to);
@@ -317,6 +324,9 @@ export async function open(canvas, { make, told = () => {} }) {
       if (r.scrawl && up([-1.9, 3.0]) === 1) all.push([scrawlOf(id), mul(move(at[0] - (r.doors.includes("L") ? 1.964 : 1.998), at[1] + 1.55, 2.915), turn("y", Math.PI / 2)), k]);
       if (r.note && up([PULL[0], 0.1]) === 1) all.push([scrawlOf(id, 1), mul(move(at[0] + PULL[0], at[1] + 1.54, 0.004), grow(1.1, 1.1, 1)), k]);
       if (id === "ladder") { const h = up([LID[0], LID[2]]); if (h === 1) all.push([r.open ? "gap" : "lid", move(at[0] + LID[0], at[1] + LID[1], LID[2]), k]); }
+      if (r.carded) all.push(["card", mul(move(at[0] + 1.02, at[1] + 0.003, 1.5), turn("y", 0.3)), k]);
+      if (r.leaves) all.push(["fallen", move(at[0], at[1], 0), k]);
+      if (r.potted) all.push(["pear", move(at[0] + 0.25, at[1] + 0.737, 2.46), k]);
       if (r.hooked) all.push(["hooked", move(at[0] - 1.895, at[1] + 1.15, 3.69), k]);
       if (r.plate) all.push([r.plate === 2 ? "eaten" : "covered", mul(move(at[0] + 1.3, at[1] + 0.002, 1.7), turn("y", 0.5)), k]);
       if (id === "cellar") {
@@ -371,6 +381,13 @@ export async function open(canvas, { make, told = () => {} }) {
     const swing = s.wind ? Math.sin(s.time * 1.9) * 0.05 + clamp(s.sway ?? 0, -0.3, 0.3) : 0;
     const yaw = Math.atan2(look[0], look[2]);
     return { model: mul(mul(mul(move(...at), turn("y", yaw + Math.PI)), turn("z", swing)), grow(0.5, 0.5, 0.5)), flame: add(at, [0, -0.1, 0]) };
+  };
+  // And a pot that's being carried, low down and in front.
+  const inArms = (s, look, aspect) => {
+    const right = unit(cross(look, [0, 1, 0]));
+    const tan = Math.tan(s.fov / 2);
+    const at = add(add(add(s.eye, times(look, 0.7)), times(right, 0.7 * tan * Math.min(aspect, 1) * 0.62)), times(cross(right, look), 0.7 * tan * -0.86 + (s.wind ? Math.sin(s.time * 1.3) * 0.004 : 0)));
+    return mul(mul(move(...at), turn("y", Math.atan2(look[0], look[2]) + 2.4)), grow(0.72, 0.72, 0.72));
   };
   // A flame's never quite still.
   const flicker = (s, by = 0) => (s.wind ? 0.94 + 0.04 * Math.sin(s.time * 9.1 + by) + 0.03 * Math.sin(s.time * 13.7 + by * 2) : 0.95);
@@ -478,6 +495,9 @@ export async function open(canvas, { make, told = () => {} }) {
     const cells = new Float32Array(90 * 4);
     for (const [i, c] of s.cells.entries()) if (c) cells.set(c, i * 4);
     for (const id of live) cells[id * 4 + 3] = -1;
+    // The one behind theirs is drawn as theirs is, with its own lights.
+    const further = s.third && new Float32Array(90 * 4);
+    if (further) for (const [i, v] of s.third.cells.entries()) if (v > 0) further.set([3, 2.1, 1.05, v], (45 + i) * 4);
     // The frames of the windows with a room behind them are made of `pieces` instead.
     const frameRuns = [[0, house.walls]];
     house.sashesOf.forEach(([from, n], id) => {
@@ -556,9 +576,11 @@ export async function open(canvas, { make, told = () => {} }) {
         if (s.here) { set("uAt", places.flat(), "3fv"); set("uFill", faint.flatMap((v) => times(light.fill, v)), "3fv"); }
       }
       for (const [name, model, k, low] of moving) { within({ k, low }); show(parts[name].solid, model); }
+      if (s.carrying) { within({}); gl.depthRange(0, 0.02); show(parts.pear.solid, inArms(s, look, aspect)); gl.depthRange(0, 1); }
       // Nearer than anything else, so that it's never half in a wall.
       if (mine && !s.roof) { within({}); gl.depthRange(0, 0.02); show(parts.held.solid, mine.model); gl.depthRange(0, 1); }
     };
+    const third = mul(move(0, THIRD.y, THIRD.z), turn("y", Math.PI));
     const all = () => {
       if (nearby) indoors();
       if (!street) return;
@@ -567,6 +589,17 @@ export async function open(canvas, { make, told = () => {} }) {
       if (nearby) show(front, IDENTITY, frameRuns);
       show(town);
       if (!outdoors || look[2] < 0.35) show(front, faced);
+      if (s.tree) {
+        show(parts.peartree.solid, move(...TREE.foot));
+        show(parts.peartree.solid, mul(mul(faced, move(...TREE.foot)), grow(HALF, HALF, HALF)));
+        if (s.tree.tin) show(parts.tin.solid, mul(move(...TREE.tin), turn("z", Math.sin(s.time * 0.9) * 0.05 * s.wind)));
+      }
+      if (s.third) {
+        show(front, third);
+        const her = mul(third, move(...ROOF.chairs));
+        show(parts.orme.solid, her);
+        show(parts.ormearm.solid, mul(mul(her, move(0.17, 0.94, 0.03)), turn("x", s.third.up * 1.25)));
+      }
       if (s.roof) {
         for (const over2 of [IDENTITY, faced]) { if (over2 === IDENTITY || !s.roof.company) { show(parts.chairs.solid, mul(over2, move(...ROOF.chairs))); continue; } show(parts.chairs.solid, mul(over2, move(ROOF.chairs[0] + 2.1, ROOF.chairs[1], ROOF.chairs[2] + 0.3))); }
         if (s.roof.company) {
@@ -593,6 +626,7 @@ export async function open(canvas, { make, told = () => {} }) {
       common();
       if (nearby) show(windows);
       if (!outdoors || look[2] < 0.35) show(windows, faced);
+      if (s.third) { set("uCells", further, "4fv"); show(windows, third); set("uCells", cells, "4fv"); }
     };
     all();
     if (outdoors) {
@@ -665,6 +699,11 @@ export async function open(canvas, { make, told = () => {} }) {
         const y = floor + (id % 45 === 2 ? 2.34 : 1.53);
         for (const flip of outdoors ? [1, 0] : [0]) spot(ours ? x : -x, flip ? 2 * GROUND - y : y, ours ? -0.9 : -ACROSS + 0.9, 6.5, times(c, flip ? 0.25 : 1));
       }
+      if (s.third) {
+        for (const [id, v] of s.third.cells.entries()) if (v > 0) { const [x, floor] = placeOf(id); spot(-x, floor + THIRD.y + (id === 2 ? 2.34 : 1.53), THIRD.z + 0.9, 6.5, times([0.21, 0.147, 0.0735], v)); }
+        // And a lamp on its roof, held up.
+        if (s.third.up > 0) spot(-0.4, ROOF.y + THIRD.y + 1 + s.third.up * 0.9, THIRD.z - ROOF.chairs[2] + 0.5, 7, times([0.5, 0.33, 0.15], flicker(s, 2) * s.third.up));
+      }
       if (theirs) spot(...theirs, 3.2, times([0.42, 0.27, 0.12], flicker(s, 2)));
       // From up on the roof, what your own windows throw on the square.
       if (s.roof) for (let id = 0; id < 45; id++) if (s.cells[id]) { const [x] = placeOf(id); spot(x, GROUND + 0.3, -18 - Math.floor(id / 5) * 4.4, 9, [0.2, 0.13, 0.055]); }
@@ -690,9 +729,13 @@ export async function open(canvas, { make, told = () => {} }) {
 //   hand    how bright the lamp you're carrying is, from 0, and `sway` how far it's swung out
 //   roof    { company, up }: you're up on it, and whether there's somebody on the one across the
 //           square, with their lamp held up so far. In a ladder room, `open` is its hatch.
+//   carrying  whether there's something in a pot in your arms
+//   tree    { tin }: what's been planted has grown, and whether there's still a tin in it
+//   third   { cells, up }: the front behind the one across the square. How lit each of its
+//           windows is, from 0, in the other house's order, and how far its lamp's held up.
 //   way     which of `here`'s doors you're at, if any. With no `here`, you're at the top of the
 //           back stairs, outside `there`.
 export const still = () => ({
   eye: [0, 1.6, 4], yaw: 2.6, pitch: -0.05, fov: 1.3, look: null, hour: 16.7, cloud: 0, time: 0, exposure: 1, fade: 1, mist: 0.011, haze: 0.0022, stars: 0, smoke: 0, wind: 1,
-  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0, wound: 0, across: null, figure: null, hand: 0, sway: 0, roof: null,
+  here: null, there: null, way: "", dial: { from: 0, to: 0, go: 1 }, dialed: false, pointer: 0, door: 0, blind: 0, window: 0, posts: [0, 0, 0, 0, 0, 0], cells: [], globe: 0, record: 0, steam: 0, wound: 0, across: null, figure: null, hand: 0, sway: 0, roof: null, carrying: false, tree: null, third: null,
 });
